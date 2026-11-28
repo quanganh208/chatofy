@@ -1005,7 +1005,7 @@ export const zh: Messages = {
   'web.extensionPage.updateStepThree':
     '在弹出窗口里点击“重新加载”，或者在 chrome://extensions 里点击 Chatofy 上的刷新箭头。',
   'web.extensionPage.updateSameFolder':
-    '最简单的是解压到原来的文件夹：Chatofy 会保持登录，设置也都还在。如果从别的文件夹加载，请移除旧的那份，让列表里只有一个 Chatofy。',
+    '最简单的是解压到原来的文件夹：Chatofy 会保持登录，设置也都还在。如果解压到了别的文件夹，再点一次“加载未打包的扩展程序”并选择新文件夹，新版本会替换旧版本，登录状态不变。不要点“移除”，那会清除登录状态和设置。',
   'web.extensionPage.permissionsTitle': '它向浏览器要了哪些权限',
   'web.extensionPage.permissionsBody':
     'Chrome 会在 chrome://extensions 的“详情”里列出 Chatofy 能访问的内容。下面说明每项权限的用途。',

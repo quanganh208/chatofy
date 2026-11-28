@@ -1050,7 +1050,7 @@ export const vi: Messages = {
   'web.extensionPage.updateStepThree':
     'Bấm “Tải lại” trong cửa sổ Chatofy, hoặc bấm mũi tên tải lại ở mục Chatofy trong chrome://extensions.',
   'web.extensionPage.updateSameFolder':
-    'Cách đơn giản nhất là giải nén đè lên thư mục cũ: Chatofy vẫn đăng nhập sẵn và giữ nguyên cài đặt. Nếu bạn thêm từ một thư mục khác, hãy gỡ bản cũ để danh sách chỉ còn một Chatofy.',
+    'Cách đơn giản nhất là giải nén đè lên thư mục cũ: Chatofy vẫn đăng nhập sẵn và giữ nguyên cài đặt. Nếu đã giải nén ra thư mục khác, bấm lại “Tải tiện ích đã giải nén” và chọn thư mục mới: bản mới sẽ thay chỗ bản cũ, vẫn giữ đăng nhập. Đừng bấm “Xoá”, vì làm vậy sẽ mất đăng nhập và cài đặt.',
   'web.extensionPage.permissionsTitle': 'Tiện ích xin trình duyệt những quyền gì',
   'web.extensionPage.permissionsBody':
     'Chrome liệt kê những gì Chatofy được truy cập ở mục “Chi tiết” trong chrome://extensions. Dưới đây là công dụng của từng quyền.',

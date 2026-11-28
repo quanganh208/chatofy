@@ -1322,7 +1322,7 @@ export const en = {
   'web.extensionPage.updateStepThree':
     'Click “Reload” in the popup, or the reload arrow on Chatofy at chrome://extensions.',
   'web.extensionPage.updateSameFolder':
-    'Unzipping over the same folder is simplest: Chatofy stays signed in, with your settings. If you load it from another folder, remove the old copy so only one Chatofy is listed.',
+    "Unzipping over the same folder is simplest: Chatofy stays signed in, with your settings. Unzipped somewhere else? Choose “Load unpacked” again with the new folder; it takes the old one's place and keeps your sign-in. Do not press “Remove”: that erases your sign-in and settings.",
   'web.extensionPage.permissionsTitle': 'What it asks your browser for',
   'web.extensionPage.permissionsBody':
     'Chrome lists what Chatofy can access under “Details” at chrome://extensions. Here’s what each permission is for.',
