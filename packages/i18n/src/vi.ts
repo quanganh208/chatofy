@@ -317,6 +317,7 @@ export const vi: Messages = {
   'web.meta.homeDescription':
     'Chatofy dịch giọng nói tức thì giữa tiếng Việt, tiếng Anh và tiếng Trung: khi gặp mặt, trong cuộc họp video và ngay trong cuộc gọi Google Meet, Zoom, Facebook.',
   'web.meta.signIn': 'Đăng nhập · Chatofy',
+  'web.meta.extensionConnect': 'Kết nối tiện ích · Chatofy',
   'web.meta.register': 'Tạo tài khoản · Chatofy',
   'web.meta.verifyEmail': 'Xác minh email · Chatofy',
   'web.meta.forgotPassword': 'Quên mật khẩu · Chatofy',
@@ -1406,7 +1407,29 @@ export const vi: Messages = {
   'extension.capture.start': 'Bắt đầu',
   'extension.capture.stop': 'Dừng',
 
-  'extension.signIn.intro': 'Chatofy dịch qua tài khoản của bạn. Đăng nhập để bắt đầu dịch.',
+  'extension.signIn.intro':
+    'Chatofy dịch qua tài khoản của bạn. Đăng nhập trên trang web Chatofy để bắt đầu.',
+  'extension.signIn.openWeb': 'Đăng nhập trên web',
+  'extension.signIn.waiting': 'Đăng nhập xong ở thẻ vừa mở là dùng được.',
+  'extension.signIn.reopen': 'Mở lại thẻ',
+  'extension.signIn.cancel': 'Huỷ',
+
+  'web.extensionConnect.title': 'Kết nối tiện ích',
+  'web.extensionConnect.signedInAs': 'Đang đăng nhập: {email}',
+  'web.extensionConnect.body': 'Tiện ích Chatofy sẽ dịch cuộc gọi bằng tài khoản này.',
+  'web.extensionConnect.connect': 'Kết nối',
+  'web.extensionConnect.connecting': 'Đang kết nối…',
+  'web.extensionConnect.otherAccount': 'Dùng tài khoản khác',
+  'web.extensionConnect.doneTitle': 'Đã kết nối tiện ích',
+  'web.extensionConnect.doneBody': 'Bạn có thể đóng thẻ này và bắt đầu dịch từ tiện ích.',
+  'web.extensionConnect.missingChallenge':
+    'Mở trang này từ tiện ích Chatofy: bấm biểu tượng tiện ích, rồi chọn Đăng nhập trên web.',
+  'web.extensionConnect.extensionUnreachable':
+    'Không tìm thấy tiện ích Chatofy. Cài bản 0.3.0 trở lên, rồi đăng nhập lại từ tiện ích.',
+  'web.extensionConnect.getExtension': 'Tải tiện ích',
+  'web.extensionConnect.expired':
+    'Liên kết đăng nhập này đã hết hạn. Bấm Đăng nhập trên web trong tiện ích lần nữa.',
+  'web.extensionConnect.failed': 'Chưa kết nối được tiện ích. Bạn thử lại nhé.',
 
   'extension.languagePair.label': 'Ngôn ngữ',
   'extension.languagePair.source': 'Gốc',
@@ -1469,7 +1492,6 @@ export const vi: Messages = {
 
   'extension.error.unreachable':
     'Chưa kết nối được tới {origin}. Bạn kiểm tra kết nối rồi thử lại nhé.',
-  'extension.error.signInFailed': 'Chưa đăng nhập được (HTTP {status}). Bạn thử lại nhé.',
   'extension.error.signInFirst': 'Bạn đăng nhập trong cửa sổ Chatofy trước nhé',
   'extension.error.tabClosed':
     'Tab cuộc gọi đã tải lại hoặc đã đóng. Bạn bật lại Chatofy trên tab đó nhé.',

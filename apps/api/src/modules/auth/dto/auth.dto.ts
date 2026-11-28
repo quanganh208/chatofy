@@ -4,6 +4,9 @@ import {
   authSessionSchema,
   authTokenSchema,
   changePasswordRequestSchema,
+  extensionCodeRequestSchema,
+  extensionCodeSchema,
+  extensionTokenRequestSchema,
   refreshRequestSchema,
   revokeRequestSchema,
   forgotPasswordRequestSchema,
@@ -101,4 +104,17 @@ export class UpdateMeRequestDto extends createZodDto(updateMeRequestSchema) {}
  */
 export class UploadAvatarRequestDto extends createZodDto(
   uploadAvatarRequestSchema,
+) {}
+
+/** POST /auth/extension/code body — the extension's PKCE challenge (S256). */
+export class ExtensionCodeRequestDto extends createZodDto(
+  extensionCodeRequestSchema,
+) {}
+
+/** POST /auth/extension/code response — a one-time code and its expiry. */
+export class ExtensionCodeDto extends createZodDto(extensionCodeSchema) {}
+
+/** POST /auth/extension/token body — the one-time code and the PKCE verifier. */
+export class ExtensionTokenRequestDto extends createZodDto(
+  extensionTokenRequestSchema,
 ) {}

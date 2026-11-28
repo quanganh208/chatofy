@@ -306,66 +306,6 @@ describe('getFreshAccessToken', () => {
   });
 });
 
-describe('signIn', () => {
-  beforeEach(() => {
-    vi.resetModules();
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('keeps both halves of what the login returned', async () => {
-    // Storing only the access token would make this a fifteen-minute session.
-    installChrome(null);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        answer(200, {
-          success: true,
-          data: {
-            user: { id: 'u1' },
-            token: {
-              accessToken: 'a.fresh.token',
-              refreshToken: 'a-refresh-token',
-              expiresAt: '2026-01-01T00:15:00.000Z',
-            },
-          },
-        }),
-      ),
-    );
-
-    const { signIn } = await import('./access-token');
-    await expect(signIn(API, 'someone@example.com', 'hunter2')).resolves.toEqual({
-      ok: true,
-      token: 'a.fresh.token',
-    });
-    expect(stored[KEY]).toBe('a.fresh.token');
-    expect(stored[REFRESH_KEY]).toBe('a-refresh-token');
-  });
-
-  // Signing in as someone else on a profile that never signed out must not
-  // inherit the previous account's cached preferences.
-  it("drops the previous account's cached preferences", async () => {
-    installChrome(null);
-    stored[PREFERENCES_KEY] = { theme: 'dark' };
-    stored[PENDING_KEY] = { theme: 'dark' };
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        answer(200, {
-          success: true,
-          data: { user: { id: 'u2' }, token: { accessToken: 'a', refreshToken: 'r' } },
-        }),
-      ),
-    );
-    const { signIn } = await import('./access-token');
-    await signIn(API, 'other@example.com', 'hunter2');
-    expect(stored[PREFERENCES_KEY]).toBeUndefined();
-    expect(stored[PENDING_KEY]).toBeUndefined();
-  });
-});
-
 describe('signOut', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -412,56 +352,5 @@ describe('signOut', () => {
 
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
-  });
-});
-
-describe('signIn refusals', () => {
-  beforeEach(() => {
-    vi.resetModules();
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  const refusedWith = async (status: number) => {
-    installChrome(null);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        answer(status, {
-          success: false,
-          error: { code: 'UNAUTHORIZED', message: 'Invalid email or password' },
-        }),
-      ),
-    );
-    const { signIn } = await import('./access-token');
-    return signIn(API, 'someone@example.com', 'wrong');
-  };
-
-  it('says wrong credentials in the reader’s words, not the API’s', async () => {
-    const { t } = await import('./i18n');
-    await expect(refusedWith(401)).resolves.toEqual({
-      ok: false,
-      message: t('web.auth.credentialsRejected'),
-    });
-  });
-
-  it('says a rate limit as too many attempts', async () => {
-    const { t } = await import('./i18n');
-    await expect(refusedWith(429)).resolves.toEqual({
-      ok: false,
-      message: t('common.auth.tooManyAttempts'),
-    });
-  });
-
-  it('falls back to the status sentence for anything else', async () => {
-    const { t } = await import('./i18n');
-    const result = await refusedWith(500);
-    expect(result).toEqual({
-      ok: false,
-      message: t('extension.error.signInFailed', { status: 500 }),
-    });
-    expect(JSON.stringify(result)).not.toContain('Invalid email or password');
   });
 });

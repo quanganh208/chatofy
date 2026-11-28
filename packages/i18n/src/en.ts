@@ -363,6 +363,7 @@ export const en = {
   'web.meta.homeDescription':
     'Chatofy translates speech live between Vietnamese, English and Chinese: face to face, in video meetings, and inside Google Meet, Zoom and Facebook calls.',
   'web.meta.signIn': 'Sign in · Chatofy',
+  'web.meta.extensionConnect': 'Connect the extension · Chatofy',
   'web.meta.register': 'Create account · Chatofy',
   'web.meta.verifyEmail': 'Verify email · Chatofy',
   'web.meta.forgotPassword': 'Forgot password · Chatofy',
@@ -1704,7 +1705,30 @@ export const en = {
   'extension.capture.stop': 'Stop',
 
   'extension.signIn.intro':
-    'Chatofy translates through your account. Sign in to start translating.',
+    'Chatofy translates through your account. Sign in on the Chatofy website to start.',
+  'extension.signIn.openWeb': 'Sign in on the web',
+  'extension.signIn.waiting': 'Finish signing in on the tab that just opened.',
+  'extension.signIn.reopen': 'Open the tab again',
+  'extension.signIn.cancel': 'Cancel',
+
+  // The web page the popup's sign-in button opens: /extension/connect.
+  'web.extensionConnect.title': 'Connect the extension',
+  'web.extensionConnect.signedInAs': 'Signed in as {email}',
+  'web.extensionConnect.body': 'The Chatofy extension will translate your calls with this account.',
+  'web.extensionConnect.connect': 'Connect',
+  'web.extensionConnect.connecting': 'Connecting…',
+  'web.extensionConnect.otherAccount': 'Use another account',
+  'web.extensionConnect.doneTitle': 'Extension connected',
+  'web.extensionConnect.doneBody':
+    'You can close this tab and start translating from the extension.',
+  'web.extensionConnect.missingChallenge':
+    'Open this page from the Chatofy extension. Click its icon, then Sign in on the web.',
+  'web.extensionConnect.extensionUnreachable':
+    'Couldn’t reach the Chatofy extension. Install version 0.3.0 or newer, then try again from the extension.',
+  'web.extensionConnect.getExtension': 'Get the extension',
+  'web.extensionConnect.expired':
+    'This sign-in link has expired. Click Sign in on the web in the extension again.',
+  'web.extensionConnect.failed': 'Couldn’t connect the extension. Try again.',
 
   // The language pair picker's words; the language names are `common.languageName.*`.
   'extension.languagePair.label': 'Languages',
@@ -1779,7 +1803,6 @@ export const en = {
 
   // Failures a capture reports, shown in the popup and the overlay.
   'extension.error.unreachable': 'Can’t reach {origin}. Check your connection and try again.',
-  'extension.error.signInFailed': 'Couldn’t sign in (HTTP {status}). Try again.',
   'extension.error.signInFirst': 'Sign in from the Chatofy popup first',
   'extension.error.tabClosed': 'The call tab was reloaded or closed. Start Chatofy on it again.',
   'extension.error.microphoneFailed': 'Couldn’t translate what you say. Try again.',

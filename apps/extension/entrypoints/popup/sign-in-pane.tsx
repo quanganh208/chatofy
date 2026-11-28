@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Alert, AlertDescription, Button, Input, Label } from '@chatofy/ui/react';
+import { Button } from '@chatofy/ui/react';
 import { t } from '../../src/i18n';
 import type { usePopup } from './use-popup';
 
@@ -8,18 +7,21 @@ type Popup = ReturnType<typeof usePopup>;
 /**
  * Sign in, so a capture has an identity to open its socket with.
  *
- * The popup is the extension's only page, and `/ws/translate` refuses an
- * unauthenticated upgrade — so without this there is nowhere for a token to come
- * from and the extension cannot reach an enforcing API at all.
+ * `/ws/translate` refuses an unauthenticated upgrade, so without a token there
+ * is nothing this extension can do. The sign-in itself happens on the web app
+ * (`src/web-sign-in.ts`): this pane only opens it, and then waits.
  *
  * It replaces the settings and the Start button rather than sitting above them:
  * every one of those is a choice about a capture that cannot begin yet, and
  * offering Start here would produce a failure the user can do nothing about
- * except come back to this form.
+ * except come back to this pane.
+ *
+ * One filled control per state. Before the tab is opened that is the way in;
+ * while it is open the remaining job is on the web page, so the pane holds no
+ * accent — opening the tab again and cancelling are recoveries, not the action.
  */
 export function SignInPane({ popup, hidden }: { popup: Popup; hidden: boolean }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const pending = popup.webSignInPending;
 
   return (
     <main
@@ -34,54 +36,35 @@ export function SignInPane({ popup, hidden }: { popup: Popup; hidden: boolean })
         <p className="text-muted-foreground text-hint">{t('extension.signIn.intro')}</p>
       </div>
 
-      {/* `gap-4`, matching the web form rather than the 3 this pane used to
-          carry. The two sign-in surfaces are the same form and now say so; web
-          did not move, because its spacing is the one the type scale was set
-          against. */}
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          popup.actions.submitSignIn(email, password);
-        }}
-      >
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="sign-in-email">{t('common.auth.email')}</Label>
-          <Input
-            id="sign-in-email"
-            type="email"
-            required
-            autoComplete="username"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
+      {pending ? (
+        <div className="flex flex-col gap-2">
+          {/* Announced: the popup can be open when the state flips, and the
+              change of buttons alone says nothing to a screen reader. */}
+          <p id="sign-in-waiting" role="status" className="text-hint text-foreground font-medium">
+            {t('extension.signIn.waiting')}
+          </p>
+          <Button
+            id="sign-in-reopen"
+            variant="outline"
+            className="w-full"
+            onClick={popup.actions.reopenWebSignIn}
+          >
+            {t('extension.signIn.reopen')}
+          </Button>
+          <Button
+            id="sign-in-cancel"
+            variant="ghost"
+            className="w-full"
+            onClick={popup.actions.cancelWebSignIn}
+          >
+            {t('extension.signIn.cancel')}
+          </Button>
         </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="sign-in-password">{t('common.auth.password')}</Label>
-          <Input
-            id="sign-in-password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </div>
-
-        {popup.signInError ? (
-          // The API's own wording. It answers a wrong password and an unknown
-          // email identically on purpose, and rephrasing here risks saying more
-          // than it chose to.
-          <Alert id="sign-in-error" variant="destructive">
-            <AlertDescription>{popup.signInError}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        <Button id="sign-in-submit" type="submit" className="w-full" disabled={popup.signingIn}>
-          {popup.signingIn ? t('common.auth.signingIn') : t('common.auth.signIn')}
+      ) : (
+        <Button id="sign-in-open-web" className="w-full" onClick={popup.actions.openWebSignIn}>
+          {t('extension.signIn.openWeb')}
         </Button>
-      </form>
+      )}
     </main>
   );
 }

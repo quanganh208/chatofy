@@ -109,6 +109,31 @@ describe('VerifyEmailClient', () => {
     expect(push).toHaveBeenCalledWith('/login?verified=1&next=%2Finvite');
   });
 
+  it('continues to the extension connect page when one is waiting on this account', async () => {
+    const { savePendingExtensionConnect } = await import('@/lib/pending-extension-connect');
+    const challenge = 'C'.repeat(43);
+    savePendingExtensionConnect(challenge);
+    render();
+    verifyEmail.mockResolvedValueOnce({ code: 'ACCOUNT_CREATED', message: 'ready' });
+    await clickVerify();
+
+    expect(push).toHaveBeenCalledWith(
+      `/login?verified=1&next=${encodeURIComponent(`/extension/connect?challenge=${challenge}`)}`,
+    );
+  });
+
+  it('puts a pending invite before a pending extension connect', async () => {
+    const { savePendingInvite } = await import('@/lib/pending-invite');
+    const { savePendingExtensionConnect } = await import('@/lib/pending-extension-connect');
+    savePendingInvite('A'.repeat(43));
+    savePendingExtensionConnect('C'.repeat(43));
+    render();
+    verifyEmail.mockResolvedValueOnce({ code: 'ACCOUNT_CREATED', message: 'ready' });
+    await clickVerify();
+
+    expect(push).toHaveBeenCalledWith('/login?verified=1&next=%2Finvite');
+  });
+
   it('renders "already exists" as a notice, not an error, on a re-followed link', async () => {
     render();
     // The CODE, not the copy. This spec used to match the api's English sentence,

@@ -300,6 +300,40 @@ from last use rather than seven days from issue. Stating only the shrinkage woul
 be overclaiming. The CSP remains the compensating control, with the limits stated
 there.
 
+### Extension sign-in goes through the web
+
+The popup has no sign-in form. It opens `/extension/connect` on the web, where
+the reader signs in with a password or Google (the ordinary `/login?next=…`) and
+presses Connect. The extension then holds **its own refresh family**, so signing
+out of the web does not sign the extension out, and the reverse.
+
+1. The popup makes a PKCE pair (32 random bytes, S256), keeps the verifier in
+   `chrome.storage.session` for ten minutes, and opens the page with the challenge.
+2. The page calls `POST /auth/extension/code` with the web session's token. The
+   API stores `sha256(code) → { userId, codeChallenge, issuedAt }` in Redis for
+   60 seconds and returns the code.
+3. The page hands the code to the extension with
+   `chrome.runtime.sendMessage(<fixed extension id>, …)`. The manifest's
+   `externally_connectable` names only the web origin, and the worker checks
+   `sender.origin` again.
+4. The worker calls `POST /auth/extension/token` with the code and its verifier.
+   The API takes the entry with one `GETDEL`, so a wrong verifier still uses the
+   code up. It compares the verifier in constant time, refuses a code issued
+   before a password change, and mints a session with `sessionFor`. Every
+   refusal is the same 401, and a Redis fault is 503.
+
+Tokens never pass through the page's JavaScript; only the code does, and the code
+is useless without the verifier the extension never sent anywhere.
+
+**Accepted limit.** Whoever holds a live web access token can mint a code for a
+challenge of their own and redeem it, turning a fifteen-minute credential into a
+thirty-day family. The other ways to make a session all need the password or a
+Google id_token. This was accepted for the first release. Binding the code to the
+web's own refresh family or to a recent sign-in is tracked in issue #412.
+
+The page stays out of `robots.txt` like the other token pages. It is `noindex`
+and absent from the sitemap.
+
 ### Why the guard is registered in `AuthModule`
 
 `CommonModule` holds the rest of the cross-cutting pipeline, but it has no

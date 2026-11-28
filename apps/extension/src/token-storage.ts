@@ -11,7 +11,7 @@
  * dropdown, and a credential has no business riding along.
  *
  * Split from `access-token.ts` so the calls there read as what they ask the API
- * rather than as storage bookkeeping. These are the only four places either key
+ * rather than as storage bookkeeping. These are the only places either key
  * is named, which is what makes "both keys, always together" checkable.
  */
 
@@ -47,6 +47,27 @@ export async function saveTokens(accessToken: string, refreshToken?: string): Pr
   const written: Record<string, string> = { [ACCESS_KEY]: accessToken };
   if (refreshToken !== undefined) written[REFRESH_KEY] = refreshToken;
   await chrome.storage.local.set(written);
+}
+
+/**
+ * Call `listener` when a session starts: an access token is written where none
+ * was stored. Returns the unsubscribe.
+ *
+ * The web sign-in finishes in the worker while the popup may still be open, and
+ * the popup has no other way to learn it is now signed in. Keyed on the
+ * previous value being absent, not on any write: a refresh replaces a token
+ * that is already there, so renewing a session is never read as starting one.
+ */
+export function onSessionStarted(listener: () => void): () => void {
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    const change = changes[ACCESS_KEY];
+    if (area !== 'local' || change === undefined) return;
+    const { oldValue, newValue } = change;
+    const had = typeof oldValue === 'string' && oldValue.length > 0;
+    if (!had && typeof newValue === 'string' && newValue.length > 0) listener();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
 }
 
 /**

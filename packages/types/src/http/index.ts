@@ -44,6 +44,9 @@ export {
   authSessionSchema,
   refreshRequestSchema,
   revokeRequestSchema,
+  extensionCodeRequestSchema,
+  extensionCodeSchema,
+  extensionTokenRequestSchema,
 } from './auth.js';
 export type {
   AuthMessageCode,
@@ -61,6 +64,9 @@ export type {
   AuthSession,
   RefreshRequest,
   RevokeRequest,
+  ExtensionCodeRequest,
+  ExtensionCode,
+  ExtensionTokenRequest,
 } from './auth.js';
 
 // Meta contracts — the root service descriptor at GET /.

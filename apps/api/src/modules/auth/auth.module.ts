@@ -12,6 +12,9 @@ import { RedisModule } from '../redis/redis.module';
 import { JwtAuthAdapter } from './adapters/jwt-auth.adapter';
 import { AuthController } from './auth.controller';
 import { PasswordChangeController } from './password-change.controller';
+import { ExtensionSignInController } from './extension-sign-in.controller';
+import { ExtensionSignInService } from './extension-sign-in.service';
+import { ExtensionSignInCodeStore } from './extension-sign-in-code.store';
 import { PasswordChangeService } from './password-change.service';
 import { AuthService } from './auth.service';
 import { AuthMailer } from './auth-mailer';
@@ -40,8 +43,9 @@ import { AUTH_ADAPTER } from './interfaces/auth-adapter.interface';
   imports: [
     UsersModule,
     // For REDIS_CLIENT, the only thing RedisModule exports. Imported HERE and
-    // nowhere else: refresh-token families are the sole Redis consumer, and a
-    // second importing module would give two owners to one connection.
+    // nowhere else: refresh-token families and extension sign-in codes are the
+    // only Redis consumers, both inside auth, and a second importing module
+    // would give two owners to one connection.
     RedisModule,
     // Register, forgot and reset all mail a link. Imported for MAIL_SENDER, the
     // only thing MailModule exports — the cooldown and the send budget live
@@ -81,7 +85,11 @@ import { AUTH_ADAPTER } from './interfaces/auth-adapter.interface';
       throttlers: [{ name: 'default', limit: 60, ttl: 60_000 }],
     }),
   ],
-  controllers: [AuthController, PasswordChangeController],
+  controllers: [
+    AuthController,
+    PasswordChangeController,
+    ExtensionSignInController,
+  ],
   providers: [
     // Three flow services rather than one: signing in, registering, and
     // recovering share hashing, mailing and address folding — the three
@@ -98,6 +106,12 @@ import { AUTH_ADAPTER } from './interfaces/auth-adapter.interface';
     // The fifth: a signed-in user replacing their password. Revokes like a reset,
     // then mints the asking device a replacement session through AuthService.
     PasswordChangeService,
+    // The sixth: signing the browser extension in through the web with a
+    // one-time PKCE code. Mints the session through AuthService like login.
+    ExtensionSignInService,
+    // Its code store is the second Redis consumer, beside RefreshTokenStore.
+    // Not exported, for the same reason: only the flow may spend a code.
+    ExtensionSignInCodeStore,
     PasswordHasher,
     AuthMailer,
     GoogleTokenVerifier,
@@ -106,7 +120,7 @@ import { AUTH_ADAPTER } from './interfaces/auth-adapter.interface';
     // end a user's live connections when their password changes; the transport
     // that actually holds sockets registers itself from the other side.
     SessionTerminator,
-    // The only class that talks to Redis. Not exported: a caller reaching past
+    // The only class that talks to Redis about refresh tokens. Not exported: a caller reaching past
     // the flow services to rotate a token directly would bypass the
     // password-change gate that makes rotation safe.
     RefreshTokenStore,
