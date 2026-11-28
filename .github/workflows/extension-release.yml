@@ -45,10 +45,12 @@ jobs:
     name: Package and publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # See deploy.yml for why each test is here. `workflow_dispatch` needs write
-    # access to this repository, so it skips them.
+    # See deploy.yml for why each test is here. A manual run is held to main too:
+    # the web offers the highest version to every installed popup, so a build
+    # published from an untested branch would reach users at once, and the real
+    # merge of that version would then skip as "already released".
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push' &&

@@ -136,12 +136,56 @@ export function pickLatestExtensionRelease(releases: ReleaseList): ExtensionRele
 }
 
 /**
- * Asks GitHub for the release list and picks the newest extension build.
+ * How long a failed lookup keeps this process from asking GitHub again. Next's data
+ * cache stores only successful responses, so without this every request after a
+ * refusal — a 403 once the shared 60-an-hour budget is spent — would ask again and
+ * spend nothing but more of it.
+ */
+export const RELEASE_FAILURE_BACKOFF_MS = 60_000;
+
+/**
+ * The last answer GitHub gave, and when this process may ask again after a failure.
+ * Per process, which is all it needs to be: one web container serves the site.
+ */
+const memo: { lastGood: ExtensionReleaseLookup | null; retryAfter: number } = {
+  lastGood: null,
+  retryAfter: 0,
+};
+
+/** For the spec: forget the remembered answer and any backoff. */
+export function resetExtensionReleaseMemo(): void {
+  memo.lastGood = null;
+  memo.retryAfter = 0;
+}
+
+/**
+ * The newest extension build, as `fetchLatestExtensionRelease` reports it, except that a
+ * failure is answered with the last build this process saw rather than `unavailable`,
+ * and a failure is not retried for `RELEASE_FAILURE_BACKOFF_MS`. A GitHub outage or an
+ * exhausted rate limit then keeps the download button and the popup's notice working
+ * on the build that was current a moment ago.
  *
- * `fetchImpl` exists for the spec; every caller in the app passes nothing.
+ * `fetchImpl` and `now` exist for the spec; every caller in the app passes nothing.
  */
 export async function lookupLatestExtensionRelease(
   fetchImpl: typeof fetch = fetch,
+  now: () => number = Date.now,
+): Promise<ExtensionReleaseLookup> {
+  if (now() < memo.retryAfter) return memo.lastGood ?? { status: 'unavailable' };
+  const lookup = await fetchLatestExtensionRelease(fetchImpl);
+  if (lookup.status === 'unavailable') {
+    memo.retryAfter = now() + RELEASE_FAILURE_BACKOFF_MS;
+    return memo.lastGood ?? lookup;
+  }
+  memo.lastGood = lookup;
+  return lookup;
+}
+
+/**
+ * Asks GitHub for the release list and picks the newest extension build.
+ */
+async function fetchLatestExtensionRelease(
+  fetchImpl: typeof fetch,
 ): Promise<ExtensionReleaseLookup> {
   try {
     const response = await fetchImpl(RELEASES_API, {

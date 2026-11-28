@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   EXTENSION_REPO,
+  RELEASE_FAILURE_BACKOFF_MS,
   RELEASE_REVALIDATE_SECONDS,
   lookupLatestExtensionRelease,
   pickLatestExtensionRelease,
+  resetExtensionReleaseMemo,
 } from './extension-release';
 
 const download = (name: string, tag: string) =>
@@ -42,6 +44,7 @@ const answering = (body: unknown, status = 200) =>
   vi.fn<typeof fetch>(() => Promise.resolve(Response.json(body, { status })));
 
 afterEach(() => {
+  resetExtensionReleaseMemo();
   vi.restoreAllMocks();
 });
 
@@ -162,5 +165,30 @@ describe('lookupLatestExtensionRelease', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const failing = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('fetch failed')));
     await expect(lookupLatestExtensionRelease(failing)).resolves.toEqual({ status: 'unavailable' });
+  });
+
+  it('keeps answering with the last build GitHub reported while it refuses', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await lookupLatestExtensionRelease(answering([release('extension-v0.2.0')]), () => 0);
+    await expect(
+      lookupLatestExtensionRelease(answering({ message: 'API rate limit exceeded' }, 403), () => 1),
+    ).resolves.toMatchObject({ status: 'found', release: { version: '0.2.0' } });
+  });
+
+  it('does not ask GitHub again until the backoff after a failure has passed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await lookupLatestExtensionRelease(answering({}, 403), () => 0);
+
+    const during = answering([release('extension-v0.2.0')]);
+    await expect(
+      lookupLatestExtensionRelease(during, () => RELEASE_FAILURE_BACKOFF_MS - 1),
+    ).resolves.toEqual({ status: 'unavailable' });
+    expect(during).not.toHaveBeenCalled();
+
+    const after = answering([release('extension-v0.2.0')]);
+    await expect(
+      lookupLatestExtensionRelease(after, () => RELEASE_FAILURE_BACKOFF_MS),
+    ).resolves.toMatchObject({ status: 'found' });
+    expect(after).toHaveBeenCalledOnce();
   });
 });

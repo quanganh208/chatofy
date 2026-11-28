@@ -11,6 +11,7 @@ vi.mock('@/config/server-env', () => ({ serverEnv: { WEB_BASE_URL: 'https://chat
 
 import * as latest from './latest.json/route';
 import * as download from './download/route';
+import { resetExtensionReleaseMemo } from '@/lib/extension-release';
 
 const ASSET =
   'https://github.com/quanganh208/chatofy/releases/download/extension-v0.2.0/chatofy-extension-0.2.0.zip';
@@ -32,6 +33,7 @@ function githubAnswers(body: unknown, status = 200) {
 }
 
 afterEach(() => {
+  resetExtensionReleaseMemo();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
