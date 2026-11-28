@@ -12,7 +12,8 @@
       "supportsTablet": true,
       "bitcode": false,
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": ["audio"],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -96,6 +97,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "32ca7cfa-b4f3-44b1-bf5d-f530ec2fd6c8"
+      }
+    },
+    "owner": "quanganh208"
   }
 }

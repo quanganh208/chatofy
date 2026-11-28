@@ -25,6 +25,25 @@ Copy `.env.example` to `.env.local` and fill in values before starting:
 cp apps/mobile/.env.example apps/mobile/.env.local
 ```
 
+## iOS development build
+
+iOS dev clients build on EAS (no Mac needed); the `development` profile in `eas.json`
+signs them ad hoc for registered devices, so it needs the paid Apple team. The device
+and build commands ask for an Apple login, so run them in your own terminal:
+
+```bash
+cd apps/mobile
+npx eas-cli@latest device:create          # register an iPhone (open the link in Safari)
+npx eas-cli@latest build --platform ios --profile development
+```
+
+Install from the build page in Safari, turn on Developer Mode (Settings → Privacy &
+Security), then run `npx expo start --dev-client` on the same Wi-Fi and pick the
+laptop's server in the app. `EXPO_PUBLIC_API_BASE_URL` must be an address the phone
+reaches (LAN IP or the prod API), not `localhost`. Rebuild only after native changes
+(a native dependency, `app.json`, a patch); JS reloads through Metro. A new device
+needs `device:create` and a rebuild that refreshes the profile.
+
 ## Structure
 
 ```
