@@ -113,6 +113,29 @@ describe('openWebSignIn', () => {
     await expect(resumeWebSignInUrl(WEB)).resolves.toBe(opened[0]);
   });
 
+  it('reuses a handshake still pending instead of replacing its verifier', async () => {
+    const first = await beginWebSignIn(WEB);
+    const verifier = (session[PENDING_WEB_SIGN_IN_KEY] as { verifier: string }).verifier;
+    const opened: string[] = [];
+
+    await openWebSignIn(WEB, (url) => {
+      opened.push(url);
+      return Promise.resolve();
+    });
+
+    expect(opened).toEqual([first]);
+    expect((session[PENDING_WEB_SIGN_IN_KEY] as { verifier: string }).verifier).toBe(verifier);
+  });
+
+  it('starts afresh when the pending handshake has aged out', async () => {
+    await beginWebSignIn(WEB, Date.now() - PENDING_WEB_SIGN_IN_TTL_MS - 1);
+    const stale = (session[PENDING_WEB_SIGN_IN_KEY] as { verifier: string }).verifier;
+
+    await openWebSignIn(WEB, () => Promise.resolve());
+
+    expect((session[PENDING_WEB_SIGN_IN_KEY] as { verifier: string }).verifier).not.toBe(stale);
+  });
+
   it('rejects when the tab cannot be opened, so the caller can report it', async () => {
     await expect(openWebSignIn(WEB, () => Promise.reject(new Error('no window')))).rejects.toThrow(
       'no window',

@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Overlay } from '../entrypoints/content/overlay';
 import { t } from './i18n';
 import type { OverlayState } from './messages';
-import { isOverlaySender, offersSignIn, rebroadcastOverlays } from './overlay-sign-in';
+import {
+  isOverlaySender,
+  offersSignIn,
+  rebroadcastOverlays,
+  refuseSignedOutStart,
+} from './overlay-sign-in';
 
 const sendMessage = vi.fn((_message: unknown) => Promise.resolve());
 vi.stubGlobal('chrome', { runtime: { sendMessage } });
@@ -47,9 +52,11 @@ describe('overlay, signed out', () => {
 
     overlay.render({ ...idle, signedIn: false, shortcut: 'Alt+Shift+C' });
 
-    expect(root.querySelector('.toggle')?.textContent).toBe(t('extension.signIn.openWeb'));
+    // Literal English, not `t(key)`: against a stale dictionary build `t` hands
+    // back the key itself, and comparing key with key would pass.
+    expect(root.querySelector('.toggle')?.textContent).toBe('Sign in on the web');
     expect(shown(root, '.prompt')).toBe(true);
-    expect(root.querySelector('.prompt')?.textContent).toBe(t('extension.overlay.signInPrompt'));
+    expect(root.querySelector('.prompt')?.textContent).toBe('Sign in to translate this call');
     expect(shown(root, '.settings-row')).toBe(false);
     expect(shown(root, '.check')).toBe(false);
     expect(shown(root, '.hint')).toBe(false);
@@ -88,6 +95,20 @@ describe('overlay, signed out', () => {
     expect(shown(root, '.prompt')).toBe(false);
     root.querySelector<HTMLButtonElement>('.toggle')?.click();
     expect(sendMessage).toHaveBeenCalledWith({ to: 'worker', type: 'toggle' });
+  });
+
+  it('shows one sign-in message, not the prompt and a "sign in first" error', () => {
+    const { overlay, root } = mount();
+    const signInFirst = t('extension.error.signInFirst');
+    expect(signInFirst).toBe('Sign in to Chatofy first');
+
+    overlay.render({ ...idle, signedIn: false, errors: { capture: signInFirst } });
+    expect(shown(root, '.error')).toBe(false);
+    expect(shown(root, '.prompt')).toBe(true);
+
+    // Any other capture failure is still said.
+    overlay.render({ ...idle, signedIn: false, errors: { capture: 'Tab gone' } });
+    expect(shown(root, '.error')).toBe(true);
   });
 
   it('opens the panel when the worker asks it to', () => {
@@ -171,6 +192,40 @@ describe('rebroadcastOverlays', () => {
     await h.run;
 
     expect(h.republish).toHaveBeenCalledTimes(1);
+    expect(h.render).not.toHaveBeenCalled();
+  });
+});
+
+describe('refuseSignedOutStart', () => {
+  const idleState: OverlayState = { ...idle, signedIn: false };
+
+  function harness(capturedTabId: number | null) {
+    const republish = vi.fn<(once: Pick<OverlayState, 'expand'>) => void>();
+    const render = vi.fn<(tabId: number, state: OverlayState) => void>();
+    return {
+      republish,
+      render,
+      deps: { capturedTabId, republish, render, idleState: () => idleState },
+    };
+  }
+
+  it('opens the asking tab on its sign-in prompt', () => {
+    const h = harness(null);
+
+    refuseSignedOutStart(4, h.deps);
+
+    expect(h.render).toHaveBeenCalledWith(4, { ...idleState, expand: true });
+    expect(h.republish).not.toHaveBeenCalled();
+  });
+
+  it('goes through the publisher on the captured tab, never around it', () => {
+    // Its transcript, or a capture whose state is not known yet, is the
+    // publisher's to render; an idle push straight to the tab would wipe it.
+    const h = harness(4);
+
+    refuseSignedOutStart(4, h.deps);
+
+    expect(h.republish).toHaveBeenCalledWith({ expand: true });
     expect(h.render).not.toHaveBeenCalled();
   });
 });

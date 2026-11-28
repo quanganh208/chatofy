@@ -522,7 +522,11 @@ export class Overlay {
    */
   private renderErrors(state: OverlayState): void {
     const failures: string[] = [];
-    if (state.errors.capture) failures.push(state.errors.capture);
+    // A capture that ended for want of a session says "sign in first", and the
+    // control row is already saying it with a button. One sign-in message, not two.
+    const saidByPrompt =
+      offersSignIn(state) && state.errors.capture === t('extension.error.signInFirst');
+    if (state.errors.capture && !saidByPrompt) failures.push(state.errors.capture);
     if (state.errors.inbound) {
       failures.push(t('extension.status.meetingAudioError', { error: state.errors.inbound }));
     }

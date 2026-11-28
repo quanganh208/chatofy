@@ -79,3 +79,29 @@ export async function rebroadcastOverlays(deps: OverlayBroadcastDeps): Promise<v
     if (tabId !== deps.capturedTabId) deps.render(tabId, deps.idleState());
   }
 }
+
+/** What the signed-out refusal needs from the worker. */
+export interface SignedOutRefusalDeps {
+  capturedTabId: number | null;
+  republish: (once: Pick<OverlayState, 'expand'>) => void;
+  render: (tabId: number, state: OverlayState) => void;
+  idleState: () => OverlayState;
+}
+
+/**
+ * Answer a start refused for want of a session: that tab's overlay, opened on
+ * its sign-in prompt.
+ *
+ * The captured tab goes through the publisher, never around it. Its state is
+ * the publisher's — a finished meeting's transcript, or, in the window after a
+ * worker restart, a capture that may still be running and whose indicator the
+ * publisher is holding up. A direct idle render would wipe the first and take
+ * down the second, which is the one thing the overlay must never do.
+ */
+export function refuseSignedOutStart(tabId: number, deps: SignedOutRefusalDeps): void {
+  if (tabId === deps.capturedTabId) {
+    deps.republish({ expand: true });
+    return;
+  }
+  deps.render(tabId, { ...deps.idleState(), expand: true });
+}

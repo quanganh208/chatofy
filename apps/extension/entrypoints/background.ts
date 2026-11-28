@@ -7,7 +7,7 @@ import { OverlayPublisher } from '../src/overlay-publisher';
 import { recordSyncedFields, sendPendingPreferences } from '../src/preferences-store';
 import { loadSettings, saveSettings, WEB_BASE_URL } from '../src/settings';
 import { completeWebSignIn, openWebSignIn, webSignInCodeOf } from '../src/web-sign-in';
-import { isOverlaySender, rebroadcastOverlays } from '../src/overlay-sign-in';
+import { isOverlaySender, rebroadcastOverlays, refuseSignedOutStart } from '../src/overlay-sign-in';
 import { loadAccessToken, onSignedInChanged } from '../src/token-storage';
 import {
   DEFAULT_SITE_ENABLEMENT,
@@ -309,7 +309,12 @@ async function startCapture(tabId: number): Promise<void> {
   // own, and a refusal behind a collapsed pill is one nobody sees.
   if ((await loadAccessToken()) === null) {
     setSignedIn(false);
-    renderTo(tabId, { ...idleOverlayState(), expand: true });
+    refuseSignedOutStart(tabId, {
+      capturedTabId: activeTabId,
+      republish: (once) => publisher.republish(once),
+      render: renderTo,
+      idleState: idleOverlayState,
+    });
     return;
   }
 
@@ -688,6 +693,10 @@ export default defineBackground(() => {
           // its settings once, when capture opens, and this keeps a single path that
           // opens one. The activeTab grant survives a stop, so re-minting the stream
           // id needs no new invocation.
+          // Signed out by now (a refresh that failed mid-call), the reopen ends
+          // at the stop: `startCapture` refuses, and the overlay offers sign-in
+          // in place of the capture. No error line goes with it: the capture
+          // could not have restarted anyway, and the prompt says why.
           if (publisher.capturing && activeTabId !== null) {
             const tabId = activeTabId;
             await stopCapture();
@@ -738,7 +747,10 @@ export default defineBackground(() => {
           sendResponse(
             sender.tab?.id !== undefined && sender.tab.id !== activeTabId
               ? idleOverlayState()
-              : publisher.current,
+              : // Decorated at read time (see `current`), so a reload of the
+                // last captured tab after a worker restart is still told
+                // whether it is signed in.
+                publisher.current,
           );
         });
         // `true` keeps the message channel open for the response above.

@@ -116,15 +116,21 @@ export async function beginWebSignIn(webBaseUrl: string, now = Date.now()): Prom
 }
 
 /**
- * Start a new handshake and open its page in a tab: the one way in, from the
- * popup and from the overlay alike. The tab is the caller's to supply only in
- * tests; both real callers open it with `chrome.tabs.create`.
+ * Open the sign-in page in a tab: the one way in, from the popup and from the
+ * overlay alike. The tab is the caller's to supply only in tests; both real
+ * callers open it with `chrome.tabs.create`.
+ *
+ * A handshake still pending is reused rather than replaced. Starting a new one
+ * overwrites the verifier, so a double-click, or the overlay pressed while the
+ * popup's tab is still open, would leave the first tab holding a code that can
+ * no longer be spent. Only with nothing pending does a fresh one start.
  */
 export async function openWebSignIn(
   webBaseUrl: string,
   openTab: (url: string) => Promise<unknown> = (url) => chrome.tabs.create({ url }),
 ): Promise<void> {
-  await openTab(await beginWebSignIn(webBaseUrl));
+  const url = (await resumeWebSignInUrl(webBaseUrl)) ?? (await beginWebSignIn(webBaseUrl));
+  await openTab(url);
 }
 
 /** The same page again, for the handshake already in progress; `null` if none is. */
