@@ -973,7 +973,7 @@ export const zh: Messages = {
   'web.extensionPage.entryConferenceLink': '用 Chatofy 扩展程序翻译',
   'web.extensionPage.onThisPage': '本页内容',
   'web.extensionPage.heroShotAlt':
-    'Chatofy 弹出窗口打开在 Google Meet 标签页上，正等你输入邮箱和密码。',
+    'Chatofy 弹出窗口打开在 Google Meet 标签页上，尚未登录，显示“在网页上登录”按钮。',
   'web.extensionPage.installTitle': '安装',
   'web.extensionPage.installBody':
     '只需做一次，共三步。之后 Chatofy 就和其他扩展程序一样留在浏览器里。',

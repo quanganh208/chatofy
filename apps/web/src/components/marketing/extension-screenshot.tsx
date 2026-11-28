@@ -18,7 +18,7 @@ const SHOTS = {
     sizes: '(min-width: 1024px) 50vw, 100vw',
   },
   // The popup over a Meet tab, in the hero. Never wider than the real popup.
-  popup: { file: 'popup-sign-in', width: 680, height: 720, sizes: '20rem' },
+  popup: { file: 'popup-sign-in', width: 640, height: 420, sizes: '20rem' },
 } as const;
 
 export type ExtensionShot = keyof typeof SHOTS;

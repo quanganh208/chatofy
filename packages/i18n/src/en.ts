@@ -1287,7 +1287,7 @@ export const en = {
   'web.extensionPage.entryConferenceLink': 'Translate it with the Chatofy extension',
   'web.extensionPage.onThisPage': 'On this page',
   'web.extensionPage.heroShotAlt':
-    'The Chatofy popup over a Google Meet tab, asking for your email and password.',
+    'The Chatofy popup over a Google Meet tab, not signed in yet, with a “Sign in on the web” button.',
   'web.extensionPage.installTitle': 'Install it',
   'web.extensionPage.installBody':
     'Three steps, once. After that, Chatofy stays in your browser like any other extension.',

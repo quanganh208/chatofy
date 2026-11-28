@@ -1015,7 +1015,7 @@ export const vi: Messages = {
   'web.extensionPage.entryConferenceLink': 'Dịch bằng tiện ích Chatofy',
   'web.extensionPage.onThisPage': 'Trên trang này',
   'web.extensionPage.heroShotAlt':
-    'Cửa sổ Chatofy mở trên thẻ Google Meet, đang chờ bạn nhập email và mật khẩu.',
+    'Cửa sổ Chatofy mở trên thẻ Google Meet khi bạn chưa đăng nhập, có nút “Đăng nhập trên web”.',
   'web.extensionPage.installTitle': 'Cài tiện ích',
   'web.extensionPage.installBody':
     'Ba bước, chỉ làm một lần. Sau đó Chatofy nằm sẵn trong trình duyệt như mọi tiện ích khác.',
