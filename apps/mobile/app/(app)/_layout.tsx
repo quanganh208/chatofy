@@ -101,6 +101,8 @@ export default function AppLayout() {
           }}
         />
       ))}
+      {/* Opened from an invite link, never from the bar. */}
+      <Tabs.Screen name="invite" options={{ href: null, headerShown: false }} />
     </Tabs>
   );
 }

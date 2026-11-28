@@ -15,8 +15,8 @@ import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
 import { LanguageChoiceField } from './language-choice-field';
-
-export const glossaryQueryKey = ['glossaries'] as const;
+import { useWorkspace } from '@/teams/workspace-provider';
+import { glossaryKey } from '@/teams/library-keys';
 
 /** The interface language where it is a spoken language too, else English. */
 export function defaultLanguage(locale: string): LanguageCode {
@@ -33,19 +33,24 @@ export function CreateGlossarySheet({ visible, onClose, onCreated }: CreateGloss
   const t = useT();
   const { locale } = useLocale();
   const queryClient = useQueryClient();
+  const { teamId } = useWorkspace();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [sourceLang, setSourceLang] = useState<LanguageCode>(() => defaultLanguage(locale));
 
   const create = useMutation({
     mutationFn: () =>
-      saveGlossary(globalThis.crypto.randomUUID(), {
-        name: name.trim(),
-        description: description.trim() || null,
-        sourceLang,
-      }),
+      saveGlossary(
+        globalThis.crypto.randomUUID(),
+        {
+          name: name.trim(),
+          description: description.trim() || null,
+          sourceLang,
+        },
+        teamId,
+      ),
     onSuccess: async ({ glossary }) => {
-      await queryClient.invalidateQueries({ queryKey: glossaryQueryKey });
+      await queryClient.invalidateQueries({ queryKey: glossaryKey(teamId) });
       setName('');
       setDescription('');
       onCreated(glossary);

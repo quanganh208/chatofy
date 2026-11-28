@@ -19,6 +19,7 @@ import { Library, MessagesSquare, Mic, Video } from 'lucide-react-native';
 import { getMe, listConversations } from '@/clients/api-client';
 import { AccountAvatar } from '@/components/account/account-avatar';
 import { CreditLine } from '@/components/home/credit-line';
+import { WorkspaceSwitcher } from '@/components/teams/workspace-switcher';
 import { EntryList } from '@/components/home/entry-list';
 import { HomeSection } from '@/components/home/home-section';
 import { Text } from '@/components/ui/text';
@@ -87,6 +88,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
+          <WorkspaceSwitcher />
           <CreditLine />
 
           <HomeSection title={t('mobile.home.startTitle')}>

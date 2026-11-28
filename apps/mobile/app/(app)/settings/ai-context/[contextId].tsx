@@ -32,7 +32,6 @@ import {
   listTranslationContexts,
   saveTranslationContext,
 } from '@/clients/api-client';
-import { glossaryQueryKey } from '@/components/library/create-glossary-sheet';
 import { SettingsGroup } from '@/components/settings/settings-group';
 import { HeaderAction } from '@/components/ui/header-action';
 import { Icon } from '@/components/ui/icon';
@@ -44,7 +43,8 @@ import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
-import { contextsQueryKey } from '@/ai-context/use-ai-context-choice';
+import { useWorkspace } from '@/teams/workspace-provider';
+import { contextKey, glossaryKey } from '@/teams/library-keys';
 
 const STYLES: ContextStyle[] = ['neutral', 'formal', 'casual'];
 const STYLE_LABEL = {
@@ -55,9 +55,10 @@ const STYLE_LABEL = {
 
 export default function AiContextEditorScreen() {
   const { contextId } = useLocalSearchParams<{ contextId: string }>();
+  const { teamId } = useWorkspace();
   const contexts = useQuery({
-    queryKey: contextsQueryKey,
-    queryFn: () => listTranslationContexts(),
+    queryKey: contextKey(teamId),
+    queryFn: () => listTranslationContexts(teamId),
   });
   const stored = contexts.data?.contexts.find((c) => c.id === contextId) ?? null;
 
@@ -89,18 +90,22 @@ function Editor({
   const router = useRouter();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
+  const { teamId } = useWorkspace();
   const [draft, setDraft] = useState(() => initial ?? emptyDraft(globalThis.crypto.randomUUID()));
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const glossaries = useQuery({ queryKey: glossaryQueryKey, queryFn: () => listGlossaries() });
+  const glossaries = useQuery({
+    queryKey: glossaryKey(teamId),
+    queryFn: () => listGlossaries(teamId),
+  });
   const set = (patch: Partial<ContextDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: contextsQueryKey });
+    await queryClient.invalidateQueries({ queryKey: contextKey(teamId) });
     await queryClient.invalidateQueries({ queryKey: availableContextsKey });
   };
 
   const save = useMutation({
-    mutationFn: () => saveTranslationContext(draft.id, requestOf(draft)),
+    mutationFn: () => saveTranslationContext(draft.id, requestOf(draft), teamId),
     onSuccess: async () => {
       await refresh();
       router.back();
@@ -108,7 +113,7 @@ function Editor({
   });
 
   const remove = useMutation({
-    mutationFn: () => deleteTranslationContext(draft.id),
+    mutationFn: () => deleteTranslationContext(draft.id, teamId),
     onSuccess: async () => {
       await refresh();
       setConfirmDelete(false);

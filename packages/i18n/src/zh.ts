@@ -1293,6 +1293,9 @@ export const zh: Messages = {
   'mobile.settings.photoUnavailable': '选择照片需要最新版本的应用。',
   'mobile.settings.version': '版本 {version}',
   'mobile.billing.qrShare': '分享二维码',
+  'mobile.team.inviteLink': '邀请链接',
+  'mobile.team.pasteInviteHint': '收到了邮件邀请？把链接粘贴到这里，在应用中打开。',
+  'mobile.team.openInvite': '打开邀请',
 
   // ---- web.glossary ----
   'web.glossary.title': '术语表',

@@ -18,7 +18,8 @@ import {
   listGlossaryItems,
   patchGlossary,
 } from '@/clients/api-client';
-import { glossaryQueryKey } from '@/components/library/create-glossary-sheet';
+import { useWorkspace } from '@/teams/workspace-provider';
+import { glossaryKey } from '@/teams/library-keys';
 import { TermSheet, termsQueryKey } from '@/components/library/term-sheet';
 import { HeaderAction } from '@/components/ui/header-action';
 import { Icon } from '@/components/ui/icon';
@@ -47,31 +48,35 @@ export default function GlossaryDetailScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
+  const { teamId } = useWorkspace();
   const recess = useFieldRecess();
   const { glossaryId } = useLocalSearchParams<{ glossaryId: string }>();
   const [filter, setFilter] = useState('');
   const [sheet, setSheet] = useState<{ editing: GlossaryItem | null } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const glossaries = useQuery({ queryKey: glossaryQueryKey, queryFn: () => listGlossaries() });
+  const glossaries = useQuery({
+    queryKey: glossaryKey(teamId),
+    queryFn: () => listGlossaries(teamId),
+  });
   const glossary = glossaries.data?.glossaries.find((g) => g.id === glossaryId);
   const canEdit = glossary?.canEdit !== false;
 
   const items = useQuery({
     queryKey: termsQueryKey(glossaryId),
-    queryFn: () => listGlossaryItems(glossaryId),
+    queryFn: () => listGlossaryItems(glossaryId, teamId),
     enabled: typeof glossaryId === 'string' && glossaryId.length > 0,
   });
 
   const toggle = useMutation({
-    mutationFn: (isActive: boolean) => patchGlossary(glossaryId, { isActive }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: glossaryQueryKey, exact: true }),
+    mutationFn: (isActive: boolean) => patchGlossary(glossaryId, { isActive }, teamId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: glossaryKey(teamId), exact: true }),
   });
 
   const remove = useMutation({
-    mutationFn: () => deleteGlossary(glossaryId),
+    mutationFn: () => deleteGlossary(glossaryId, teamId),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: glossaryQueryKey, exact: true });
+      await queryClient.invalidateQueries({ queryKey: glossaryKey(teamId), exact: true });
       setConfirmDelete(false);
       router.back();
     },

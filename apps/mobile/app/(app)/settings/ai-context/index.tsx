@@ -7,8 +7,9 @@
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { CONTEXT_LIMITS } from '@chatofy/types';
+import { CONTEXT_LIMITS, TEAM_LIMITS } from '@chatofy/types';
 import { listTranslationContexts } from '@/clients/api-client';
+import { WorkspaceSwitcher } from '@/components/teams/workspace-switcher';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { GhostButton } from '@/ui/components/ghost-button';
@@ -16,14 +17,21 @@ import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
 import { PrimaryButton } from '@/ui/components/primary-button';
 
-import { contextsQueryKey } from '@/ai-context/use-ai-context-choice';
+import { useWorkspace } from '@/teams/workspace-provider';
+import { contextKey } from '@/teams/library-keys';
 
 export default function AiContextListScreen() {
   const t = useT();
   const router = useRouter();
-  const query = useQuery({ queryKey: contextsQueryKey, queryFn: () => listTranslationContexts() });
+  const { teamId, team } = useWorkspace();
+  const query = useQuery({
+    queryKey: contextKey(teamId),
+    queryFn: () => listTranslationContexts(teamId),
+  });
   const contexts = query.data?.contexts ?? [];
-  const full = contexts.length >= CONTEXT_LIMITS.MAX_CONTEXTS_PER_OWNER;
+  const full =
+    contexts.length >=
+    (team ? TEAM_LIMITS.MAX_CONTEXTS_PER_TEAM : CONTEXT_LIMITS.MAX_CONTEXTS_PER_OWNER);
   const open = (id: string) =>
     router.push(`/settings/ai-context/${encodeURIComponent(id)}` as Href);
 
@@ -38,7 +46,10 @@ export default function AiContextListScreen() {
       }
       ListHeaderComponent={
         <View className="gap-4 pb-4 pt-4">
-          <Text className="text-base text-prose">{t('web.preferences.aiContextHint')}</Text>
+          <WorkspaceSwitcher />
+          <Text className="text-base text-prose">
+            {t(team ? 'web.preferences.aiContextHintTeam' : 'web.preferences.aiContextHint')}
+          </Text>
           {query.isSuccess ? (
             <>
               <PrimaryButton

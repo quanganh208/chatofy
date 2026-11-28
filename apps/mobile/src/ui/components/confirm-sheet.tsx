@@ -8,6 +8,7 @@
  * quiet outline beside it. While `busy` the confirm shows a spinner and refuses presses.
  */
 
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -27,6 +28,10 @@ interface ConfirmSheetProps {
   busy?: boolean;
   /** A refusal stays here, where pressing again is the retry. */
   error?: string | null;
+  /** The confirm stays off until this is false: a typed name that must match, say. */
+  disabled?: boolean;
+  /** Drawn between the message and the buttons, such as a field to type into. */
+  children?: ReactNode;
 }
 
 export function ConfirmSheet({
@@ -40,19 +45,23 @@ export function ConfirmSheet({
   destructive = true,
   busy = false,
   error = null,
+  disabled = false,
+  children,
 }: ConfirmSheetProps) {
   return (
     <BottomSheet visible={visible} title={title} closeLabel={cancelLabel} onClose={onCancel}>
       <Text className="text-base leading-6 text-prose">{message}</Text>
+      {children}
       {error ? <InlineNotice tone="error" message={error} /> : null}
       <View className="mt-4 gap-2">
         <Pressable
           onPress={onConfirm}
-          disabled={busy}
+          disabled={busy || disabled}
           accessibilityRole="button"
-          accessibilityState={{ disabled: busy, busy }}
+          accessibilityState={{ disabled: busy || disabled, busy }}
           className={cn(
             'min-h-12 items-center justify-center rounded-md px-4',
+            disabled && 'opacity-50',
             destructive ? 'bg-live-fill active:opacity-90' : 'bg-foreground active:opacity-90',
           )}
         >

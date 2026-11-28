@@ -1,5 +1,7 @@
 # Giai đoạn 5: Nhóm và không gian làm việc (mới trên mobile)
 
+> **Đã làm** (PR `feat/mobile-teams`): bộ chuyển Cá nhân / nhóm ở Trang chủ, Thư viện và Ngữ cảnh AI (nhớ trên máy, tự về Cá nhân khi nhóm không còn); bảng thuật ngữ và ngữ cảnh AI đọc / ghi theo không gian đang chọn, giới hạn theo nhóm, "chỉ xem" theo `canEdit`; Thêm › Nhóm: danh sách, tạo, đổi tên, xoá (gõ tên để xác nhận), rời nhóm, thành viên (đổi vai trò, xoá theo quyền), mời qua email kèm vai trò, lời mời đang chờ và thu hồi; màn chấp nhận lời mời mở từ `chatofy://invite?token=…` hoặc dán liên kết email, đủ các trường hợp bị từ chối như trang `/invite` của web. **Khác kế hoạch:** lời mời không hiện ở Trang chủ, vì API không có danh sách lời mời gửi tới mình (lời mời chỉ đi qua liên kết một lần trong email); thay bằng ô dán liên kết ở Thêm › Nhóm. Giữ lời mời qua bước đăng nhập ở giai đoạn 7.
+
 **PR:** `feat/mobile-teams` · **Phụ thuộc:** giai đoạn 3 và 4
 
 Theo `docs/architecture/teams-and-shared-libraries.md`: nhóm có vai trò chủ nhóm, quản trị và

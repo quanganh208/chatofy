@@ -12,8 +12,6 @@ import { useAuth } from '@/providers/auth-provider';
 import { allContexts, resolveContext, toHints } from './context-hints';
 
 export const availableContextsKey = ['translation-contexts', 'available'] as const;
-/** The reader's own AI Contexts, as the More tab's library lists them. */
-export const contextsQueryKey = ['translation-contexts', 'personal'] as const;
 
 export function useAiContextChoice() {
   const { session } = useAuth();
