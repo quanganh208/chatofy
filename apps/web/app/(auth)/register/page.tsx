@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
   const t = await getT();
 
@@ -63,7 +63,7 @@ export default async function RegisterPage({
         <Card>
           <CardContent className="flex flex-col gap-4">
             {googleConfigured ? <AuthDivider label={t('web.auth.orContinueWithEmail')} /> : null}
-            <RegisterForm next={next} />
+            <RegisterForm next={typeof next === 'string' ? next : undefined} />
           </CardContent>
         </Card>
       </Suspense>

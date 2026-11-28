@@ -64,7 +64,12 @@ const SIGN_IN_NOTICES = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string; verified?: string; reset?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    next?: string | string[];
+    verified?: string;
+    reset?: string;
+  }>;
 }) {
   // Already signed in: nothing here applies, and leaving the form up invites
   // someone to sign in a second time to reach a page they can already open.
