@@ -373,6 +373,9 @@ export const en = {
   'web.meta.pricing': 'Pricing · Chatofy',
   'web.meta.pricingDescription':
     'Chatofy plans: free credits every month, Pro, and top-ups that never expire. One credit is one minute of translated captions.',
+  'web.meta.extension': 'Browser extension · Chatofy',
+  'web.meta.extensionDescription':
+    'Two-way translation inside Google Meet, Zoom and Facebook calls. Download the Chatofy extension for Chrome, Edge or Brave and load it in five steps.',
 
   // ---- web.translate ----
   'web.translate.startTranslating': 'Start translating',
@@ -1179,7 +1182,7 @@ export const en = {
   'web.landing.useStudyBody':
     'Follow a lecture in another language, then read it again in History.',
   'web.landing.surfaceStatusBrowser': 'Available now',
-  'web.landing.surfaceStatusExtension': 'Not in the Chrome Web Store yet',
+  'web.landing.surfaceStatusExtension': 'Download from Chatofy',
   'web.landing.surfaceStatusPhone': 'In development',
   'web.landing.pricingTitle': 'Start with free credits',
   // `pricingBody` and `faqCostAnswer` promise a free monthly allowance and a flat cost
@@ -1207,7 +1210,7 @@ export const en = {
     'Every account gets free credits each month, spent by the minute while you translate, plus a small flat cost each time you generate minutes. Paid plans and top-ups are on the pricing page, but checkout isn’t open to the public.',
   'web.landing.faqExtensionQuestion': 'Does it work in Google Meet, Zoom or Facebook calls?',
   'web.landing.faqExtensionAnswer':
-    'Yes, with the Chrome extension, which translates both ways inside the call. Zoom works in its web client, not the desktop app. The extension isn’t in the Chrome Web Store yet.',
+    'Yes, with the Chrome extension, which translates both ways inside the call. Zoom works in its web client, not the desktop app. The extension isn’t in the Chrome Web Store yet, so you download it from the Chatofy website.',
   'web.landing.faqAccountQuestion': 'Can someone join a meeting without an account?',
   'web.landing.faqAccountAnswer':
     'Not yet. Anyone with an account can join from the meeting link, with nothing to install.',
@@ -1252,6 +1255,128 @@ export const en = {
   'web.pricing.footnoteLanguages':
     'Each extra language a meeting translates into costs the same again.',
   'web.pricing.pricesUnavailable': 'Prices aren’t available right now. Try again later.',
+
+  // ---- web.extensionPage: the public /extension page ----
+  // Every claim traces to `apps/extension`: the permissions to the comments in
+  // `wxt.config.ts`, the microphone to `entrypoints/microphone/`, sign-in staying on
+  // the computer to `src/token-storage.ts`, the recording notice to the popup's consent
+  // step, and the reload-then-restart step to the README's "Translating what you say".
+  // {setting}, {action}, {runsOn} and {start} are the popup's own labels (`extension.settings.*`),
+  // passed in so the page quotes the button exactly as the reader will see it.
+  // Chrome's own button names (Developer mode, Load unpacked) are quoted as Chrome
+  // shows them in each language.
+  'web.extensionPage.title': 'Translation inside your calls',
+  'web.extensionPage.intro':
+    'The Chatofy extension works in Google Meet, Zoom’s web client and Facebook calls. You hear everyone else in your language and can read along. Turn on one setting, and they hear you in theirs.',
+  'web.extensionPage.notInStore':
+    'It isn’t in the Chrome Web Store yet. You download it here and add it to your browser yourself, which takes a couple of minutes.',
+  'web.extensionPage.releaseMeta': 'Version {version} · {date} · {size}',
+  'web.extensionPage.download': 'Download extension',
+  'web.extensionPage.releaseNotes': 'What’s new in this version',
+  'web.extensionPage.browsers':
+    'Works in Chrome, Edge and Brave on a computer. Not in Firefox or on phones, and not in Zoom’s desktop app.',
+  'web.extensionPage.noRelease': 'The first version is almost ready. Check back here soon.',
+  'web.extensionPage.unavailable':
+    'Couldn’t check for the latest version. Try again in a few minutes.',
+  'web.extensionPage.onGithub': 'See it on GitHub',
+  'web.extensionPage.navLabel': 'Browser extension',
+  'web.extensionPage.onThisPage': 'On this page',
+  'web.extensionPage.installTitle': 'Install it',
+  'web.extensionPage.installBody':
+    'Five steps, once. After that Chatofy stays in your browser like any other extension.',
+  'web.extensionPage.installStepOne':
+    'Download the zip and unzip it into a folder you’ll keep, such as Documents/Chatofy. Your browser loads Chatofy from that folder every time, so don’t move or delete it.',
+  'web.extensionPage.installStepTwo':
+    'Open a new tab and go to chrome://extensions. In Edge it’s edge://extensions, in Brave brave://extensions.',
+  'web.extensionPage.installStepThree':
+    'Turn on Developer mode. In Chrome and Brave the switch is at the top right; in Edge it’s on the left.',
+  'web.extensionPage.installStepFour':
+    'Click Load unpacked and choose the folder you unzipped: the one with manifest.json directly inside.',
+  'web.extensionPage.installStepFive':
+    'Pin Chatofy so it’s always in reach: click the puzzle piece in the toolbar, then the pin next to Chatofy.',
+  'web.extensionPage.installShotAlt':
+    'Chrome’s Extensions page with Developer mode on, the Load unpacked button at the top left, and Chatofy loaded.',
+  'web.extensionPage.useTitle': 'Use it in a call',
+  'web.extensionPage.useStepOne': 'Click the Chatofy icon and sign in with your Chatofy account.',
+  'web.extensionPage.useNoAccount': 'No account yet? Create one',
+  'web.extensionPage.useStepTwo':
+    'Pick your languages: the one spoken in the call, and the one you want to hear it in.',
+  'web.extensionPage.useStepThree':
+    'Join your call in Google Meet, Zoom’s web client or Facebook. Then start Chatofy: click the icon and press {start}, press Alt+Shift+C, or right-click the call and choose Chatofy.',
+  'web.extensionPage.useStepFour':
+    'The first time, Chatofy tells you what it records. Tell the others in the call too: their own app won’t.',
+  'web.extensionPage.useShotAlt':
+    'The Chatofy popup over a Google Meet tab, asking for your email and password.',
+  'web.extensionPage.useFacebook':
+    'A Facebook call opens in a window with no toolbar, so there’s no icon to click. Start Chatofy there with Alt+Shift+C or the right-click menu.',
+  'web.extensionPage.useVoiceTitle': 'Let the others hear you translated',
+  'web.extensionPage.useVoiceBody':
+    'Tick “{setting}” in the popup. Chatofy opens a page where your browser asks for your microphone, once. The first time, reload the call page, then start again with Alt+Shift+C or the right-click menu. While it runs, the others hear your translation read aloud instead of your own voice.',
+  'web.extensionPage.useCredits':
+    'Translating a call uses credits from your Chatofy account, just as on the website. The popup shows how many you have left.',
+  'web.extensionPage.usePricing': 'See pricing',
+  'web.extensionPage.updateTitle': 'Update it',
+  'web.extensionPage.updateStepOne': 'When a new version is out, the Chatofy popup tells you.',
+  'web.extensionPage.updateStepTwo':
+    'Download it from this page and unzip it over the same folder, replacing the old files.',
+  'web.extensionPage.updateStepThree':
+    'Click Reload in the popup, or the reload arrow on Chatofy at chrome://extensions.',
+  'web.extensionPage.updateSameFolder':
+    'Keep the same folder and Chatofy stays signed in, with your settings. Loaded from a new folder, it counts as a different extension and starts signed out.',
+  'web.extensionPage.permissionsTitle': 'What it asks your browser for',
+  'web.extensionPage.permissionsBody':
+    'Your browser lists these when you add Chatofy. Here’s what each one is for.',
+  'web.extensionPage.permTabCaptureLabel': 'Call audio',
+  'web.extensionPage.permTabCapture':
+    'Hears the call tab you start Chatofy on. That audio is what gets translated.',
+  'web.extensionPage.permOffscreenLabel': 'Playing the translation',
+  'web.extensionPage.permOffscreen':
+    'Plays the translation to you. An extension needs a hidden page of its own to play sound.',
+  'web.extensionPage.permStorageLabel': 'Storage',
+  'web.extensionPage.permStorage':
+    'Remembers your sign-in, languages, voice and settings on this computer.',
+  'web.extensionPage.permActiveTabLabel': 'The tab you choose',
+  'web.extensionPage.permActiveTab':
+    'Lets Chatofy record only a tab where you started it yourself, with the icon, the shortcut or the right-click menu.',
+  'web.extensionPage.permContextMenusLabel': 'Right-click menu',
+  'web.extensionPage.permContextMenus':
+    'Adds Chatofy to the right-click menu, for call windows that have no toolbar.',
+  'web.extensionPage.permScriptingLabel': 'Translating what you say',
+  'web.extensionPage.permScripting':
+    'Used only while “{setting}” is on: it adds what the call page needs to play your translation to the others. Turned off, nothing is added.',
+  'web.extensionPage.permSitesLabel': 'Call pages',
+  'web.extensionPage.permSites':
+    'Shows the Chatofy panel in Google Meet, Zoom’s web client and Facebook calls, and nowhere else. On Facebook that means call pages only, not the rest of the site.',
+  'web.extensionPage.permServerLabel': 'Chatofy server',
+  'web.extensionPage.permServer':
+    'Connects to your Chatofy account to translate and to show your credits.',
+  'web.extensionPage.permMicrophoneLabel': 'Microphone',
+  'web.extensionPage.permMicrophone':
+    'Not something an extension can ask for when you add it. If you turn on “{setting}”, Chatofy opens its own page and your browser asks you there, once.',
+  'web.extensionPage.permissionsOff':
+    'You can switch Chatofy off for any of the three sites in the popup, under “{runsOn}”. To take its access away entirely, use Site access under Details at chrome://extensions.',
+  'web.extensionPage.troubleTitle': 'If something isn’t working',
+  'web.extensionPage.troubleShortcutQuestion': 'Alt+Shift+C does nothing',
+  'web.extensionPage.troubleShortcutAnswer':
+    'Another extension may already use it, so your browser left Chatofy without one. Set a shortcut at chrome://extensions/shortcuts, or use the right-click menu.',
+  'web.extensionPage.troubleMicrophoneQuestion': 'The others don’t hear my translation',
+  'web.extensionPage.troubleMicrophoneAnswer':
+    'Check that “{setting}” is on and that you reloaded the call page. If your browser blocked the microphone earlier, it won’t ask again: open chrome://settings/content/microphone, remove Chatofy from the blocked list, then click “{action}” in the popup.',
+  'web.extensionPage.troubleZoomQuestion': 'Nothing happens in Zoom',
+  'web.extensionPage.troubleZoomAnswer':
+    'Zoom’s desktop app isn’t a browser tab, so Chatofy can’t reach it. Open the meeting link and choose “Join from your browser”.',
+  'web.extensionPage.troubleManifestQuestion': '“Manifest file is missing or unreadable”',
+  'web.extensionPage.troubleManifestAnswer':
+    'You chose the wrong folder. Pick the one with manifest.json directly inside, not the folder above it or the zip itself.',
+  'web.extensionPage.troubleDeveloperModeQuestion':
+    'My browser warns about developer mode extensions',
+  'web.extensionPage.troubleDeveloperModeAnswer':
+    'That’s expected for any extension added from a folder. Keep Chatofy turned on.',
+  'web.extensionPage.privacyTitle': 'Privacy',
+  'web.extensionPage.privacyRecording':
+    'While Chatofy runs, it records the call’s audio and sends it to the Chatofy server to be translated. The others in the call aren’t told by their own app, so let them know. A recording indicator stays on screen the whole time.',
+  'web.extensionPage.privacySignIn':
+    'Your sign-in stays on this computer. It isn’t synced to your other browsers.',
 
   // ---- web.conference: video conferencing lobby + in-call screen ----
   'web.conference.joining': 'Joining…',

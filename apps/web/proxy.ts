@@ -96,6 +96,11 @@ export const config = {
    * says checkout is not open to the public, and it exists for a visitor deciding
    * whether to make an account at all. Its twin `/pricing.md` is open by its extension.
    *
+   * `/extension` is open for the same reason: it is where the browser extension is
+   * downloaded from, read before anyone has an account. `/extension/download` is the
+   * redirect to the zip, and `/extension/latest.json` (open by its file extension too) is
+   * fetched by the extension's popup, which carries no web session at all.
+   *
    * `/social-card` is open because it is the development-only source of the social
    * card image (`app/(dev)/social-card/page.tsx`); outside development it 404s by
    * itself, so letting it past the session check exposes nothing.
@@ -109,6 +114,6 @@ export const config = {
     // Each new route gets the same `name$|name/` pair as `login`: a bare
     // `register` prefix would also exempt `/registersomething`, which is not
     // this route at all.
-    '/((?!api/auth|login$|login/|register$|register/|verify-email$|verify-email/|forgot-password$|forgot-password/|reset-password$|reset-password/|invite$|invite/|locale$|locale/|pricing$|pricing/|social-card$|_next/static|_next/image|worklets|.*\\.[a-zA-Z0-9]+$).+)',
+    '/((?!api/auth|login$|login/|register$|register/|verify-email$|verify-email/|forgot-password$|forgot-password/|reset-password$|reset-password/|invite$|invite/|locale$|locale/|pricing$|pricing/|extension$|extension/|social-card$|_next/static|_next/image|worklets|.*\\.[a-zA-Z0-9]+$).+)',
   ],
 };

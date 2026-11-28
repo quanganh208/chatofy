@@ -107,6 +107,16 @@ describe('the landing page', () => {
   });
 });
 
+describe('Surfaces', () => {
+  it('leads to the extension page from the extension tile, and only from it', async () => {
+    await mount([await Surfaces()]);
+    const links = [...container.querySelectorAll('a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/extension']);
+    expect(links[0]?.textContent).toContain(en['web.landing.surfaceExtensionTitle']);
+    expect(links[0]?.textContent).toContain(en['web.landing.surfaceStatusExtension']);
+  });
+});
+
 describe('PricingTeaser', () => {
   it('states the Free allowance from the plan rows, and how to see the rest', async () => {
     await mount([await PricingTeaserBody({ plans: SEEDED_PLANS })]);

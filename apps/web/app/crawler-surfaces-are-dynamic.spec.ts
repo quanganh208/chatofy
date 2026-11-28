@@ -25,6 +25,10 @@ import * as pricingPage from './(marketing)/pricing/page';
 import * as pricingMarkdown from './pricing.md/route';
 import * as landingPage from './(marketing)/page';
 import * as landingMarkdown from './index.md/route';
+import * as extensionPage from './(marketing)/extension/page';
+import * as extensionLatest from './(marketing)/extension/latest.json/route';
+import * as extensionDownload from './(marketing)/extension/download/route';
+import * as extensionMarkdown from './extension.md/route';
 
 describe.each([
   ['robots.txt', robots],
@@ -35,6 +39,12 @@ describe.each([
   // The landing states the Free allowance from the same rows.
   ['/', landingPage],
   ['/index.md', landingMarkdown],
+  // The version comes from GitHub at request time, and the JSON and the redirect build
+  // absolute URLs from `WEB_BASE_URL`.
+  ['/extension', extensionPage],
+  ['/extension/latest.json', extensionLatest],
+  ['/extension/download', extensionDownload],
+  ['/extension.md', extensionMarkdown],
 ] as const)('%s', (_, surface) => {
   it('is rendered per request, so it never carries the build-time origin', () => {
     expect(surface.dynamic).toBe('force-dynamic');

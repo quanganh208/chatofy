@@ -78,4 +78,38 @@ describe('StructuredData', () => {
     const graph = await graphOf(StructuredData({ plans: SEEDED_PLANS }));
     expect(graph.some((node) => node['@type'] === 'FAQPage')).toBe(false);
   });
+
+  it('describes the extension only on /extension, offering a download only when one exists', async () => {
+    const extensionOf = (graph: Node[]) =>
+      graph.find(
+        (node) => node['@type'] === 'SoftwareApplication' && node.url?.endsWith('/extension'),
+      );
+
+    expect(extensionOf(await graphOf(StructuredData({ faq: true })))).toBeUndefined();
+
+    const before = extensionOf(await graphOf(StructuredData({ extension: { release: null } })));
+    expect(before).toMatchObject({ url: 'https://chatofy.example/extension' });
+    expect(before).not.toHaveProperty('downloadUrl');
+    expect(before).not.toHaveProperty('softwareVersion');
+
+    const after = extensionOf(
+      await graphOf(
+        StructuredData({
+          extension: {
+            release: {
+              version: '0.2.0',
+              publishedAt: '2026-11-28T12:00:00Z',
+              releaseUrl: 'https://github.com/quanganh208/chatofy/releases/tag/extension-v0.2.0',
+              assetUrl: 'https://github.com/quanganh208/chatofy/releases/download/x.zip',
+              size: 1,
+            },
+          },
+        }),
+      ),
+    );
+    expect(after).toMatchObject({
+      softwareVersion: '0.2.0',
+      downloadUrl: 'https://chatofy.example/extension/download',
+    });
+  });
 });

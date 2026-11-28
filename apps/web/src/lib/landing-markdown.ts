@@ -47,7 +47,10 @@ export function landingMarkdown(
   const surfaces = (['Browser', 'Extension', 'Phone'] as const).map((s) =>
     item(
       `${t(`web.landing.surface${s}Title`)} (${t(`web.landing.surfaceStatus${s}`)})`,
-      t(`web.landing.surface${s}Body`),
+      // The page's extension tile is a link to `/extension`; the twin says where too.
+      s === 'Extension'
+        ? `${t(`web.landing.surface${s}Body`)} [${t('web.extensionPage.navLabel')}](${url('/extension')})`
+        : t(`web.landing.surface${s}Body`),
     ),
   );
 
@@ -129,8 +132,9 @@ export function landingMarkdown(
 
 /**
  * `/llms.txt` in the llmstxt.org shape: name, one-line summary, links to the markdown
- * twins (the landing page and `/pricing`), then the landing's sections by anchor, each
- * with the line the page itself opens it with. Low-cost hygiene, not a ranking lever.
+ * twins (the landing page, `/pricing` and `/extension`), then the landing's sections by
+ * anchor, each with the line the page itself opens it with. Low-cost hygiene, not a
+ * ranking lever.
  *
  * The `## Pages` and `## Sections` headings stay English in every locale on purpose:
  * they are the file's structure, read by tools that parse llmstxt.org files, not copy.
@@ -149,6 +153,7 @@ export function llmsTxt(t: Translate, origin: string): string {
     '',
     `- [${t('web.meta.home')}](${url('/index.md')}): ${t('web.landing.heroBody')}`,
     `- [${t('web.meta.pricing')}](${url('/pricing.md')}): ${t('web.meta.pricingDescription')}`,
+    `- [${t('web.meta.extension')}](${url('/extension.md')}): ${t('web.meta.extensionDescription')}`,
     '',
     '## Sections',
     '',

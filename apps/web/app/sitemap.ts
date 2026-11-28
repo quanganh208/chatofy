@@ -10,14 +10,14 @@ import { serverEnv } from '@/config/server-env';
 export const dynamic = 'force-dynamic';
 
 /**
- * The pages worth indexing: the landing page and `/pricing`.
+ * The pages worth indexing: the landing page, `/pricing` and `/extension`.
  *
  * The auth forms are public but are not content anyone searches for, and the app
  * routes are behind sign-in. No `lastmod`: nothing records when the public copy
  * last changed, and a value reset on every deploy is worse than none.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ['/', '/pricing'].map((path) => ({
+  return ['/', '/pricing', '/extension'].map((path) => ({
     url: new URL(path, serverEnv.WEB_BASE_URL).toString(),
   }));
 }
