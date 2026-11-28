@@ -72,6 +72,8 @@ interface Stubs {
   latest?: unknown;
   /** `chrome.runtime.getManifest().version`. */
   installedVersion?: string;
+  /** A web sign-in started this long ago (ms) is waiting in `storage.session`. */
+  pendingSignInAge?: number;
 }
 
 const sent: unknown[] = [];
@@ -81,6 +83,12 @@ let reloads = 0;
 /** Every request the popup made to `/me/preferences`. */
 const patches: { method: string; patch: unknown }[] = [];
 const written: Record<string, unknown> = {};
+/** `chrome.storage.session`, which holds a web sign-in in progress. */
+const sessionStore: Record<string, unknown> = {};
+/** Every `chrome.storage.onChanged` listener the popup attached. */
+const storageListeners = new Set<
+  (changes: Record<string, { newValue?: unknown }>, area: string) => void
+>();
 let root: Root | undefined;
 
 /**
@@ -104,7 +112,16 @@ function installChrome({
   usage = [],
   latest,
   installedVersion = '0.2.0',
+  pendingSignInAge,
 }: Stubs) {
+  for (const key of Object.keys(sessionStore)) delete sessionStore[key];
+  if (pendingSignInAge !== undefined) {
+    sessionStore.pendingWebSignIn = {
+      verifier: 'a-pending-verifier',
+      createdAt: Date.now() - pendingSignInAge,
+    };
+  }
+  storageListeners.clear();
   const store: Record<string, unknown> = {
     'chatofy.settings': {
       reportMetrics: true,
@@ -134,7 +151,23 @@ function installChrome({
         },
         remove: () => Promise.resolve(),
       },
-      onChanged: { addListener: () => undefined, removeListener: () => undefined },
+      session: {
+        get: (key: string) => Promise.resolve({ [key]: sessionStore[key] }),
+        set: (values: Record<string, unknown>) => {
+          Object.assign(sessionStore, values);
+          return Promise.resolve();
+        },
+        remove: (key: string) => {
+          delete sessionStore[key];
+          return Promise.resolve();
+        },
+      },
+      onChanged: {
+        addListener: (listener: Parameters<(typeof storageListeners)['add']>[0]) =>
+          storageListeners.add(listener),
+        removeListener: (listener: Parameters<(typeof storageListeners)['add']>[0]) =>
+          storageListeners.delete(listener),
+      },
     },
     tabs: {
       query: () => Promise.resolve([{ id: 1, url: tabUrl, active: true }]),
@@ -250,6 +283,17 @@ async function settle(work: () => void) {
   });
 }
 
+/**
+ * Wait for work that leaves the microtask queue. WebCrypto's digest resolves on
+ * a real task, so `settle` alone reads the page before the handshake has opened.
+ */
+async function until(done: () => boolean) {
+  for (let attempt = 0; attempt < 50 && !done(); attempt += 1) {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  }
+  expect(done()).toBe(true);
+}
+
 async function mount(stubs: Stubs = {}) {
   installChrome(stubs);
   const app = markup();
@@ -314,6 +358,88 @@ describe('the popup', () => {
     // Disabled as well as hidden: a hidden but enabled control is one CSS
     // change away from being live.
     expect(toggle()?.disabled).toBe(true);
+  });
+
+  /**
+   * Sign-in happens on the web app. The pane holds one way there and no form:
+   * a password typed into the popup is exactly what this flow replaced.
+   */
+  it('signs in through the web, starting a handshake and opening its page', async () => {
+    await mount({ signedIn: false });
+    const pane = document.getElementById('sign-in')!;
+    expect(pane.querySelector('input')).toBeNull();
+    expect(pane.querySelectorAll('button')).toHaveLength(1);
+
+    await settle(() => document.getElementById('sign-in-open-web')?.click());
+    await until(() => opened.length > 0);
+
+    const pending = sessionStore.pendingWebSignIn as { verifier: string; createdAt: number };
+    expect(pending.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(opened).toHaveLength(1);
+    const url = new URL(opened[0]!);
+    expect(url.pathname).toBe('/extension/connect');
+    expect(url.searchParams.get('challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    // A popup that survives the tab opening says what is left to do.
+    expect(document.getElementById('sign-in-waiting')?.textContent).toBe(
+      t('extension.signIn.waiting'),
+    );
+  });
+
+  it('waits on a sign-in started earlier, and can reopen or cancel it', async () => {
+    await mount({ signedIn: false, pendingSignInAge: 30_000 });
+    expect(document.getElementById('sign-in-waiting')?.textContent).toBe(
+      t('extension.signIn.waiting'),
+    );
+    expect(document.getElementById('sign-in-open-web')).toBeNull();
+
+    await settle(() => document.getElementById('sign-in-reopen')?.click());
+    await until(() => opened.length > 0);
+    // The same handshake: the verifier is untouched, so the tab already open
+    // and the one opened now can both finish it.
+    expect((sessionStore.pendingWebSignIn as { verifier: string }).verifier).toBe(
+      'a-pending-verifier',
+    );
+    expect(new URL(opened[0]!).pathname).toBe('/extension/connect');
+
+    await settle(() => document.getElementById('sign-in-cancel')?.click());
+    expect(sessionStore.pendingWebSignIn).toBeUndefined();
+    expect(document.getElementById('sign-in-open-web')).not.toBeNull();
+  });
+
+  it('offers a fresh start when the earlier sign-in is too old to finish', async () => {
+    await mount({ signedIn: false, pendingSignInAge: 11 * 60 * 1000 });
+    expect(document.getElementById('sign-in-waiting')).toBeNull();
+    expect(document.getElementById('sign-in-open-web')).not.toBeNull();
+  });
+
+  /** One filled control on the pane in each of its states, and none while waiting. */
+  it('spends at most one accent on the sign-in pane', async () => {
+    const filled = () =>
+      [...document.querySelectorAll('#sign-in button')].filter((button) =>
+        /(^|\s)bg-primary(\s|$)/.test(button.className),
+      ).length;
+
+    await mount({ signedIn: false });
+    expect(filled()).toBe(1);
+    act(() => root?.unmount());
+    root = undefined;
+
+    await mount({ signedIn: false, pendingSignInAge: 0 });
+    expect(filled()).toBe(0);
+  });
+
+  it('switches to the signed-in view when the worker stores a token', async () => {
+    await mount({ signedIn: false, pendingSignInAge: 0 });
+    expect(document.getElementById('sign-in')?.hidden).toBe(false);
+
+    await settle(() => {
+      for (const listener of storageListeners) {
+        listener({ 'chatofy.accessToken': { newValue: 'a.fresh.token' } }, 'local');
+      }
+    });
+
+    expect(document.getElementById('sign-in')?.hidden).toBe(true);
+    expect(document.getElementById('settings')?.hidden).toBe(false);
   });
 
   /**
@@ -645,11 +771,11 @@ describe('in Vietnamese', () => {
     expect(name).not.toMatch(/Tiếng/);
   });
 
-  it('renders the sign-in form in the browser language', async () => {
+  it('renders the sign-in pane in the browser language', async () => {
     await mount({ languages: ['vi'], signedIn: false });
 
     const signIn = document.getElementById('sign-in')?.textContent ?? '';
     expect(signIn).toContain(tvi('extension.signIn.intro'));
-    expect(signIn).toContain(tvi('common.auth.password'));
+    expect(signIn).toContain(tvi('extension.signIn.openWeb'));
   });
 });

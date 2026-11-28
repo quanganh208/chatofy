@@ -1,7 +1,5 @@
-import type { AuthSession, AuthToken } from '@chatofy/types';
-import { PENDING_PREFERENCES_KEY, PREFERENCES_KEY } from './preferences-cache';
+import type { AuthToken } from '@chatofy/types';
 import { clearTokens, loadAccessToken, loadRefreshToken, saveTokens } from './token-storage';
-import { t } from './i18n';
 
 /**
  * What this machine's captures authenticate with, and how it is renewed.
@@ -156,63 +154,6 @@ export async function getFreshAccessToken(apiBaseUrl: string): Promise<string | 
   if (refreshed.status === 'renewed') return refreshed.accessToken;
   if (refreshed.status === 'ended') return null;
   return stored;
-}
-
-/** What a sign-in attempt produced: a token, or something to show the user. */
-export type SignInResult = { ok: true; token: string } | { ok: false; message: string };
-
-/** A refused sign-in in the reader's words, chosen by the HTTP status. */
-export function signInFailureMessage(status: number): string {
-  if (status === 401) return t('web.auth.credentialsRejected');
-  if (status === 429) return t('common.auth.tooManyAttempts');
-  return t('extension.error.signInFailed', { status });
-}
-
-/**
- * Exchange an email and password for a token, and remember it.
- *
- * Talks to the API directly rather than through `@chatofy/api-client`: the
- * extension does not depend on that package, and this is one POST whose only
- * consumer is the popup.
- *
- * A refusal is said from its status, never from the API's message, which is
- * English for logs. The API answers a wrong password and an unknown email with
- * the same 401 on purpose, and one sentence covers both.
- */
-export async function signIn(
-  apiBaseUrl: string,
-  email: string,
-  password: string,
-): Promise<SignInResult> {
-  let res: Response;
-  try {
-    res = await fetch(`${apiBaseUrl}/auth/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-  } catch {
-    return { ok: false, message: t('extension.error.unreachable', { origin: apiBaseUrl }) };
-  }
-
-  const body = (await res.json().catch(() => null)) as {
-    success?: boolean;
-    data?: AuthSession;
-  } | null;
-
-  if (!res.ok || !body?.data?.token?.accessToken) {
-    return { ok: false, message: signInFailureMessage(res.status) };
-  }
-
-  // Both halves, from the one response that carries them. A sign-in that stored
-  // only the access token would leave this profile unable to renew, which is a
-  // fifteen-minute session rather than a thirty-day one.
-  const token = body.data.token;
-  // Signing in as someone else on a profile that never signed out must not
-  // inherit the previous account's cached preferences.
-  await chrome.storage.local.remove([PREFERENCES_KEY, PENDING_PREFERENCES_KEY]);
-  await saveTokens(token.accessToken, token.refreshToken);
-  return { ok: true, token: token.accessToken };
 }
 
 /**

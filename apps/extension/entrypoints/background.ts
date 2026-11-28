@@ -5,7 +5,8 @@ import { OffscreenHost } from '../src/offscreen-host';
 import { answerOffscreenRequest } from '../src/offscreen-request-handler';
 import { OverlayPublisher } from '../src/overlay-publisher';
 import { recordSyncedFields, sendPendingPreferences } from '../src/preferences-store';
-import { loadSettings, saveSettings } from '../src/settings';
+import { loadSettings, saveSettings, WEB_BASE_URL } from '../src/settings';
+import { completeWebSignIn, webSignInCodeOf } from '../src/web-sign-in';
 import {
   DEFAULT_SITE_ENABLEMENT,
   loadSiteEnablement,
@@ -547,6 +548,23 @@ export default defineBackground(() => {
   chrome.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId !== TOGGLE_MENU_ID) return;
     toggleCaptureFor(tab).catch(reportToggleFailure);
+  });
+
+  // The web app's half of signing in (`src/web-sign-in.ts`). The manifest's
+  // `externally_connectable` lets only the web origin reach this at all; the
+  // origin is checked again here so widening that list cannot widen who signs
+  // this browser in. Anything else gets no answer, which the sender reads as
+  // nobody listening.
+  const webOrigin = new URL(WEB_BASE_URL).origin;
+  chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+    const code = webSignInCodeOf(message, sender, webOrigin);
+    if (code === null) return undefined;
+    void loadSettings()
+      .then((settings) => completeWebSignIn(settings.apiBaseUrl, code))
+      .catch(() => ({ ok: false, reason: 'failed' }) as const)
+      .then(sendResponse);
+    // Keeps the channel open for the answer above.
+    return true;
   });
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

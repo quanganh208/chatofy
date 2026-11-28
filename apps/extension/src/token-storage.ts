@@ -11,7 +11,7 @@
  * dropdown, and a credential has no business riding along.
  *
  * Split from `access-token.ts` so the calls there read as what they ask the API
- * rather than as storage bookkeeping. These are the only four places either key
+ * rather than as storage bookkeeping. These are the only places either key
  * is named, which is what makes "both keys, always together" checkable.
  */
 
@@ -47,6 +47,22 @@ export async function saveTokens(accessToken: string, refreshToken?: string): Pr
   const written: Record<string, string> = { [ACCESS_KEY]: accessToken };
   if (refreshToken !== undefined) written[REFRESH_KEY] = refreshToken;
   await chrome.storage.local.set(written);
+}
+
+/**
+ * Call `listener` whenever an access token is written, from any context.
+ *
+ * The web sign-in finishes in the worker while the popup may still be open, and
+ * the popup has no other way to learn it is now signed in. Returns the
+ * unsubscribe.
+ */
+export function onAccessTokenSaved(listener: () => void): () => void {
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    const next = changes[ACCESS_KEY]?.newValue;
+    if (area === 'local' && typeof next === 'string' && next.length > 0) listener();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
 }
 
 /**

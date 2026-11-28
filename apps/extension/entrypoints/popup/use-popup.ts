@@ -14,16 +14,23 @@ import {
   type SiteEnablement,
 } from '../../src/site-enablement';
 import { applyTheme, dropLegacyTheme, loadTheme, type ThemeChoice } from '../../src/theme';
+import { loadAccessToken, signOut as endSession, verifyAccessToken } from '../../src/access-token';
+import { onAccessTokenSaved } from '../../src/token-storage';
 import {
-  loadAccessToken,
-  signIn,
-  signOut as endSession,
-  verifyAccessToken,
-} from '../../src/access-token';
+  beginWebSignIn,
+  clearPendingWebSignIn,
+  loadPendingWebSignIn,
+  resumeWebSignInUrl,
+} from '../../src/web-sign-in';
 import { PREFERENCES_KEY } from '../../src/preferences-cache';
 import { patchFromSynced, syncedFieldsOf } from '../../src/preferences-mapping';
 import { createExtensionPreferences } from '../../src/preferences-store';
-import { dropLegacySyncedSettings, loadSettings, saveSettings } from '../../src/settings';
+import {
+  dropLegacySyncedSettings,
+  loadSettings,
+  saveSettings,
+  WEB_BASE_URL,
+} from '../../src/settings';
 import {
   meetingSiteOf,
   supportOf,
@@ -73,8 +80,12 @@ export function usePopup() {
    * the sign-in form must not flash during that window.
    */
   const [signedIn, setSignedIn] = useState<boolean>();
-  const [signInError, setSignInError] = useState<string>();
-  const [signingIn, setSigningIn] = useState(false);
+  /**
+   * A web sign-in was started from this browser and has not finished. Read from
+   * `storage.session` on open, because the popup that started it closed the
+   * moment its tab took focus.
+   */
+  const [webSignInPending, setWebSignInPending] = useState(false);
   /**
    * The caller's saved AI Contexts, fetched once when the popup opens.
    *
@@ -119,6 +130,9 @@ export function usePopup() {
       // downgrading only on a definite 401. It never upgrades: a token that was
       // absent cannot become valid while the popup is open.
       setSignedIn((await loadAccessToken()) !== null);
+      // A failed read is "nothing pending": the worst case is offering to start
+      // a sign-in that is in fact already underway, which starting again fixes.
+      setWebSignInPending((await loadPendingWebSignIn().catch(() => null)) !== null);
       void verifyAccessToken(stored.apiBaseUrl).then((stillValid) => {
         if (!stillValid) setSignedIn(false);
       });
@@ -150,6 +164,24 @@ export function usePopup() {
       setCaptureKnown(true);
     })();
   }, []);
+
+  /**
+   * The web sign-in finishes in the worker. If this popup is open when it does,
+   * it switches to the signed-in view on its own rather than asking to be
+   * reopened — and fetches the contexts it could not fetch signed out.
+   */
+  useEffect(
+    () =>
+      onAccessTokenSaved(() => {
+        setSignedIn(true);
+        setWebSignInPending(false);
+        void loadSettings()
+          .then((stored) => listTranslationContexts(stored.apiBaseUrl))
+          .then((result) => setContexts(result.contexts))
+          .catch(() => undefined);
+      }),
+    [],
+  );
 
   const capturing = overlay?.capturing ?? false;
   const capturingRef = useRef(capturing);
@@ -336,29 +368,33 @@ export function usePopup() {
   }, []);
 
   /**
-   * Exchange credentials for a token and keep it.
+   * Hand sign-in to the web app (`src/web-sign-in.ts`).
    *
-   * The popup is where this happens because it is the extension's only page: a
-   * capture cannot open its socket without a token, and there is nowhere else
-   * for someone to supply one.
+   * The tab takes focus and this popup closes with it, so the pending flag set
+   * here is for a popup that survives that — the next one reads it from storage.
    */
-  const submitSignIn = useCallback(
-    (email: string, password: string) => {
-      void (async () => {
-        if (!settings) return;
-        setSigningIn(true);
-        setSignInError(undefined);
-        const result = await signIn(settings.apiBaseUrl, email, password);
-        setSigningIn(false);
-        if (result.ok) {
-          setSignedIn(true);
-          return;
-        }
-        setSignInError(result.message);
-      })();
-    },
-    [settings],
-  );
+  const openWebSignIn = useCallback(() => {
+    void (async () => {
+      const url = await beginWebSignIn(WEB_BASE_URL);
+      setWebSignInPending(true);
+      await chrome.tabs.create({ url });
+    })().catch(() => undefined);
+  }, []);
+
+  /** The same page with the same challenge, or a fresh start if it aged out meanwhile. */
+  const reopenWebSignIn = useCallback(() => {
+    void (async () => {
+      const resumed = await resumeWebSignInUrl(WEB_BASE_URL);
+      const url = resumed ?? (await beginWebSignIn(WEB_BASE_URL));
+      if (resumed === null) setWebSignInPending(true);
+      await chrome.tabs.create({ url });
+    })().catch(() => undefined);
+  }, []);
+
+  const cancelWebSignIn = useCallback(() => {
+    setWebSignInPending(false);
+    void clearPendingWebSignIn().catch(() => undefined);
+  }, []);
 
   const signOut = useCallback(() => {
     void (async () => {
@@ -428,8 +464,7 @@ export function usePopup() {
   return {
     consentRequired,
     signedIn,
-    signInError,
-    signingIn,
+    webSignInPending,
     theme,
     settings,
     contexts,
@@ -456,7 +491,9 @@ export function usePopup() {
       // alive to report the outcome would race Chrome for it and lose. The grant
       // page reports it instead.
       allowMicrophone: () => void openMicrophonePermissionPage(),
-      submitSignIn,
+      openWebSignIn,
+      reopenWebSignIn,
+      cancelWebSignIn,
       signOut,
       toggleCapture,
     },

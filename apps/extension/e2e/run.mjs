@@ -1310,9 +1310,12 @@ try {
       settings = BASE_SETTINGS,
       sites = { enabled: true, disabledSites: [] },
       consentSeen = true,
-      // Defaulted on: without a token the popup shows the sign-in form instead
+      // Defaulted on: without a token the popup shows the sign-in pane instead
       // of the settings, and every shot below is about the settings.
       signedIn = true,
+      // A web sign-in started and not yet finished, as the popup that started it
+      // left it in `storage.session` before its tab took focus.
+      pendingSignIn = false,
       afterLoad,
     } = options;
 
@@ -1327,8 +1330,13 @@ try {
           await chrome.storage.local.set({ 'chatofy.recordingNoticeSeen': true });
         if (seed.signedIn)
           await chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' });
+        await chrome.storage.session.remove('pendingWebSignIn');
+        if (seed.pendingSignIn)
+          await chrome.storage.session.set({
+            pendingWebSignIn: { verifier: 'e2e-pending-verifier', createdAt: Date.now() },
+          });
       },
-      { settings, sites, consentSeen, signedIn },
+      { settings, sites, consentSeen, signedIn, pendingSignIn },
     );
 
     const p = await context.newPage();
@@ -1481,6 +1489,9 @@ try {
   // Nothing can be captured without an identity, so this is the first thing a
   // new install sees after the notice.
   await popupShot('signed-out', { signedIn: false });
+  // Reopened while the web tab is still open: what is left to do, and the two
+  // ways out of it.
+  await popupShot('signed-out-waiting', { signedIn: false, pendingSignIn: true });
 
   await popupShot('consent-unseen', { consentSeen: false });
   await popupShot('consent-just-dismissed', {

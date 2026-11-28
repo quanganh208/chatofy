@@ -329,6 +329,7 @@ export const zh: Messages = {
   'web.meta.homeDescription':
     'Chatofy 在越南语、英语和中文之间实时翻译语音。面对面交谈、视频会议，以及 Google Meet、Zoom 和 Facebook 通话都能用。',
   'web.meta.signIn': '登录 · Chatofy',
+  'web.meta.extensionConnect': '连接扩展程序 · Chatofy',
   'web.meta.register': '注册 · Chatofy',
   'web.meta.verifyEmail': '验证邮箱 · Chatofy',
   'web.meta.forgotPassword': '忘记密码 · Chatofy',
@@ -1342,7 +1343,27 @@ export const zh: Messages = {
   'extension.capture.start': '开始',
   'extension.capture.stop': '停止',
 
-  'extension.signIn.intro': 'Chatofy 通过你的账号翻译，登录后才能开始翻译。',
+  'extension.signIn.intro': 'Chatofy 通过你的账号翻译，请在 Chatofy 网站上登录后开始。',
+  'extension.signIn.openWeb': '在网页上登录',
+  'extension.signIn.waiting': '请在刚打开的标签页中完成登录。',
+  'extension.signIn.reopen': '重新打开标签页',
+  'extension.signIn.cancel': '取消',
+
+  'web.extensionConnect.title': '连接扩展程序',
+  'web.extensionConnect.signedInAs': '当前账号：{email}',
+  'web.extensionConnect.body': 'Chatofy 扩展程序将使用此账号翻译你的通话。',
+  'web.extensionConnect.connect': '连接',
+  'web.extensionConnect.connecting': '正在连接…',
+  'web.extensionConnect.otherAccount': '使用其他账号',
+  'web.extensionConnect.doneTitle': '扩展程序已连接',
+  'web.extensionConnect.doneBody': '可以关闭此标签页，在扩展程序中开始翻译。',
+  'web.extensionConnect.missingChallenge':
+    '请从 Chatofy 扩展程序打开此页面：点击扩展图标，再选择“在网页上登录”。',
+  'web.extensionConnect.extensionUnreachable':
+    '找不到 Chatofy 扩展程序。请安装 0.3.0 或更新版本，然后从扩展程序重新登录。',
+  'web.extensionConnect.getExtension': '获取扩展程序',
+  'web.extensionConnect.expired': '此登录链接已过期。请在扩展程序中再次点击“在网页上登录”。',
+  'web.extensionConnect.failed': '未能连接扩展程序，请重试。',
 
   'extension.languagePair.label': '语言',
   'extension.languagePair.source': '原文',
@@ -1402,7 +1423,6 @@ export const zh: Messages = {
     '这看起来是 Zoom，但不是网页版。Zoom 桌面应用不是浏览器标签页，Chatofy 录不到它的声音。请改用“Join from your browser”加入。',
 
   'extension.error.unreachable': '连不上 {origin}，请检查网络后重试。',
-  'extension.error.signInFailed': '没能登录（HTTP {status}），请重试。',
   'extension.error.signInFirst': '请先在 Chatofy 弹出窗口里登录',
   'extension.error.tabClosed': '通话标签页已刷新或关闭，请在这个标签页上重新启动 Chatofy。',
   'extension.error.microphoneFailed': '没能翻译你说的话，请重试。',

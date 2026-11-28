@@ -2,6 +2,7 @@ import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
 import { en, vi, zh, type MessageKey, type Messages } from '@chatofy/i18n';
 import { apiHostPermission } from './src/api-host-permission';
+import { webConnectableMatch } from './src/web-origin';
 
 /**
  * The manifest's own words, localised the way Chrome localises a manifest: each
@@ -152,6 +153,16 @@ export default defineConfig({
       // and the popup reports an API that is up as unreachable.
       apiHostPermission(process.env.WXT_API_BASE_URL),
     ],
+    // The web app, and nothing else, may message the worker — to hand over a
+    // sign-in code once the person has signed in there (`src/web-sign-in.ts`).
+    // Not a permission and not a prompt: it only lets that origin call
+    // `chrome.runtime.sendMessage(<this id>, …)`, which is why the id is fixed by
+    // `key` above. Left out, the web page's call fails as "no such extension"
+    // and sign-in can never finish. Derived from `WXT_WEB_BASE_URL` like the
+    // origin the worker checks, so the two always name the same site.
+    externally_connectable: {
+      matches: [webConnectableMatch(process.env.WXT_WEB_BASE_URL)],
+    },
     // The only two ways to invoke this extension in a window that has no toolbar.
     //
     // Facebook opens a call in a `type: "popup"` window: no tab strip, no extension
