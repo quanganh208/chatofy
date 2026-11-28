@@ -106,7 +106,9 @@ export function directoryFolder(root: FileSystemDirectoryHandle): UpdateFolder {
     async remove(entry) {
       const { dirs, name } = split(entry.path);
       const dir = await directoryAt(root, dirs, false);
-      await dir.removeEntry(name, { recursive: entry.kind === 'directory' });
+      // Never recursive: a directory that still holds anything is refused by Chrome
+      // rather than emptied, so nothing the plan did not name can go with it.
+      await dir.removeEntry(name);
     },
   };
 }

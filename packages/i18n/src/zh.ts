@@ -1430,8 +1430,6 @@ export const zh: Messages = {
   'extension.update.errorPermission': 'Chrome 没有允许 Chatofy 修改这个文件夹，请重试并选择允许。',
   'extension.update.errorWrongFolder':
     '这不是 Chatofy 的文件夹，请选择你在 chrome://extensions 加载的那个文件夹。',
-  'extension.update.errorForeignFiles':
-    '这个文件夹里还有“{entry}”，它不属于 Chatofy，所以没有做任何改动。请把它移到别处后重试，或手动更新。',
   'extension.update.errorOtherCopy':
     '这个文件夹里是 {folderVersion} 版，Chrome 运行的是 {version} 版。请选择你在 chrome://extensions 加载的那个文件夹。',
   'extension.update.errorNoRelease': '没有可安装的新版本，文件夹没有改动。',

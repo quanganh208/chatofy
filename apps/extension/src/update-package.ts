@@ -37,7 +37,6 @@ export type UpdateFailureReason =
   | 'unsupported'
   | 'permission'
   | 'wrong-folder'
-  | 'foreign-files'
   | 'other-copy'
   | 'no-release'
   | 'download'

@@ -1,14 +1,16 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
+import { INVENTORY_PATH, parseInventory, serializeInventory } from './build-inventory';
 import {
   applyInstall,
   planInstall,
+  readInventory,
   verifyExtensionFolder,
   type FolderEntry,
   type UpdateFolder,
 } from './update-install-plan';
 import { UpdateFailure, type UpdateFailureReason } from './update-package';
-import { installLatest } from './update-run';
+import { installLatest, oneAtATime } from './update-run';
 
 const KEY = 'MIIBIjANBgkq-this-extension';
 const RUNNING = { key: KEY, version: '0.4.0' };
@@ -57,12 +59,18 @@ class MemoryFolder implements UpdateFolder {
     this.put(path, new TextDecoder().decode(bytes));
     return Promise.resolve();
   }
+  /** Like `removeEntry` without `recursive`: a directory with anything in it is refused. */
   remove(entry: FolderEntry) {
     if (this.failRemovals) return Promise.reject(new Error('in use'));
+    if (entry.kind === 'directory') {
+      const prefix = `${entry.path}/`;
+      const inside = [...this.files.keys(), ...this.dirs].some((path) => path.startsWith(prefix));
+      if (inside) return Promise.reject(new Error(`${entry.path} is not empty`));
+      this.dirs.delete(entry.path);
+    } else {
+      this.files.delete(entry.path);
+    }
     this.log.push(`remove ${entry.path}`);
-    const inside = (path: string) => path === entry.path || path.startsWith(`${entry.path}/`);
-    for (const path of [...this.files.keys()]) if (inside(path)) this.files.delete(path);
-    for (const path of [...this.dirs]) if (inside(path)) this.dirs.delete(path);
     return Promise.resolve();
   }
 }
@@ -76,105 +84,125 @@ async function reason(run: () => Promise<unknown>): Promise<UpdateFailureReason>
   throw error;
 }
 
+const file = (path: string): FolderEntry => ({ path, kind: 'file' });
+const directory = (path: string): FolderEntry => ({ path, kind: 'directory' });
+
+describe('build inventory', () => {
+  it('round-trips a sorted list without itself', () => {
+    const text = serializeInventory(['b.js', INVENTORY_PATH, 'a/c.js', 'b.js']);
+    expect(parseInventory(text)).toEqual(['a/c.js', 'b.js']);
+  });
+
+  it.each([
+    ['not JSON', 'nope'],
+    ['not a list', '{"files":[]}'],
+    ['a climbing path', '["../x.js"]'],
+    ['an absolute path', '["/etc/x"]'],
+    ['a backslash', '["a\\\\b.js"]'],
+    ['an empty segment', '["a//b.js"]'],
+    ['a non-string', '["a.js", 1]'],
+  ])('refuses %s whole', (_label, text) => {
+    expect(parseInventory(text)).toBeNull();
+  });
+});
+
 describe('planInstall', () => {
   const existing: FolderEntry[] = [
-    { path: 'manifest.json', kind: 'file' },
-    { path: 'background.js', kind: 'file' },
-    { path: 'chunks', kind: 'directory' },
-    { path: 'chunks/popup-old.js', kind: 'file' },
-    { path: 'chunks/shared.js', kind: 'file' },
-    // A directory builds used to emit and this one does not.
-    { path: 'worklets', kind: 'directory' },
-    { path: 'worklets/deep', kind: 'directory' },
-    { path: 'worklets/deep/file.js', kind: 'file' },
+    file('manifest.json'),
+    file('background.js'),
+    directory('chunks'),
+    file('chunks/popup-old.js'),
+    file('chunks/shared.js'),
+    directory('worklets'),
+    directory('worklets/deep'),
+    file('worklets/deep/old.js'),
+  ];
+  const oldInventory = [
+    'background.js',
+    'chunks/popup-old.js',
+    'chunks/shared.js',
+    'manifest.json',
+    'worklets/deep/old.js',
   ];
 
-  it('writes every new file with the manifest last, and removes only what the build lacks', () => {
+  it('writes every new file, then the manifest, then the inventory', () => {
     const plan = planInstall(
-      ['manifest.json', 'background.js', 'chunks/shared.js', 'chunks/popup-new.js'],
+      [INVENTORY_PATH, 'manifest.json', 'chunks/shared.js', 'background.js'],
+      oldInventory,
       existing,
     );
     expect(plan.writes).toEqual([
       'background.js',
-      'chunks/popup-new.js',
       'chunks/shared.js',
       'manifest.json',
+      INVENTORY_PATH,
     ]);
-    // A stale directory goes whole; nothing inside it is listed again.
+  });
+
+  it('removes listed files the new build lacks, then the build directories that emptied, deepest first', () => {
+    const plan = planInstall(['manifest.json', 'chunks/shared.js'], oldInventory, existing);
     expect(plan.removals).toEqual([
-      { path: 'chunks/popup-old.js', kind: 'file' },
-      { path: 'worklets', kind: 'directory' },
+      file('background.js'),
+      file('chunks/popup-old.js'),
+      file('worklets/deep/old.js'),
+      directory('worklets/deep'),
+      directory('worklets'),
     ]);
+  });
+
+  it('never removes what the old inventory does not list, whatever its name or place', () => {
+    const plan = planInstall(
+      ['manifest.json'],
+      ['manifest.json', 'fonts/inter.woff2', 'assets/popup.css'],
+      [
+        file('manifest.json'),
+        file('report.html'),
+        file('manifest.json.crswap'),
+        directory('fonts'),
+        file('fonts/inter.woff2'),
+        file('fonts/MyFont.otf'),
+        directory('assets'),
+        file('assets/popup.css'),
+        directory('assets/mine'),
+        file('assets/mine/notes.txt'),
+        directory('Photos'),
+        file('Photos/a.jpg'),
+      ],
+    );
+    // The build's own files go; `fonts` and `assets` stay, because they still hold
+    // the person's files.
+    expect(plan.removals).toEqual([file('assets/popup.css'), file('fonts/inter.woff2')]);
+  });
+
+  it('keeps a directory the new build still uses, even if everything in it changed', () => {
+    const plan = planInstall(
+      ['manifest.json', 'chunks/new.js'],
+      ['manifest.json', 'chunks/old.js'],
+      [file('manifest.json'), directory('chunks'), file('chunks/old.js')],
+    );
+    expect(plan.removals).toEqual([file('chunks/old.js')]);
+  });
+
+  it('removes nothing when the folder has no inventory', () => {
+    expect(planInstall(['manifest.json'], null, existing).removals).toEqual([]);
   });
 
   it('compares paths without case, so a file the new build has is never removed', () => {
     const plan = planInstall(
       ['manifest.json', 'chunks/shared.js'],
-      [
-        { path: 'Manifest.json', kind: 'file' },
-        { path: 'Chunks', kind: 'directory' },
-        { path: 'Chunks/Shared.JS', kind: 'file' },
-      ],
+      ['manifest.json', 'chunks/shared.js', 'old.js'],
+      [file('Manifest.json'), directory('Chunks'), file('Chunks/Shared.JS'), file('OLD.js')],
     );
-    expect(plan.removals).toEqual([]);
-  });
-
-  it('leaves what the operating system put in the folder alone', () => {
-    const plan = planInstall(
-      ['manifest.json', 'chunks/shared.js'],
-      [
-        { path: 'manifest.json', kind: 'file' },
-        { path: '.DS_Store', kind: 'file' },
-        { path: 'desktop.ini', kind: 'file' },
-        { path: 'chunks', kind: 'directory' },
-        { path: 'chunks/Thumbs.db', kind: 'file' },
-      ],
-    );
-    expect(plan.removals).toEqual([]);
-  });
-
-  it('accepts every top-level name a build emits, and any the new build brings', () => {
-    const plan = planInstall(
-      ['manifest.json', 'captions/x.js'],
-      [
-        'manifest.json',
-        'background.js',
-        'popup.html',
-        'popup.css',
-        '_locales/en/messages.json',
-        'assets/a.css',
-        'chunks/a.js',
-        'content-scripts/a.js',
-        'fonts/a.woff2',
-        'icon/16.png',
-        'worklets/a.js',
-        'captions/old.js',
-      ].map((path) => ({ path, kind: 'file' as const })),
-    );
-    expect(plan.removals.map((entry) => entry.path)).toContain('background.js');
-  });
-
-  it.each([
-    ['a folder of photos', { path: 'Photos', kind: 'directory' as const }],
-    ['a document', { path: 'notes.txt', kind: 'file' as const }],
-    ['a directory named like a script', { path: 'tool.js', kind: 'directory' as const }],
-  ])('refuses a folder that also holds %s', (_label, entry) => {
-    const run = () =>
-      planInstall(['manifest.json'], [{ path: 'manifest.json', kind: 'file' }, entry]);
-    expect(run).toThrow(UpdateFailure);
-    try {
-      run();
-    } catch (error) {
-      expect((error as UpdateFailure).reason).toBe('foreign-files');
-      expect((error as UpdateFailure).detail).toEqual({ entry: entry.path });
-    }
+    expect(plan.removals).toEqual([file('OLD.js')]);
   });
 
   it('refuses a folder where a new file would replace a directory, or the reverse', () => {
-    expect(() => planInstall(['manifest.json', 'chunks'], existing)).toThrow(UpdateFailure);
-    expect(() => planInstall(['manifest.json', 'background.js/x.js'], existing)).toThrow(
+    expect(() => planInstall(['manifest.json', 'chunks'], oldInventory, existing)).toThrow(
       UpdateFailure,
     );
+    expect(() =>
+      planInstall(['manifest.json', 'background.js/x.js'], oldInventory, existing),
+    ).toThrow(UpdateFailure);
   });
 });
 
@@ -203,6 +231,18 @@ describe('verifyExtensionFolder', () => {
   });
 });
 
+describe('readInventory', () => {
+  it('reads the list, and treats a missing or unreadable one as none', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const listed = new MemoryFolder({ [INVENTORY_PATH]: serializeInventory(['a.js']) });
+    expect(await readInventory(listed)).toEqual(['a.js']);
+    expect(await readInventory(new MemoryFolder({}))).toBeNull();
+    expect(await readInventory(new MemoryFolder({ [INVENTORY_PATH]: '["../x"]' }))).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});
+
 describe('applyInstall', () => {
   it('writes every file, the manifest last, then removes what the new build lacks', async () => {
     const folder = new MemoryFolder({ 'manifest.json': manifestText('0.4.0'), 'old.js': 'x' });
@@ -210,7 +250,8 @@ describe('applyInstall', () => {
       ['manifest.json', strToU8(manifestText('0.4.1'))],
       ['new.js', strToU8('y')],
     ]);
-    await applyInstall(folder, files, planInstall(files.keys(), await folder.list()));
+    const plan = planInstall(files.keys(), ['manifest.json', 'old.js'], await folder.list());
+    await applyInstall(folder, files, plan);
     expect(folder.log).toEqual(['write new.js', 'write manifest.json', 'remove old.js']);
     expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.1'));
   });
@@ -220,7 +261,8 @@ describe('applyInstall', () => {
     const folder = new MemoryFolder({ 'manifest.json': manifestText('0.4.0'), 'old.js': 'x' });
     folder.failRemovals = true;
     const files = new Map([['manifest.json', strToU8(manifestText('0.4.1'))]]);
-    await applyInstall(folder, files, planInstall(files.keys(), await folder.list()));
+    const plan = planInstall(files.keys(), ['manifest.json', 'old.js'], await folder.list());
+    await applyInstall(folder, files, plan);
     expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.1'));
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
@@ -234,7 +276,7 @@ describe('applyInstall', () => {
       ['a.js', strToU8('a')],
       ['b.js', strToU8('b')],
     ]);
-    const plan = planInstall(files.keys(), await folder.list());
+    const plan = planInstall(files.keys(), ['manifest.json', 'old.js'], await folder.list());
     expect(await reason(() => applyInstall(folder, files, plan))).toBe('write');
     expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.0'));
     expect(folder.files.get('old.js')).toBe('x');
@@ -246,6 +288,9 @@ describe('installLatest', () => {
     const tree: Zippable = {
       'chatofy-extension/manifest.json': strToU8(manifestText(version)),
       'chatofy-extension/chunks/popup-new.js': strToU8('new'),
+      [`chatofy-extension/${INVENTORY_PATH}`]: strToU8(
+        serializeInventory(['manifest.json', 'chunks/popup-new.js']),
+      ),
     };
     return zipSync(tree);
   }
@@ -253,12 +298,32 @@ describe('installLatest', () => {
     vi.fn<typeof fetch>(() =>
       Promise.resolve(new Response(body ? new Blob([new Uint8Array(body)]) : null, { status })),
     );
+  /** A 0.4.0 install whose folder the person shares with their own files. */
   const installed = () =>
     new MemoryFolder({
       'manifest.json': manifestText('0.4.0'),
       'chunks/popup-old.js': 'old',
       'popup-old.html': 'old',
-      '.DS_Store': 'finder',
+      'fonts/inter.woff2': 'old',
+      [INVENTORY_PATH]: serializeInventory([
+        'manifest.json',
+        'chunks/popup-old.js',
+        'popup-old.html',
+        'fonts/inter.woff2',
+      ]),
+      'report.html': 'mine',
+      'fonts/MyFont.otf': 'mine',
+      'assets/notes.txt': 'mine',
+      'Photos/a.jpg': 'mine',
+      'manifest.json.crswap': 'left by Chrome',
+    });
+  const run = (folder: MemoryFolder, fetchImpl = serving(releaseZip('0.4.1'))) =>
+    installLatest({
+      folder,
+      running: RUNNING,
+      webBaseUrl: 'https://chatofy.example',
+      onStage: () => {},
+      fetchImpl,
     });
 
   it('installs the newest build and reports each stage after the folder is verified', async () => {
@@ -273,51 +338,63 @@ describe('installLatest', () => {
     });
     expect(version).toBe('0.4.1');
     expect(stages).toEqual(['downloading', 'installing 0.4.1']);
-    expect([...folder.files.keys()].sort()).toEqual([
-      '.DS_Store',
-      'chunks/popup-new.js',
-      'manifest.json',
-    ]);
     expect(folder.log).toEqual([
       'write chunks/popup-new.js',
       'write manifest.json',
+      `write ${INVENTORY_PATH}`,
       'remove chunks/popup-old.js',
+      'remove fonts/inter.woff2',
       'remove popup-old.html',
     ]);
   });
 
-  const run = (folder: MemoryFolder) =>
-    installLatest({
-      folder,
-      running: RUNNING,
-      webBaseUrl: 'https://chatofy.example',
-      onStage: () => {},
-      fetchImpl: serving(releaseZip('0.4.1')),
-    });
+  it('leaves every file the running build did not list where it was', async () => {
+    const folder = installed();
+    await run(folder);
+    expect([...folder.files.keys()].sort()).toEqual([
+      'Photos/a.jpg',
+      'assets/notes.txt',
+      INVENTORY_PATH,
+      'chunks/popup-new.js',
+      'fonts/MyFont.otf',
+      'manifest.json',
+      'manifest.json.crswap',
+      'report.html',
+    ]);
+    // `fonts` still holds the person's font, so it stays.
+    expect(folder.dirs.has('fonts')).toBe(true);
+  });
 
-  it("refuses a folder that also holds the person's own files, writing and removing nothing", async () => {
+  it('removes a build directory once nothing is left in it', async () => {
+    const folder = new MemoryFolder({
+      'manifest.json': manifestText('0.4.0'),
+      'worklets/old.js': 'old',
+      [INVENTORY_PATH]: serializeInventory(['manifest.json', 'worklets/old.js']),
+    });
+    await run(folder);
+    expect(folder.dirs.has('worklets')).toBe(false);
+    expect(folder.log).toContain('remove worklets');
+  });
+
+  it('updates a folder with no inventory and removes nothing', async () => {
     const folder = new MemoryFolder({
       'manifest.json': manifestText('0.4.0'),
       'chunks/popup-old.js': 'old',
-      'Photos/a.jpg': 'a photo',
     });
-    expect(await reason(() => run(folder))).toBe('foreign-files');
-    expect(folder.log).toEqual([]);
-    expect(folder.files.get('Photos/a.jpg')).toBe('a photo');
-    expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.0'));
+    expect(await run(folder)).toBe('0.4.1');
+    expect(folder.log.filter((line) => line.startsWith('remove'))).toEqual([]);
+    expect(folder.files.get('chunks/popup-old.js')).toBe('old');
   });
 
-  it('retries a failed write once, and finishes when the retry succeeds', async () => {
+  it('retries a failed write once, and still removes the old build’s files', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const folder = installed();
-    folder.failWritesOf = 'manifest.json';
+    folder.failWritesOf = 'chunks/popup-new.js';
     folder.failuresLeft = 1;
     expect(await run(folder)).toBe('0.4.1');
     expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.1'));
-    expect(folder.log.filter((line) => line.endsWith('manifest.json'))).toEqual([
-      'fail manifest.json',
-      'write manifest.json',
-    ]);
+    expect(folder.files.has('chunks/popup-old.js')).toBe(false);
+    expect(folder.log[0]).toBe('fail chunks/popup-new.js');
     warn.mockRestore();
   });
 
@@ -342,15 +419,26 @@ describe('installLatest', () => {
       'manifest.json': manifestText('0.4.0', folderKey),
       'chunks/popup-old.js': 'old',
     });
-    const run = () =>
-      installLatest({
-        folder,
-        running: RUNNING,
-        webBaseUrl: 'https://chatofy.example',
-        onStage: () => {},
-        fetchImpl,
-      });
-    expect(await reason(run)).toBe(expected);
+    expect(await reason(() => run(folder, fetchImpl))).toBe(expected);
     expect(folder.log).toEqual([]);
+  });
+});
+
+describe('oneAtATime', () => {
+  it('drops a second click while the first install is still running', async () => {
+    let finish: () => void = () => {};
+    const install = vi.fn(
+      (_chooseNew: boolean) => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    const update = oneAtATime(install);
+    const first = update(false);
+    const second = update(false);
+    expect(install).toHaveBeenCalledTimes(1);
+    finish();
+    await Promise.all([first, second]);
+    // Free again once it is done.
+    void update(true);
+    expect(install).toHaveBeenCalledTimes(2);
+    finish();
   });
 });

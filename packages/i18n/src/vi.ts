@@ -1497,8 +1497,6 @@ export const vi: Messages = {
     'Chrome chưa cho Chatofy sửa thư mục đó. Bạn thử lại và bấm cho phép nhé.',
   'extension.update.errorWrongFolder':
     'Đây không phải thư mục Chatofy. Bạn chọn đúng thư mục đã thêm vào chrome://extensions nhé.',
-  'extension.update.errorForeignFiles':
-    'Thư mục này còn có “{entry}”, không thuộc Chatofy, nên Chatofy chưa sửa gì. Bạn chuyển nó ra chỗ khác rồi thử lại, hoặc cập nhật thủ công nhé.',
   'extension.update.errorOtherCopy':
     'Thư mục này chứa bản {folderVersion}, còn Chrome đang chạy bản {version}. Bạn chọn đúng thư mục đã thêm vào chrome://extensions nhé.',
   'extension.update.errorNoRelease': 'Chưa có bản mới hơn để cài. Thư mục vẫn giữ nguyên.',

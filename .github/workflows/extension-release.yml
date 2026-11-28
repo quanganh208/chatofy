@@ -139,6 +139,9 @@ jobs:
           stage="$(mktemp -d)"
           unzip -q "$built" -d "$stage/chatofy-extension"
           test -f "$stage/chatofy-extension/manifest.json" || { echo "::error::no manifest.json in $built"; exit 1; }
+          # The updater deletes only files the running build listed here; a release
+          # without the list would leave every later update unable to clean up.
+          test -f "$stage/chatofy-extension/build-files.json" || { echo "::error::no build-files.json in $built"; exit 1; }
           (cd "$stage" && zip -q -r -X "$GITHUB_WORKSPACE/$asset" chatofy-extension)
           cat > notes.md <<NOTES
           Chatofy browser extension ${VERSION} for Chrome, as a load-unpacked zip. It unzips into a folder named \`chatofy-extension\`.

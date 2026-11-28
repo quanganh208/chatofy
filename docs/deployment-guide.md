@@ -729,14 +729,19 @@ accepted only when its `manifest.json` carries the same `key` and the running
 version), the page fetches `/extension/latest.zip` (the web streams the release
 asset with CORS `*`, so no host permission is needed, and holds the bytes per
 asset URL so GitHub is asked once per build), checks the new manifest, writes the
-files with `manifest.json` last, then removes files the new build no longer has,
-and calls `chrome.runtime.reload()`. A folder holding any top-level entry a build
-cannot contain (someone's own files beside the extension) is refused, since the
-removals would delete it; OS litter (`.DS_Store`, `Thumbs.db`, `desktop.ini`) is
-ignored. Every refusal happens before the first write. Chrome reads unpacked files
+files with `manifest.json` last and then the new `build-files.json`, and calls
+`chrome.runtime.reload()`. Every build ships `build-files.json`, the sorted list of
+the files it emitted (written by the `build:done` hook in `wxt.config.ts`, so
+`wxt zip` and the release repack carry it; the release workflow fails without it).
+The updater deletes only files the running build's list names and the new build
+lacks, one file at a time, then any directory that list implied, the new build does
+not, and that is now empty; it never removes a directory with anything in it.
+Anything else in the folder — the person's own files, whatever their name, or a
+Chrome `.crswap` leftover — is left alone, and a folder without the list loses
+nothing. Every refusal happens before the first write. Chrome reads unpacked files
 lazily, so a write that fails part way leaves old and new files mixed in the running
 extension; the page retries the install once at once before reporting it. Builds
-before 0.4.0 have no Update button and are updated by hand once: unzip, then **Load
+before 0.4.0 have no Update button and are updated by hand once: unzip somewhere other than the old folder, then **Load
 unpacked** on the new `chatofy-extension` folder. The manifest carries a fixed
 public `key`, so the extension id (`enpjmmejnkgfekgcbohgjcbbhckngham`) does not
 depend on the folder it was loaded from; loading a new folder replaces the old

@@ -11,7 +11,7 @@ import {
   saveFolder,
 } from '../../src/update-folder-handle';
 import { UpdateFailure, type UpdateFailureReason } from '../../src/update-package';
-import { installLatest } from '../../src/update-run';
+import { installLatest, oneAtATime } from '../../src/update-run';
 
 /**
  * The page that installs a new release over the folder Chrome runs this extension from.
@@ -38,7 +38,6 @@ const FAILURE_KEYS: Record<UpdateFailureReason, MessageKey> = {
   unsupported: 'extension.update.errorUnsupported',
   permission: 'extension.update.errorPermission',
   'wrong-folder': 'extension.update.errorWrongFolder',
-  'foreign-files': 'extension.update.errorForeignFiles',
   'other-copy': 'extension.update.errorOtherCopy',
   'no-release': 'extension.update.errorNoRelease',
   'not-newer': 'extension.update.errorNoRelease',
@@ -112,7 +111,9 @@ function set(next: PageState): void {
   render();
 }
 
-async function update(chooseNew: boolean): Promise<void> {
+// One install at a time across both buttons: the guard is taken synchronously in the
+// click, before the first await, so a double click cannot start a second one.
+const update = oneAtATime(async (chooseNew: boolean): Promise<void> => {
   try {
     if (!canEditFolders() || !running.key)
       throw new UpdateFailure('unsupported', 'no folder access');
@@ -150,7 +151,7 @@ async function update(chooseNew: boolean): Promise<void> {
         : new UpdateFailure('write', (error as Error).message ?? String(error));
     set({ kind: 'error', failure });
   }
-}
+});
 
 primary.addEventListener('click', () => void update(false));
 otherFolder.addEventListener('click', () => void update(true));

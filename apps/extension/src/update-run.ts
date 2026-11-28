@@ -2,6 +2,7 @@ import { downloadLatestZip } from './update-download';
 import {
   applyInstall,
   planInstall,
+  readInventory,
   verifyExtensionFolder,
   type UpdateFolder,
 } from './update-install-plan';
@@ -45,10 +46,14 @@ export async function installLatest({
   fetchImpl?: typeof fetch;
 }): Promise<string> {
   await reading(() => verifyExtensionFolder(folder, running));
+  // Read once, before anything is written: the retry below must still delete by the
+  // running build's list, not by the new one a failed attempt may have written.
+  const inventory = await reading(() => readInventory(folder));
   onStage('downloading');
   const zip = await downloadLatestZip(webBaseUrl, fetchImpl);
   const update = unpackUpdate(zip, running);
-  const plan = async () => planInstall(update.files.keys(), await reading(() => folder.list()));
+  const plan = async () =>
+    planInstall(update.files.keys(), inventory, await reading(() => folder.list()));
   const first = await plan();
   onStage('installing', update.version);
   try {
@@ -59,4 +64,24 @@ export async function installLatest({
     await applyInstall(folder, update.files, await plan());
   }
   return update.version;
+}
+
+/**
+ * `run`, but a call made while an earlier one is still going is dropped. The guard is
+ * taken before `run` awaits anything, so a double click cannot start two installs
+ * writing into the same folder.
+ */
+export function oneAtATime<A extends unknown[]>(
+  run: (...args: A) => Promise<void>,
+): (...args: A) => Promise<void> {
+  let busy = false;
+  return async (...args) => {
+    if (busy) return;
+    busy = true;
+    try {
+      await run(...args);
+    } finally {
+      busy = false;
+    }
+  };
 }

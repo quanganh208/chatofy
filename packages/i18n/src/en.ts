@@ -1814,10 +1814,6 @@ export const en = {
     'Chrome didn’t let Chatofy edit that folder. Try again and allow it.',
   'extension.update.errorWrongFolder':
     'That isn’t Chatofy’s folder. Choose the folder you loaded on chrome://extensions.',
-  // The folder holds something a Chatofy build never contains; updating would delete it.
-  // {entry} is that file or folder's name.
-  'extension.update.errorForeignFiles':
-    'That folder also has “{entry}”, which isn’t part of Chatofy, so nothing changed. Move it somewhere else and try again, or update by hand.',
   // Same extension, but not the copy Chrome runs: an older or newer unzip beside it.
   'extension.update.errorOtherCopy':
     'That folder has version {folderVersion}, but Chrome is running {version}. Choose the folder you loaded on chrome://extensions.',
