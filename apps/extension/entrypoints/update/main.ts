@@ -139,10 +139,10 @@ const update = oneAtATime(async (chooseNew: boolean): Promise<void> => {
       },
     });
     set({ kind: 'done', version });
-    // At once: the old build's files are already gone, so every moment the old
-    // version keeps running is a chance for it to ask for one and get a 404. The
-    // reload closes this tab; "Updated" shows for as long as that takes.
-    chrome.runtime.reload();
+    // Almost at once: the old build's files are already gone, so every moment the
+    // old version keeps running is a chance for it to ask for one and get a 404.
+    // One frame first, so "Updated" is painted before the reload closes this tab.
+    requestAnimationFrame(() => setTimeout(() => chrome.runtime.reload(), 0));
   } catch (error) {
     console.warn('[chatofy] update failed', error);
     const failure =
