@@ -376,7 +376,7 @@ export const en = {
     'Chatofy plans: free credits every month, Pro, and top-ups that never expire. One credit is one minute of translated captions.',
   'web.meta.extension': 'Browser extension · Chatofy',
   'web.meta.extensionDescription':
-    'Two-way translation inside Google Meet, Zoom and Facebook calls. Download the Chatofy extension for Google Chrome and load it in five steps.',
+    'Two-way translation inside Google Meet, Zoom and Facebook calls. Download the Chatofy extension for Google Chrome and load it in three steps.',
 
   // ---- web.translate ----
   'web.translate.startTranslating': 'Start translating',
@@ -1268,11 +1268,12 @@ export const en = {
   // shows them in each language.
   'web.extensionPage.title': 'Translation inside your calls',
   'web.extensionPage.intro':
-    'The Chatofy extension works in Google Meet, Zoom’s web client and Facebook calls. You hear everyone else in your language and can read along. Turn on one setting, and they hear you in theirs.',
+    'Chatofy translates Google Meet, Zoom web and Facebook calls as they happen: you hear the others in your language, and with one setting on, they hear you in theirs.',
   'web.extensionPage.notInStore':
     'It isn’t in the Chrome Web Store yet. You download it here and add it to your browser yourself, which takes a couple of minutes.',
   'web.extensionPage.releaseMeta': 'Version {version} · {date} · {size}',
   'web.extensionPage.download': 'Download extension',
+  'web.extensionPage.howToInstall': 'How to install',
   'web.extensionPage.releaseNotes': 'What’s new in this version',
   'web.extensionPage.browsers':
     'Built and tested for Google Chrome on a computer. Edge and Brave are based on Chromium and should work, but aren’t tested. Not in Firefox or on phones, and not in Zoom’s desktop app.',
@@ -1281,19 +1282,21 @@ export const en = {
     'Couldn’t check for the latest version. Try again in a few minutes.',
   'web.extensionPage.onGithub': 'See it on GitHub',
   'web.extensionPage.navLabel': 'Browser extension',
+  'web.extensionPage.navShort': 'Extension',
+  'web.extensionPage.entryHero': 'Use it inside Google Meet and Zoom',
+  'web.extensionPage.entryConference': 'Meeting in Google Meet or Zoom instead?',
+  'web.extensionPage.entryConferenceLink': 'Translate it with the Chatofy extension',
   'web.extensionPage.onThisPage': 'On this page',
+  'web.extensionPage.heroShotAlt':
+    'The Chatofy popup over a Google Meet tab, asking for your email and password.',
   'web.extensionPage.installTitle': 'Install it',
   'web.extensionPage.installBody':
-    'Five steps, once. After that Chatofy stays in your browser like any other extension.',
+    'Three steps, once. After that Chatofy stays in your browser like any other extension.',
   'web.extensionPage.installStepOne':
-    'Download the zip and unzip it into a folder you’ll keep, such as Documents/Chatofy. Your browser loads Chatofy from that folder every time, so don’t move or delete it.',
+    'Download the zip and unzip it somewhere you’ll keep, such as Documents. It holds a chatofy-extension folder, and your browser loads Chatofy from it every time, so don’t move or delete it.',
   'web.extensionPage.installStepTwo':
-    'Open a new tab and go to chrome://extensions. On Edge the page is edge://extensions, on Brave brave://extensions.',
+    'Go to chrome://extensions (edge://extensions on Edge, brave://extensions on Brave) and turn on “Developer mode”: top right in Chrome and Brave, on the left in Edge. Then click “Load unpacked” and choose the chatofy-extension folder, the one with manifest.json directly inside.',
   'web.extensionPage.installStepThree':
-    'Turn on “Developer mode”. In Chrome and Brave the switch is at the top right; in Edge it’s on the left.',
-  'web.extensionPage.installStepFour':
-    'Click “Load unpacked” and choose the folder you unzipped: the one with manifest.json directly inside.',
-  'web.extensionPage.installStepFive':
     'Pin Chatofy so it’s always in reach: click the puzzle piece in the toolbar, then the pin next to Chatofy.',
   'web.extensionPage.installShotAlt':
     'Chrome’s Extensions page with Developer mode on, the Load unpacked button at the top left, and Chatofy loaded.',
@@ -1306,8 +1309,6 @@ export const en = {
     'Join your call in Google Meet, Zoom’s web client or Facebook. Then start Chatofy: click the icon and press {start}, press Alt+Shift+C, or right-click the call and choose Chatofy.',
   'web.extensionPage.useStepFour':
     'The first time, Chatofy tells you what it records. Tell the others in the call too: their own app won’t.',
-  'web.extensionPage.useShotAlt':
-    'The Chatofy popup over a Google Meet tab, asking for your email and password.',
   'web.extensionPage.useFacebook':
     'A Facebook call opens in a window with no toolbar, so there’s no icon to click. Start Chatofy there with Alt+Shift+C or the right-click menu.',
   'web.extensionPage.useVoiceTitle': 'Let the others hear you translated',
@@ -1317,13 +1318,17 @@ export const en = {
     'Translating a call uses credits from your Chatofy account, just as on the website. The popup shows how many you have left.',
   'web.extensionPage.usePricing': 'See pricing',
   'web.extensionPage.updateTitle': 'Update it',
-  'web.extensionPage.updateStepOne': 'When a new version is out, the Chatofy popup tells you.',
+  'web.extensionPage.updateLead':
+    'The Chatofy popup has an Update button. Click it, choose your Chatofy folder the first time, and you’re done: your sign-in and settings stay as they were.',
+  'web.extensionPage.updateFirstVersion':
+    'The button arrived in version 0.4.0. On an older version, update by hand once, as below; after that it’s one click.',
+  'web.extensionPage.updateManualTitle': 'Update by hand',
+  'web.extensionPage.updateStepOne':
+    'Download the new version from this page and unzip it in the same place as last time, so it replaces the old chatofy-extension folder.',
   'web.extensionPage.updateStepTwo':
-    'Download it from this page and unzip it over the same folder, replacing the old files.',
-  'web.extensionPage.updateStepThree':
     'Click “Reload” in the popup, or the reload arrow on Chatofy at chrome://extensions.',
   'web.extensionPage.updateSameFolder':
-    "Unzipping over the same folder is simplest: Chatofy stays signed in, with your settings. Unzipped somewhere else? Choose “Load unpacked” again with the new folder; it takes the old one's place and keeps your sign-in. Do not press “Remove”: that erases your sign-in and settings.",
+    'Unzipped it somewhere else? Choose “Load unpacked” again with the new folder: it takes the old one’s place and keeps your sign-in. Don’t press “Remove”: that erases your sign-in and settings.',
   'web.extensionPage.permissionsTitle': 'What it asks your browser for',
   'web.extensionPage.permissionsBody':
     'Chrome lists what Chatofy can access under “Details” at chrome://extensions. Here’s what each permission is for.',

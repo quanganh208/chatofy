@@ -21,13 +21,13 @@ import { useTranslate } from '@/i18n/provider';
 import { Brand } from './brand';
 import { CreditLine } from './credit-line';
 import { openSettingsDialog } from '@/components/settings/use-settings-dialog';
-import { navGroups, navItemFor, SETTINGS_ENTRY, type NavItem } from './nav-items';
+import { EXTENSION_ENTRY, navGroups, navItemFor, SETTINGS_ENTRY, type NavItem } from './nav-items';
 import { SessionMenu } from './session-menu';
 import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher';
 
 /**
- * The product navigation: two captioned groups, and a footer holding Settings and
- * who you are.
+ * The product navigation: two captioned groups, and a footer holding the extension's
+ * page, Settings and who you are.
  *
  * ## Captions now, and why the rail still reads
  *
@@ -99,6 +99,8 @@ export function AppSidebar({ resize }: { resize: SidebarResize }) {
 
       <SidebarFooter>
         <SidebarMenu>
+          {/* Never active: `/extension` is outside the app frame. */}
+          <NavLink item={EXTENSION_ENTRY} active={false} />
           <SettingsEntry />
           <SessionMenu detail={<CreditLine />} />
         </SidebarMenu>

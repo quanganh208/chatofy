@@ -38,7 +38,10 @@ describe('extensionMarkdown', () => {
   it('carries every step, permission and fix, with the popup labels filled in', () => {
     const md = extensionMarkdown(t, ORIGIN, 'en', { status: 'none' });
     for (const key of [
-      'web.extensionPage.installStepFive',
+      'web.extensionPage.installStepThree',
+      'web.extensionPage.updateLead',
+      'web.extensionPage.updateFirstVersion',
+      'web.extensionPage.updateStepTwo',
       'web.extensionPage.updateSameFolder',
       'web.extensionPage.permTabCapture',
       'web.extensionPage.troubleDeveloperModeAnswer',
