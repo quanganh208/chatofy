@@ -46,9 +46,6 @@ const FAILURE_KEYS: Record<UpdateFailureReason, MessageKey> = {
   write: 'extension.update.errorWrite',
 };
 
-/** Long enough to read "Updated"; the reload closes this tab. */
-const RELOAD_DELAY_MS = 1500;
-
 const el = <T extends HTMLElement>(id: string): T => {
   const node = document.getElementById(id);
   if (!node) throw new Error(`missing element #${id}`);
@@ -142,7 +139,10 @@ const update = oneAtATime(async (chooseNew: boolean): Promise<void> => {
       },
     });
     set({ kind: 'done', version });
-    setTimeout(() => chrome.runtime.reload(), RELOAD_DELAY_MS);
+    // At once: the old build's files are already gone, so every moment the old
+    // version keeps running is a chance for it to ask for one and get a 404. The
+    // reload closes this tab; "Updated" shows for as long as that takes.
+    chrome.runtime.reload();
   } catch (error) {
     console.warn('[chatofy] update failed', error);
     const failure =

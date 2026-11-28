@@ -187,13 +187,29 @@ describe('planInstall', () => {
     expect(planInstall(['manifest.json'], null, existing).removals).toEqual([]);
   });
 
-  it('compares paths without case, so a file the new build has is never removed', () => {
+  it('never removes a file the new build has, in any case', () => {
     const plan = planInstall(
       ['manifest.json', 'chunks/shared.js'],
-      ['manifest.json', 'chunks/shared.js', 'old.js'],
-      [file('Manifest.json'), directory('Chunks'), file('Chunks/Shared.JS'), file('OLD.js')],
+      ['manifest.json', 'Chunks/Shared.JS'],
+      [file('manifest.json'), directory('Chunks'), file('Chunks/Shared.JS')],
     );
-    expect(plan.removals).toEqual([file('OLD.js')]);
+    expect(plan.removals).toEqual([]);
+  });
+
+  it('removes only the exact spelling the old inventory lists', () => {
+    const plan = planInstall(
+      ['manifest.json'],
+      ['manifest.json', 'old.js', 'stale/x.js'],
+      [
+        file('manifest.json'),
+        file('old.js'),
+        file('OLD.js'),
+        directory('Stale'),
+        file('Stale/x.js'),
+      ],
+    );
+    // `OLD.js` and `Stale/` are the person's on a case-sensitive disk.
+    expect(plan.removals).toEqual([file('old.js')]);
   });
 
   it('refuses a folder where a new file would replace a directory, or the reverse', () => {
@@ -395,6 +411,18 @@ describe('installLatest', () => {
     expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.1'));
     expect(folder.files.has('chunks/popup-old.js')).toBe(false);
     expect(folder.log[0]).toBe('fail chunks/popup-new.js');
+    warn.mockRestore();
+  });
+
+  it('finishes when only the new inventory cannot be written', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const folder = installed();
+    folder.failWritesOf = INVENTORY_PATH;
+    expect(await run(folder)).toBe('0.4.1');
+    expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.1'));
+    // Removals still ran, by the old list.
+    expect(folder.files.has('chunks/popup-old.js')).toBe(false);
+    expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
 

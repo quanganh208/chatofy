@@ -30,7 +30,9 @@ import {
  * installing again makes it whole, which is why the install is retried at once
  * (`update-run.ts`). The inventory follows the manifest so that it never lists the
  * new build while the folder still runs the old one; removals come last, when the new
- * build is complete, so one that fails costs nothing but an unused file.
+ * build is complete, so one that fails costs nothing but an unused file. A failed
+ * inventory write is not an error either, for the same reason: the next update then
+ * deletes by the older list, which names only files of an older build.
  */
 
 export interface FolderEntry {
@@ -101,12 +103,16 @@ export function planInstall(
 
   if (!oldInventory) return { writes, removals: [] };
 
-  const oldFiles = new Set(oldInventory.map(fold));
-  const oldDirectories = new Set([...oldFiles].flatMap(ancestors));
+  // The old inventory is matched exactly: it was written from the build's own output,
+  // so its spelling is the one on disk. Folding it would let `old.js` in the list take
+  // the person's `OLD.js` on a case-sensitive disk. Folding is only for asking whether
+  // the new build has a path, where keeping too much is the safe mistake.
+  const oldFiles = new Set(oldInventory);
+  const oldDirectories = new Set(oldInventory.flatMap(ancestors));
   const staleFiles = existing
     .filter(
       (entry) =>
-        entry.kind === 'file' && oldFiles.has(fold(entry.path)) && !newFiles.has(fold(entry.path)),
+        entry.kind === 'file' && oldFiles.has(entry.path) && !newFiles.has(fold(entry.path)),
     )
     .sort((a, b) => a.path.localeCompare(b.path));
 
@@ -116,19 +122,19 @@ export function planInstall(
     .filter(
       (entry) =>
         entry.kind === 'directory' &&
-        oldDirectories.has(fold(entry.path)) &&
+        oldDirectories.has(entry.path) &&
         !newDirectories.has(fold(entry.path)),
     )
     .sort((a, b) => depth(b.path) - depth(a.path) || a.path.localeCompare(b.path));
-  const gone = new Set(staleFiles.map((entry) => fold(entry.path)));
+  const gone = new Set(staleFiles.map((entry) => entry.path));
   const emptied: FolderEntry[] = [];
   for (const directory of candidates) {
-    const prefix = `${fold(directory.path)}/`;
+    const prefix = `${directory.path}/`;
     const keepsSomething = existing.some(
-      (entry) => fold(entry.path).startsWith(prefix) && !gone.has(fold(entry.path)),
+      (entry) => entry.path.startsWith(prefix) && !gone.has(entry.path),
     );
     if (keepsSomething) continue;
-    gone.add(fold(directory.path));
+    gone.add(directory.path);
     emptied.push(directory);
   }
 
@@ -169,8 +175,9 @@ export async function readInventory(folder: UpdateFolder): Promise<string[] | nu
 /**
  * Carries out `plan`: every write in order, then the removals.
  *
- * A failed write throws `write`. A failed removal is only logged: by then the new
- * build is complete, and the file left behind is one nothing loads.
+ * A failed write throws `write`, except the inventory's. That one and a failed removal
+ * are only logged: by then the new build is complete, and what is left behind is an
+ * unused file, or a next update that removes less.
  */
 export async function applyInstall(
   folder: UpdateFolder,
@@ -183,6 +190,12 @@ export async function applyInstall(
     try {
       await folder.write(path, bytes);
     } catch (error) {
+      // The inventory lands after the manifest, when the new build is complete and
+      // loadable; missing it only means the next update removes less.
+      if (path === INVENTORY_PATH) {
+        console.warn('[chatofy] could not write build-files.json', error);
+        continue;
+      }
       throw new UpdateFailure('write', `writing ${path}: ${(error as Error).message}`);
     }
   }
