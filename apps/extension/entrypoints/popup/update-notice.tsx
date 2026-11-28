@@ -3,6 +3,7 @@ import { Button } from '@chatofy/ui/react';
 import { t } from '../../src/i18n';
 import { WEB_BASE_URL } from '../../src/settings';
 import { checkForUpdate, type AvailableUpdate } from '../../src/update-check';
+import { openUpdatePage } from '../../src/update-page-tab';
 
 /**
  * A quiet line under the header when a newer release is on the web.
@@ -11,12 +12,13 @@ import { checkForUpdate, type AvailableUpdate } from '../../src/update-check';
  * update is not urgent enough to compete with it, so every action here is ghost
  * and the band sits on the page ground behind a hairline, like the header.
  *
- * Three actions. Update opens the extension's own update page in a tab, which
+ * Three actions. Update opens the extension's own update page in a tab (or focuses
+ * the one already open), which
  * writes the new release into the folder Chrome loaded this one from and restarts
  * it — a tab, because the folder picker it needs would close this popup. "How to
- * update" keeps the by-hand path (download, unzip over the old folder) for a
+ * update" keeps the by-hand path (download, unzip, load the new folder) for a
  * browser that cannot edit folders, or a reader who would rather. Reload is for
- * after that by-hand unzip: this popup is the one piece of the extension the
+ * after a by-hand unzip over the loaded folder: this popup is the one piece of the extension the
  * person already has open.
  *
  * Renders nothing until the check answers, and nothing when it fails.
@@ -51,12 +53,7 @@ export function UpdateNotice({ hidden }: { hidden: boolean }) {
         {t('extension.update.available', { version: update.version })}
       </p>
       <div className="-mx-3 flex flex-wrap items-center">
-        <Button
-          id="update-install"
-          variant="ghost"
-          size="sm"
-          onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('update.html') })}
-        >
+        <Button id="update-install" variant="ghost" size="sm" onClick={() => void openUpdatePage()}>
           {t('extension.update.install')}
         </Button>
         <Button
