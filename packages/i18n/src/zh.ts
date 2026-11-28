@@ -1278,6 +1278,11 @@ export const zh: Messages = {
   'mobile.home.recentTitle': '最近',
   'mobile.home.seeAll': '查看全部',
   'mobile.home.recentEmpty': '完成一次对话后，它会显示在这里。',
+  'mobile.translate.saved': '已保存到历史记录',
+  'mobile.translate.openSaved': '查看对话',
+  'mobile.translate.modeLabel': '对话模式',
+  'mobile.home.oneWayHint': '一人说话，另一人阅读并收听译文。',
+  'mobile.home.twoWayHint': '两人在一部手机上轮流说越南语和英语。',
 
   // ---- web.glossary ----
   'web.glossary.title': '术语表',

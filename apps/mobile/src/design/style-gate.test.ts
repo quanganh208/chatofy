@@ -51,7 +51,6 @@ const LEGACY_STYLE_FILES = new Set([
   'app/(app)/history/_layout.tsx',
   'app/(app)/history/index.tsx',
   'app/(app)/settings.tsx',
-  'app/(app)/translate.tsx',
   'app/index.tsx',
   'src/billing/credits-summary.tsx',
   'src/components/conference/call-control-bar.tsx',
@@ -63,11 +62,6 @@ const LEGACY_STYLE_FILES = new Set([
   'src/components/conference/transcript-sheet.tsx',
   'src/components/conference/video-grid.tsx',
   'src/components/conference/voice-gender-picker.tsx',
-  'src/components/translate/language-bar.tsx',
-  'src/components/translate/status-strip.tsx',
-  'src/components/translate/translate-controls.tsx',
-  'src/components/translate/turn-list.tsx',
-  'src/components/translate/voice-sheet.tsx',
 ]);
 
 const files = gatedFiles(APP_ROOT);

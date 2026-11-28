@@ -1339,6 +1339,12 @@ export const vi: Messages = {
   'mobile.home.recentTitle': 'Gần đây',
   'mobile.home.seeAll': 'Xem tất cả',
   'mobile.home.recentEmpty': 'Hội thoại sẽ hiện ở đây sau khi bạn kết thúc một cuộc.',
+  'mobile.translate.saved': 'Đã lưu vào lịch sử',
+  'mobile.translate.openSaved': 'Xem hội thoại',
+  'mobile.translate.modeLabel': 'Chế độ trò chuyện',
+  'mobile.home.oneWayHint': 'Một người nói, người kia đọc và nghe bản dịch.',
+  'mobile.home.twoWayHint':
+    'Hai người nói luân phiên trên một điện thoại, bằng tiếng Việt và tiếng Anh.',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Bảng thuật ngữ',

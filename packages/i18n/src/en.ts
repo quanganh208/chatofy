@@ -1625,6 +1625,11 @@ export const en = {
   'mobile.home.recentTitle': 'Recent',
   'mobile.home.seeAll': 'See all',
   'mobile.home.recentEmpty': 'Your conversations will appear here once you finish one.',
+  'mobile.translate.saved': 'Saved to your history',
+  'mobile.translate.openSaved': 'View conversation',
+  'mobile.translate.modeLabel': 'Conversation mode',
+  'mobile.home.oneWayHint': 'One person speaks; the other reads and hears the translation.',
+  'mobile.home.twoWayHint': 'Two people take turns on one phone, in Vietnamese and English.',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Glossaries',

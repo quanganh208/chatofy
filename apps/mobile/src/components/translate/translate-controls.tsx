@@ -1,22 +1,28 @@
 /**
- * The controls under the transcript. Before a conversation (and after one ends)
- * Start is the screen's only accent-filled control; while it runs, End and Pause are
- * outlined, because ending is not what this screen exists for. The speak toggle and
- * the voice list are settings of the conversation, so they are locked once it runs:
- * the server decides whether to synthesize speech once, at start.
+ * The dock at the bottom of Translate, in thumb reach.
+ *
+ * Before a conversation: a large round microphone in the middle — the screen's one
+ * accent — with the speak-aloud switch on its left and the voice options on its right.
+ * While one runs: the middle becomes End, in the `live` colour rather than the accent
+ * (it stops something; it is not the action the screen exists for), with Pause or
+ * Resume on its left. Starting and ending give a firmer tick than a selection.
+ *
+ * Every button carries a label under it as well as its icon, because an icon alone
+ * does not say "speak the translation aloud".
  */
 
-import { StyleSheet, Switch, View } from 'react-native';
-import { Text } from '@/components/ui/text';
-
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Mic, Pause, Play, SlidersHorizontal, Square, Volume2, VolumeX } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import type { ConversationStatus } from '@chatofy/realtime-client';
-import { space, fontSize } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
-import { isRunning } from '@/translate/status-text';
-import { GhostButton } from '@/ui/components/ghost-button';
-import { PrimaryButton } from '@/ui/components/primary-button';
-
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
+import { cn } from '@/lib/utils';
+import { impactTick } from '@/native/optional-native';
+import { isRunning } from '@/translate/status-text';
+import { useElevation } from '@/ui/elevation';
+
 interface TranslateControlsProps {
   status: ConversationStatus;
   starting: boolean;
@@ -27,6 +33,48 @@ interface TranslateControlsProps {
   onEnd: () => void;
   onPause: () => void;
   onResume: () => void;
+}
+
+/** A round secondary control with its label under it. */
+function SideButton({
+  icon,
+  label,
+  onPress,
+  disabled = false,
+  pressed,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** For a switch: whether it is on. */
+  pressed?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={pressed === undefined ? 'button' : 'switch'}
+      accessibilityLabel={label}
+      accessibilityState={pressed === undefined ? { disabled } : { disabled, checked: pressed }}
+      className="w-20 items-center gap-1"
+    >
+      <View
+        className={cn(
+          'h-12 w-12 items-center justify-center rounded-full border border-border',
+          disabled ? 'bg-muted' : 'bg-card active:bg-muted',
+        )}
+      >
+        <Icon as={icon} className={disabled ? 'text-muted-foreground' : 'text-foreground'} />
+      </View>
+      <Text
+        className={cn('text-xs font-medium', disabled ? 'text-muted-foreground' : 'text-prose')}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
 export function TranslateControls({
@@ -41,66 +89,78 @@ export function TranslateControls({
   onResume,
 }: TranslateControlsProps) {
   const t = useT();
-  const { colors } = useTheme();
+  const lift = useElevation('md');
   const running = isRunning(status);
+  const paused = status === 'paused';
+
+  const start = () => {
+    impactTick();
+    onStart();
+  };
+  const end = () => {
+    impactTick();
+    onEnd();
+  };
 
   return (
-    <View style={styles.box}>
-      <View style={styles.settings}>
-        <View style={styles.speak}>
-          <Switch
-            value={speak}
-            onValueChange={onSpeak}
-            disabled={running}
-            trackColor={{ true: colors.primary, false: colors.border }}
-            accessibilityLabel={t('web.translate.speakTranslationAria')}
-          />
-          <Text style={[styles.label, { color: running ? colors.muted : colors.text }]}>
-            {t('web.translate.speakTranslation')}
-          </Text>
-        </View>
-        <GhostButton
-          variant="link"
-          label={t('web.translate.voice')}
-          onPress={onVoice}
-          disabled={running || !speak}
-        />
-      </View>
-
+    <View className="flex-row items-start justify-center gap-6 pb-2 pt-2">
       {running ? (
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <GhostButton
-              label={status === 'paused' ? t('web.translate.resume') : t('web.translate.pause')}
-              onPress={status === 'paused' ? onResume : onPause}
-              disabled={status === 'finishing' || status === 'connecting'}
-            />
-          </View>
-          <View style={styles.flex}>
-            <GhostButton
-              label={t('web.translate.end')}
-              onPress={onEnd}
-              disabled={status === 'finishing'}
-              destructive
-            />
-          </View>
-        </View>
+        <SideButton
+          icon={paused ? Play : Pause}
+          label={paused ? t('web.translate.resume') : t('web.translate.pause')}
+          onPress={paused ? onResume : onPause}
+          disabled={status === 'finishing' || status === 'connecting'}
+        />
       ) : (
-        <PrimaryButton
-          label={t('web.translate.startConversation')}
-          onPress={onStart}
-          busy={starting}
+        <SideButton
+          icon={speak ? Volume2 : VolumeX}
+          label={t('web.translate.speakTranslation')}
+          onPress={() => onSpeak(!speak)}
+          pressed={speak}
         />
       )}
+
+      <View className="items-center gap-1">
+        {running ? (
+          <Pressable
+            onPress={end}
+            disabled={status === 'finishing'}
+            accessibilityRole="button"
+            accessibilityLabel={t('web.translate.end')}
+            accessibilityState={{ disabled: status === 'finishing' }}
+            style={lift}
+            className="h-20 w-20 items-center justify-center rounded-full bg-live-fill active:opacity-90"
+          >
+            <Icon as={Square} size={26} className="text-on-live-fill" fill="currentColor" />
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={start}
+            disabled={starting}
+            accessibilityRole="button"
+            accessibilityLabel={t('web.translate.startConversation')}
+            accessibilityState={{ disabled: starting, busy: starting }}
+            style={lift}
+            className="h-20 w-20 items-center justify-center rounded-full bg-primary active:bg-accent-hover"
+          >
+            {starting ? (
+              <ActivityIndicator className="text-primary-foreground" />
+            ) : (
+              <Icon as={Mic} size={30} className="text-primary-foreground" />
+            )}
+          </Pressable>
+        )}
+        <Text className="text-xs font-semibold" numberOfLines={1}>
+          {running ? t('web.translate.end') : t('web.translate.startConversation')}
+        </Text>
+      </View>
+
+      <SideButton
+        icon={SlidersHorizontal}
+        label={t('web.translate.voice')}
+        onPress={onVoice}
+        disabled={running || !speak}
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  box: { gap: space.sm },
-  settings: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  speak: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  label: { fontSize: fontSize.base },
-  row: { flexDirection: 'row', gap: space.sm },
-  flex: { flex: 1 },
-});

@@ -3,7 +3,7 @@
  *
  * It answers the two questions someone opening a translator has — "how do I start?"
  * and "where was I?" — without a scroll on a phone: a greeting with who is signed in,
- * the ways in (translate, meet, read past conversations), and the latest three
+ * the ways in (translate one way or two ways, meet, read past conversations), and the latest three
  * conversations with a way to all of them.
  *
  * It spends no accent and no elevated surface: everything here leads somewhere, and
@@ -15,7 +15,7 @@ import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Library, Mic, Video } from 'lucide-react-native';
+import { Library, MessagesSquare, Mic, Video } from 'lucide-react-native';
 import { listConversations } from '@/clients/api-client';
 import { EntryList } from '@/components/home/entry-list';
 import { HomeSection } from '@/components/home/home-section';
@@ -87,9 +87,15 @@ export default function HomeScreen() {
               entries={[
                 {
                   icon: Mic,
-                  title: t('common.nav.translate'),
-                  hint: t('mobile.home.translateHint'),
-                  onPress: () => go('/translate'),
+                  title: t('web.chrome.navTranslate'),
+                  hint: t('mobile.home.oneWayHint'),
+                  onPress: () => go('/translate?mode=one-way'),
+                },
+                {
+                  icon: MessagesSquare,
+                  title: t('web.chrome.navTranslateTwoWay'),
+                  hint: t('mobile.home.twoWayHint'),
+                  onPress: () => go('/translate?mode=two-way'),
                 },
                 {
                   icon: Video,
