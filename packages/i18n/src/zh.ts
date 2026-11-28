@@ -1412,6 +1412,32 @@ export const zh: Messages = {
   'extension.update.download': '下载',
   'extension.update.howTo': '查看更新步骤',
   'extension.update.reload': '重新加载',
+  'extension.update.install': '更新',
+  'extension.update.pageTitle': '更新 Chatofy',
+  'extension.update.pageIntro':
+    'Chatofy 可以把新版本写进自己的文件夹，然后重启。登录状态和设置都会保留。',
+  'extension.update.installedVersion': '你现在用的是 {version} 版。',
+  'extension.update.folderHint':
+    '第一次需要选择你在 chrome://extensions 加载的文件夹，Chrome 会问你是否允许 Chatofy 修改它。',
+  'extension.update.chooseFolder': '选择 Chatofy 文件夹',
+  'extension.update.savedFolder': '将更新文件夹“{folder}”。',
+  'extension.update.installNow': '立即更新',
+  'extension.update.chooseOtherFolder': '换个文件夹',
+  'extension.update.choosing': '请在打开的窗口里选择文件夹…',
+  'extension.update.downloading': '正在下载新版本…',
+  'extension.update.installing': '正在安装 {version} 版…',
+  'extension.update.restarting': '已更新到 {version} 版，Chatofy 正在重启…',
+  'extension.update.errorUnsupported': '这个浏览器不允许 Chatofy 修改文件夹，请手动更新。',
+  'extension.update.errorPermission': 'Chrome 没有允许 Chatofy 修改这个文件夹，请重试并选择允许。',
+  'extension.update.errorWrongFolder':
+    '这不是 Chatofy 的文件夹，请选择你在 chrome://extensions 加载的那个文件夹。',
+  'extension.update.errorOtherCopy':
+    '这个文件夹里是 {folderVersion} 版，Chrome 运行的是 {version} 版。请选择你在 chrome://extensions 加载的那个文件夹。',
+  'extension.update.errorNoRelease': '没有可安装的新版本，文件夹没有改动。',
+  'extension.update.errorDownload': '没能下载新版本，请检查网络后重试。',
+  'extension.update.errorBadPackage':
+    '下载的文件不是可安装的 Chatofy 更新，文件夹没有改动。请手动更新。',
+  'extension.update.errorWrite': '没能写入全部新文件。请重试，或在重启 Chrome 前手动更新。',
 
   'extension.status.ready': '已就绪。',
   'extension.status.offOn': 'Chatofy 已在 {site} 上关闭。',

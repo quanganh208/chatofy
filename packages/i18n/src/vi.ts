@@ -1479,6 +1479,35 @@ export const vi: Messages = {
   'extension.update.download': 'Tải về',
   'extension.update.howTo': 'Xem cách cập nhật',
   'extension.update.reload': 'Tải lại',
+  'extension.update.install': 'Cập nhật',
+  'extension.update.pageTitle': 'Cập nhật Chatofy',
+  'extension.update.pageIntro':
+    'Chatofy có thể tự chép phiên bản mới vào thư mục của mình rồi khởi động lại. Bạn vẫn giữ đăng nhập và cài đặt.',
+  'extension.update.installedVersion': 'Bạn đang dùng phiên bản {version}.',
+  'extension.update.folderHint':
+    'Lần đầu, chọn thư mục bạn đã nạp ở chrome://extensions. Sau đó Chrome hỏi bạn có cho Chatofy sửa thư mục này không.',
+  'extension.update.chooseFolder': 'Chọn thư mục Chatofy',
+  'extension.update.savedFolder': 'Chatofy sẽ cập nhật thư mục “{folder}”.',
+  'extension.update.installNow': 'Cập nhật ngay',
+  'extension.update.chooseOtherFolder': 'Chọn thư mục khác',
+  'extension.update.choosing': 'Bạn chọn thư mục trong cửa sổ vừa mở…',
+  'extension.update.downloading': 'Đang tải phiên bản mới…',
+  'extension.update.installing': 'Đang cài phiên bản {version}…',
+  'extension.update.restarting': 'Đã cập nhật lên {version}. Chatofy đang khởi động lại…',
+  'extension.update.errorUnsupported':
+    'Trình duyệt này không cho Chatofy sửa thư mục. Bạn cập nhật thủ công nhé.',
+  'extension.update.errorPermission':
+    'Chrome chưa cho Chatofy sửa thư mục đó. Bạn thử lại và bấm cho phép nhé.',
+  'extension.update.errorWrongFolder':
+    'Đây không phải thư mục của Chatofy. Bạn chọn thư mục đã nạp ở chrome://extensions nhé.',
+  'extension.update.errorOtherCopy':
+    'Thư mục này có phiên bản {folderVersion}, còn Chrome đang chạy {version}. Bạn chọn thư mục đã nạp ở chrome://extensions nhé.',
+  'extension.update.errorNoRelease': 'Chưa có phiên bản mới hơn để cài. Thư mục vẫn như cũ.',
+  'extension.update.errorDownload': 'Chưa tải được phiên bản mới. Bạn thử lại nhé.',
+  'extension.update.errorBadPackage':
+    'Tệp vừa tải không phải bản cập nhật Chatofy cài được. Thư mục vẫn như cũ. Bạn cập nhật thủ công nhé.',
+  'extension.update.errorWrite':
+    'Chưa ghi được hết tệp mới. Bạn thử lại, hoặc cập nhật thủ công trước khi khởi động lại Chrome nhé.',
 
   'extension.status.ready': 'Sẵn sàng.',
   'extension.status.offOn': 'Chatofy đang tắt trên {site}.',

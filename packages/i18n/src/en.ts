@@ -1788,6 +1788,47 @@ export const en = {
   // Restarts the extension, for after the new files are in place.
   'extension.update.reload': 'Reload',
 
+  // The popup's button that installs the new version for the person, on its own page.
+  'extension.update.install': 'Update',
+  // The update page. It writes the new version into the folder Chrome loaded the
+  // extension from (the person points at that folder once), then restarts it.
+  // Sign-in and settings live in Chrome's storage, keyed by the extension's fixed id,
+  // so they survive. "chrome://extensions" stays as written: it is an address.
+  'extension.update.pageTitle': 'Update Chatofy',
+  'extension.update.pageIntro':
+    'Chatofy can put the new version into its own folder and restart. Your sign-in and settings stay.',
+  'extension.update.installedVersion': 'You have version {version}.',
+  'extension.update.folderHint':
+    'The first time, choose the folder you loaded on chrome://extensions. Chrome then asks to let Chatofy edit it.',
+  'extension.update.chooseFolder': 'Choose the Chatofy folder',
+  // {folder} is the folder's own name, as the person's file manager shows it.
+  'extension.update.savedFolder': 'Updating the folder “{folder}”.',
+  'extension.update.installNow': 'Update now',
+  'extension.update.chooseOtherFolder': 'Choose another folder',
+  'extension.update.choosing': 'Choose the folder in the window that opened…',
+  'extension.update.downloading': 'Downloading the new version…',
+  'extension.update.installing': 'Installing version {version}…',
+  'extension.update.restarting': 'Updated to {version}. Restarting Chatofy…',
+  // Every failure below except the last leaves the folder untouched.
+  'extension.update.errorUnsupported':
+    'This browser doesn’t let Chatofy edit its folder. Update by hand instead.',
+  'extension.update.errorPermission':
+    'Chrome didn’t let Chatofy edit that folder. Try again and allow it.',
+  'extension.update.errorWrongFolder':
+    'That isn’t Chatofy’s folder. Choose the folder you loaded on chrome://extensions.',
+  // Same extension, but not the copy Chrome runs: an older or newer unzip beside it.
+  'extension.update.errorOtherCopy':
+    'That folder has version {folderVersion}, not the {version} Chrome runs. Choose the folder you loaded on chrome://extensions.',
+  'extension.update.errorNoRelease': 'There’s no newer version to install. Nothing changed.',
+  'extension.update.errorDownload':
+    'Couldn’t download the new version. Check your connection and try again.',
+  'extension.update.errorBadPackage':
+    'The download isn’t an update Chatofy can install. Nothing changed. Update by hand instead.',
+  // Some new files may be in place, but not the manifest, so the running version is
+  // unaffected until Chrome reads the folder again.
+  'extension.update.errorWrite':
+    'Couldn’t write all the new files. Try again, or update by hand before you restart Chrome.',
+
   // The popup footer's one line about this tab.
   'extension.status.ready': 'Ready.',
   'extension.status.offOn': 'Chatofy is off on {site}.',
