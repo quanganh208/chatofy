@@ -1,6 +1,6 @@
 {
   "name": "extension",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Chatofy browser extension: two-way translation inside Google Meet, Zoom web and Facebook calls",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "dev": "wxt",
     "prebuild": "node scripts/copy-worklets.mjs",
     "build": "wxt build",
-    "prezip": "node scripts/require-api-base-url.mjs",
+    "prezip": "node scripts/require-release-urls.mjs",
     "zip": "wxt zip",
     "postinstall": "wxt prepare",
     "typecheck": "tsc --noEmit",

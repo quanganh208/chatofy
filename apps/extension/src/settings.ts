@@ -45,6 +45,20 @@ export const DEFAULT_API_BASE_URL = DEV_API_BASE_URL;
 const API_BASE_URL: string =
   (import.meta.env.WXT_API_BASE_URL as string | undefined) || DEFAULT_API_BASE_URL;
 
+/** The web app's development address, checked against `.env.example` the same way. */
+export const DEFAULT_WEB_BASE_URL = 'http://localhost:3001';
+
+/**
+ * Where the web app lives, decided at build time like the API: the popup asks it
+ * whether a newer release exists and sends people there to download one. No host
+ * permission covers it — the release route answers CORS for any origin — so,
+ * unlike the API, nothing in the manifest has to agree with it. A trailing slash
+ * is dropped so paths can be appended without doubling it.
+ */
+export const WEB_BASE_URL: string = (
+  (import.meta.env.WXT_WEB_BASE_URL as string | undefined) || DEFAULT_WEB_BASE_URL
+).replace(/\/+$/, '');
+
 /**
  * The pair a fresh capture opens with: English into Vietnamese.
  *
