@@ -1,5 +1,7 @@
 # Giai đoạn 4: Thêm (Cài đặt, Ngữ cảnh AI, Tài khoản, Thanh toán)
 
+> **Đã làm** (PR `feat/mobile-more`): trang Thêm (danh tính, credit, các mục theo thứ tự tab web, đăng xuất qua sheet, phiên bản app); Chung (ngôn ngữ giao diện, giao diện bằng ô, đồng bộ và đặt lại); Dịch (ngôn ngữ, ngữ cảnh AI mặc định, đọc to và giọng, micro); Ngữ cảnh AI (danh sách, soạn, xoá, liên kết bảng thuật ngữ, giọng văn) và **chọn ngữ cảnh ngay ở màn Dịch, gửi vào phiên như web**; Tài khoản (ảnh: chọn, cắt vuông, thu 128px WebP; đổi mật khẩu và nhận phiên mới); Thanh toán (số dư, Miễn phí / Pro, nạp thêm, thẻ qua Polar trong trình duyệt của app, VietQR hiện mã trong app và theo dõi đơn, lịch sử theo ngày, cổng quản lý gói). **Khác kế hoạch:** tên nhánh `feat/mobile-more`; báo lỗi / đã lưu bằng dòng thông báo tại chỗ thay cho toast có Hoàn tác (mobile chưa có hệ toast; để giai đoạn 7). **Không làm:** đăng xuất mọi thiết bị và xoá tài khoản, vì web không có. Mục Nhóm ở giai đoạn 5.
+
 **PR:** `feat/mobile-settings` · **Phụ thuộc:** giai đoạn 1
 
 ## Bối cảnh

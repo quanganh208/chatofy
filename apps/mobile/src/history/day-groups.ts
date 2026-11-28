@@ -54,9 +54,19 @@ export function groupByDay<T extends { startedAt: string }>(
   locale: string,
   now: Date = new Date(),
 ): DayGroup<T>[] {
+  return groupByDayOf(items, (item) => item.startedAt, locale, now);
+}
+
+/** Groups `items`, newest first, under the local day of the time `at` reads from each. */
+export function groupByDayOf<T>(
+  items: readonly T[],
+  at: (item: T) => string,
+  locale: string,
+  now: Date = new Date(),
+): DayGroup<T>[] {
   const groups: DayGroup<T>[] = [];
   for (const item of items) {
-    const started = new Date(item.startedAt);
+    const started = new Date(at(item));
     const key = dayKey(started);
     const last = groups.at(-1);
     if (last && last.key === key) last.items.push(item);

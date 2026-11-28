@@ -92,6 +92,18 @@ export class HttpAuthClient implements AuthClient {
     return session;
   }
 
+  async changePassword(currentPassword: string, newPassword: string): Promise<AuthSession> {
+    const accessToken = await this.getAccessToken();
+    const res = await this.post(
+      '/auth/change-password',
+      { currentPassword, newPassword },
+      { Authorization: `Bearer ${accessToken}` },
+    );
+    const session = sessionEnvelope.parse(await res.json()).data;
+    await this.setSession(session);
+    return session;
+  }
+
   async signInWithGoogle(idToken: string): Promise<AuthSession> {
     const res = await this.post('/auth/google', { idToken });
     const session = sessionEnvelope.parse(await res.json()).data;
@@ -203,7 +215,11 @@ export class HttpAuthClient implements AuthClient {
     for (const listener of this.listeners) listener(session);
   }
 
-  private async post(route: string, body: unknown): Promise<Response> {
+  private async post(
+    route: string,
+    body: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
     // A controller and a timer, not `AbortSignal.timeout`: Hermes does not ship it.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -211,7 +227,7 @@ export class HttpAuthClient implements AuthClient {
     try {
       res = await this.fetchImpl(`${this.baseUrl}${route}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify(body),
         signal: controller.signal,
       });

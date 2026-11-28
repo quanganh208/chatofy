@@ -16,7 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Library, MessagesSquare, Mic, Video } from 'lucide-react-native';
-import { listConversations } from '@/clients/api-client';
+import { getMe, listConversations } from '@/clients/api-client';
+import { AccountAvatar } from '@/components/account/account-avatar';
 import { CreditLine } from '@/components/home/credit-line';
 import { EntryList } from '@/components/home/entry-list';
 import { HomeSection } from '@/components/home/home-section';
@@ -24,7 +25,7 @@ import { Text } from '@/components/ui/text';
 import { describeConversation } from '@/history/describe-conversation';
 import { titleOf } from '@/history/history-format';
 import { greetingKey } from '@/home/greeting';
-import { useT } from '@/i18n/locale-provider';
+import { meQueryKey, useT } from '@/i18n/locale-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
@@ -46,8 +47,9 @@ export default function HomeScreen() {
   });
   const conversations = recent.data?.conversations ?? [];
 
-  const name = session?.user.name?.trim() || session?.user.email;
-  const initial = (name ?? '?').trim().charAt(0).toUpperCase();
+  const me = useQuery({ queryKey: meQueryKey, queryFn: getMe, enabled: session !== null });
+  const user = me.data ?? session?.user ?? null;
+  const name = user?.name?.trim() || user?.email;
   const go = (href: string) => router.push(href as Href);
 
   return (
@@ -74,12 +76,14 @@ export default function HomeScreen() {
               ) : null}
             </View>
             <Pressable
-              onPress={() => go('/settings')}
+              onPress={() => go('/settings/account')}
               accessibilityRole="button"
               accessibilityLabel={t('web.chrome.navAccount')}
-              className="h-12 w-12 items-center justify-center rounded-full border border-border bg-muted active:bg-accent-subtle"
+              className="rounded-full active:opacity-80"
             >
-              <Text className="text-md font-semibold">{initial}</Text>
+              {user ? (
+                <AccountAvatar name={user.name} email={user.email} avatarUrl={user.avatarUrl} />
+              ) : null}
             </Pressable>
           </View>
 

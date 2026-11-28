@@ -1285,6 +1285,14 @@ export const zh: Messages = {
   'mobile.home.twoWayHint': '两人在一部手机上轮流说越南语和英语。',
   'mobile.history.share': '分享转写',
   'mobile.history.shareFailed': '没能分享转写，请重试。',
+  'mobile.settings.signOutPhoneTitle': '要在这部手机上退出登录吗？',
+  'mobile.settings.signOutHint': '仅在这部手机上退出登录。其他设备在登录过期前仍保持登录。',
+  'mobile.settings.changePasswordHint':
+    '你的其他设备会退出登录，正在进行的翻译或会议也会关闭。这部手机仍保持登录。',
+  'mobile.settings.avatarHint': '显示在你的名字旁。方形图片效果最好，我们会居中裁剪。',
+  'mobile.settings.photoUnavailable': '选择照片需要最新版本的应用。',
+  'mobile.settings.version': '版本 {version}',
+  'mobile.billing.qrShare': '分享二维码',
 
   // ---- web.glossary ----
   'web.glossary.title': '术语表',

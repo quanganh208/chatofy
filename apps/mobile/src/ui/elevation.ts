@@ -15,6 +15,13 @@ import { elevation, insetField, palettes, type Elevation } from '@chatofy/ui';
  * cannot hold it: the colour variables follow the theme, and this must not.
  */
 export const scrim: ViewStyle = { backgroundColor: palettes.dark.bg, opacity: 0.4 };
+
+/**
+ * The ground behind a code meant to be scanned (VietQR): the light surface in both
+ * themes, since a camera reads dark modules on light. Here for the same reason as
+ * `scrim`: a class follows the theme, and this must not.
+ */
+export const scanGround: ViewStyle = { backgroundColor: palettes.light.surface };
 import { useTheme } from '@/providers/theme-provider';
 
 /** `{ boxShadow }` for an object lifted off the surface: a control at `sm`, a sheet at `lg`. */

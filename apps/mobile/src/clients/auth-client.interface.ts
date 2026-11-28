@@ -34,6 +34,14 @@ export interface AuthClient {
   verifyEmail(token: string): Promise<AuthMessage>;
   /** Redeems the token from a mailed reset link. Signs nobody in. */
   resetPassword(token: string, password: string): Promise<AuthMessage>;
+  /**
+   * Changes the signed-in account's password. The API revokes every token issued
+   * before the change, this one included, and answers with a replacement session,
+   * which becomes the session here. A refusal throws `AuthRequestError`: 403 a wrong
+   * current password, 409 an account with no password yet, 400 a new password the
+   * rules refuse, 429 too many tries, 401 a session already gone.
+   */
+  changePassword(currentPassword: string, newPassword: string): Promise<AuthSession>;
   /** Trades the id_token Google issued to this app for a session, like `signIn`. */
   signInWithGoogle(idToken: string): Promise<AuthSession>;
   signOut(): Promise<void>;

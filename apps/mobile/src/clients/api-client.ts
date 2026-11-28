@@ -17,23 +17,33 @@ import {
   conversationResponseSchema,
   conversationSummaryResponseSchema,
   creditBalanceSchema,
+  billingPortalResponseSchema,
+  checkoutOrderSchema,
+  checkoutResponseSchema,
   creditUsageListReadSchema,
+  planListResponseSchema,
   glossaryItemListResponseSchema,
   glossaryItemSchema,
   glossaryListResponseSchema,
   glossarySchema,
   minutesResponseSchema,
+  readableAvailableTranslationContextsSchema,
+  readableTranslationContextListSchema,
+  translationContextSchema,
   preferencesReadResponseSchema,
   userSchema,
   voiceGenderSchema,
   type GenerateMinutesRequest,
+  type CreateCheckoutRequest,
   type LanguageCode,
   type PatchGlossaryRequest,
   type RenameConversationRequest,
   type SaveGlossaryItemRequest,
   type SaveGlossaryRequest,
+  type SaveTranslationContextRequest,
   type SaveConversationRequest,
   type UpdateMeRequest,
+  type UploadAvatarRequest,
   type UpdatePreferencesRequest,
   type UserPreferencesPatch,
 } from '@chatofy/types';
@@ -177,6 +187,16 @@ export function updateMe(body: UpdateMeRequest) {
   return api.apiFetch('/auth/me', userSchema, { method: 'PATCH', body: JSON.stringify(body) });
 }
 
+/** Sets the profile photo: a square image as raw base64. 400 too large, 409 storage off. */
+export function uploadAvatar(body: UploadAvatarRequest) {
+  return api.apiFetch('/auth/me/avatar', userSchema, { method: 'PUT', body: JSON.stringify(body) });
+}
+
+/** Removes the profile photo. */
+export function deleteAvatar() {
+  return api.apiFetch('/auth/me/avatar', userSchema, { method: 'DELETE' });
+}
+
 /** The caller's credit balance, plan and whether this account may check out. */
 export function getCreditBalance() {
   return api.apiFetch('/billing/me', creditBalanceSchema);
@@ -186,8 +206,35 @@ export function getCreditBalance() {
  * The newest page of the caller's credit usage. Read entry by entry, so a usage
  * kind a later API adds drops that row instead of failing the whole list.
  */
-export function listCreditUsage() {
-  return api.apiFetch('/billing/usage', creditUsageListReadSchema);
+export function listCreditUsage(cursor?: string) {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return api.apiFetch(`/billing/usage${query}`, creditUsageListReadSchema);
+}
+
+/** What can be bought: the plans and top-up packs, each with its prices and rails. */
+export function listPlans() {
+  return api.apiFetch('/billing/plans', planListResponseSchema);
+}
+
+/**
+ * Opens a checkout. Polar answers with a hosted page to open; SePay with a VietQR
+ * order to show and watch. 403 `CHECKOUT_NOT_OPEN` while purchases are closed.
+ */
+export function createCheckout(body: CreateCheckoutRequest) {
+  return api.apiFetch('/billing/checkout', checkoutResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** One VietQR order's status, polled while its code is on screen. */
+export function getCheckoutOrder(orderId: string) {
+  return api.apiFetch(`/billing/orders/${encodeURIComponent(orderId)}`, checkoutOrderSchema);
+}
+
+/** A one-time link to Polar's portal, where a card subscription is managed. */
+export function getBillingPortal() {
+  return api.apiFetch('/billing/portal', billingPortalResponseSchema);
 }
 
 /** The account's preferences document; defaults while nothing is stored yet. */
@@ -279,6 +326,49 @@ export function deleteGlossaryItem(glossaryId: string, itemId: string, teamId?: 
       teamId,
       `/glossaries/${encodeURIComponent(glossaryId)}/items/${encodeURIComponent(itemId)}`,
     ),
+    z.undefined(),
+    { method: 'DELETE' },
+  );
+}
+
+// ─── AI Contexts ─────────────────────────────────────────────────────────────
+
+/**
+ * The saved AI Contexts of the caller, or of a team, newest first. Read entry by
+ * entry, as web reads them: one entry this build cannot parse costs that entry only.
+ */
+export function listTranslationContexts(teamId?: string) {
+  return api.apiFetch(
+    libraryPath(teamId, '/translation-contexts'),
+    readableTranslationContextListSchema,
+  );
+}
+
+/** Every AI Context the caller may use when translating: their own and their teams'. */
+export function listAvailableTranslationContexts() {
+  return api.apiFetch(
+    '/translation-contexts/available',
+    readableAvailableTranslationContextsSchema,
+  );
+}
+
+/** Creates or replaces one AI Context. 409 at the ceiling for a new one. */
+export function saveTranslationContext(
+  contextId: string,
+  body: SaveTranslationContextRequest,
+  teamId?: string,
+) {
+  return api.apiFetch(
+    libraryPath(teamId, `/translation-contexts/${encodeURIComponent(contextId)}`),
+    z.object({ context: translationContextSchema }),
+    { method: 'PUT', body: JSON.stringify(body) },
+  );
+}
+
+/** Deletes one AI Context. Idempotent (204). */
+export function deleteTranslationContext(contextId: string, teamId?: string) {
+  return api.apiFetch(
+    libraryPath(teamId, `/translation-contexts/${encodeURIComponent(contextId)}`),
     z.undefined(),
     { method: 'DELETE' },
   );

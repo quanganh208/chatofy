@@ -47,9 +47,7 @@ const LEGACY_STYLE_FILES = new Set([
   'app/(app)/conference/[roomId].tsx',
   'app/(app)/conference/ended.tsx',
   'app/(app)/conference/index.tsx',
-  'app/(app)/settings.tsx',
   'app/index.tsx',
-  'src/billing/credits-summary.tsx',
   'src/components/conference/call-control-bar.tsx',
   'src/components/conference/chat-panel.tsx',
   'src/components/conference/language-picker.tsx',
@@ -72,7 +70,7 @@ const report = (rows: string[]) => `\n  ${rows.join('\n  ')}\n`;
 describe('mobile style gate', () => {
   it('scans the app', () => {
     assert.ok(
-      files.includes('app/(app)/settings.tsx') && files.length > 50,
+      files.includes('app/(app)/settings/index.tsx') && files.length > 50,
       `scanned ${files.length}`,
     );
   });

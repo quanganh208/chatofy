@@ -16,21 +16,22 @@ import { creditQueryKeys } from '@/billing/use-credit-balance';
 import { creditAmountMessage } from '@/billing/credit-amount';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { useT } from '@/i18n/locale-provider';
+import { useLocale, useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 
 export function CreditLine() {
   const t = useT();
+  const { locale } = useLocale();
   const router = useRouter();
   const balance = useQuery({ queryKey: creditQueryKeys.balance, queryFn: getCreditBalance });
   if (!balance.data) return null;
 
   const { totalCredits, plan } = balance.data;
-  const amount = creditAmountMessage(totalCredits);
+  const amount = creditAmountMessage(totalCredits, locale);
   const pro = plan === 'pro';
   return (
     <Pressable
-      onPress={() => router.push('/settings' as Href)}
+      onPress={() => router.push('/settings/billing' as Href)}
       accessibilityRole="button"
       className="min-h-12 flex-row items-center gap-2 rounded-lg border border-border px-4 active:bg-muted"
     >

@@ -14,6 +14,7 @@ import { View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Maximize2, Type } from 'lucide-react-native';
 import { AUTO_DETECT, type LanguageCode } from '@chatofy/types';
+import { ContextChip } from '@/components/ai-context/context-chip';
 import { CaptionView } from '@/components/translate/caption-view';
 import { LanguageBar } from '@/components/translate/language-bar';
 import { StatusStrip } from '@/components/translate/status-strip';
@@ -22,6 +23,7 @@ import { TurnList } from '@/components/translate/turn-list';
 import { VoiceSheet } from '@/components/translate/voice-sheet';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Text } from '@/components/ui/text';
+import { useAiContextChoice } from '@/ai-context/use-ai-context-choice';
 import { useT } from '@/i18n/locale-provider';
 import { useImmersiveChrome } from '@/navigation/use-immersive-chrome';
 import { selectionTick, setKeepAwake } from '@/native/optional-native';
@@ -47,6 +49,7 @@ const MODES: ConversationMode[] = ['one-way', 'two-way'];
 
 export default function TranslateScreen() {
   const t = useT();
+  const aiContext = useAiContextChoice();
   const params = useLocalSearchParams<{ mode?: string }>();
   const { settings, update } = useTranslateSettings();
   const conversation = useTranslateConversation();
@@ -139,7 +142,7 @@ export default function TranslateScreen() {
     if (starting) return;
     setStarting(true);
     try {
-      await conversation.start({ ...settings, pair }, mode);
+      await conversation.start({ ...settings, pair }, mode, aiContext.hints);
     } finally {
       setStarting(false);
     }
@@ -181,6 +184,7 @@ export default function TranslateScreen() {
         locked={running}
         onChange={(next) => update((current) => ({ ...current, pair: next }))}
       />
+      <ContextChip locked={running} />
 
       <View className="-mx-4 flex-1 px-4">
         <TurnList rows={rows} emptyText={t('web.translate.transcriptEmpty')} size={readingSize} />
