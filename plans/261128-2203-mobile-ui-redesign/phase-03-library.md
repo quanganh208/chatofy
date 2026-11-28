@@ -1,5 +1,7 @@
 # Giai đoạn 3: Thư viện (Lịch sử và Bảng thuật ngữ)
 
+> **Đã làm** (PR `feat/mobile-library`): hai kệ Lịch sử / Bảng thuật ngữ bằng segmented control; danh sách nhóm theo ngày, tìm không dấu, tải thêm, kéo làm mới; chi tiết có hai thẻ Bản chép lời / Biên bản (tạo, tạo lại, đủ bốn nhóm); đổi tên, chia sẻ bản chép lời (văn bản) và xoá qua sheet, mở bằng nhấn giữ dòng hoặc menu header; bảng thuật ngữ cá nhân: tạo, bật/tắt dùng khi dịch, lọc, thêm / sửa / xoá mục, xoá bảng, chế độ chỉ xem. **Khác kế hoạch:** nhấn giữ thay cho vuốt trái (một cử chỉ cho cả ba thao tác). **Dời lại:** nghe lại bản ghi âm và nhấn thời điểm (cần module âm thanh native, làm cùng lần build lại dev client); tải Markdown / SRT (giai đoạn 7, cùng việc chuyển bộ xuất của web vào package dùng chung); bảng thuật ngữ của nhóm (giai đoạn 5).
+
 **PR:** `feat/mobile-library` · **Phụ thuộc:** giai đoạn 1
 
 Tab Thư viện có hai mục chuyển bằng segmented control ở đầu: Lịch sử và Bảng thuật ngữ, như
@@ -30,7 +32,7 @@ nhóm Library trên sidebar web.
 
 ## Tệp
 
-`app/(app)/library/*` (stack: lịch sử, chi tiết, thuật ngữ, chi tiết bảng), `src/history/*`, mới:
+`app/(app)/history/*` (stack: lịch sử, chi tiết, `glossary/`, `glossary/[glossaryId]`; giữ đường dẫn `/history` để liên kết cũ không gãy), `src/history/*`, mới:
 `src/glossary/*`. Xoá dòng `history/*` khỏi `LEGACY_STYLE_FILES`.
 
 ## Kiểm tra

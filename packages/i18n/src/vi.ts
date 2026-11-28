@@ -1345,6 +1345,8 @@ export const vi: Messages = {
   'mobile.home.oneWayHint': 'Một người nói, người kia đọc và nghe bản dịch.',
   'mobile.home.twoWayHint':
     'Hai người nói luân phiên trên một điện thoại, bằng tiếng Việt và tiếng Anh.',
+  'mobile.history.share': 'Chia sẻ bản chép lời',
+  'mobile.history.shareFailed': 'Chưa chia sẻ được bản chép lời. Bạn thử lại nhé.',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Bảng thuật ngữ',

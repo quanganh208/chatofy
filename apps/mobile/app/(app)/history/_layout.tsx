@@ -1,25 +1,17 @@
+/**
+ * The Library tab's stack. Its two shelves (History, Glossaries) draw their own large
+ * title and the shelf switch, so they hide the bar; a conversation or a glossary opened
+ * from them gets a plain bar with Back. Colours and type come from the navigation theme.
+ */
+
 import { Stack } from 'expo-router';
 
-import { useTheme } from '@/providers/theme-provider';
-
-import { useT } from '@/i18n/locale-provider';
-/**
- * The list and a conversation opened from it, in one stack under the History tab,
- * so opening one pushes over the list and back returns to it with its search kept.
- */
-export default function HistoryLayout() {
-  const t = useT();
-  const { colors } = useTheme();
+export default function LibraryLayout() {
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Stack.Screen name="index" options={{ title: t('web.chrome.navHistory') }} />
+    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="glossary/index" options={{ headerShown: false, animation: 'none' }} />
+      <Stack.Screen name="glossary/[glossaryId]" options={{ title: '' }} />
       <Stack.Screen name="[conversationId]" options={{ title: '' }} />
     </Stack>
   );
