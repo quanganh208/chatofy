@@ -1630,7 +1630,7 @@ export const en = {
   // reloads. {version} is the release's own number, e.g. 0.3.0.
   'extension.update.available': 'Version {version} is available',
   'extension.update.download': 'Download',
-  'extension.update.howTo': 'How to update',
+  'extension.update.howTo': 'See how to update',
   // Restarts the extension, for after the new files are in place.
   'extension.update.reload': 'Reload',
 

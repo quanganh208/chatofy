@@ -1331,7 +1331,7 @@ export const vi: Messages = {
 
   'extension.update.available': 'Đã có phiên bản {version}',
   'extension.update.download': 'Tải về',
-  'extension.update.howTo': 'Cách cập nhật',
+  'extension.update.howTo': 'Xem cách cập nhật',
   'extension.update.reload': 'Tải lại',
 
   'extension.status.ready': 'Sẵn sàng.',

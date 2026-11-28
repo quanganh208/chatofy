@@ -1273,7 +1273,7 @@ export const zh: Messages = {
 
   'extension.update.available': '新版本 {version} 已发布',
   'extension.update.download': '下载',
-  'extension.update.howTo': '如何更新',
+  'extension.update.howTo': '查看更新步骤',
   'extension.update.reload': '重新加载',
 
   'extension.status.ready': '已就绪。',
