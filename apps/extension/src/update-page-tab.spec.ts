@@ -47,4 +47,11 @@ describe('openUpdatePage', () => {
     expect(fake.tabs.create).toHaveBeenCalledWith({ url: URL, active: true });
     warn.mockRestore();
   });
+
+  it('opens one tab for two clicks in the same tick', async () => {
+    const fake = fakeChrome([]);
+    await Promise.all([openUpdatePage(asApi(fake)), openUpdatePage(asApi(fake))]);
+    expect(fake.tabs.create).toHaveBeenCalledTimes(1);
+    expect(fake.runtime.getContexts).toHaveBeenCalledTimes(1);
+  });
 });

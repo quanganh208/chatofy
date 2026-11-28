@@ -15,7 +15,21 @@ export interface UpdateTabApi {
   windows: Pick<typeof chrome.windows, 'update'>;
 }
 
-export async function openUpdatePage(api: UpdateTabApi = chrome): Promise<void> {
+/**
+ * The open in progress, shared by every call that arrives before it settles. Two
+ * clicks in the same tick would otherwise both look before either tab exists, and
+ * both open one.
+ */
+let inFlight: Promise<void> | null = null;
+
+export function openUpdatePage(api: UpdateTabApi = chrome): Promise<void> {
+  inFlight ??= openOrFocus(api).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function openOrFocus(api: UpdateTabApi): Promise<void> {
   const url = api.runtime.getURL(UPDATE_PAGE);
   try {
     const [open] = await api.runtime.getContexts({
