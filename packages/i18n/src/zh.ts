@@ -1008,11 +1008,11 @@ export const zh: Messages = {
     '这个按钮从 0.4.0 版开始才有。如果你的版本更旧，先按下面的方法手动更新一次，之后点一下就能更新。',
   'web.extensionPage.updateManualTitle': '手动更新',
   'web.extensionPage.updateStepOne':
-    '从本页下载新版本，解压到上次的位置，替换旧的 chatofy-extension 文件夹。',
+    '从本页下载新版本并解压，会得到一个名为 chatofy-extension 的文件夹。',
   'web.extensionPage.updateStepTwo':
-    '在 chrome://extensions 里点击 Chatofy 上的刷新箭头。如果弹出窗口正在提示有新版本，也可以直接点那里的“重新加载”。',
+    '在 chrome://extensions 里点击“加载未打包的扩展程序”，选择这个新文件夹。新版本会替换旧版本，登录状态和设置都会保留。之后可以删除旧文件夹。',
   'web.extensionPage.updateSameFolder':
-    '如果解压到了别的位置，再点一次“加载未打包的扩展程序”并选择新文件夹：新版本会替换旧版本，登录状态不变。不要点“移除”，那会清除登录状态和设置。',
+    '如果你是解压覆盖到 Chrome 正在使用的那个文件夹，只需在 chrome://extensions 里点击 Chatofy 上的刷新箭头，或点击弹出窗口里的“重新加载”。不要点“移除”，那会清除登录状态和设置。',
   'web.extensionPage.permissionsTitle': '它向浏览器要了哪些权限',
   'web.extensionPage.permissionsBody':
     'Chrome 会在 chrome://extensions 的“详情”里列出 Chatofy 能访问的内容。下面说明每项权限的用途。',

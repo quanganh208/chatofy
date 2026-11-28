@@ -41,6 +41,7 @@ describe('extensionMarkdown', () => {
       'web.extensionPage.installStepThree',
       'web.extensionPage.updateLead',
       'web.extensionPage.updateFirstVersion',
+      'web.extensionPage.updateStepOne',
       'web.extensionPage.updateStepTwo',
       'web.extensionPage.updateSameFolder',
       'web.extensionPage.permTabCapture',

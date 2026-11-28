@@ -1051,11 +1051,11 @@ export const vi: Messages = {
     'Nút này có từ bản 0.4.0. Nếu bạn đang dùng bản cũ hơn, hãy cập nhật thủ công một lần theo hướng dẫn bên dưới. Từ lần sau, bạn chỉ cần bấm một nút.',
   'web.extensionPage.updateManualTitle': 'Cập nhật thủ công',
   'web.extensionPage.updateStepOne':
-    'Tải bản mới ở trang này và giải nén vào đúng chỗ lần trước, đè lên thư mục chatofy-extension cũ.',
+    'Tải bản mới ở trang này rồi giải nén. Bạn sẽ có thư mục chatofy-extension.',
   'web.extensionPage.updateStepTwo':
-    'Bấm mũi tên tải lại ở mục Chatofy trong chrome://extensions. Nếu cửa sổ Chatofy đang báo có bản mới, bạn cũng có thể bấm “Tải lại” ngay ở đó.',
+    'Trong chrome://extensions, bấm “Tải tiện ích đã giải nén” rồi chọn thư mục mới này. Bản mới sẽ thay bản cũ, bạn không phải đăng nhập lại và cài đặt vẫn giữ nguyên. Sau đó bạn có thể xoá thư mục cũ.',
   'web.extensionPage.updateSameFolder':
-    'Nếu bạn đã giải nén ra chỗ khác, hãy bấm “Tải tiện ích đã giải nén” lần nữa và chọn thư mục mới. Bản mới sẽ thay bản cũ và bạn không phải đăng nhập lại. Đừng bấm “Xoá” ở mục Chatofy, vì khi đó bạn sẽ phải đăng nhập và cài đặt lại từ đầu.',
+    'Nếu bạn giải nén đè lên đúng thư mục Chrome đang dùng, chỉ cần bấm mũi tên tải lại ở mục Chatofy trong chrome://extensions, hoặc bấm “Tải lại” trong cửa sổ Chatofy. Đừng bấm “Xoá” ở mục Chatofy, vì khi đó bạn sẽ phải đăng nhập và cài đặt lại từ đầu.',
   'web.extensionPage.permissionsTitle': 'Chatofy cần những quyền nào',
   'web.extensionPage.permissionsBody':
     'Chrome liệt kê những gì Chatofy được truy cập ở mục “Chi tiết” trong chrome://extensions. Dưới đây là lý do Chatofy cần từng quyền.',

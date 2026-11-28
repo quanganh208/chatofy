@@ -1323,11 +1323,11 @@ export const en = {
     'The button arrived in version 0.4.0. On an older version, update by hand once, as shown below. After that, it’s one click.',
   'web.extensionPage.updateManualTitle': 'Update by hand',
   'web.extensionPage.updateStepOne':
-    'Download the new version from this page and unzip it in the same place as last time, so it replaces the old chatofy-extension folder.',
+    'Download the new version from this page and unzip it. You get a folder named chatofy-extension.',
   'web.extensionPage.updateStepTwo':
-    'Click the reload arrow on Chatofy at chrome://extensions. If the Chatofy popup is showing a new version, you can click “Reload” there instead.',
+    'At chrome://extensions, click “Load unpacked” and choose that new folder. It replaces the old Chatofy, and you stay signed in with your settings as they were. You can then delete the old folder.',
   'web.extensionPage.updateSameFolder':
-    'Unzipped it somewhere else? Click “Load unpacked” again and choose the new folder. It takes the old one’s place and keeps your sign-in. Don’t click “Remove”: that erases your sign-in and settings.',
+    'If you unzipped over the folder Chrome already uses, just click the reload arrow on Chatofy at chrome://extensions, or “Reload” in the Chatofy popup. Don’t click “Remove”: that erases your sign-in and settings.',
   'web.extensionPage.permissionsTitle': 'The permissions it asks for',
   'web.extensionPage.permissionsBody':
     'Chrome lists what Chatofy can access under “Details” at chrome://extensions. Here’s what each permission is for.',
