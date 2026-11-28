@@ -727,13 +727,21 @@ Update, How to update, and Reload. Update opens the extension's own update page:
 the reader picks the extension's folder once (File System Access; the folder is
 accepted only when its `manifest.json` carries the same `key` and the running
 version), the page fetches `/extension/latest.zip` (the web streams the release
-asset with CORS `*`, so no host permission is needed), checks the new manifest,
-writes the files with `manifest.json` last, removes files the new build no longer
-has, and calls `chrome.runtime.reload()`. Any refusal happens before the first
-write. Builds before 0.4.0 have no Update button and are updated by hand once. The manifest carries a fixed public `key`, so
-the extension id (`enpjmmejnkgfekgcbohgjcbbhckngham`) does not depend on the
-folder it was loaded from; unzipping a new version over the old folder and
-reloading keeps sign-in and settings. The matching private key was discarded: it
+asset with CORS `*`, so no host permission is needed, and holds the bytes per
+asset URL so GitHub is asked once per build), checks the new manifest, writes the
+files with `manifest.json` last, then removes files the new build no longer has,
+and calls `chrome.runtime.reload()`. A folder holding any top-level entry a build
+cannot contain (someone's own files beside the extension) is refused, since the
+removals would delete it; OS litter (`.DS_Store`, `Thumbs.db`, `desktop.ini`) is
+ignored. Every refusal happens before the first write. Chrome reads unpacked files
+lazily, so a write that fails part way leaves old and new files mixed in the running
+extension; the page retries the install once at once before reporting it. Builds
+before 0.4.0 have no Update button and are updated by hand once: unzip, then **Load
+unpacked** on the new `chatofy-extension` folder. The manifest carries a fixed
+public `key`, so the extension id (`enpjmmejnkgfekgcbohgjcbbhckngham`) does not
+depend on the folder it was loaded from; loading a new folder replaces the old
+copy and keeps sign-in and settings, as does unzipping over the loaded folder and
+reloading. The matching private key was discarded: it
 only signs a CRX.
 
 ## Known gaps

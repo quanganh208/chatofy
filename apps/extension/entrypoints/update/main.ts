@@ -38,6 +38,7 @@ const FAILURE_KEYS: Record<UpdateFailureReason, MessageKey> = {
   unsupported: 'extension.update.errorUnsupported',
   permission: 'extension.update.errorPermission',
   'wrong-folder': 'extension.update.errorWrongFolder',
+  'foreign-files': 'extension.update.errorForeignFiles',
   'other-copy': 'extension.update.errorOtherCopy',
   'no-release': 'extension.update.errorNoRelease',
   'not-newer': 'extension.update.errorNoRelease',

@@ -1777,13 +1777,13 @@ export const en = {
   'extension.credits.exhausted':
     'Your credits ran out, so translation stopped. Buy more on the Chatofy website.',
 
-  // The popup's notice that a newer release is on the web. There is no store and no
-  // auto-update: the person downloads the zip, unzips it over the old folder, and
-  // reloads. {version} is the release's own number, e.g. 0.3.0.
+  // The popup's notice that a newer release is on the web. There is no store, so
+  // Chrome never updates the extension itself: "Update" below installs it from the
+  // extension's own page, and the web page explains updating by hand.
+  // {version} is the release's own number, e.g. 0.3.0.
   'extension.update.available': 'Version {version} is available',
-  'extension.update.download': 'Download',
   'extension.update.howTo': 'See how to update',
-  // Restarts the extension, for after the new files are in place.
+  // Restarts the extension, for after new files were put in place by hand.
   'extension.update.reload': 'Reload',
 
   // The popup's button that installs the new version for the person, on its own page.
@@ -1814,6 +1814,10 @@ export const en = {
     'Chrome didn’t let Chatofy edit that folder. Try again and allow it.',
   'extension.update.errorWrongFolder':
     'That isn’t Chatofy’s folder. Choose the folder you loaded on chrome://extensions.',
+  // The folder holds something a Chatofy build never contains; updating would delete it.
+  // {entry} is that file or folder's name.
+  'extension.update.errorForeignFiles':
+    'That folder also has “{entry}”, which isn’t part of Chatofy, so nothing changed. Move it somewhere else and try again, or update by hand.',
   // Same extension, but not the copy Chrome runs: an older or newer unzip beside it.
   'extension.update.errorOtherCopy':
     'That folder has version {folderVersion}, but Chrome is running {version}. Choose the folder you loaded on chrome://extensions.',
@@ -1822,10 +1826,11 @@ export const en = {
     'Couldn’t download the new version. Check your connection and try again.',
   'extension.update.errorBadPackage':
     'The download isn’t an update Chatofy can install. Nothing changed. Update by hand instead.',
-  // Some new files may be in place, but not the manifest, so the running version is
-  // unaffected until Chrome reads the folder again.
+  // Shown after the page's automatic second try also failed. Chrome reads the folder's
+  // files as it needs them, so the mix of old and new already affects the running
+  // extension: hence "try again now".
   'extension.update.errorWrite':
-    'Couldn’t write all the new files. Try again, or update by hand before you restart Chrome.',
+    'Couldn’t write all the new files, even after a second try. Chatofy’s folder now has a mix of old and new files, so it may not work properly. Try again now, or update by hand.',
 
   // The popup footer's one line about this tab.
   'extension.status.ready': 'Ready.',

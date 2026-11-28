@@ -23,6 +23,9 @@ class MemoryFolder implements UpdateFolder {
   readonly dirs = new Set<string>();
   readonly log: string[] = [];
   failWritesOf: string | null = null;
+  /** How many writes of `failWritesOf` fail before it starts working. */
+  failuresLeft = Infinity;
+  failRemovals = false;
 
   constructor(files: Record<string, string>) {
     for (const [path, text] of Object.entries(files)) this.put(path, text);
@@ -45,12 +48,17 @@ class MemoryFolder implements UpdateFolder {
     ]);
   }
   write(path: string, bytes: Uint8Array) {
-    if (path === this.failWritesOf) return Promise.reject(new Error('disk full'));
+    if (path === this.failWritesOf && this.failuresLeft > 0) {
+      this.failuresLeft -= 1;
+      this.log.push(`fail ${path}`);
+      return Promise.reject(new Error('disk full'));
+    }
     this.log.push(`write ${path}`);
     this.put(path, new TextDecoder().decode(bytes));
     return Promise.resolve();
   }
   remove(entry: FolderEntry) {
+    if (this.failRemovals) return Promise.reject(new Error('in use'));
     this.log.push(`remove ${entry.path}`);
     const inside = (path: string) => path === entry.path || path.startsWith(`${entry.path}/`);
     for (const path of [...this.files.keys()]) if (inside(path)) this.files.delete(path);
@@ -75,9 +83,10 @@ describe('planInstall', () => {
     { path: 'chunks', kind: 'directory' },
     { path: 'chunks/popup-old.js', kind: 'file' },
     { path: 'chunks/shared.js', kind: 'file' },
-    { path: 'stale', kind: 'directory' },
-    { path: 'stale/deep', kind: 'directory' },
-    { path: 'stale/deep/file.js', kind: 'file' },
+    // A directory builds used to emit and this one does not.
+    { path: 'worklets', kind: 'directory' },
+    { path: 'worklets/deep', kind: 'directory' },
+    { path: 'worklets/deep/file.js', kind: 'file' },
   ];
 
   it('writes every new file with the manifest last, and removes only what the build lacks', () => {
@@ -94,8 +103,71 @@ describe('planInstall', () => {
     // A stale directory goes whole; nothing inside it is listed again.
     expect(plan.removals).toEqual([
       { path: 'chunks/popup-old.js', kind: 'file' },
-      { path: 'stale', kind: 'directory' },
+      { path: 'worklets', kind: 'directory' },
     ]);
+  });
+
+  it('compares paths without case, so a file the new build has is never removed', () => {
+    const plan = planInstall(
+      ['manifest.json', 'chunks/shared.js'],
+      [
+        { path: 'Manifest.json', kind: 'file' },
+        { path: 'Chunks', kind: 'directory' },
+        { path: 'Chunks/Shared.JS', kind: 'file' },
+      ],
+    );
+    expect(plan.removals).toEqual([]);
+  });
+
+  it('leaves what the operating system put in the folder alone', () => {
+    const plan = planInstall(
+      ['manifest.json', 'chunks/shared.js'],
+      [
+        { path: 'manifest.json', kind: 'file' },
+        { path: '.DS_Store', kind: 'file' },
+        { path: 'desktop.ini', kind: 'file' },
+        { path: 'chunks', kind: 'directory' },
+        { path: 'chunks/Thumbs.db', kind: 'file' },
+      ],
+    );
+    expect(plan.removals).toEqual([]);
+  });
+
+  it('accepts every top-level name a build emits, and any the new build brings', () => {
+    const plan = planInstall(
+      ['manifest.json', 'captions/x.js'],
+      [
+        'manifest.json',
+        'background.js',
+        'popup.html',
+        'popup.css',
+        '_locales/en/messages.json',
+        'assets/a.css',
+        'chunks/a.js',
+        'content-scripts/a.js',
+        'fonts/a.woff2',
+        'icon/16.png',
+        'worklets/a.js',
+        'captions/old.js',
+      ].map((path) => ({ path, kind: 'file' as const })),
+    );
+    expect(plan.removals.map((entry) => entry.path)).toContain('background.js');
+  });
+
+  it.each([
+    ['a folder of photos', { path: 'Photos', kind: 'directory' as const }],
+    ['a document', { path: 'notes.txt', kind: 'file' as const }],
+    ['a directory named like a script', { path: 'tool.js', kind: 'directory' as const }],
+  ])('refuses a folder that also holds %s', (_label, entry) => {
+    const run = () =>
+      planInstall(['manifest.json'], [{ path: 'manifest.json', kind: 'file' }, entry]);
+    expect(run).toThrow(UpdateFailure);
+    try {
+      run();
+    } catch (error) {
+      expect((error as UpdateFailure).reason).toBe('foreign-files');
+      expect((error as UpdateFailure).detail).toEqual({ entry: entry.path });
+    }
   });
 
   it('refuses a folder where a new file would replace a directory, or the reverse', () => {
@@ -132,15 +204,26 @@ describe('verifyExtensionFolder', () => {
 });
 
 describe('applyInstall', () => {
-  it('writes, then removes, then writes the manifest', async () => {
+  it('writes every file, the manifest last, then removes what the new build lacks', async () => {
     const folder = new MemoryFolder({ 'manifest.json': manifestText('0.4.0'), 'old.js': 'x' });
     const files = new Map([
       ['manifest.json', strToU8(manifestText('0.4.1'))],
       ['new.js', strToU8('y')],
     ]);
     await applyInstall(folder, files, planInstall(files.keys(), await folder.list()));
-    expect(folder.log).toEqual(['write new.js', 'remove old.js', 'write manifest.json']);
+    expect(folder.log).toEqual(['write new.js', 'write manifest.json', 'remove old.js']);
     expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.1'));
+  });
+
+  it('finishes when a removal fails, since the new build is already complete', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const folder = new MemoryFolder({ 'manifest.json': manifestText('0.4.0'), 'old.js': 'x' });
+    folder.failRemovals = true;
+    const files = new Map([['manifest.json', strToU8(manifestText('0.4.1'))]]);
+    await applyInstall(folder, files, planInstall(files.keys(), await folder.list()));
+    expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.1'));
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('stops at a failed write with the old manifest and every old file still there', async () => {
@@ -174,7 +257,8 @@ describe('installLatest', () => {
     new MemoryFolder({
       'manifest.json': manifestText('0.4.0'),
       'chunks/popup-old.js': 'old',
-      '_stray/notes.txt': 'left by hand',
+      'popup-old.html': 'old',
+      '.DS_Store': 'finder',
     });
 
   it('installs the newest build and reports each stage after the folder is verified', async () => {
@@ -189,8 +273,62 @@ describe('installLatest', () => {
     });
     expect(version).toBe('0.4.1');
     expect(stages).toEqual(['downloading', 'installing 0.4.1']);
-    expect([...folder.files.keys()].sort()).toEqual(['chunks/popup-new.js', 'manifest.json']);
-    expect(folder.log.at(-1)).toBe('write manifest.json');
+    expect([...folder.files.keys()].sort()).toEqual([
+      '.DS_Store',
+      'chunks/popup-new.js',
+      'manifest.json',
+    ]);
+    expect(folder.log).toEqual([
+      'write chunks/popup-new.js',
+      'write manifest.json',
+      'remove chunks/popup-old.js',
+      'remove popup-old.html',
+    ]);
+  });
+
+  const run = (folder: MemoryFolder) =>
+    installLatest({
+      folder,
+      running: RUNNING,
+      webBaseUrl: 'https://chatofy.example',
+      onStage: () => {},
+      fetchImpl: serving(releaseZip('0.4.1')),
+    });
+
+  it("refuses a folder that also holds the person's own files, writing and removing nothing", async () => {
+    const folder = new MemoryFolder({
+      'manifest.json': manifestText('0.4.0'),
+      'chunks/popup-old.js': 'old',
+      'Photos/a.jpg': 'a photo',
+    });
+    expect(await reason(() => run(folder))).toBe('foreign-files');
+    expect(folder.log).toEqual([]);
+    expect(folder.files.get('Photos/a.jpg')).toBe('a photo');
+    expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.0'));
+  });
+
+  it('retries a failed write once, and finishes when the retry succeeds', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const folder = installed();
+    folder.failWritesOf = 'manifest.json';
+    folder.failuresLeft = 1;
+    expect(await run(folder)).toBe('0.4.1');
+    expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.1'));
+    expect(folder.log.filter((line) => line.endsWith('manifest.json'))).toEqual([
+      'fail manifest.json',
+      'write manifest.json',
+    ]);
+    warn.mockRestore();
+  });
+
+  it('reports a write that fails twice, with the old manifest still in place', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const folder = installed();
+    folder.failWritesOf = 'chunks/popup-new.js';
+    expect(await reason(() => run(folder))).toBe('write');
+    expect(folder.log).toEqual(['fail chunks/popup-new.js', 'fail chunks/popup-new.js']);
+    expect(folder.files.get('manifest.json')).toBe(manifestText('0.4.0'));
+    warn.mockRestore();
   });
 
   it.each([

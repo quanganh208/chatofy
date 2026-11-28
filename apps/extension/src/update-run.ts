@@ -12,7 +12,10 @@ import { UpdateFailure, unpackUpdate, type ExtensionIdentity } from './update-pa
  *
  * Everything that can refuse — the folder, the download, the archive, the plan —
  * runs before the first write, so a failure before `installing` is reported leaves
- * the folder untouched. Reloading is the caller's: it ends this page.
+ * the folder untouched. A write that fails part way leaves old and new files mixed,
+ * which the running extension already reads, so the install is retried once at once
+ * from a fresh listing; only a second failure reaches the caller. Reloading is the
+ * caller's: it ends this page.
  */
 
 export type UpdateStage = 'downloading' | 'installing';
@@ -45,9 +48,15 @@ export async function installLatest({
   onStage('downloading');
   const zip = await downloadLatestZip(webBaseUrl, fetchImpl);
   const update = unpackUpdate(zip, running);
-  const existing = await reading(() => folder.list());
-  const plan = planInstall(update.files.keys(), existing);
+  const plan = async () => planInstall(update.files.keys(), await reading(() => folder.list()));
+  const first = await plan();
   onStage('installing', update.version);
-  await applyInstall(folder, update.files, plan);
+  try {
+    await applyInstall(folder, update.files, first);
+  } catch (error) {
+    if (!(error instanceof UpdateFailure) || error.reason !== 'write') throw error;
+    console.warn('[chatofy] update write failed, retrying once', error);
+    await applyInstall(folder, update.files, await plan());
+  }
   return update.version;
 }

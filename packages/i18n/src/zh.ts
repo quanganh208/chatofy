@@ -1409,7 +1409,6 @@ export const zh: Messages = {
   'extension.credits.exhausted': '点数用完了，翻译已停止。请到 Chatofy 网站购买更多点数。',
 
   'extension.update.available': '新版本 {version} 已发布',
-  'extension.update.download': '下载',
   'extension.update.howTo': '查看更新步骤',
   'extension.update.reload': '重新加载',
   'extension.update.install': '更新',
@@ -1431,13 +1430,16 @@ export const zh: Messages = {
   'extension.update.errorPermission': 'Chrome 没有允许 Chatofy 修改这个文件夹，请重试并选择允许。',
   'extension.update.errorWrongFolder':
     '这不是 Chatofy 的文件夹，请选择你在 chrome://extensions 加载的那个文件夹。',
+  'extension.update.errorForeignFiles':
+    '这个文件夹里还有“{entry}”，它不属于 Chatofy，所以没有做任何改动。请把它移到别处后重试，或手动更新。',
   'extension.update.errorOtherCopy':
     '这个文件夹里是 {folderVersion} 版，Chrome 运行的是 {version} 版。请选择你在 chrome://extensions 加载的那个文件夹。',
   'extension.update.errorNoRelease': '没有可安装的新版本，文件夹没有改动。',
   'extension.update.errorDownload': '没能下载新版本，请检查网络后重试。',
   'extension.update.errorBadPackage':
     '下载的文件不是可安装的 Chatofy 更新，文件夹没有改动。请手动更新。',
-  'extension.update.errorWrite': '没能写入全部新文件。请重试，或在重启 Chrome 前手动更新。',
+  'extension.update.errorWrite':
+    '试了两次仍没能写入全部新文件。Chatofy 的文件夹里新旧文件混在一起，可能无法正常运行。请立即重试，或手动更新。',
 
   'extension.status.ready': '已就绪。',
   'extension.status.offOn': 'Chatofy 已在 {site} 上关闭。',
