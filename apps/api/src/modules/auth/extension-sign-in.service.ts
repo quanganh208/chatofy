@@ -8,6 +8,7 @@ import {
 import type { AuthSession, ExtensionCode } from '@chatofy/types';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
+import { isRevokedByPasswordChange } from './password-change-revocation';
 import {
   type ExtensionCodeEntry,
   ExtensionSignInCodeStore,
@@ -69,8 +70,21 @@ export class ExtensionSignInService {
       throw new UnauthorizedException(CODE_REFUSED);
     }
 
+    // The password-change gate, the same one refresh applies. A code is a
+    // credential issued by a session; a reset or change after it was minted
+    // revoked that session, so redeeming the code must not mint a new 30-day
+    // family the revocation never saw.
+    //
     // A Postgres fault here propagates as 5xx, like everywhere else in auth;
-    // only a missing row is a refusal.
+    // only a missing row or a revoked code is a refusal.
+    const state = await this.users.findAuthStateById(entry.userId);
+    if (
+      state === null ||
+      isRevokedByPasswordChange(entry.issuedAt, state.passwordChangedAt)
+    ) {
+      throw new UnauthorizedException(CODE_REFUSED);
+    }
+
     const user = await this.users.findById(entry.userId);
     if (!user) throw new UnauthorizedException(CODE_REFUSED);
 

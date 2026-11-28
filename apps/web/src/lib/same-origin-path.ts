@@ -77,3 +77,18 @@ export function sameOriginPath(next: string | null | undefined): Route {
   // and CI's Lint job fails if `--fix` ever rewrites this again.
   return candidate as Route;
 }
+
+/**
+ * `/login` or `/register` carrying a `?next=` on to the other, clamped on the way.
+ *
+ * The two pages link to each other, and someone sent to sign in from a deep link may
+ * create an account instead; without this the destination is dropped at that hop.
+ * No `next` gives the bare page, as before.
+ */
+export function authPathWithNext(
+  path: '/login' | '/register',
+  next: string | null | undefined,
+): Route {
+  if (!next) return path;
+  return `${path}?next=${encodeURIComponent(sameOriginPath(next))}`;
+}

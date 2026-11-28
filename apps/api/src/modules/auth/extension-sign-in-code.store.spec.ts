@@ -71,6 +71,7 @@ describe('ExtensionSignInCodeStore', () => {
     await expect(store.redeem(issued.code)).resolves.toEqual({
       userId: 'user_1',
       codeChallenge: CHALLENGE,
+      issuedAt: Math.floor(issued.expiresAt.getTime() / 1000) - 60,
     });
     await expect(store.redeem(issued.code)).resolves.toBeNull();
   });
@@ -82,6 +83,14 @@ describe('ExtensionSignInCodeStore', () => {
   it('refuses an unreadable record rather than trusting it', async () => {
     redis.data.set(extensionCodeKey('bad'), '{"userId":42}');
     await expect(store.redeem('bad')).resolves.toBeNull();
+
+    // A record without its issue time cannot be checked against a password
+    // change, so it is refused rather than given the benefit of the doubt.
+    redis.data.set(
+      extensionCodeKey('undated'),
+      JSON.stringify({ userId: 'user_1', codeChallenge: CHALLENGE }),
+    );
+    await expect(store.redeem('undated')).resolves.toBeNull();
 
     redis.data.set(extensionCodeKey('worse'), 'not json');
     await expect(store.redeem('worse')).resolves.toBeNull();

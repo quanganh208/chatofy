@@ -17,6 +17,12 @@ export interface ExtensionCodeEntry {
   userId: string;
   /** base64url(SHA-256(verifier)), exactly as the extension sent it. */
   codeChallenge: string;
+  /**
+   * When the code was minted, epoch seconds, FLOORED — the same convention as
+   * a refresh family's `issuedAt`, so `isRevokedByPasswordChange` can refuse a
+   * code minted before (or inside the second of) a password change.
+   */
+  issuedAt: number;
 }
 
 /** A freshly minted code and the moment it stops redeeming. */
@@ -58,10 +64,15 @@ export class ExtensionSignInCodeStore {
     codeChallenge: string,
   ): Promise<IssuedExtensionCode> {
     const code = randomBytes(32).toString('base64url');
-    const entry: ExtensionCodeEntry = { userId, codeChallenge };
+    const now = Date.now();
+    const entry: ExtensionCodeEntry = {
+      userId,
+      codeChallenge,
+      issuedAt: Math.floor(now / 1000),
+    };
     // Expiry is computed before the write so the instant the caller is told
     // is never later than the one Redis enforces.
-    const expiresAt = new Date(Date.now() + EXTENSION_CODE_TTL_SECONDS * 1000);
+    const expiresAt = new Date(now + EXTENSION_CODE_TTL_SECONDS * 1000);
     await this.redis.set(extensionCodeKey(code), JSON.stringify(entry), {
       expiration: { type: 'EX', value: EXTENSION_CODE_TTL_SECONDS },
     });
@@ -93,9 +104,14 @@ function parseEntry(raw: string): ExtensionCodeEntry | null {
     return null;
   }
   if (typeof value !== 'object' || value === null) return null;
-  const { userId, codeChallenge } = value as Record<string, unknown>;
-  if (typeof userId !== 'string' || typeof codeChallenge !== 'string') {
+  const { userId, codeChallenge, issuedAt } = value as Record<string, unknown>;
+  if (
+    typeof userId !== 'string' ||
+    typeof codeChallenge !== 'string' ||
+    typeof issuedAt !== 'number' ||
+    !Number.isFinite(issuedAt)
+  ) {
     return null;
   }
-  return { userId, codeChallenge };
+  return { userId, codeChallenge, issuedAt };
 }

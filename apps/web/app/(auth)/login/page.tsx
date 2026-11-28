@@ -7,7 +7,7 @@ import { auth } from '@/../auth';
 import { AuthDivider } from '@/components/auth/auth-divider';
 import { LoginForm } from '@/components/auth/login-form';
 import { googleConfigured } from '@/config/server-env';
-import { DEFAULT_NEXT } from '@/lib/same-origin-path';
+import { authPathWithNext, DEFAULT_NEXT } from '@/lib/same-origin-path';
 import type { MessageKey } from '@chatofy/i18n';
 import { getT } from '@/i18n/server';
 import { isLiveSession } from '@/lib/session-guard';
@@ -73,7 +73,7 @@ export default async function LoginPage({
   // would be sent straight back to a gated route, and back again, forever.
   if (isLiveSession(await auth())) redirect(DEFAULT_NEXT);
 
-  const { error, verified, reset } = await searchParams;
+  const { error, verified, reset, next } = await searchParams;
   const t = await getT();
   // `hasOwn`, not a bare index: `error` comes straight off the query string, and
   // a plain lookup would answer `?error=toString` with a function off the
@@ -145,7 +145,11 @@ export default async function LoginPage({
             <LoginForm />
             <div className="text-hint flex items-center justify-between gap-4">
               <AuthLink href="/forgot-password">{t('web.auth.forgotPasswordShort')}</AuthLink>
-              <AuthLink href="/register">{t('web.auth.createAccountHeading')}</AuthLink>
+              {/* Carries `next` on, so creating an account instead of signing in
+                  still ends where the sign-in was sent from. */}
+              <AuthLink href={authPathWithNext('/register', next)}>
+                {t('web.auth.createAccountHeading')}
+              </AuthLink>
             </div>
           </CardContent>
         </Card>

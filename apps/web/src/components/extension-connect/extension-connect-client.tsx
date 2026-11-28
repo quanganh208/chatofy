@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ApiClientError } from '@chatofy/api-client';
 import type { MessageKey } from '@chatofy/i18n';
@@ -9,6 +9,7 @@ import { AuthAlert } from '@/components/auth/auth-alert';
 import { createExtensionSignInCode } from '@/clients/extension-sign-in-api-client';
 import { useTranslate } from '@/i18n/provider';
 import { deliverCodeToExtension, loginReturningTo } from '@/lib/extension-sign-in';
+import { clearPendingExtensionConnect } from '@/lib/pending-extension-connect';
 import { signOutOfChatofy } from '@/lib/sign-out';
 
 /**
@@ -37,6 +38,12 @@ const DEAD_END_COPY = {
 export function ExtensionConnectClient({ email, challenge }: { email: string; challenge: string }) {
   const t = useTranslate();
   const [view, setView] = useState<ConnectView>('confirm');
+
+  // Signed in and back here: a return the register form kept for a new account has
+  // done its job, and must not steer a later sign-in on this device.
+  useEffect(() => {
+    clearPendingExtensionConnect();
+  }, []);
 
   const connect = async () => {
     setView('connecting');

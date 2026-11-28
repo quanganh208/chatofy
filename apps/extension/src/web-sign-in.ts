@@ -83,6 +83,21 @@ export async function loadPendingWebSignIn(now = Date.now()): Promise<PendingWeb
   return { verifier: value.verifier, createdAt: value.createdAt };
 }
 
+/**
+ * Call `listener` with whether a handshake is pending, whenever another context
+ * starts or ends one — the worker clears it after a 401, and an open popup
+ * would otherwise keep saying "waiting" for a code that was already spent.
+ * Returns the unsubscribe.
+ */
+export function onPendingWebSignInChanged(listener: (pending: boolean) => void): () => void {
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    const change = changes[PENDING_WEB_SIGN_IN_KEY];
+    if (area === 'session' && change !== undefined) listener(change.newValue !== undefined);
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
+}
+
 export async function clearPendingWebSignIn(): Promise<void> {
   await chrome.storage.session.remove(PENDING_WEB_SIGN_IN_KEY);
 }

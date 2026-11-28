@@ -15,11 +15,12 @@ import {
 } from '../../src/site-enablement';
 import { applyTheme, dropLegacyTheme, loadTheme, type ThemeChoice } from '../../src/theme';
 import { loadAccessToken, signOut as endSession, verifyAccessToken } from '../../src/access-token';
-import { onAccessTokenSaved } from '../../src/token-storage';
+import { onSessionStarted } from '../../src/token-storage';
 import {
   beginWebSignIn,
   clearPendingWebSignIn,
   loadPendingWebSignIn,
+  onPendingWebSignInChanged,
   resumeWebSignInUrl,
 } from '../../src/web-sign-in';
 import { PREFERENCES_KEY } from '../../src/preferences-cache';
@@ -127,8 +128,11 @@ export function usePopup() {
       // that is the entire time the user is looking at it.
       //
       // So the stored value renders immediately and the check runs beside it,
-      // downgrading only on a definite 401. It never upgrades: a token that was
-      // absent cannot become valid while the popup is open.
+      // downgrading only on a definite 401. The check itself never upgrades. The
+      // one thing that does is a session STARTING while the popup is open — the
+      // worker finishing a web sign-in — which `onSessionStarted` below reports.
+      // A refresh replacing a token that was already stored is not that, and
+      // does not flip a signed-out popup.
       setSignedIn((await loadAccessToken()) !== null);
       // A failed read is "nothing pending": the worst case is offering to start
       // a sign-in that is in fact already underway, which starting again fixes.
@@ -172,7 +176,7 @@ export function usePopup() {
    */
   useEffect(
     () =>
-      onAccessTokenSaved(() => {
+      onSessionStarted(() => {
         setSignedIn(true);
         setWebSignInPending(false);
         void loadSettings()
@@ -182,6 +186,10 @@ export function usePopup() {
       }),
     [],
   );
+
+  // Started or ended elsewhere: the worker drops the handshake after the API
+  // refuses its code, and the pane goes back to its single way in.
+  useEffect(() => onPendingWebSignInChanged(setWebSignInPending), []);
 
   const capturing = overlay?.capturing ?? false;
   const capturingRef = useRef(capturing);

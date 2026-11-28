@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ServiceUnavailableException,
   UnauthorizedException,
@@ -74,13 +74,21 @@ function memoryRedis() {
 
 describe('ExtensionSignInService', () => {
   let redis: ReturnType<typeof memoryRedis>;
-  let users: { findById: ReturnType<typeof vi.fn> };
+  let users: {
+    findById: ReturnType<typeof vi.fn>;
+    findAuthStateById: ReturnType<typeof vi.fn>;
+  };
   let auth: { sessionFor: ReturnType<typeof vi.fn> };
   let service: ExtensionSignInService;
 
   beforeEach(() => {
     redis = memoryRedis();
-    users = { findById: vi.fn().mockResolvedValue(record()) };
+    users = {
+      findById: vi.fn().mockResolvedValue(record()),
+      findAuthStateById: vi
+        .fn()
+        .mockResolvedValue({ id: 'user_1', passwordChangedAt: null }),
+    };
     auth = { sessionFor: vi.fn().mockResolvedValue(SESSION) };
     service = new ExtensionSignInService(
       new ExtensionSignInCodeStore(redis.client as unknown as RedisClient),
@@ -152,6 +160,68 @@ describe('ExtensionSignInService', () => {
       UnauthorizedException,
     );
     expect(auth.sessionFor).not.toHaveBeenCalled();
+  });
+
+  describe('after a password change', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('refuses a code minted before the change, with the same message', async () => {
+      vi.useFakeTimers({ now: new Date('2026-11-28T10:00:00.000Z') });
+      const v = verifier();
+      const { code } = await service.issueCode('user_1', challengeOf(v));
+      users.findAuthStateById.mockResolvedValue({
+        id: 'user_1',
+        passwordChangedAt: new Date('2026-11-28T10:00:10.000Z'),
+      });
+
+      const refused = await service.redeem(code, v).catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(UnauthorizedException);
+      const unknownCode = await service
+        .redeem(verifier(), v)
+        .catch((e: unknown) => e);
+      expect((refused as Error).message).toBe((unknownCode as Error).message);
+      expect(auth.sessionFor).not.toHaveBeenCalled();
+    });
+
+    it('refuses a code minted inside the same second as the change', async () => {
+      vi.useFakeTimers({ now: new Date('2026-11-28T10:00:00.400Z') });
+      const v = verifier();
+      const { code } = await service.issueCode('user_1', challengeOf(v));
+      // Writers ceil the stamp to the next whole second.
+      users.findAuthStateById.mockResolvedValue({
+        id: 'user_1',
+        passwordChangedAt: new Date('2026-11-28T10:00:01.000Z'),
+      });
+
+      await expect(service.redeem(code, v)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
+    it('accepts a code minted after the change', async () => {
+      vi.useFakeTimers({ now: new Date('2026-11-28T10:00:30.000Z') });
+      users.findAuthStateById.mockResolvedValue({
+        id: 'user_1',
+        passwordChangedAt: new Date('2026-11-28T10:00:10.000Z'),
+      });
+      const v = verifier();
+      const { code } = await service.issueCode('user_1', challengeOf(v));
+
+      await expect(service.redeem(code, v)).resolves.toBe(SESSION);
+    });
+
+    it('refuses when the account has no auth state any more', async () => {
+      const v = verifier();
+      const { code } = await service.issueCode('user_1', challengeOf(v));
+      users.findAuthStateById.mockResolvedValueOnce(null);
+
+      await expect(service.redeem(code, v)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(auth.sessionFor).not.toHaveBeenCalled();
+    });
   });
 
   it('gives every refusal the same message', async () => {

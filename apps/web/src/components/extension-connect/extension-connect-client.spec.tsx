@@ -34,6 +34,7 @@ let root: Root | undefined;
 let container: HTMLElement;
 
 beforeEach(() => {
+  localStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
   createExtensionSignInCode.mockReset();
@@ -83,6 +84,14 @@ describe('ExtensionConnectClient', () => {
       en['web.extensionConnect.connect'],
     );
     expect(container.querySelectorAll('.bg-primary')).toHaveLength(1);
+  });
+
+  it('clears a return the register form kept, once signed in and back here', async () => {
+    const { savePendingExtensionConnect, readPendingExtensionConnect } =
+      await import('@/lib/pending-extension-connect');
+    savePendingExtensionConnect(CHALLENGE);
+    mount();
+    expect(readPendingExtensionConnect()).toBeNull();
   });
 
   it('mints a code for this challenge and reports the extension connected', async () => {

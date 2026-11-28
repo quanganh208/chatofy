@@ -50,16 +50,21 @@ export async function saveTokens(accessToken: string, refreshToken?: string): Pr
 }
 
 /**
- * Call `listener` whenever an access token is written, from any context.
+ * Call `listener` when a session starts: an access token is written where none
+ * was stored. Returns the unsubscribe.
  *
  * The web sign-in finishes in the worker while the popup may still be open, and
- * the popup has no other way to learn it is now signed in. Returns the
- * unsubscribe.
+ * the popup has no other way to learn it is now signed in. Keyed on the
+ * previous value being absent, not on any write: a refresh replaces a token
+ * that is already there, so renewing a session is never read as starting one.
  */
-export function onAccessTokenSaved(listener: () => void): () => void {
+export function onSessionStarted(listener: () => void): () => void {
   const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-    const next = changes[ACCESS_KEY]?.newValue;
-    if (area === 'local' && typeof next === 'string' && next.length > 0) listener();
+    const change = changes[ACCESS_KEY];
+    if (area !== 'local' || change === undefined) return;
+    const { oldValue, newValue } = change;
+    const had = typeof oldValue === 'string' && oldValue.length > 0;
+    if (!had && typeof newValue === 'string' && newValue.length > 0) listener();
   };
   chrome.storage.onChanged.addListener(onChanged);
   return () => chrome.storage.onChanged.removeListener(onChanged);

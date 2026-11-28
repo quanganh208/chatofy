@@ -87,7 +87,7 @@ const written: Record<string, unknown> = {};
 const sessionStore: Record<string, unknown> = {};
 /** Every `chrome.storage.onChanged` listener the popup attached. */
 const storageListeners = new Set<
-  (changes: Record<string, { newValue?: unknown }>, area: string) => void
+  (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void
 >();
 let root: Root | undefined;
 
@@ -426,6 +426,35 @@ describe('the popup', () => {
 
     await mount({ signedIn: false, pendingSignInAge: 0 });
     expect(filled()).toBe(0);
+  });
+
+  it('drops back to the single button when the worker ends the handshake', async () => {
+    await mount({ signedIn: false, pendingSignInAge: 0 });
+    expect(document.getElementById('sign-in-waiting')).not.toBeNull();
+
+    // What the worker writes after a 401: the code was spent, nothing to wait on.
+    await settle(() => {
+      for (const listener of storageListeners) {
+        listener({ pendingWebSignIn: { oldValue: {}, newValue: undefined } }, 'session');
+      }
+    });
+
+    expect(document.getElementById('sign-in-waiting')).toBeNull();
+    expect(document.getElementById('sign-in-open-web')).not.toBeNull();
+  });
+
+  it('stays signed out when a refresh replaces a token that was already stored', async () => {
+    await mount({ signedIn: false });
+    await settle(() => {
+      for (const listener of storageListeners) {
+        listener(
+          { 'chatofy.accessToken': { oldValue: 'an.old.token', newValue: 'a.renewed.token' } },
+          'local',
+        );
+      }
+    });
+    expect(document.getElementById('sign-in')?.hidden).toBe(false);
+    expect(document.getElementById('settings')?.hidden).toBe(true);
   });
 
   it('switches to the signed-in view when the worker stores a token', async () => {

@@ -7,7 +7,7 @@ import { auth } from '@/../auth';
 import { AuthDivider } from '@/components/auth/auth-divider';
 import { RegisterForm } from '@/components/auth/register-form';
 import { googleConfigured } from '@/config/server-env';
-import { DEFAULT_NEXT } from '@/lib/same-origin-path';
+import { authPathWithNext, DEFAULT_NEXT } from '@/lib/same-origin-path';
 import { getT } from '@/i18n/server';
 import { isLiveSession } from '@/lib/session-guard';
 
@@ -29,7 +29,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * inventing a second shape here would only be a second place for that decision
  * to drift out of sync with the first.
  */
-export default async function RegisterPage() {
+export default async function RegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
   const t = await getT();
 
   // Already signed in: an account already exists for this session, and
@@ -38,6 +42,10 @@ export default async function RegisterPage() {
   // The predicate rather than truthiness — see `login/page.tsx` for the
   // redirect loop this half of the pair closes.
   if (isLiveSession(await auth())) redirect(DEFAULT_NEXT);
+
+  // Where this visit was headed before it detoured through sign-in. The Google
+  // button reads it from the URL itself; the form and the sign-in link get it here.
+  const { next } = await searchParams;
 
   return (
     <>
@@ -55,7 +63,7 @@ export default async function RegisterPage() {
         <Card>
           <CardContent className="flex flex-col gap-4">
             {googleConfigured ? <AuthDivider label={t('web.auth.orContinueWithEmail')} /> : null}
-            <RegisterForm />
+            <RegisterForm next={next} />
           </CardContent>
         </Card>
       </Suspense>
@@ -65,7 +73,7 @@ export default async function RegisterPage() {
           form — and the auth layout can no longer carry it anyway: each of these routes
           wants a different return link, and a layout receives nothing from its page. */}
       <p className="text-hint text-center">
-        <AuthLink href="/login">
+        <AuthLink href={authPathWithNext('/login', next)}>
           {t('web.auth.haveAccountPrompt')} {t('common.auth.signIn')}
         </AuthLink>
       </p>
