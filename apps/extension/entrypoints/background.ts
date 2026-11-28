@@ -6,7 +6,9 @@ import { answerOffscreenRequest } from '../src/offscreen-request-handler';
 import { OverlayPublisher } from '../src/overlay-publisher';
 import { recordSyncedFields, sendPendingPreferences } from '../src/preferences-store';
 import { loadSettings, saveSettings, WEB_BASE_URL } from '../src/settings';
-import { completeWebSignIn, webSignInCodeOf } from '../src/web-sign-in';
+import { completeWebSignIn, openWebSignIn, webSignInCodeOf } from '../src/web-sign-in';
+import { isOverlaySender, rebroadcastOverlays } from '../src/overlay-sign-in';
+import { loadAccessToken, onSignedInChanged } from '../src/token-storage';
 import {
   DEFAULT_SITE_ENABLEMENT,
   loadSiteEnablement,
@@ -235,6 +237,41 @@ let shortcutHint: string | undefined;
 /** What the overlay's selects should show, refreshed whenever storage changes. */
 let settingsHint: OverlayState['settings'];
 
+/**
+ * Whether a session is stored: the overlay offers Start when it is and Sign in
+ * when it is not. Undefined until the first read, which the overlay shows as
+ * signed in — the behaviour before it knew.
+ */
+let signedInHint: boolean | undefined;
+
+function setSignedIn(signedIn: boolean): void {
+  signedInHint = signedIn;
+  publisher.setSignedIn(signedIn);
+}
+
+/**
+ * Settles once the first read of `signedInHint` has, so a `query` waits on it and
+ * its answer is not a guess. Assigned when the worker starts: nothing that calls
+ * Chrome may run at module scope, which WXT also evaluates at build time.
+ */
+let signedInKnown: Promise<void> = Promise.resolve();
+
+/** What an overlay on a tab nobody is capturing shows. */
+function idleOverlayState(): OverlayState {
+  return {
+    ...OverlayPublisher.blank(),
+    shortcut: shortcutHint,
+    settings: settingsHint,
+    signedIn: signedInHint,
+  };
+}
+
+/** Every open meeting tab. The host permissions are what let this match by URL. */
+async function meetingTabIds(): Promise<number[]> {
+  const tabs = await chrome.tabs.query({ url: [...MEETING_URL_PATTERNS] });
+  return tabs.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]));
+}
+
 async function refreshSettingsHint(): Promise<void> {
   // Taken first: runs overlap and settle out of order, and the reporter applies
   // only the newest run's outcome.
@@ -263,6 +300,18 @@ async function startCapture(tabId: number): Promise<void> {
   // settings handler when it reopens a running capture — a check upstream would
   // have left both able to record on a platform the user had switched off.
   if (!(await runsOnTab(tabId))) return;
+
+  // Signed out, nothing is captured at all. Checked here and not left to the
+  // offscreen document, which does refuse without a token — but only after this
+  // tab's audio has been taken and the offscreen document opened, for a capture
+  // that could never start. Answered in the overlay of the tab that asked, opened
+  // to its sign-in prompt: the shortcut and the menu have no surface of their
+  // own, and a refusal behind a collapsed pill is one nobody sees.
+  if ((await loadAccessToken()) === null) {
+    setSignedIn(false);
+    renderTo(tabId, { ...idleOverlayState(), expand: true });
+    return;
+  }
 
   // The previous meeting's transcript must not appear in this one's overlay. Without
   // this, capturing meeting A, stopping, and capturing meeting B in another tab renders
@@ -444,6 +493,11 @@ async function applySiteEnablement(next: SiteEnablement): Promise<void> {
 }
 
 export default defineBackground(() => {
+  signedInKnown = loadAccessToken()
+    .then((token) => setSignedIn(token !== null))
+    // Unread stays unknown, which the overlay shows as signed in.
+    .catch(() => undefined);
+
   // Read early and kept in module scope: the worker is restarted constantly and
   // this is one `getAll` per restart, not per push.
   void chrome.commands
@@ -494,6 +548,19 @@ export default defineBackground(() => {
     void refreshSettingsHint()
       .then(() => publisher.republish())
       .catch(() => undefined);
+  });
+
+  // Signing in or out flips every overlay between Start and Sign in, without a
+  // reload. Only on a flip: a refresh renewing the session changes nothing shown.
+  onSignedInChanged((signedIn) => {
+    setSignedIn(signedIn);
+    void rebroadcastOverlays({
+      meetingTabIds,
+      capturedTabId: activeTabId,
+      republish: () => publisher.republish(),
+      render: renderTo,
+      idleState: idleOverlayState,
+    });
   });
 
   // Created here rather than on every worker start: Chrome persists menu items, and
@@ -633,6 +700,15 @@ export default defineBackground(() => {
         })().catch(reportToggleFailure);
         return undefined;
 
+      case 'signIn':
+        // The same handshake the popup starts. Only from the overlay: anything
+        // else asking is not a person pressing that button on a meeting page.
+        if (!isOverlaySender(sender, chrome.runtime.id)) return undefined;
+        void openWebSignIn(WEB_BASE_URL).catch((err: unknown) => {
+          console.warn('[chatofy] could not open the web sign-in', err);
+        });
+        return undefined;
+
       case 'toggle':
         // From the overlay's own button. The tab comes from the sender rather than
         // the message: a content script has no way to learn its own tab id, and one
@@ -651,7 +727,7 @@ export default defineBackground(() => {
         // renders nothing at all. On timeout it falls through to what is held,
         // which is the old behaviour rather than a new failure.
         void Promise.race([
-          publisher.whenCaptureKnown(),
+          Promise.all([publisher.whenCaptureKnown(), signedInKnown]),
           new Promise((resolve) => setTimeout(resolve, QUERY_ANSWER_TIMEOUT_MS)),
         ]).then(() => {
           // Only the captured tab gets the captured tab's state. The publisher
@@ -661,7 +737,7 @@ export default defineBackground(() => {
           // about whatever is running, so it keeps the full answer.
           sendResponse(
             sender.tab?.id !== undefined && sender.tab.id !== activeTabId
-              ? { ...OverlayPublisher.blank(), shortcut: shortcutHint, settings: settingsHint }
+              ? idleOverlayState()
               : publisher.current,
           );
         });

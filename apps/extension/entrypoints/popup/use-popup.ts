@@ -21,6 +21,7 @@ import {
   clearPendingWebSignIn,
   loadPendingWebSignIn,
   onPendingWebSignInChanged,
+  openWebSignIn as startWebSignIn,
   resumeWebSignInUrl,
 } from '../../src/web-sign-in';
 import { PREFERENCES_KEY } from '../../src/preferences-cache';
@@ -382,11 +383,10 @@ export function usePopup() {
    * here is for a popup that survives that — the next one reads it from storage.
    */
   const openWebSignIn = useCallback(() => {
-    void (async () => {
-      const url = await beginWebSignIn(WEB_BASE_URL);
+    void startWebSignIn(WEB_BASE_URL, (url) => {
       setWebSignInPending(true);
-      await chrome.tabs.create({ url });
-    })().catch(() => undefined);
+      return chrome.tabs.create({ url });
+    }).catch(() => undefined);
   }, []);
 
   /** The same page with the same challenge, or a fresh start if it aged out meanwhile. */

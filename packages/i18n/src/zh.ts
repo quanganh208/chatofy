@@ -1423,7 +1423,7 @@ export const zh: Messages = {
     '这看起来是 Zoom，但不是网页版。Zoom 桌面应用不是浏览器标签页，Chatofy 录不到它的声音。请改用“Join from your browser”加入。',
 
   'extension.error.unreachable': '连不上 {origin}，请检查网络后重试。',
-  'extension.error.signInFirst': '请先在 Chatofy 弹出窗口里登录',
+  'extension.error.signInFirst': '请先登录 Chatofy',
   'extension.error.tabClosed': '通话标签页已刷新或关闭，请在这个标签页上重新启动 Chatofy。',
   'extension.error.microphoneFailed': '没能翻译你说的话，请重试。',
   'extension.error.tabCaptureFailed': '没能翻译这个标签页，请重试。',
@@ -1468,6 +1468,7 @@ export const zh: Messages = {
   'extension.overlay.firstTimeMenu': '第一次用：右键 → Chatofy',
   'extension.overlay.listening': '正在听…',
   'extension.overlay.notCapturing': '未在翻译',
+  'extension.overlay.signInPrompt': '登录后就能翻译这个通话',
   'extension.overlay.you': '你',
   'extension.overlay.outboundSending': '你说的话正在翻译到通话里。',
   'extension.overlay.outboundMuted': '你在通话里已静音，你说的话不会录制，也不会翻译。',

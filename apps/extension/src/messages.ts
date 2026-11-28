@@ -79,6 +79,15 @@ export type ExtensionMessage =
    */
   | { to: 'worker'; type: 'toggle' }
   /**
+   * Overlay → worker: start the web sign-in, the same one the popup starts.
+   *
+   * The worker opens the tab rather than the content script: the handshake's
+   * verifier lives in `storage.session`, which a content script cannot read, and
+   * a meeting page has no business holding it. Honoured only from this
+   * extension's own content script on a meeting page (`isOverlaySender`).
+   */
+  | { to: 'worker'; type: 'signIn' }
+  /**
    * Overlay → worker: store these and apply them now.
    *
    * The worker owns the write rather than the content script doing it directly, for
@@ -280,6 +289,23 @@ export interface OverlayState {
    * apart until the page reloaded.
    */
   settings?: Pick<CaptureSettings, 'languagePair' | 'voiceGender' | 'outbound'>;
+  /**
+   * Whether this browser holds a session, so the overlay offers Start or Sign in.
+   *
+   * A yes or no, never the token: the overlay lives inside the meeting page, and
+   * nothing a content script holds is out of that page's reach for long. Read from
+   * whether an access token is stored, not from asking the API — a revoked token
+   * still reads as signed in until a refresh fails and clears it, and the capture
+   * reports that case on its own. `undefined` means not known yet and is shown as
+   * signed in: the old behaviour, which at worst leads to that same report.
+   */
+  signedIn?: boolean;
+  /**
+   * Open the panel on this render. Sent once, by the worker refusing a shortcut
+   * or menu start while signed out, so the reason and the way in are on screen
+   * rather than behind a collapsed pill. Never part of the published state.
+   */
+  expand?: boolean;
 }
 
 /** Narrow an incoming message to the ones this context is meant to handle. */

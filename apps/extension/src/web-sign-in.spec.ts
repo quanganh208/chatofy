@@ -4,6 +4,7 @@ import {
   challengeFor,
   completeWebSignIn,
   loadPendingWebSignIn,
+  openWebSignIn,
   PENDING_WEB_SIGN_IN_KEY,
   PENDING_WEB_SIGN_IN_TTL_MS,
   resumeWebSignInUrl,
@@ -96,6 +97,26 @@ describe('beginWebSignIn', () => {
   it('reopens the same challenge while the handshake is pending', async () => {
     const opened = await beginWebSignIn(WEB);
     await expect(resumeWebSignInUrl(WEB)).resolves.toBe(opened);
+  });
+});
+
+describe('openWebSignIn', () => {
+  it('starts a handshake and opens its page, the same for popup and overlay', async () => {
+    const opened: string[] = [];
+    await openWebSignIn(WEB, (url) => {
+      opened.push(url);
+      return Promise.resolve();
+    });
+
+    expect(opened).toHaveLength(1);
+    expect(session[PENDING_WEB_SIGN_IN_KEY]).toBeDefined();
+    await expect(resumeWebSignInUrl(WEB)).resolves.toBe(opened[0]);
+  });
+
+  it('rejects when the tab cannot be opened, so the caller can report it', async () => {
+    await expect(openWebSignIn(WEB, () => Promise.reject(new Error('no window')))).rejects.toThrow(
+      'no window',
+    );
   });
 });
 

@@ -1041,17 +1041,18 @@ or error case.
 
 **Overlay** (`extension/entrypoints/content/`)
 
-| State                                       | Renders at                                                                                                                                                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| pill, idle                                  | `overlay.ts:252-260` — the lotus `pill-mark`; part chosen at `:423` by `visibleOverlayPart` (`src/site-enablement.ts`)                                                         |
-| pill, live                                  | `overlay.ts:430` `.pill.live` — the pulsing dot replaces the mark; the undismissable capture signal when collapsed                                                             |
-| panel, idle, empty                          | `overlay.ts:268` `.panel`; `renderLines` (`:501`) writes "Not capturing."                                                                                                      |
-| panel, capturing, empty                     | same, "Listening…", indicator visible                                                                                                                                          |
-| panel with turns, incl. `.mine` and `.live` | `overlay.ts` `renderLines` (text nodes only)                                                                                                                                   |
-| error bar — capture / inbound / outbound    | `overlay.ts:474` `renderErrors` renders **one line per failing leg**, deliberately: one line cannot say the meeting translates fine while nothing the user says reaches anyone |
-| outbound `sending`                          | `overlay.ts:60`                                                                                                                                                                |
-| outbound `muted`                            | `overlay.ts:61-62`                                                                                                                                                             |
-| outbound `patched: false`                   | `overlay.ts:64-67` — the two-step reload instruction                                                                                                                           |
+| State                                       | Renders at                                                                                                                                                                         |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pill, idle                                  | `overlay.ts:252-260` — the lotus `pill-mark`; part chosen at `:423` by `visibleOverlayPart` (`src/site-enablement.ts`)                                                             |
+| pill, live                                  | `overlay.ts:430` `.pill.live` — the pulsing dot replaces the mark; the undismissable capture signal when collapsed                                                                 |
+| panel, idle, empty                          | `overlay.ts:268` `.panel`; `renderLines` (`:501`) writes "Not capturing."                                                                                                          |
+| panel, capturing, empty                     | same, "Listening…", indicator visible                                                                                                                                              |
+| panel, signed out                           | `overlay.ts` `renderControls` — `offersSignIn` (`src/overlay-sign-in.ts`): prompt line and "Sign in on the web" as the one accent; settings and hint hidden; never while capturing |
+| panel with turns, incl. `.mine` and `.live` | `overlay.ts` `renderLines` (text nodes only)                                                                                                                                       |
+| error bar — capture / inbound / outbound    | `overlay.ts:474` `renderErrors` renders **one line per failing leg**, deliberately: one line cannot say the meeting translates fine while nothing the user says reaches anyone     |
+| outbound `sending`                          | `overlay.ts:60`                                                                                                                                                                    |
+| outbound `muted`                            | `overlay.ts:61-62`                                                                                                                                                                 |
+| outbound `patched: false`                   | `overlay.ts:64-67` — the two-step reload instruction                                                                                                                               |
 
 **Web** (`apps/web/`)
 

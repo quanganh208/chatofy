@@ -1492,7 +1492,7 @@ export const vi: Messages = {
 
   'extension.error.unreachable':
     'Chưa kết nối được tới {origin}. Bạn kiểm tra kết nối rồi thử lại nhé.',
-  'extension.error.signInFirst': 'Bạn đăng nhập trong cửa sổ Chatofy trước nhé',
+  'extension.error.signInFirst': 'Bạn đăng nhập Chatofy trước nhé',
   'extension.error.tabClosed':
     'Tab cuộc gọi đã tải lại hoặc đã đóng. Bạn bật lại Chatofy trên tab đó nhé.',
   'extension.error.microphoneFailed': 'Chưa dịch được lời bạn nói. Bạn thử lại nhé.',
@@ -1545,6 +1545,7 @@ export const vi: Messages = {
   'extension.overlay.firstTimeMenu': 'Lần đầu dùng: nhấp chuột phải → Chatofy',
   'extension.overlay.listening': 'Đang nghe…',
   'extension.overlay.notCapturing': 'Chưa dịch',
+  'extension.overlay.signInPrompt': 'Đăng nhập để dịch cuộc gọi này',
   'extension.overlay.you': 'Bạn',
   'extension.overlay.outboundSending': 'Đang dịch lời bạn nói vào cuộc gọi.',
   'extension.overlay.outboundMuted':

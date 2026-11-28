@@ -1803,7 +1803,7 @@ export const en = {
 
   // Failures a capture reports, shown in the popup and the overlay.
   'extension.error.unreachable': 'Can’t reach {origin}. Check your connection and try again.',
-  'extension.error.signInFirst': 'Sign in from the Chatofy popup first',
+  'extension.error.signInFirst': 'Sign in to Chatofy first',
   'extension.error.tabClosed': 'The call tab was reloaded or closed. Start Chatofy on it again.',
   'extension.error.microphoneFailed': 'Couldn’t translate what you say. Try again.',
   'extension.error.tabCaptureFailed': 'Couldn’t translate this tab. Try again.',
@@ -1860,6 +1860,8 @@ export const en = {
   'extension.overlay.firstTimeMenu': 'First time here: right-click → Chatofy',
   'extension.overlay.listening': 'Listening…',
   'extension.overlay.notCapturing': 'Not translating',
+  // Signed out: the overlay's line above its sign-in button.
+  'extension.overlay.signInPrompt': 'Sign in to translate this call',
   // Marks the reader's own lines in the transcript.
   'extension.overlay.you': 'You',
   'extension.overlay.outboundSending': 'Your speech is being translated into the call.',

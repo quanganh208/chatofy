@@ -115,6 +115,18 @@ export async function beginWebSignIn(webBaseUrl: string, now = Date.now()): Prom
   return connectUrl(webBaseUrl, await challengeFor(verifier));
 }
 
+/**
+ * Start a new handshake and open its page in a tab: the one way in, from the
+ * popup and from the overlay alike. The tab is the caller's to supply only in
+ * tests; both real callers open it with `chrome.tabs.create`.
+ */
+export async function openWebSignIn(
+  webBaseUrl: string,
+  openTab: (url: string) => Promise<unknown> = (url) => chrome.tabs.create({ url }),
+): Promise<void> {
+  await openTab(await beginWebSignIn(webBaseUrl));
+}
+
 /** The same page again, for the handshake already in progress; `null` if none is. */
 export async function resumeWebSignInUrl(webBaseUrl: string): Promise<string | null> {
   const pending = await loadPendingWebSignIn();

@@ -10,6 +10,7 @@ import type { OverlayState } from '../../src/messages';
 import { intlLocale, locale, t } from '../../src/i18n';
 import { DEFAULT_CAPTURE_PAIR } from '../../src/settings';
 import { visibleOverlayPart } from '../../src/site-enablement';
+import { offersSignIn } from '../../src/overlay-sign-in';
 import { languageNameForSentence } from '@chatofy/i18n';
 import { brandMark } from '@chatofy/ui';
 import { OVERLAY_STYLE } from './overlay-styles';
@@ -233,6 +234,9 @@ export class Overlay {
   private readonly panel: HTMLDivElement;
   private readonly toggle: HTMLButtonElement;
   private readonly hint: HTMLSpanElement;
+  private readonly signInPrompt: HTMLSpanElement;
+  private readonly settingsRow: HTMLDivElement;
+  private readonly outboundLabel: HTMLLabelElement;
   private readonly languagePair: HTMLSelectElement;
   private readonly voice: HTMLSelectElement;
   private readonly outbound: HTMLInputElement;
@@ -339,6 +343,12 @@ export class Overlay {
     this.toggle.type = 'button';
     this.hint = document.createElement('span');
     this.hint.className = 'hint';
+    // Signed out, the control row asks for a sign-in instead (`offersSignIn`).
+    // The line goes above the button, where it says what the button is for.
+    this.signInPrompt = document.createElement('span');
+    this.signInPrompt.className = 'prompt';
+    this.signInPrompt.textContent = t('extension.overlay.signInPrompt');
+    this.signInPrompt.hidden = true;
 
     // The language pair and voice live here as well as in the popup, and that is not
     // duplication for its own sake: a call in its own window has no toolbar, so the
@@ -377,21 +387,27 @@ export class Overlay {
 
     // Translating the user's own speech is a separate choice from translating
     // the meeting, because it opens their microphone and speaks for them.
-    const outboundLabel = document.createElement('label');
-    outboundLabel.className = 'check';
+    this.outboundLabel = document.createElement('label');
+    this.outboundLabel.className = 'check';
     this.outbound = document.createElement('input');
     this.outbound.type = 'checkbox';
     const outboundText = document.createElement('span');
     outboundText.textContent = t('extension.settings.outbound');
-    outboundLabel.append(this.outbound, outboundText);
+    this.outboundLabel.append(this.outbound, outboundText);
 
     // The two settings share a row of their own, under the button rather than
     // beside it.
-    const settingsRow = document.createElement('div');
-    settingsRow.className = 'settings-row';
-    settingsRow.append(this.languagePair, this.voice);
+    this.settingsRow = document.createElement('div');
+    this.settingsRow.className = 'settings-row';
+    this.settingsRow.append(this.languagePair, this.voice);
 
-    controls.append(this.toggle, settingsRow, outboundLabel, this.hint);
+    controls.append(
+      this.signInPrompt,
+      this.toggle,
+      this.settingsRow,
+      this.outboundLabel,
+      this.hint,
+    );
 
     for (const input of [this.languagePair, this.voice, this.outbound]) {
       // Sent to the worker rather than written here. It owns the store and is the
@@ -418,8 +434,10 @@ export class Overlay {
     this.toggle.addEventListener('click', () => {
       // Nothing is updated locally. A click in the page cannot itself grant the
       // permission capture needs, so the honest answer — started, or the reason it
-      // could not be — comes back from the worker as a render.
-      void chrome.runtime.sendMessage({ to: 'worker', type: 'toggle' }).catch(() => undefined);
+      // could not be — comes back from the worker as a render. Signed out, the
+      // same button asks the worker to open the web sign-in instead.
+      const type = offersSignIn(this.state) ? 'signIn' : 'toggle';
+      void chrome.runtime.sendMessage({ to: 'worker', type }).catch(() => undefined);
     });
 
     this.panel.append(header, this.indicator, this.errorBox, this.outboundBox, this.list, controls);
@@ -478,6 +496,9 @@ export class Overlay {
     // translation nobody can read is not the thing they asked for. Stopping does
     // not close it again: the transcript stays readable after the call.
     if (state.capturing && !this.state.capturing) this.expanded = true;
+    // The other: the worker refusing a shortcut or menu start while signed out,
+    // so the sign-in it is asking for is on screen rather than behind the pill.
+    if (state.expand) this.expanded = true;
     this.state = state;
 
     this.indicator.hidden = !state.capturing;
@@ -521,11 +542,21 @@ export class Overlay {
   }
 
   private renderControls(state: OverlayState): void {
-    this.toggle.textContent = state.capturing
-      ? t('extension.capture.stop')
-      : t('extension.capture.start');
+    // Signed out, the row is the way in: the settings and the shortcut hint are
+    // for a capture that cannot start yet, so only the prompt and its button stay.
+    const signIn = offersSignIn(state);
+    this.signInPrompt.hidden = !signIn;
+    this.settingsRow.hidden = signIn;
+    this.outboundLabel.hidden = signIn;
+    if (signIn) {
+      this.toggle.textContent = t('extension.signIn.openWeb');
+    } else {
+      this.toggle.textContent = state.capturing
+        ? t('extension.capture.stop')
+        : t('extension.capture.start');
+    }
     this.toggle.classList.toggle('stop', state.capturing);
-    this.hint.hidden = state.capturing;
+    this.hint.hidden = state.capturing || signIn;
     // The first start in a window like this one cannot come from the button: Chrome
     // only grants capture to an extension the user invoked through Chrome's own UI.
     // So the hint names the ways that work, using the shortcut actually assigned —

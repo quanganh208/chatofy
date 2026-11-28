@@ -1089,6 +1089,46 @@ try {
   await page.waitForTimeout(600);
   check('switching it back on restores the overlay', (await overlayHosts()) === 1);
 
+  // ------------------------------------------- signing in and out, live
+  // Every overlay offers Start or Sign in by whether a session is stored, and a
+  // sign-in finishing in another tab must flip it without a reload. The panel is
+  // behind a closed shadow root, so what is checked is the render the worker
+  // sends: its own `chrome.tabs.sendMessage`, wrapped to note each one.
+  const meetTabId = await worker.evaluate(
+    async () => (await chrome.tabs.query({ url: 'https://meet.google.com/*' }))[0].id,
+  );
+  await worker.evaluate(() => {
+    self.__renders = [];
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    chrome.tabs.sendMessage = (tabId, message, ...rest) => {
+      if (message?.to === 'content' && message.type === 'render') {
+        self.__renders.push({ tabId, signedIn: message.state?.signedIn });
+      }
+      return send(tabId, message, ...rest);
+    };
+  });
+  const lastSignedIn = () =>
+    worker.evaluate(
+      (tabId) => self.__renders.filter((r) => r.tabId === tabId).at(-1)?.signedIn,
+      meetTabId,
+    );
+  await worker.evaluate(() =>
+    chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' }),
+  );
+  await page.waitForTimeout(500);
+  check(
+    'a session starting re-renders the meeting overlay as signed in',
+    (await lastSignedIn()) === true,
+    `last render: ${await lastSignedIn()}`,
+  );
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.accessToken'));
+  await page.waitForTimeout(500);
+  check(
+    'a session ending re-renders it as signed out, offering sign-in',
+    (await lastSignedIn()) === false,
+    `last render: ${await lastSignedIn()}`,
+  );
+
   // ------------------------------------------------------ the screenshot set
   /**
    * One still per state in the design guidelines' inventory, for a review pass a
@@ -1160,6 +1200,7 @@ try {
     ['panel-recording-empty', { ...idle, capturing: true }],
     ['panel-with-turns', { ...idle, capturing: true, lines: turns }],
     ['error-capture', { ...idle, errors: { capture: 'This tab cannot be captured.' } }],
+    ['panel-signed-out', { ...idle, signedIn: false }],
     [
       'error-both-legs',
       {
