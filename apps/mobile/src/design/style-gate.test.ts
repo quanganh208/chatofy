@@ -68,13 +68,6 @@ const LEGACY_STYLE_FILES = new Set([
   'src/components/translate/translate-controls.tsx',
   'src/components/translate/turn-list.tsx',
   'src/components/translate/voice-sheet.tsx',
-  'src/ui/components/bottom-sheet.tsx',
-  'src/ui/components/ghost-button.tsx',
-  'src/ui/components/inline-notice.tsx',
-  'src/ui/components/list-row.tsx',
-  'src/ui/components/primary-button.tsx',
-  'src/ui/components/screen.tsx',
-  'src/ui/components/text-field.tsx',
 ]);
 
 const files = gatedFiles(APP_ROOT);

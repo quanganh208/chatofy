@@ -1,63 +1,52 @@
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+/**
+ * One row of a collection: a title, an optional line under it and a value on the
+ * right, divided from the next row by a hairline. Rows are a list on the page
+ * ground, never cards (design guidelines, "No card on an app screen").
+ *
+ * A pressable row darkens to `muted` while pressed and gains a chevron, so it reads
+ * as somewhere to go. The selected row is marked by weight and a thin ink bar at its
+ * leading edge, never by an accent fill.
+ */
+
+import { Pressable, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { space, fontSize, fontWeight } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
+import { cn } from '@/lib/utils';
 
 interface ListRowProps {
   title: string;
   subtitle?: string;
-  /** Short trailing text such as a time or a count. */
   trailing?: string;
   onPress?: () => void;
   selected?: boolean;
 }
 
-/** One line of a list on the page ground, separated by a hairline rather than boxed. */
 export function ListRow({ title, subtitle, trailing, onPress, selected = false }: ListRowProps) {
-  const { colors } = useTheme();
   return (
-    <TouchableOpacity
-      style={[styles.row, { borderBottomColor: colors.border }]}
+    <Pressable
       onPress={onPress}
       disabled={!onPress}
-      activeOpacity={0.7}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ selected }}
+      className={cn(
+        'min-h-14 flex-row items-center gap-4 border-b border-border py-4',
+        onPress && 'active:bg-muted',
+      )}
     >
-      <View style={styles.main}>
-        <Text
-          style={[
-            styles.title,
-            { color: colors.text, fontWeight: selected ? fontWeight.semibold : fontWeight.regular },
-          ]}
-          numberOfLines={1}
-        >
+      {selected ? <View className="w-1 self-stretch rounded-full bg-accent-text" /> : null}
+      <View className="flex-1 gap-1">
+        <Text className={cn('text-base', selected && 'font-semibold')} numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
+          <Text className="text-sm text-prose" numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}
       </View>
-      {trailing ? (
-        <Text style={[styles.trailing, { color: colors.textSecondary }]}>{trailing}</Text>
-      ) : null}
-    </TouchableOpacity>
+      {trailing ? <Text className="text-sm text-muted-foreground">{trailing}</Text> : null}
+      {onPress ? <Icon as={ChevronRight} className="text-muted-foreground" size={18} /> : null}
+    </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingVertical: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 56,
-  },
-  main: { flex: 1, gap: 2 },
-  title: { fontSize: fontSize.base },
-  subtitle: { fontSize: fontSize.sm },
-  trailing: { fontSize: fontSize.sm },
-});

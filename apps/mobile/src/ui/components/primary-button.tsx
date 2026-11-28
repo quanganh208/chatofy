@@ -1,7 +1,16 @@
-import { ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
+/**
+ * The one filled action a screen exists to offer — the accent, in ink. The style
+ * gate counts it, and allows one per screen state.
+ *
+ * Busy shows a spinner in place of the label and refuses presses. Disabled keeps the
+ * label readable at full contrast on a muted fill rather than fading the whole
+ * button, which would put the text under its contrast floor.
+ */
+
+import { ActivityIndicator, Pressable } from 'react-native';
 import { Text } from '@/components/ui/text';
-import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
+import { cn } from '@/lib/utils';
+import { useElevation } from '@/ui/elevation';
 
 interface PrimaryButtonProps {
   label: string;
@@ -10,46 +19,39 @@ interface PrimaryButtonProps {
   disabled?: boolean;
 }
 
-/**
- * The one accent-filled control on a screen. A second one on the same screen
- * state breaks the accent budget in docs/design-guidelines.md — use
- * `GhostButton` for everything else.
- */
 export function PrimaryButton({
   label,
   onPress,
   busy = false,
   disabled = false,
 }: PrimaryButtonProps) {
-  const { colors } = useTheme();
+  const lift = useElevation('sm');
   const inactive = busy || disabled;
   return (
-    <TouchableOpacity
-      style={[styles.button, { backgroundColor: colors.primary }, disabled && styles.dim]}
+    <Pressable
       onPress={onPress}
       disabled={inactive}
-      activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy }}
+      style={disabled ? undefined : lift}
+      className={cn(
+        'min-h-12 items-center justify-center rounded-md px-4',
+        disabled ? 'bg-muted' : 'bg-primary active:bg-accent-hover',
+      )}
     >
       {busy ? (
-        <ActivityIndicator color={colors.primaryForeground} />
+        // NativeWind hands the text colour to the spinner's `color`: the label's ink.
+        <ActivityIndicator className="text-primary-foreground" />
       ) : (
-        <Text style={[styles.text, { color: colors.primaryForeground }]}>{label}</Text>
+        <Text
+          className={cn(
+            'text-base font-semibold',
+            disabled ? 'text-muted-foreground' : 'text-primary-foreground',
+          )}
+        >
+          {label}
+        </Text>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  button: {
-    borderRadius: radius.sm,
-    paddingVertical: space.md,
-    alignItems: 'center',
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  // Disabled by state, not by a composited opacity over text that must stay readable.
-  dim: { opacity: 0.6 },
-  text: { fontSize: fontSize.base, fontWeight: fontWeight.semibold },
-});
