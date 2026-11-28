@@ -1003,14 +1003,14 @@ export const zh: Messages = {
   'web.extensionPage.usePricing': '查看价格',
   'web.extensionPage.updateTitle': '更新',
   'web.extensionPage.updateLead':
-    'Chatofy 弹出窗口里有“更新”按钮。点击它，第一次时选择你的 Chatofy 文件夹，就完成了：登录状态和设置都会保留。',
+    '有新版本时，Chatofy 弹出窗口里会出现“更新”按钮。点击它，第一次时选择你的 Chatofy 文件夹，就完成了：登录状态和设置都会保留。',
   'web.extensionPage.updateFirstVersion':
     '这个按钮从 0.4.0 版开始才有。如果你的版本更旧，先按下面的方法手动更新一次，之后点一下就能更新。',
   'web.extensionPage.updateManualTitle': '手动更新',
   'web.extensionPage.updateStepOne':
     '从本页下载新版本，解压到上次的位置，替换旧的 chatofy-extension 文件夹。',
   'web.extensionPage.updateStepTwo':
-    '在弹出窗口里点击“重新加载”，或者在 chrome://extensions 里点击 Chatofy 上的刷新箭头。',
+    '在 chrome://extensions 里点击 Chatofy 上的刷新箭头。如果弹出窗口正在提示有新版本，也可以直接点那里的“重新加载”。',
   'web.extensionPage.updateSameFolder':
     '如果解压到了别的位置，再点一次“加载未打包的扩展程序”并选择新文件夹：新版本会替换旧版本，登录状态不变。不要点“移除”，那会清除登录状态和设置。',
   'web.extensionPage.permissionsTitle': '它向浏览器要了哪些权限',
@@ -1340,7 +1340,7 @@ export const zh: Messages = {
   'extension.consent.title': '开始之前',
   'extension.consent.recordsAudio': '这会录下通话的声音。',
   'extension.consent.whereAudioGoes':
-    '这个标签页里说的每句话都会发到你的 Chatofy 服务器，转成文字并翻译。通话里的其他人不会在自己的 App 里收到任何提示。',
+    '这个标签页里说的每句话都会发到 Chatofy 服务器，转成文字并翻译。通话里的其他人不会在自己的 App 里收到任何提示。',
   'extension.consent.loudspeaker': '如果用外放播放译文，麦克风会把它收进去，通话里的人也会听到。',
   'extension.consent.acknowledge': '我知道了',
 
@@ -1349,7 +1349,7 @@ export const zh: Messages = {
   'extension.capture.start': '开始',
   'extension.capture.stop': '停止',
 
-  'extension.signIn.intro': 'Chatofy 通过你的账号翻译，请在 Chatofy 网站上登录后开始。',
+  'extension.signIn.intro': '登录 Chatofy 账号即可开始翻译。',
   'extension.signIn.openWeb': '在网页上登录',
   'extension.signIn.waiting': '请在刚打开的标签页中完成登录。',
   'extension.signIn.reopen': '重新打开标签页',
@@ -1442,9 +1442,9 @@ export const zh: Messages = {
   'extension.status.ready': '已就绪。',
   'extension.status.offOn': 'Chatofy 已在 {site} 上关闭。',
   'extension.status.unavailable': '这个标签页上不可用。',
-  'extension.status.noTab': '没有可录制的标签页。',
-  'extension.status.capturing': '正在录制这个标签页。',
-  'extension.status.capturingForYou': '正在录制这个标签页。你说的话只翻译给你自己听。',
+  'extension.status.noTab': '还没有可翻译的通话标签页。',
+  'extension.status.capturing': '正在翻译这个通话。',
+  'extension.status.capturingForYou': '正在翻译这个通话。你说的话只翻译给你自己听。',
   'extension.status.capturingIntoMeeting': '正在双向翻译通话：别人说的和你说的。',
   'extension.status.meetingAudioError': '通话声音：{error}',
   'extension.status.microphoneError': '你的麦克风：{error}',
@@ -1458,7 +1458,7 @@ export const zh: Messages = {
   'extension.error.signInFirst': '请先登录 Chatofy',
   'extension.error.tabClosed': '通话标签页已刷新或关闭，请在这个标签页上重新启动 Chatofy。',
   'extension.error.microphoneFailed': '没能翻译你说的话，请重试。',
-  'extension.error.tabCaptureFailed': '没能翻译这个标签页，请重试。',
+  'extension.error.tabCaptureFailed': '没能翻译这个通话，请重试。',
   'extension.error.preparePageFailed': '没能在这个页面接入麦克风，请重试。',
   'extension.error.relayTabLost': '你说的话传不到通话里了。请回到通话标签页，重新启动 Chatofy。',
   'extension.error.relayTabUnreachable':

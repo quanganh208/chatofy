@@ -1270,7 +1270,7 @@ export const en = {
   'web.extensionPage.intro':
     'Chatofy translates Google Meet, Zoom web and Facebook calls as they happen. You hear the others in your language, and with one setting on, they hear you in theirs.',
   'web.extensionPage.notInStore':
-    'It isn’t in the Chrome Web Store yet. Download it here and add it to your browser yourself. It takes a couple of minutes.',
+    'The extension isn’t in the Chrome Web Store yet. Download it here and add it to your browser yourself. It takes a couple of minutes.',
   'web.extensionPage.releaseMeta': 'Version {version} · {date} · {size}',
   'web.extensionPage.download': 'Download extension',
   'web.extensionPage.howToInstall': 'How to install',
@@ -1318,14 +1318,14 @@ export const en = {
   'web.extensionPage.usePricing': 'See pricing',
   'web.extensionPage.updateTitle': 'Update it',
   'web.extensionPage.updateLead':
-    'The Chatofy popup has an “Update” button. Click it, choose your Chatofy folder the first time, and you’re done. Your sign-in and settings stay as they were.',
+    'When a new version is out, the Chatofy popup shows an “Update” button. Click it, choose your Chatofy folder the first time, and you’re done. You stay signed in and your settings stay as they were.',
   'web.extensionPage.updateFirstVersion':
     'The button arrived in version 0.4.0. On an older version, update by hand once, as shown below. After that, it’s one click.',
   'web.extensionPage.updateManualTitle': 'Update by hand',
   'web.extensionPage.updateStepOne':
     'Download the new version from this page and unzip it in the same place as last time, so it replaces the old chatofy-extension folder.',
   'web.extensionPage.updateStepTwo':
-    'Click “Reload” in the popup, or the reload arrow on Chatofy at chrome://extensions.',
+    'Click the reload arrow on Chatofy at chrome://extensions. If the Chatofy popup is showing a new version, you can click “Reload” there instead.',
   'web.extensionPage.updateSameFolder':
     'Unzipped it somewhere else? Click “Load unpacked” again and choose the new folder. It takes the old one’s place and keeps your sign-in. Don’t click “Remove”: that erases your sign-in and settings.',
   'web.extensionPage.permissionsTitle': 'The permissions it asks for',
@@ -1695,9 +1695,9 @@ export const en = {
 
   // The recording notice, shown once before anything else in the popup.
   'extension.consent.title': 'Before you start',
-  'extension.consent.recordsAudio': 'This records the call’s audio.',
+  'extension.consent.recordsAudio': 'Chatofy records the call’s audio.',
   'extension.consent.whereAudioGoes':
-    'Everything said in this tab is sent to your Chatofy server, turned into text and translated. Other people on the call aren’t told by their own app.',
+    'Everything said in this tab is sent to the Chatofy server, turned into text and translated. Other people on the call aren’t told by their own app.',
   'extension.consent.loudspeaker':
     'If the translation plays through a loudspeaker, your microphone picks it up and everyone on the call hears it too.',
   'extension.consent.acknowledge': 'I understand',
@@ -1708,7 +1708,7 @@ export const en = {
   'extension.capture.start': 'Start',
   'extension.capture.stop': 'Stop',
 
-  'extension.signIn.intro': 'Chatofy translates with your account, so sign in first.',
+  'extension.signIn.intro': 'Sign in to your Chatofy account to start translating.',
   'extension.signIn.openWeb': 'Sign in on the web',
   'extension.signIn.waiting': 'Finish signing in on the tab that just opened.',
   'extension.signIn.reopen': 'Open the tab again',
@@ -1794,7 +1794,7 @@ export const en = {
   // so they survive. "chrome://extensions" stays as written: it is an address.
   'extension.update.pageTitle': 'Update Chatofy',
   'extension.update.pageIntro':
-    'Chatofy can put the new version into its own folder and restart. Your sign-in and settings stay.',
+    'Chatofy can put the new version into its own folder and restart. You stay signed in, and your settings are kept.',
   'extension.update.installedVersion': 'You have version {version}.',
   'extension.update.folderHint':
     'The first time, choose the folder you loaded on chrome://extensions. Chrome then asks to let Chatofy edit it.',
@@ -1816,7 +1816,7 @@ export const en = {
     'That isn’t Chatofy’s folder. Choose the folder you loaded on chrome://extensions.',
   // Same extension, but not the copy Chrome runs: an older or newer unzip beside it.
   'extension.update.errorOtherCopy':
-    'That folder has version {folderVersion}, not the {version} Chrome runs. Choose the folder you loaded on chrome://extensions.',
+    'That folder has version {folderVersion}, but Chrome is running {version}. Choose the folder you loaded on chrome://extensions.',
   'extension.update.errorNoRelease': 'There’s no newer version to install. Nothing changed.',
   'extension.update.errorDownload':
     'Couldn’t download the new version. Check your connection and try again.',
@@ -1832,9 +1832,9 @@ export const en = {
   'extension.status.offOn': 'Chatofy is off on {site}.',
   'extension.status.unavailable': 'Not available on this tab.',
   'extension.status.noTab': 'No tab to translate.',
-  'extension.status.capturing': 'Translating this tab.',
+  'extension.status.capturing': 'Translating this call.',
   'extension.status.capturingForYou':
-    'Translating this tab. What you say is translated for you only.',
+    'Translating this call. What you say is translated for you only.',
   'extension.status.capturingIntoMeeting': 'Translating others to you, and you to them.',
   // A failure, named by which side of the call it belongs to.
   'extension.status.meetingAudioError': 'Call audio: {error}',
@@ -1851,7 +1851,7 @@ export const en = {
   'extension.error.signInFirst': 'Sign in to Chatofy first',
   'extension.error.tabClosed': 'The call tab was reloaded or closed. Start Chatofy on it again.',
   'extension.error.microphoneFailed': 'Couldn’t translate what you say. Try again.',
-  'extension.error.tabCaptureFailed': 'Couldn’t translate this tab. Try again.',
+  'extension.error.tabCaptureFailed': 'Couldn’t translate this call. Try again.',
   'extension.error.preparePageFailed': 'Couldn’t set up your microphone on this page. Try again.',
   'extension.error.relayTabLost':
     'What you say isn’t reaching the call. Go back to the call tab and start Chatofy again.',
@@ -1873,7 +1873,7 @@ export const en = {
   'extension.microphone.whyEmphasis': 'what you say',
   'extension.microphone.whyAfter': ' into the call. Translating what others say doesn’t need it.',
   'extension.microphone.askOnce':
-    'Chrome asks once and remembers the answer for Chatofy, not for one call. The microphone is only on while a capture is running.',
+    'Chrome asks once and remembers your answer for every call. The microphone is only on while Chatofy is translating.',
   'extension.microphone.granted':
     'Microphone allowed. You can close this tab and start translating.',
   'extension.microphone.refused': 'Chrome blocked the microphone.',
@@ -1911,7 +1911,7 @@ export const en = {
   'extension.overlay.you': 'You',
   'extension.overlay.outboundSending': 'Translating what you say into the call.',
   'extension.overlay.outboundMuted':
-    'You’re muted on the call, so nothing you say is captured or translated.',
+    'You’re muted on the call, so Chatofy can’t hear or translate what you say.',
   'extension.overlay.outboundUnpatchedShortcut':
     'What you say is translated for you only. To send it into the call, reload this page, then press {shortcut} to start again.',
   'extension.overlay.outboundUnpatchedMenu':
