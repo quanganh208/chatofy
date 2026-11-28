@@ -1271,6 +1271,11 @@ export const zh: Messages = {
   'extension.credits.usageUnreadable': '没能加载点数明细，请重试。',
   'extension.credits.exhausted': '点数用完了，翻译已停止。请到 Chatofy 网站购买更多点数。',
 
+  'extension.update.available': '新版本 {version} 已发布',
+  'extension.update.download': '下载',
+  'extension.update.howTo': '如何更新',
+  'extension.update.reload': '重新加载',
+
   'extension.status.ready': '已就绪。',
   'extension.status.offOn': 'Chatofy 已在 {site} 上关闭。',
   'extension.status.unavailable': '这个标签页上不可用。',

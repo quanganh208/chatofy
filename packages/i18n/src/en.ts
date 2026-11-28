@@ -1625,6 +1625,15 @@ export const en = {
   'extension.credits.exhausted':
     'Your credits ran out, so translation stopped. Buy more on the Chatofy website.',
 
+  // The popup's notice that a newer release is on the web. There is no store and no
+  // auto-update: the person downloads the zip, unzips it over the old folder, and
+  // reloads. {version} is the release's own number, e.g. 0.3.0.
+  'extension.update.available': 'Version {version} is available',
+  'extension.update.download': 'Download',
+  'extension.update.howTo': 'How to update',
+  // Restarts the extension, for after the new files are in place.
+  'extension.update.reload': 'Reload',
+
   // The popup footer's one line about this tab.
   'extension.status.ready': 'Ready.',
   'extension.status.offOn': 'Chatofy is off on {site}.',

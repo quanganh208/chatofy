@@ -68,9 +68,16 @@ interface Stubs {
   balance?: unknown;
   /** The entries `GET /billing/usage` answers with. */
   usage?: unknown[];
+  /** What the web app's `/extension/latest.json` answers. Unset answers 404, no release. */
+  latest?: unknown;
+  /** `chrome.runtime.getManifest().version`. */
+  installedVersion?: string;
 }
 
 const sent: unknown[] = [];
+/** Tabs the popup opened, and how many times it asked Chrome to reload the extension. */
+const opened: string[] = [];
+let reloads = 0;
 /** Every request the popup made to `/me/preferences`. */
 const patches: { method: string; patch: unknown }[] = [];
 const written: Record<string, unknown> = {};
@@ -95,6 +102,8 @@ function installChrome({
   account = {},
   balance,
   usage = [],
+  latest,
+  installedVersion = '0.2.0',
 }: Stubs) {
   const store: Record<string, unknown> = {
     'chatofy.settings': {
@@ -127,8 +136,18 @@ function installChrome({
       },
       onChanged: { addListener: () => undefined, removeListener: () => undefined },
     },
-    tabs: { query: () => Promise.resolve([{ id: 1, url: tabUrl, active: true }]) },
+    tabs: {
+      query: () => Promise.resolve([{ id: 1, url: tabUrl, active: true }]),
+      create: ({ url }: { url: string }) => {
+        opened.push(url);
+        return Promise.resolve({ id: 2, url });
+      },
+    },
     runtime: {
+      getManifest: () => ({ version: installedVersion }),
+      reload: () => {
+        reloads += 1;
+      },
       sendMessage: (message: { type: string }) => {
         sent.push(message);
         return Promise.resolve(message.type === 'query' ? overlay : undefined);
@@ -180,6 +199,13 @@ function installChrome({
     }
     if (typeof url === 'string' && url.endsWith('/billing/usage')) {
       return enveloped({ entries: usage, nextCursor: null });
+    }
+    if (typeof url === 'string' && url.endsWith('/extension/latest.json')) {
+      return Promise.resolve({
+        status: latest === undefined ? 404 : 200,
+        ok: latest !== undefined,
+        json: () => Promise.resolve(latest ?? { version: null }),
+      } as Response);
     }
     if (typeof url === 'string' && url.endsWith('/translation-contexts')) {
       return Promise.resolve({
@@ -240,6 +266,8 @@ const toggle = () => document.getElementById('toggle') as HTMLButtonElement | nu
 
 beforeEach(() => {
   sent.length = 0;
+  opened.length = 0;
+  reloads = 0;
   patches.length = 0;
   for (const key of Object.keys(written)) delete written[key];
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -466,6 +494,59 @@ describe('the popup', () => {
       expect(trigger).not.toBeNull();
       expect(trigger?.textContent).toBe(t('extension.settings.noContext'));
     });
+  });
+});
+
+describe('the update notice', () => {
+  const release = {
+    version: '0.3.0',
+    publishedAt: '2026-11-27T00:00:00.000Z',
+    downloadUrl:
+      'https://github.com/o/r/releases/download/extension-v0.3.0/chatofy-extension-0.3.0.zip',
+    releaseUrl: 'https://github.com/o/r/releases/tag/extension-v0.3.0',
+    size: 123456,
+  };
+  const notice = () => document.getElementById('update');
+
+  it('says a newer version is out, and offers to download it, explain, and reload', async () => {
+    await mount({ latest: release });
+    expect(notice()?.hidden).toBe(false);
+    expect(notice()?.textContent).toContain(t('extension.update.available', { version: '0.3.0' }));
+
+    await settle(() => document.getElementById('update-download')?.click());
+    await settle(() => document.getElementById('update-how-to')?.click());
+    expect(opened).toEqual([release.downloadUrl, 'http://localhost:3001/extension#update']);
+
+    await settle(() => document.getElementById('update-reload')?.click());
+    expect(reloads).toBe(1);
+  });
+
+  it('spends no accent: Start stays the only filled control', async () => {
+    await mount({ latest: release });
+    const actions = [...(notice()?.querySelectorAll('button') ?? [])];
+    expect(actions).toHaveLength(3);
+    for (const action of actions) expect(action.className, action.id).not.toMatch(/\bbg-primary\b/);
+  });
+
+  it('shows signed out too, but not over the recording notice', async () => {
+    await mount({ latest: release, signedIn: false });
+    expect(notice()?.hidden).toBe(false);
+    act(() => root?.unmount());
+    root = undefined;
+
+    await mount({ latest: release, consentSeen: false });
+    expect(notice()?.hidden).toBe(true);
+  });
+
+  it('stays away when the installed version is current', async () => {
+    await mount({ latest: release, installedVersion: '0.3.0' });
+    expect(notice()).toBeNull();
+  });
+
+  it('stays away when there is no release yet', async () => {
+    await mount();
+    expect(notice()).toBeNull();
+    expect(toggle()?.textContent).toBe(t('extension.capture.start'));
   });
 });
 

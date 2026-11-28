@@ -1329,6 +1329,11 @@ export const vi: Messages = {
   'extension.credits.exhausted':
     'Bạn đã hết điểm nên Chatofy ngừng dịch. Bạn mua thêm trên trang web Chatofy nhé.',
 
+  'extension.update.available': 'Đã có phiên bản {version}',
+  'extension.update.download': 'Tải về',
+  'extension.update.howTo': 'Cách cập nhật',
+  'extension.update.reload': 'Tải lại',
+
   'extension.status.ready': 'Sẵn sàng.',
   'extension.status.offOn': 'Chatofy đang tắt trên {site}.',
   'extension.status.unavailable': 'Không dùng được trên tab này.',
