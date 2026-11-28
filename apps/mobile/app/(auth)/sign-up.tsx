@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
 import { validateRegistration } from '@/auth/register-form-state';
@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 
 import { useT } from '@/i18n/locale-provider';
+import { HOME_PATH } from '@/auth/route-guard';
 // English for now, matching the conference screens; device-locale selection is a follow-up.
 
 export default function SignUpScreen() {
@@ -71,7 +72,7 @@ export default function SignUpScreen() {
 
   return (
     <AuthScreen title={t('web.auth.createAccountHeading')}>
-      <GoogleSignInButton onSignedIn={() => router.replace('/translate')} onError={setError} />
+      <GoogleSignInButton onSignedIn={() => router.replace(HOME_PATH as Href)} onError={setError} />
 
       <AuthForm>
         <AuthField

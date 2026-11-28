@@ -1266,6 +1266,19 @@ export const zh: Messages = {
   'mobile.settings.sync.resetBody': '语言组合、音色和会议选项会在所有设备上恢复默认。',
   'mobile.settings.sync.resetFailed': '没能恢复默认设置，请检查网络后重试。',
 
+  // ---- mobile.home ----
+  'mobile.nav.home': '首页',
+  'mobile.home.greetingMorning': '早上好',
+  'mobile.home.greetingAfternoon': '下午好',
+  'mobile.home.greetingEvening': '晚上好',
+  'mobile.home.startTitle': '开始',
+  'mobile.home.translateHint': '面对面交谈时，说话并收听译文。',
+  'mobile.home.meetingHint': '视频通话，每个人都用自己的语言收听。',
+  'mobile.home.libraryHint': '查看以往的对话及其纪要。',
+  'mobile.home.recentTitle': '最近',
+  'mobile.home.seeAll': '查看全部',
+  'mobile.home.recentEmpty': '完成一次对话后，它会显示在这里。',
+
   // ---- web.glossary ----
   'web.glossary.title': '术语表',
   'web.glossary.new': '新建术语表',

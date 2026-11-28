@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { type MessageKey } from '@chatofy/i18n';
-import { safeNextPath } from '@/auth/route-guard';
+import { HOME_PATH, safeNextPath } from '@/auth/route-guard';
 import { AuthRequestError } from '@/clients/http-auth-client';
 import { useAuth } from '@/providers/auth-provider';
 import { AuthField } from '@/components/auth/auth-field';
@@ -51,7 +51,7 @@ export default function SignInScreen() {
     setSubmitting(true);
     try {
       await signIn(email.trim(), password);
-      router.replace(safeNextPath(next, '/translate') as Href);
+      router.replace(safeNextPath(next, HOME_PATH) as Href);
     } catch (err) {
       setError(failureMessage(err));
       setSubmitting(false);
@@ -61,7 +61,7 @@ export default function SignInScreen() {
   return (
     <AuthScreen title={t('mobile.auth.signInTitle')} description={t('web.auth.accountRequired')}>
       <GoogleSignInButton
-        onSignedIn={() => router.replace(safeNextPath(next, '/translate') as Href)}
+        onSignedIn={() => router.replace(safeNextPath(next, HOME_PATH) as Href)}
         onError={setError}
       />
 

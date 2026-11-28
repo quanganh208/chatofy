@@ -14,18 +14,18 @@
 
 import {
   createContext,
+  use,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
-import { getLocales } from 'expo-localization';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createTranslator, en, vi, zh, type Locale, type Translate } from '@chatofy/i18n';
 import type { User } from '@chatofy/types';
 import { getMe, updateMe } from '@/clients/api-client';
+import { deviceLanguageTags } from '@/native/optional-native';
 import { useAuth } from '@/providers/auth-provider';
 import { readRememberedLocale, rememberLocale } from './remembered-locale';
 import { resolveLocale } from './resolve-locale';
@@ -61,7 +61,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   // Read once: these do not change while the app runs in a way worth following.
   const [remembered] = useState(readRememberedLocale);
-  const [device] = useState(() => getLocales().map((entry) => entry.languageTag));
+  const [device] = useState(deviceLanguageTags);
   // A choice made on this phone while signed out, or before the account answers.
   const [chosen, setChosen] = useState<Locale | null>(null);
 
@@ -101,11 +101,11 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     [locale, setLocale],
   );
 
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+  return <LocaleContext value={value}>{children}</LocaleContext>;
 }
 
 function useLocaleContext(): LocaleContextValue {
-  const value = useContext(LocaleContext);
+  const value = use(LocaleContext);
   if (!value) throw new Error('useLocale and useT must be used inside <LocaleProvider>');
   return value;
 }

@@ -25,6 +25,22 @@ Copy `.env.example` to `.env.local` and fill in values before starting:
 cp apps/mobile/.env.example apps/mobile/.env.local
 ```
 
+## Node and the package manager
+
+The monorepo needs Node 26 (`engines` in the root `package.json`): `app.config.ts` is
+TypeScript that only Node 26 reads without a build step, so `expo start` and
+`expo config` fail on Node 22 with "Unexpected token ':'". With fnm, run
+`fnm use 26` first.
+
+## Rebuilding the development client
+
+A development client must be rebuilt after a native change: a native dependency,
+`app.json` or a patch. The redesign added its native modules in one change (camera,
+photo picker, haptics, keep-awake, sharing, file system, screen orientation, clipboard,
+localization) so it is rebuilt once. Until then an older client still starts: haptics
+and the phone's language hint load optionally (`src/native/optional-native.ts`), and
+only the features that need the camera, photos or sharing are missing.
+
 ## iOS development build
 
 iOS dev clients build on EAS (no Mac needed); the `development` profile in `eas.json`
@@ -49,6 +65,10 @@ needs `device:create` and a rebuild that refreshes the profile.
 ```
 app/          expo-router file-based routes
 src/
+  i18n/       the interface language: `useT()`, `useLocale()`, how the locale is chosen
+  home/       Home's greeting
+  navigation/ `useImmersiveChrome`, which hides the tab bar
+  native/     native modules the app can run without
   clients/    interface-first API / WS / Auth clients
   providers/  React context providers (Query, Auth, Theme)
   config/     env validation + constants
@@ -78,10 +98,11 @@ app/
   index.tsx                 cold start: the app for a session, sign-in without one
   (auth)/                   sign-in, sign-up, forgot-password, verify-email, reset-password
   (app)/                    signed-in tabs (a signed-out visitor is sent to sign-in)
+    home.tsx                Home: the ways in and the latest conversations
     translate.tsx           live translation
     history/                saved conversations: list, then one conversation
     conference/             video meetings
-    settings.tsx            account, sign out, theme, credits and microphone
+    settings.tsx            the More tab: account, sign out, theme, credits and microphone
 ```
 
 **Email links open the web.** Verification and reset mails always carry a web link

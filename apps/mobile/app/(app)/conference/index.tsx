@@ -120,7 +120,7 @@ export default function ConferenceLobbyScreen() {
     } finally {
       setCreating(false);
     }
-  }, [displayName, creating, openRoom]);
+  }, [displayName, creating, openRoom, t]);
 
   const onJoin = useCallback(() => {
     const room = roomId.trim();
@@ -132,7 +132,7 @@ export default function ConferenceLobbyScreen() {
     }
     setLobbyError(undefined);
     openRoom(room);
-  }, [roomId, displayName, openRoom]);
+  }, [roomId, displayName, openRoom, t]);
 
   const hasName = displayName.trim().length > 0;
   const canCreate = hasName && !creating;

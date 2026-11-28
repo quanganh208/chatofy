@@ -202,7 +202,8 @@ export default function ConferenceCallScreen() {
       t('mobile.conference.ongoingBody'),
     );
     return stopMeetingForegroundService;
-  }, [callLive]);
+    // `t` because the notification is worded in the interface language.
+  }, [callLive, t]);
 
   // A dead end (refused, not found, disconnected) goes back to the lobby.
   const onBackToLobby = useCallback(() => {
@@ -238,7 +239,7 @@ export default function ConferenceCallScreen() {
     if (status === 'in-call' && peers.size === 0) return t('common.conference.waiting');
     if (errorReason === 'audio-only') return t('common.conference.permissionDeniedAudioOnly');
     return undefined;
-  }, [status, reconnectAttempt, reconnectCap, peers.size, errorReason]);
+  }, [status, reconnectAttempt, reconnectCap, peers.size, errorReason, t]);
 
   // ─── Error / disconnected dead-ends ───────────────────────────────────────────
   if (status === 'error' || status === 'disconnected') {

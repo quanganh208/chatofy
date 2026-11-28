@@ -1,0 +1,49 @@
+/**
+ * Native modules the app can do without, loaded so a development build made before
+ * they were added still starts.
+ *
+ * `expo-haptics` and `expo-localization` look their native half up when the module is
+ * first evaluated and throw when it is missing. A phone running an older development
+ * client would then fail at launch, before a single screen, for a selection tick and a
+ * language hint. Required inside a `try` instead, each falls back to doing nothing:
+ * no tick, and the account's or the remembered language decides the interface.
+ *
+ * Only for modules whose absence costs a nicety. The camera, the photo picker and
+ * file sharing are imported where they are used, and say so when they are missing.
+ */
+
+type Haptics = typeof import('expo-haptics');
+type Localization = typeof import('expo-localization');
+
+function optional<T>(load: () => T): T | null {
+  try {
+    return load();
+  } catch {
+    return null;
+  }
+}
+
+// `require` rather than `import`: a static import is evaluated before any `try` here.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const haptics = optional<Haptics>(() => require('expo-haptics'));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const localization = optional<Localization>(() => require('expo-localization'));
+
+/** A light tick for a selection change (a tab, a segment). Silent when unavailable. */
+export function selectionTick(): void {
+  void haptics?.selectionAsync().catch(() => undefined);
+}
+
+/** A firmer tick for starting or ending something (the microphone). */
+export function impactTick(): void {
+  void haptics?.impactAsync(haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+}
+
+/** The phone's languages as BCP 47 tags, most preferred first; empty when unknown. */
+export function deviceLanguageTags(): string[] {
+  try {
+    return localization?.getLocales().map((entry) => entry.languageTag) ?? [];
+  } catch {
+    return [];
+  }
+}

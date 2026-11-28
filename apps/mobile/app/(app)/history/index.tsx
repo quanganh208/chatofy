@@ -11,43 +11,19 @@ import { Text } from '@/components/ui/text';
 import { useRouter } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
-import type { ConversationSummary } from '@chatofy/types';
 import { fontSize, space } from '@chatofy/ui';
 import { listConversations } from '@/clients/api-client';
-import { durationMinutes, languageLine, searchTerm, titleOf } from '@/history/history-format';
+import { describeConversation } from '@/history/describe-conversation';
+import { searchTerm, titleOf } from '@/history/history-format';
 import { useDebouncedValue } from '@/history/use-debounced-value';
 import { useTheme } from '@/providers/theme-provider';
-import { languageNameKey } from '@/translate/status-text';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
 import { TextField } from '@/ui/components/text-field';
 
 import { useT } from '@/i18n/locale-provider';
-import type { Translate } from '@chatofy/i18n';
 const PAGE_SIZE = 20;
-
-/** "Vietnamese → English · 12 min · 8 lines": the line under a conversation's title. */
-function describe(t: Translate, conversation: ConversationSummary): string {
-  const line = languageLine(conversation.languages);
-  const to = t(languageNameKey(line.to));
-  const languages =
-    line.kind === 'detect'
-      ? `${t('web.history.autoDetect')} → ${to}`
-      : `${t(languageNameKey(line.from ?? line.to))} → ${to}`;
-  const minutes = durationMinutes(conversation);
-  const turns =
-    conversation.turnCount === 1
-      ? t('web.history.turnCountOne')
-      : t('web.history.turnCount', { count: String(conversation.turnCount) });
-  return [
-    languages,
-    minutes > 0 ? t('web.history.duration', { minutes: String(minutes) }) : null,
-    turns,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
 
 export default function HistoryScreen() {
   const t = useT();
@@ -137,7 +113,7 @@ export default function HistoryScreen() {
           renderItem={({ item }) => (
             <ListRow
               title={titleOf(item) ?? t('web.history.untitled')}
-              subtitle={describe(t, item)}
+              subtitle={describeConversation(t, item)}
               onPress={() =>
                 router.push({
                   pathname: '/history/[conversationId]',

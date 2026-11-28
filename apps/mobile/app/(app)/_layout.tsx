@@ -1,30 +1,71 @@
+/**
+ * The signed-in app: five tabs, in the order a reader reaches for them.
+ *
+ * - Home starts every task in one tap and shows what was done last.
+ * - Translate and Meetings are the two ways a conversation happens.
+ * - Library is web's sidebar group of the same name: History now, Glossary next.
+ * - More is web's phone tab of the same name: the account and Settings.
+ *
+ * The selected tab is marked by weight and ink, never by an accent fill — a tab bar
+ * is navigation, and the accent is for the one action a screen offers. Switching tab
+ * gives a light selection tick. A screen that needs the whole height hides the bar
+ * with `useImmersiveChrome`.
+ */
+
 import { useEffect } from 'react';
 import type { ColorValue } from 'react-native';
 import { Tabs, usePathname, useRouter, type Href } from 'expo-router';
-
+import { Ellipsis, House, Library, Mic, Video, type LucideIcon } from 'lucide-react-native';
+import type { MessageKey } from '@chatofy/i18n';
+import { Text } from '@/components/ui/text';
 import { appGuardRedirect } from '@/auth/route-guard';
-import { useAuth } from '@/providers/auth-provider';
-import { Clock, Mic, Settings, Video, type LucideIcon } from 'lucide-react-native';
-
+import { selectionTick } from '@/native/optional-native';
 import { useT } from '@/i18n/locale-provider';
-// English for now, matching the other screens; device-locale selection is a follow-up.
+import { useAuth } from '@/providers/auth-provider';
+import { useTheme } from '@/providers/theme-provider';
+import { tabBarAppearance } from '@/ui/navigation-colors';
 
-/** Build a tabBarIcon render fn from a lucide glyph, the icon set web draws too. */
+/** A tabBarIcon render fn from a lucide glyph, the icon set web draws too. */
 function tabIcon(Glyph: LucideIcon) {
-  const Icon = ({ color, size }: { color: ColorValue; size: number }) => (
-    // The tab bar hands over React Native's full ColorValue; it is always a
-    // palette string here, and lucide's prop type is only the string half.
-    <Glyph color={color as string} size={size} />
+  const TabIcon = ({ color, focused }: { color: ColorValue; focused: boolean }) => (
+    // Always a palette string here; lucide's prop type is only the string half.
+    <Glyph color={color as string} size={24} strokeWidth={focused ? 2.25 : 1.75} />
   );
-  Icon.displayName = `TabIcon(${Glyph.displayName ?? 'icon'})`;
-  return Icon;
+  TabIcon.displayName = `TabIcon(${Glyph.displayName ?? 'icon'})`;
+  return TabIcon;
 }
 
+/** The label under a tab icon, bolder while selected. */
+function tabLabel(text: string) {
+  const TabLabel = ({ color, focused }: { color: ColorValue; focused: boolean }) => (
+    <Text
+      className={focused ? 'text-xs font-semibold' : 'text-xs font-medium'}
+      style={{ color }}
+      numberOfLines={1}
+    >
+      {text}
+    </Text>
+  );
+  TabLabel.displayName = `TabLabel(${text})`;
+  return TabLabel;
+}
+
+const TABS: { name: string; label: MessageKey; icon: LucideIcon; ownHeader?: boolean }[] = [
+  { name: 'home', label: 'mobile.nav.home', icon: House, ownHeader: true },
+  { name: 'translate', label: 'common.nav.translate', icon: Mic },
+  { name: 'conference', label: 'common.nav.meetings', icon: Video },
+  // The history stack draws its own headers (list, then a conversation).
+  { name: 'history', label: 'web.chrome.navGroupLibrary', icon: Library, ownHeader: true },
+  { name: 'settings', label: 'web.chrome.tabMore', icon: Ellipsis },
+];
+
 export default function AppLayout() {
-  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const { session, isLoading } = useAuth();
+  const { scheme } = useTheme();
+  const t = useT();
+  const bar = tabBarAppearance(scheme);
 
   // An effect rather than `<Redirect>`: swapping the tab navigator out from
   // under a mounted tab crashes Fabric ("addViewAt: View already has a parent").
@@ -35,28 +76,30 @@ export default function AppLayout() {
   }, [redirect, router]);
 
   return (
-    <Tabs>
-      <Tabs.Screen
-        name="translate"
-        options={{ title: t('common.nav.translate'), tabBarIcon: tabIcon(Mic) }}
-      />
-      <Tabs.Screen
-        name="history"
-        // The history stack draws its own headers (list, then a conversation).
-        options={{
-          title: t('web.chrome.navHistory'),
-          headerShown: false,
-          tabBarIcon: tabIcon(Clock),
-        }}
-      />
-      <Tabs.Screen
-        name="conference"
-        options={{ title: t('common.nav.meetings'), tabBarIcon: tabIcon(Video) }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{ title: t('common.nav.settings'), tabBarIcon: tabIcon(Settings) }}
-      />
+    <Tabs
+      screenOptions={{
+        tabBarActiveTintColor: bar.activeTint,
+        tabBarInactiveTintColor: bar.inactiveTint,
+        tabBarStyle: bar.style,
+        headerShadowVisible: false,
+        headerTitleAlign: 'left',
+      }}
+      screenListeners={{
+        tabPress: selectionTick,
+      }}
+    >
+      {TABS.map((tab) => (
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={{
+            title: t(tab.label),
+            headerShown: !tab.ownHeader,
+            tabBarIcon: tabIcon(tab.icon),
+            tabBarLabel: tabLabel(t(tab.label)),
+          }}
+        />
+      ))}
     </Tabs>
   );
 }

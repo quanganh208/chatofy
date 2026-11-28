@@ -41,7 +41,7 @@ describe('appGuardRedirect', () => {
 
 describe('entryRedirect', () => {
   it('picks the destination from the session', () => {
-    assert.equal(entryRedirect(true), '/translate');
+    assert.equal(entryRedirect(true), '/home');
     assert.equal(entryRedirect(false), '/sign-in');
   });
 });
