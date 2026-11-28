@@ -11,8 +11,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { Maximize2, Type } from 'lucide-react-native';
 import { AUTO_DETECT, type LanguageCode } from '@chatofy/types';
+import { CaptionView } from '@/components/translate/caption-view';
 import { LanguageBar } from '@/components/translate/language-bar';
 import { StatusStrip } from '@/components/translate/status-strip';
 import { TranslateControls } from '@/components/translate/translate-controls';
@@ -22,14 +24,17 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { useImmersiveChrome } from '@/navigation/use-immersive-chrome';
-import { selectionTick } from '@/native/optional-native';
+import { selectionTick, setKeepAwake } from '@/native/optional-native';
+import { HeaderAction } from '@/components/ui/header-action';
 import { useHoldAccountPreferences } from '@/preferences/use-hold-account-preferences';
 import {
   parseConversationMode,
   readRememberedMode,
   rememberMode,
 } from '@/translate/remembered-mode';
-import { isRunning } from '@/translate/status-text';
+import { nextReadingSize, type ReadingSize } from '@/translate/reading-size';
+import { readReadingSize, rememberReadingSize } from '@/translate/remembered-reading-size';
+import { isRunning, statusKey } from '@/translate/status-text';
 import { turnRows } from '@/translate/turn-display';
 import { asksTwoWay, pairForMode, type ConversationMode } from '@/translate/translate-mode';
 import { withVoiceGender } from '@/translate/translate-settings';
@@ -56,6 +61,9 @@ export default function TranslateScreen() {
     () => parseConversationMode(params.mode) ?? readRememberedMode(),
   );
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [captionsOpen, setCaptionsOpen] = useState(false);
+  const [readingSize, setReadingSize] = useState<ReadingSize>(readReadingSize);
+  const navigation = useNavigation();
   const [starting, setStarting] = useState(false);
 
   // Switching tabs ends the conversation (and frees the microphone for a meeting).
@@ -70,6 +78,38 @@ export default function TranslateScreen() {
   useHoldAccountPreferences(running);
   // The bar would sit under the microphone button while a conversation runs.
   useImmersiveChrome(running);
+  // A conversation must not be cut off by the phone going to sleep mid-sentence.
+  useEffect(() => {
+    setKeepAwake(running);
+    return () => setKeepAwake(false);
+  }, [running]);
+
+  // Text size and full-screen captions sit at the header's right, where a phone app
+  // keeps a screen's own tools.
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <View className="flex-row">
+          <HeaderAction
+            icon={Type}
+            label={t('web.translate.textSize')}
+            onPress={() =>
+              setReadingSize((size) => {
+                const next = nextReadingSize(size);
+                rememberReadingSize(next);
+                return next;
+              })
+            }
+          />
+          <HeaderAction
+            icon={Maximize2}
+            label={t('web.translate.fullscreen')}
+            onPress={() => setCaptionsOpen(true)}
+          />
+        </View>
+      ),
+    });
+  }, [navigation, t]);
 
   // Home asked for a mode: honoured when it arrives on an already-open screen too,
   // adjusted during render rather than in an effect. A mode asked for while a
@@ -143,7 +183,7 @@ export default function TranslateScreen() {
       />
 
       <View className="-mx-4 flex-1 px-4">
-        <TurnList rows={rows} emptyText={t('web.translate.transcriptEmpty')} />
+        <TurnList rows={rows} emptyText={t('web.translate.transcriptEmpty')} size={readingSize} />
       </View>
 
       <StatusStrip
@@ -166,6 +206,14 @@ export default function TranslateScreen() {
         onEnd={conversation.end}
         onPause={conversation.pause}
         onResume={conversation.resume}
+      />
+
+      <CaptionView
+        visible={captionsOpen}
+        rows={rows}
+        status={t(statusKey(status))}
+        emptyText={t('web.translate.transcriptEmpty')}
+        onClose={() => setCaptionsOpen(false)}
       />
 
       <VoiceSheet

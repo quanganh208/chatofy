@@ -10,8 +10,9 @@
    nút gửi.
 2. **Mở lời mời từ liên kết** khi chưa đăng nhập: giữ lời mời qua bước đăng nhập / đăng ký rồi
    quay lại màn hình chấp nhận, như trang `/invite` của web.
-3. **Màn hình khởi động và `+not-found`** theo cùng phong cách; bỏ chuỗi tiếng Anh cứng.
-4. **Dọn dẹp:**
+3. **Dòng đang nói gõ từng ký tự:** chuyển `smooth-text-reveal` và `text-morph-diff` của web vào một package dùng chung (kèm fallback khi Hermes không có `Intl.Segmenter`), dùng ở web và mobile, cùng giới hạn tốc độ và tôn trọng giảm chuyển động.
+4. **Màn hình khởi động và `+not-found`** theo cùng phong cách; bỏ chuỗi tiếng Anh cứng.
+5. **Dọn dẹp:**
    - `LEGACY_STYLE_FILES` rỗng; xoá `src/ui/components/*` không còn dùng.
    - Bảng đối chiếu tính năng web ↔ mobile trong `apps/mobile/README.md`.
    - Cập nhật mục "Mobile" và bảng "State inventory" trong `docs/design-guidelines.md`.

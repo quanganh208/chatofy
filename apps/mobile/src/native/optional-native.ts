@@ -47,3 +47,32 @@ export function deviceLanguageTags(): string[] {
     return [];
   }
 }
+
+type KeepAwake = typeof import('expo-keep-awake');
+type ScreenOrientation = typeof import('expo-screen-orientation');
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const keepAwake = optional<KeepAwake>(() => require('expo-keep-awake'));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const orientation = optional<ScreenOrientation>(() => require('expo-screen-orientation'));
+
+const KEEP_AWAKE_TAG = 'chatofy';
+
+/** Keeps the screen on while `on`, so a conversation is not cut by the phone sleeping. */
+export function setKeepAwake(on: boolean): void {
+  if (!keepAwake) return;
+  if (on) void keepAwake.activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+  else void keepAwake.deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined);
+}
+
+/** Whether the phone can be turned by the app: false on a client without the module. */
+export const canTurnScreen = orientation !== null;
+
+/** Lets the caption view follow the phone sideways, or puts the app back upright. */
+export function setLandscapeAllowed(allowed: boolean): void {
+  if (!orientation) return;
+  const lock = allowed
+    ? orientation.OrientationLock.DEFAULT
+    : orientation.OrientationLock.PORTRAIT_UP;
+  void orientation.lockAsync(lock).catch(() => undefined);
+}

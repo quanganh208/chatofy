@@ -1,5 +1,7 @@
 # Giai đoạn 2: Trang chủ và màn hình Dịch
 
+> **Đã làm** (PR `feat/mobile-home-translate`): chế độ một chiều / hai chiều, thanh ngôn ngữ, nút micro, vùng đọc, dải trạng thái, sheet giọng, cỡ chữ, phụ đề toàn màn hình, giữ màn hình sáng, credit ở Trang chủ, hai lối vào Dịch. **Dời lại:** dòng gõ từng ký tự sang giai đoạn 7 (đưa `smooth-text-reveal` của web vào package dùng chung thay vì chép); chọn ngữ cảnh AI / bảng thuật ngữ cho phiên sang giai đoạn 3 và 4, khi hai tính năng đó có trên mobile.
+
 **PR:** `feat/mobile-home-translate` · **Phụ thuộc:** giai đoạn 1
 
 ## Trang chủ (mới)

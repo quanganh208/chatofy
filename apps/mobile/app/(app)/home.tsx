@@ -17,6 +17,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Library, MessagesSquare, Mic, Video } from 'lucide-react-native';
 import { listConversations } from '@/clients/api-client';
+import { CreditLine } from '@/components/home/credit-line';
 import { EntryList } from '@/components/home/entry-list';
 import { HomeSection } from '@/components/home/home-section';
 import { Text } from '@/components/ui/text';
@@ -81,6 +82,8 @@ export default function HomeScreen() {
               <Text className="text-md font-semibold">{initial}</Text>
             </Pressable>
           </View>
+
+          <CreditLine />
 
           <HomeSection title={t('mobile.home.startTitle')}>
             <EntryList

@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { languageNameKey } from '@/translate/status-text';
+import { READING_CLASSES, type ReadingSize } from '@/translate/reading-size';
 import type { TurnRow } from '@/translate/turn-display';
 
 const AT_END_SLOP = 48;
@@ -26,10 +27,13 @@ const AT_END_SLOP = 48;
 interface TurnListProps {
   rows: TurnRow[];
   emptyText: string;
+  /** The reader's chosen size; the translation stays the larger line at every step. */
+  size?: ReadingSize;
 }
 
-export function TurnList({ rows, emptyText }: TurnListProps) {
+export function TurnList({ rows, emptyText, size = 'regular' }: TurnListProps) {
   const t = useT();
+  const reading = READING_CLASSES[size];
   const listRef = useRef<FlatList<TurnRow>>(null);
   // Only a drag unpins: the list's own scroll to the end lags new content, and must not.
   const pinnedRef = useRef(true);
@@ -76,14 +80,15 @@ export function TurnList({ rows, emptyText }: TurnListProps) {
             {item.translation ? (
               <Text
                 className={cn(
-                  'text-md font-medium leading-6',
+                  'font-medium',
+                  reading.translation,
                   item.live ? 'text-prose' : 'text-foreground',
                 )}
               >
                 {item.translation}
               </Text>
             ) : null}
-            <Text className="text-base leading-6 text-prose">{item.sourceText}</Text>
+            <Text className={cn('text-prose', reading.source)}>{item.sourceText}</Text>
             {item.unheard ? (
               <Text className="text-sm italic text-muted-foreground">
                 {t('mobile.translate.unheard')}
