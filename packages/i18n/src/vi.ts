@@ -327,6 +327,9 @@ export const vi: Messages = {
   'web.meta.pricing': 'Bảng giá · Chatofy',
   'web.meta.pricingDescription':
     'Gói của Chatofy: điểm miễn phí mỗi tháng, gói Pro và điểm nạp thêm không bao giờ hết hạn. Một điểm là một phút phụ đề đã dịch.',
+  'web.meta.extension': 'Tiện ích trình duyệt · Chatofy',
+  'web.meta.extensionDescription':
+    'Dịch hai chiều ngay trong cuộc gọi Google Meet, Zoom và Facebook. Tải tiện ích Chatofy cho Chrome, Edge hoặc Brave, cài xong sau năm bước.',
 
   'web.translate.startTranslating': 'Bắt đầu dịch',
   'web.translate.startConversation': 'Bắt đầu trò chuyện',
@@ -919,7 +922,7 @@ export const vi: Messages = {
   'web.landing.useStudyTitle': 'Lớp học và bài giảng',
   'web.landing.useStudyBody': 'Nghe bài giảng bằng ngôn ngữ khác, rồi đọc lại trong Lịch sử.',
   'web.landing.surfaceStatusBrowser': 'Dùng được ngay',
-  'web.landing.surfaceStatusExtension': 'Chưa có trên Chrome Web Store',
+  'web.landing.surfaceStatusExtension': 'Tải về từ Chatofy',
   'web.landing.surfaceStatusPhone': 'Đang phát triển',
   'web.landing.pricingTitle': 'Bắt đầu với điểm miễn phí',
   'web.landing.pricingBody':
@@ -944,7 +947,7 @@ export const vi: Messages = {
   'web.landing.faqExtensionQuestion':
     'Có dùng được trong cuộc gọi Google Meet, Zoom hay Facebook không?',
   'web.landing.faqExtensionAnswer':
-    'Có, nhờ tiện ích Chrome dịch hai chiều ngay trong cuộc gọi. Với Zoom, bạn dùng bản web, không phải ứng dụng máy tính. Tiện ích chưa có trên Chrome Web Store.',
+    'Có, nhờ tiện ích Chrome dịch hai chiều ngay trong cuộc gọi. Với Zoom, bạn dùng bản web, không phải ứng dụng máy tính. Tiện ích chưa có trên Chrome Web Store, bạn tải về từ trang web Chatofy.',
   'web.landing.faqAccountQuestion': 'Không có tài khoản thì vào họp được không?',
   'web.landing.faqAccountAnswer':
     'Chưa được. Ai có tài khoản đều vào được từ liên kết cuộc họp, không cần cài gì.',
@@ -988,6 +991,120 @@ export const vi: Messages = {
     'Phụ đề tốn 1 điểm mỗi phút, hoặc 2 điểm nếu có đọc to bản dịch. Mỗi biên bản cuộc họp tốn 3 điểm.',
   'web.pricing.footnoteLanguages': 'Mỗi ngôn ngữ dịch thêm trong cuộc họp tính thêm đúng mức đó.',
   'web.pricing.pricesUnavailable': 'Hiện chưa tải được giá. Bạn thử lại sau nhé.',
+
+  // ---- web.extensionPage: trang /extension ----
+  'web.extensionPage.title': 'Dịch ngay trong cuộc gọi',
+  'web.extensionPage.intro':
+    'Tiện ích Chatofy chạy trong Google Meet, Zoom bản web và cuộc gọi Facebook. Người khác nói gì, bạn nghe và đọc được bằng tiếng của mình. Bật thêm một tuỳ chọn, họ cũng nghe bạn bằng tiếng của họ.',
+  'web.extensionPage.notInStore':
+    'Tiện ích chưa có trên Chrome Web Store. Bạn tải về từ trang này rồi tự thêm vào trình duyệt, mất chừng vài phút.',
+  'web.extensionPage.releaseMeta': 'Phiên bản {version} · {date} · {size}',
+  'web.extensionPage.download': 'Tải tiện ích',
+  'web.extensionPage.releaseNotes': 'Xem bản này có gì mới',
+  'web.extensionPage.browsers':
+    'Dùng được trên Chrome, Edge và Brave ở máy tính. Không dùng được trên Firefox, điện thoại hay ứng dụng Zoom cài trên máy.',
+  'web.extensionPage.noRelease': 'Phiên bản đầu tiên sắp ra mắt. Bạn ghé lại trang này sau ít hôm.',
+  'web.extensionPage.unavailable': 'Chưa kiểm tra được phiên bản mới nhất. Bạn thử lại nhé.',
+  'web.extensionPage.onGithub': 'Xem trên GitHub',
+  'web.extensionPage.navLabel': 'Tiện ích trình duyệt',
+  'web.extensionPage.onThisPage': 'Trên trang này',
+  'web.extensionPage.installTitle': 'Cài đặt',
+  'web.extensionPage.installBody':
+    'Chỉ cần làm năm bước này một lần. Sau đó Chatofy nằm sẵn trong trình duyệt như mọi tiện ích khác.',
+  'web.extensionPage.installStepOne':
+    'Tải tệp zip về rồi giải nén vào một thư mục bạn sẽ giữ lâu dài, ví dụ Documents/Chatofy. Trình duyệt luôn mở Chatofy từ thư mục này, nên đừng di chuyển hay xoá nó.',
+  'web.extensionPage.installStepTwo':
+    'Mở thẻ mới và vào chrome://extensions. Trên Edge là edge://extensions, trên Brave là brave://extensions.',
+  'web.extensionPage.installStepThree':
+    'Bật Chế độ dành cho nhà phát triển. Trên Chrome và Brave, nút gạt nằm ở góc trên bên phải; trên Edge, nó ở cột bên trái.',
+  'web.extensionPage.installStepFour':
+    'Bấm Tải tiện ích đã giải nén và chọn thư mục vừa giải nén, đúng thư mục có tệp manifest.json nằm ngay bên trong.',
+  'web.extensionPage.installStepFive':
+    'Ghim Chatofy để luôn thấy biểu tượng: bấm hình mảnh ghép trên thanh công cụ, rồi bấm ghim cạnh Chatofy.',
+  'web.extensionPage.installShotAlt':
+    'Trang Tiện ích của Chrome: Chế độ dành cho nhà phát triển đang bật, nút Tải tiện ích đã giải nén ở góc trên bên trái, và Chatofy đã nằm trong danh sách.',
+  'web.extensionPage.useTitle': 'Dùng trong cuộc gọi',
+  'web.extensionPage.useStepOne':
+    'Bấm biểu tượng Chatofy và đăng nhập bằng tài khoản Chatofy của bạn.',
+  'web.extensionPage.useNoAccount': 'Chưa có tài khoản? Tạo tài khoản',
+  'web.extensionPage.useStepTwo':
+    'Chọn cặp ngôn ngữ: tiếng mà mọi người nói trong cuộc gọi, và tiếng bạn muốn nghe.',
+  'web.extensionPage.useStepThree':
+    'Vào cuộc gọi trên Google Meet, Zoom bản web hoặc Facebook. Rồi bật Chatofy theo một trong ba cách: bấm biểu tượng rồi bấm {start}, nhấn Alt+Shift+C, hoặc nhấp chuột phải vào cuộc gọi và chọn Chatofy.',
+  'web.extensionPage.useStepFour':
+    'Lần đầu, Chatofy cho bạn biết nó sẽ ghi âm những gì. Bạn cũng nên báo cho người trong cuộc gọi, vì ứng dụng của họ sẽ không báo.',
+  'web.extensionPage.useShotAlt':
+    'Cửa sổ Chatofy mở trên một thẻ Google Meet, đang chờ bạn nhập email và mật khẩu.',
+  'web.extensionPage.useFacebook':
+    'Cuộc gọi Facebook mở trong một cửa sổ không có thanh công cụ, nên không có biểu tượng nào để bấm. Ở đó, bạn bật Chatofy bằng Alt+Shift+C hoặc menu chuột phải.',
+  'web.extensionPage.useVoiceTitle': 'Để người khác nghe lời bạn đã dịch',
+  'web.extensionPage.useVoiceBody':
+    'Đánh dấu “{setting}” trong cửa sổ Chatofy. Chatofy sẽ mở một trang để trình duyệt xin quyền dùng micro, chỉ một lần. Lần đầu bật, bạn tải lại trang cuộc gọi rồi bật Chatofy lại bằng Alt+Shift+C hoặc menu chuột phải. Trong lúc chạy, người khác nghe giọng đọc bản dịch thay cho giọng thật của bạn.',
+  'web.extensionPage.useCredits':
+    'Dịch cuộc gọi sẽ trừ điểm trong tài khoản Chatofy, giống như khi dùng trên web. Cửa sổ Chatofy cho bạn biết còn bao nhiêu điểm.',
+  'web.extensionPage.usePricing': 'Xem bảng giá',
+  'web.extensionPage.updateTitle': 'Cập nhật',
+  'web.extensionPage.updateStepOne': 'Khi có phiên bản mới, cửa sổ Chatofy sẽ báo cho bạn.',
+  'web.extensionPage.updateStepTwo':
+    'Tải bản mới từ trang này rồi giải nén đè lên đúng thư mục cũ, thay hết các tệp cũ.',
+  'web.extensionPage.updateStepThree':
+    'Bấm Tải lại trong cửa sổ Chatofy, hoặc bấm mũi tên tải lại trên thẻ Chatofy ở chrome://extensions.',
+  'web.extensionPage.updateSameFolder':
+    'Giữ nguyên thư mục thì Chatofy vẫn đăng nhập sẵn và giữ các cài đặt của bạn. Nếu thêm từ một thư mục khác, trình duyệt coi đó là tiện ích mới và bạn phải đăng nhập lại.',
+  'web.extensionPage.permissionsTitle': 'Tiện ích xin trình duyệt những quyền gì',
+  'web.extensionPage.permissionsBody':
+    'Trình duyệt liệt kê các quyền này khi bạn thêm Chatofy. Dưới đây là lý do cho từng quyền.',
+  'web.extensionPage.permTabCaptureLabel': 'Âm thanh cuộc gọi',
+  'web.extensionPage.permTabCapture':
+    'Nghe âm thanh của thẻ cuộc gọi mà bạn bật Chatofy. Đó chính là phần được dịch.',
+  'web.extensionPage.permOffscreenLabel': 'Phát bản dịch',
+  'web.extensionPage.permOffscreen':
+    'Phát bản dịch cho bạn nghe. Tiện ích cần một trang ẩn của riêng nó thì mới phát được âm thanh.',
+  'web.extensionPage.permStorageLabel': 'Lưu trữ',
+  'web.extensionPage.permStorage':
+    'Ghi nhớ trạng thái đăng nhập, ngôn ngữ, giọng đọc và các cài đặt của bạn trên máy này.',
+  'web.extensionPage.permActiveTabLabel': 'Thẻ bạn chọn',
+  'web.extensionPage.permActiveTab':
+    'Chatofy chỉ ghi âm được thẻ mà chính bạn đã bật nó, bằng biểu tượng, phím tắt hoặc menu chuột phải.',
+  'web.extensionPage.permContextMenusLabel': 'Menu chuột phải',
+  'web.extensionPage.permContextMenus':
+    'Thêm Chatofy vào menu chuột phải, dành cho những cửa sổ cuộc gọi không có thanh công cụ.',
+  'web.extensionPage.permScriptingLabel': 'Dịch lời bạn nói',
+  'web.extensionPage.permScripting':
+    'Chỉ dùng khi “{setting}” đang bật: Chatofy thêm vào trang cuộc gọi phần cần thiết để người khác nghe bản dịch lời bạn. Khi tắt, Chatofy không thêm gì cả.',
+  'web.extensionPage.permSitesLabel': 'Trang cuộc gọi',
+  'web.extensionPage.permSites':
+    'Hiện khung Chatofy trong Google Meet, Zoom bản web và cuộc gọi Facebook, ngoài ra không ở đâu khác. Với Facebook, đó chỉ là trang cuộc gọi chứ không phải cả trang web.',
+  'web.extensionPage.permServerLabel': 'Máy chủ Chatofy',
+  'web.extensionPage.permServer':
+    'Kết nối với tài khoản Chatofy của bạn để dịch và cho biết số điểm còn lại.',
+  'web.extensionPage.permMicrophoneLabel': 'Micro',
+  'web.extensionPage.permMicrophone':
+    'Tiện ích không thể xin quyền này ngay khi được thêm. Nếu bạn bật “{setting}”, Chatofy mở một trang riêng và trình duyệt sẽ hỏi bạn ở đó, chỉ một lần.',
+  'web.extensionPage.permissionsOff':
+    'Bạn có thể tắt Chatofy trên từng trang trong ba trang này, ở mục “{runsOn}” trong cửa sổ Chatofy. Muốn thu hồi hẳn quyền truy cập, vào chrome://extensions, mở Chi tiết của Chatofy và chỉnh phần Quyền truy cập trang web.',
+  'web.extensionPage.troubleTitle': 'Khi có trục trặc',
+  'web.extensionPage.troubleShortcutQuestion': 'Nhấn Alt+Shift+C mà không có gì xảy ra',
+  'web.extensionPage.troubleShortcutAnswer':
+    'Có thể một tiện ích khác đã dùng tổ hợp phím này, nên trình duyệt chưa gán phím tắt cho Chatofy. Bạn đặt phím tắt ở chrome://extensions/shortcuts, hoặc dùng menu chuột phải.',
+  'web.extensionPage.troubleMicrophoneQuestion': 'Người khác không nghe thấy bản dịch lời tôi',
+  'web.extensionPage.troubleMicrophoneAnswer':
+    'Kiểm tra xem “{setting}” đã bật chưa và bạn đã tải lại trang cuộc gọi chưa. Nếu trước đó trình duyệt đã chặn micro thì nó sẽ không hỏi lại: mở chrome://settings/content/microphone, gỡ Chatofy khỏi danh sách bị chặn, rồi bấm “{action}” trong cửa sổ Chatofy.',
+  'web.extensionPage.troubleZoomQuestion': 'Trên Zoom không có gì xảy ra',
+  'web.extensionPage.troubleZoomAnswer':
+    'Ứng dụng Zoom cài trên máy không phải một thẻ trình duyệt, nên Chatofy không với tới được. Bạn mở liên kết cuộc họp Zoom và chọn tham gia từ trình duyệt.',
+  'web.extensionPage.troubleManifestQuestion': 'Trình duyệt báo thiếu tệp manifest',
+  'web.extensionPage.troubleManifestAnswer':
+    'Bạn đã chọn nhầm thư mục. Chọn thư mục có tệp manifest.json nằm ngay bên trong, không phải thư mục bên ngoài nó hay chính tệp zip.',
+  'web.extensionPage.troubleDeveloperModeQuestion':
+    'Trình duyệt cảnh báo về tiện ích ở chế độ nhà phát triển',
+  'web.extensionPage.troubleDeveloperModeAnswer':
+    'Điều này bình thường với mọi tiện ích thêm từ một thư mục. Bạn cứ để Chatofy bật.',
+  'web.extensionPage.privacyTitle': 'Quyền riêng tư',
+  'web.extensionPage.privacyRecording':
+    'Trong lúc chạy, Chatofy ghi âm cuộc gọi và gửi tới máy chủ Chatofy để dịch. Ứng dụng của những người khác sẽ không báo cho họ biết, nên bạn hãy nói trước với họ. Dấu hiệu đang ghi âm luôn hiện trên màn hình suốt thời gian đó.',
+  'web.extensionPage.privacySignIn':
+    'Trạng thái đăng nhập chỉ lưu trên máy này, không đồng bộ sang các trình duyệt khác của bạn.',
 
   // ---- web.conference ----
   'web.conference.joining': 'Đang vào…',

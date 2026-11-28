@@ -2,6 +2,7 @@ import { htmlLang } from '@chatofy/i18n';
 import { LANGUAGE_CODES, type Plan } from '@chatofy/types';
 import { serverEnv } from '@/config/server-env';
 import { getLocale, getT } from '@/i18n/server';
+import type { ExtensionRelease } from '@/lib/extension-release';
 import { landingFaq } from '@/lib/landing-faq';
 import { pricingOffers } from '@/lib/pricing-content';
 
@@ -25,12 +26,22 @@ import { pricingOffers } from '@/lib/pricing-content';
  * `structured-data.spec.tsx` asserts. A `/pricing` whose plans failed to load passes
  * `null` and gets no offers either, matching a page that shows no prices.
  *
+ * The browser extension's own `SoftwareApplication` appears only when `extension` is
+ * passed, and only `/extension` passes it. Its version and download address are set only
+ * when a release exists — the same release the page shows — so the markup never offers a
+ * download the page does not.
+ *
  * `inLanguage` reads the language registry, so adding a language updates it.
  */
 export async function StructuredData({
   plans,
   faq = false,
-}: { plans?: Plan[] | null; faq?: boolean } = {}) {
+  extension,
+}: {
+  plans?: Plan[] | null;
+  faq?: boolean;
+  extension?: { release: ExtensionRelease | null };
+} = {}) {
   const t = await getT();
   const locale = await getLocale();
   const offers = plans?.length ? pricingOffers(t, locale, plans) : null;
@@ -57,6 +68,29 @@ export async function StructuredData({
         isPartOf: { '@id': `${url}#website` },
         ...(offers ? { offers } : {}),
       },
+      ...(extension
+        ? [
+            {
+              '@type': 'SoftwareApplication',
+              '@id': new URL('/extension#extension', serverEnv.WEB_BASE_URL).toString(),
+              name: t('extension.manifest.name'),
+              url: new URL('/extension', serverEnv.WEB_BASE_URL).toString(),
+              description: t('web.meta.extensionDescription'),
+              applicationCategory: 'BrowserApplication',
+              operatingSystem: 'Chrome, Edge, Brave',
+              inLanguage: [...LANGUAGE_CODES],
+              isPartOf: { '@id': `${url}#website` },
+              ...(extension.release
+                ? {
+                    softwareVersion: extension.release.version,
+                    datePublished: extension.release.publishedAt,
+                    downloadUrl: new URL('/extension/download', serverEnv.WEB_BASE_URL).toString(),
+                    releaseNotes: extension.release.releaseUrl,
+                  }
+                : {}),
+            },
+          ]
+        : []),
       ...(faq
         ? [
             {

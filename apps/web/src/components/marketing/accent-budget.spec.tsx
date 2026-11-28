@@ -63,6 +63,18 @@ const { Surfaces } = await import('./surfaces');
 const { FooterCta } = await import('./footer-cta');
 const { PricingHero, PricingPlans } = await import('./pricing-plans');
 const { SEEDED_PLANS } = await import('@/lib/seeded-plans.fixture');
+const { ExtensionHero } = await import('./extension-hero');
+const { ExtensionGuide, ExtensionPageNav } = await import('./extension-guide');
+const { ExtensionPermissions } = await import('./extension-permissions');
+
+const EXTENSION_RELEASE = {
+  version: '0.2.0',
+  publishedAt: '2026-11-28T12:00:00Z',
+  releaseUrl: 'https://github.com/quanganh208/chatofy/releases/tag/extension-v0.2.0',
+  assetUrl:
+    'https://github.com/quanganh208/chatofy/releases/download/extension-v0.2.0/chatofy-extension-0.2.0.zip',
+  size: 1_234_567,
+};
 
 const SECTIONS = [
   // Zero, and it is the row that makes the hero's one mean something: the header
@@ -92,6 +104,27 @@ const SECTIONS = [
   { name: 'PricingHero', render: PricingHero, filled: 1 },
   { name: 'PricingPlans', render: () => PricingPlans({ plans: SEEDED_PLANS }), filled: 0 },
   { name: 'PricingPlans (no prices)', render: () => PricingPlans({ plans: null }), filled: 0 },
+  // `/extension`. Download is the page's one ask, and it exists only when there is a
+  // build to download: before the first release, or with GitHub unreachable, the hero
+  // says so and draws nothing filled. The guide below spends no accent.
+  {
+    name: 'ExtensionHero',
+    render: () => ExtensionHero({ lookup: { status: 'found', release: EXTENSION_RELEASE } }),
+    filled: 1,
+  },
+  {
+    name: 'ExtensionHero (no release yet)',
+    render: () => ExtensionHero({ lookup: { status: 'none' } }),
+    filled: 0,
+  },
+  {
+    name: 'ExtensionHero (GitHub unreachable)',
+    render: () => ExtensionHero({ lookup: { status: 'unavailable' } }),
+    filled: 0,
+  },
+  { name: 'ExtensionPageNav', render: ExtensionPageNav, filled: 0 },
+  { name: 'ExtensionGuide', render: ExtensionGuide, filled: 0 },
+  { name: 'ExtensionPermissions', render: ExtensionPermissions, filled: 0 },
 ] as const;
 
 let root: Root | undefined;

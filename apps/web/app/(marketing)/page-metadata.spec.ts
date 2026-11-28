@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 /**
- * What a shared link and a search result see of `/` and `/pricing`.
+ * What a shared link and a search result see of `/`, `/pricing` and `/extension`.
  *
  * The case worth a spec is the silent one: adding any `openGraph` field to this page
  * replaces the root segment's whole Open Graph object, so `app/opengraph-image.png`
@@ -22,6 +22,7 @@ vi.mock('server-only', () => ({}));
 
 const { generateMetadata } = await import('./page');
 const pricing = await import('./pricing/page');
+const extension = await import('./extension/page');
 
 describe('the landing metadata', () => {
   it('keeps the social card when it sets Open Graph fields', async () => {
@@ -54,5 +55,19 @@ describe('the pricing metadata', () => {
     expect(meta.description).toBeTruthy();
     expect(meta.alternates?.canonical).toBe('/pricing');
     expect(meta.alternates?.types).toEqual({ 'text/markdown': '/pricing.md' });
+  });
+});
+
+describe('the extension page metadata', () => {
+  it('keeps the social card and is its own canonical', async () => {
+    const meta = await extension.generateMetadata();
+    const og = meta.openGraph as { images?: { url: string }[]; url?: string } | undefined;
+    expect(og?.images?.[0]).toMatchObject({ url: '/opengraph-image.png' });
+    expect(og?.url).toBe('/extension');
+    expect(meta.twitter).toMatchObject({ card: 'summary_large_image' });
+    expect(meta.title).toBe('Browser extension · Chatofy');
+    expect(meta.description).toBeTruthy();
+    expect(meta.alternates?.canonical).toBe('/extension');
+    expect(meta.alternates?.types).toEqual({ 'text/markdown': '/extension.md' });
   });
 });
