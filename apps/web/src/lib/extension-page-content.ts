@@ -6,7 +6,7 @@ import type { ExtensionRelease } from './extension-release';
  * two cannot drift: the permissions in the order `apps/extension/wxt.config.ts`
  * declares them, the troubleshooting topics, and the release line.
  *
- * `name` is what the browser itself prints when the extension is added. The sites
+ * `name` is the permission as the manifest declares it. The sites
  * print as hosts, the API host depends on the build so it prints nothing here, and
  * the microphone has no manifest name at all — no manifest permission grants it.
  */

@@ -77,7 +77,7 @@ export async function StructuredData({
               url: new URL('/extension', serverEnv.WEB_BASE_URL).toString(),
               description: t('web.meta.extensionDescription'),
               applicationCategory: 'BrowserApplication',
-              operatingSystem: 'Chrome, Edge, Brave',
+              operatingSystem: 'Chrome',
               inLanguage: [...LANGUAGE_CODES],
               isPartOf: { '@id': `${url}#website` },
               ...(extension.release

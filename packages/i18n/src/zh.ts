@@ -341,7 +341,7 @@ export const zh: Messages = {
     'Chatofy 套餐：每月免费点数、Pro 套餐，以及永不过期的充值点数。1 点就是 1 分钟翻译字幕。',
   'web.meta.extension': '浏览器扩展程序 · Chatofy',
   'web.meta.extensionDescription':
-    '在 Google Meet、Zoom 和 Facebook 通话里直接双向翻译。下载适用于 Chrome、Edge 和 Brave 的 Chatofy 扩展程序，五步就能装好。',
+    '在 Google Meet、Zoom 和 Facebook 通话里直接双向翻译。下载适用于 Google Chrome 的 Chatofy 扩展程序，五步就能装好。',
 
   // ---- web.translate ----
   'web.translate.startTranslating': '开始翻译',
@@ -955,13 +955,13 @@ export const zh: Messages = {
   'web.extensionPage.intro':
     'Chatofy 扩展程序可以在 Google Meet、Zoom 网页版和 Facebook 通话中使用。别人说的话，你能用自己的语言听到，也能看到文字。再打开一个选项，对方也能用他们的语言听到你说的话。',
   'web.extensionPage.notInStore':
-    '扩展程序还没上架 Chrome 应用商店。在这里下载后，自己添加到浏览器就行，几分钟就能搞定。',
+    '扩展程序还没上架 Chrome 应用商店。在这里下载后，自己添加到浏览器就行，几分钟就能装好。',
   'web.extensionPage.releaseMeta': '版本 {version} · {date} · {size}',
   'web.extensionPage.download': '下载扩展程序',
   'web.extensionPage.releaseNotes': '查看这个版本的更新内容',
   'web.extensionPage.browsers':
-    '支持电脑上的 Chrome、Edge 和 Brave。不支持 Firefox 和手机，也不支持 Zoom 桌面应用。',
-  'web.extensionPage.noRelease': '第一个版本马上就好，过几天再来看看。',
+    '专为电脑上的 Google Chrome 开发和测试。Edge 和 Brave 基于 Chromium，应该也能用，但还没测试过。不支持 Firefox 和手机，也不支持 Zoom 桌面应用。',
+  'web.extensionPage.noRelease': '第一个版本快好了，稍后再来看看。',
   'web.extensionPage.unavailable': '没能查到最新版本，请稍后再试。',
   'web.extensionPage.onGithub': '在 GitHub 上查看',
   'web.extensionPage.navLabel': '浏览器扩展程序',
@@ -972,7 +972,7 @@ export const zh: Messages = {
   'web.extensionPage.installStepOne':
     '下载 zip 文件，解压到一个会长期保留的文件夹，比如 Documents/Chatofy。浏览器每次都从这个文件夹加载 Chatofy，所以不要移动或删除它。',
   'web.extensionPage.installStepTwo':
-    '打开新标签页，进入 chrome://extensions。Edge 是 edge://extensions，Brave 是 brave://extensions。',
+    '打开新标签页，进入 chrome://extensions。在 Edge 上这个页面是 edge://extensions，在 Brave 上是 brave://extensions。',
   'web.extensionPage.installStepThree':
     '打开“开发者模式”。Chrome 和 Brave 的开关在右上角，Edge 的在左侧。',
   'web.extensionPage.installStepFour':
@@ -988,14 +988,14 @@ export const zh: Messages = {
   'web.extensionPage.useStepThree':
     '在 Google Meet、Zoom 网页版或 Facebook 上加入通话，然后用三种方式之一启动 Chatofy：点击图标再点“{start}”，按 Alt+Shift+C，或在通话画面上点右键并选择 Chatofy。',
   'web.extensionPage.useStepFour':
-    '第一次使用时，Chatofy 会告诉你它会录下什么。也请告诉通话里的其他人，他们自己的应用不会提醒他们。',
+    '第一次使用时，Chatofy 会告诉你它会录下什么。也请告诉通话里的其他人，他们自己的 App 不会提醒他们。',
   'web.extensionPage.useShotAlt':
     'Chatofy 弹出窗口打开在 Google Meet 标签页上，正等你输入邮箱和密码。',
   'web.extensionPage.useFacebook':
     'Facebook 通话会在没有工具栏的窗口里打开，没有图标可以点。在那里请用 Alt+Shift+C 或右键菜单启动 Chatofy。',
-  'web.extensionPage.useVoiceTitle': '让对方听到你说的话的译文',
+  'web.extensionPage.useVoiceTitle': '让对方听到你的译文',
   'web.extensionPage.useVoiceBody':
-    '在弹出窗口里勾选“{setting}”。Chatofy 会打开一个页面，浏览器在那里请求使用麦克风，只问一次。第一次打开时，先刷新通话页面，再用 Alt+Shift+C 或右键菜单重新启动。运行期间，对方听到的是朗读译文的声音，而不是你本人的声音。',
+    '在弹出窗口里勾选“{setting}”。Chatofy 会打开一个页面，浏览器在那里请求使用麦克风，只问一次。第一次开启这个选项时，先刷新通话页面，再用 Alt+Shift+C 或右键菜单重新启动。运行期间，对方听到的是朗读译文的声音，而不是你本人的声音。',
   'web.extensionPage.useCredits':
     '翻译通话会使用你 Chatofy 账号里的点数，和在网站上一样。弹出窗口会显示还剩多少点数。',
   'web.extensionPage.usePricing': '查看价格',
@@ -1005,10 +1005,10 @@ export const zh: Messages = {
   'web.extensionPage.updateStepThree':
     '在弹出窗口里点击“重新加载”，或者在 chrome://extensions 里点击 Chatofy 上的刷新箭头。',
   'web.extensionPage.updateSameFolder':
-    '用同一个文件夹，Chatofy 会保持登录，设置也都还在。如果从新的文件夹加载，浏览器会把它当成另一个扩展程序，需要重新登录。',
+    '最简单的是解压到原来的文件夹：Chatofy 会保持登录，设置也都还在。如果从别的文件夹加载，请移除旧的那份，让列表里只有一个 Chatofy。',
   'web.extensionPage.permissionsTitle': '它向浏览器要了哪些权限',
   'web.extensionPage.permissionsBody':
-    '添加 Chatofy 时，浏览器会列出这些权限。下面说明每项权限的用途。',
+    'Chrome 会在 chrome://extensions 的“详情”里列出 Chatofy 能访问的内容。下面说明每项权限的用途。',
   'web.extensionPage.permTabCaptureLabel': '通话声音',
   'web.extensionPage.permTabCapture':
     '听取你启动 Chatofy 的那个通话标签页的声音，翻译的就是这段声音。',
@@ -1025,7 +1025,7 @@ export const zh: Messages = {
     '把 Chatofy 加到右键菜单里，方便在没有工具栏的通话窗口中使用。',
   'web.extensionPage.permScriptingLabel': '翻译你说的话',
   'web.extensionPage.permScripting':
-    '只在“{setting}”打开时使用：Chatofy 会在通话页面上加入必要的部分，让对方听到你说的话的译文。关掉后，什么都不会加入。',
+    '只在“{setting}”打开时使用：Chatofy 会在通话页面上加入必要的部分，让对方听到你的译文。关掉后，什么都不会加入。',
   'web.extensionPage.permSitesLabel': '通话页面',
   'web.extensionPage.permSites':
     '只在 Google Meet、Zoom 网页版和 Facebook 通话里显示 Chatofy 面板，其他地方都不显示。在 Facebook 上只限通话页面，不包括网站的其他部分。',
@@ -1035,18 +1035,18 @@ export const zh: Messages = {
   'web.extensionPage.permMicrophone':
     '扩展程序没法在添加时就申请这项权限。如果你打开“{setting}”，Chatofy 会打开自己的页面，浏览器在那里问你一次。',
   'web.extensionPage.permissionsOff':
-    '你可以在弹出窗口的“{runsOn}”里，为这三个网站分别关闭 Chatofy。想彻底收回它的权限，可以在 chrome://extensions 里打开 Chatofy 的详情，调整“网站访问权限”。',
+    '你可以在弹出窗口的“{runsOn}”里，为这三个网站分别关闭 Chatofy。想彻底收回它的权限，可以在 chrome://extensions 里点击 Chatofy 的“详情”，调整“有权访问的网站”。',
   'web.extensionPage.troubleTitle': '遇到问题时',
   'web.extensionPage.troubleShortcutQuestion': '按 Alt+Shift+C 没有反应',
   'web.extensionPage.troubleShortcutAnswer':
     '可能有别的扩展程序占用了这个组合键，浏览器就没给 Chatofy 分配快捷键。可以在 chrome://extensions/shortcuts 里设置一个，或者用右键菜单。',
-  'web.extensionPage.troubleMicrophoneQuestion': '对方听不到我说的话的译文',
+  'web.extensionPage.troubleMicrophoneQuestion': '对方听不到我的译文',
   'web.extensionPage.troubleMicrophoneAnswer':
     '先确认“{setting}”已经打开，并且刷新过通话页面。如果浏览器之前拦截过麦克风，它不会再问：打开 chrome://settings/content/microphone，把 Chatofy 从已拦截列表中移除，再在弹出窗口里点击“{action}”。',
   'web.extensionPage.troubleZoomQuestion': '在 Zoom 里没有反应',
   'web.extensionPage.troubleZoomAnswer':
     'Zoom 桌面应用不是浏览器标签页，Chatofy 用不了。打开会议链接，选择从浏览器加入。',
-  'web.extensionPage.troubleManifestQuestion': '提示清单文件缺失或无法读取',
+  'web.extensionPage.troubleManifestQuestion': '提示“清单文件缺失或不可读取”',
   'web.extensionPage.troubleManifestAnswer':
     '选错了文件夹。请选择里面直接有 manifest.json 的文件夹，不是它的上一层，也不是 zip 文件本身。',
   'web.extensionPage.troubleDeveloperModeQuestion': '浏览器提示开发者模式的扩展程序有风险',
@@ -1054,7 +1054,7 @@ export const zh: Messages = {
     '从文件夹添加的扩展程序都会这样提示，属于正常情况。保持 Chatofy 开启即可。',
   'web.extensionPage.privacyTitle': '隐私',
   'web.extensionPage.privacyRecording':
-    'Chatofy 运行时会录下通话声音，发送到 Chatofy 服务器翻译。其他人的应用不会提醒他们，所以请事先告诉他们。录音期间，屏幕上会一直显示录音提示。',
+    'Chatofy 运行时会录下通话声音，发送到 Chatofy 服务器翻译。其他人的 App 不会提醒他们，所以请事先告诉他们。录音期间，屏幕上会一直显示录音提示。',
   'web.extensionPage.privacySignIn': '你的登录状态只保存在这台电脑上，不会同步到你的其他浏览器。',
 
   // ---- web.conference: video conferencing lobby + in-call screen ----

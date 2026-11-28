@@ -375,7 +375,7 @@ export const en = {
     'Chatofy plans: free credits every month, Pro, and top-ups that never expire. One credit is one minute of translated captions.',
   'web.meta.extension': 'Browser extension · Chatofy',
   'web.meta.extensionDescription':
-    'Two-way translation inside Google Meet, Zoom and Facebook calls. Download the Chatofy extension for Chrome, Edge or Brave and load it in five steps.',
+    'Two-way translation inside Google Meet, Zoom and Facebook calls. Download the Chatofy extension for Google Chrome and load it in five steps.',
 
   // ---- web.translate ----
   'web.translate.startTranslating': 'Start translating',
@@ -1274,7 +1274,7 @@ export const en = {
   'web.extensionPage.download': 'Download extension',
   'web.extensionPage.releaseNotes': 'What’s new in this version',
   'web.extensionPage.browsers':
-    'Works in Chrome, Edge and Brave on a computer. Not in Firefox or on phones, and not in Zoom’s desktop app.',
+    'Built and tested for Google Chrome on a computer. Edge and Brave are based on Chromium and should work, but aren’t tested. Not in Firefox or on phones, and not in Zoom’s desktop app.',
   'web.extensionPage.noRelease': 'The first version is almost ready. Check back here soon.',
   'web.extensionPage.unavailable':
     'Couldn’t check for the latest version. Try again in a few minutes.',
@@ -1287,11 +1287,11 @@ export const en = {
   'web.extensionPage.installStepOne':
     'Download the zip and unzip it into a folder you’ll keep, such as Documents/Chatofy. Your browser loads Chatofy from that folder every time, so don’t move or delete it.',
   'web.extensionPage.installStepTwo':
-    'Open a new tab and go to chrome://extensions. In Edge it’s edge://extensions, in Brave brave://extensions.',
+    'Open a new tab and go to chrome://extensions. On Edge the page is edge://extensions, on Brave brave://extensions.',
   'web.extensionPage.installStepThree':
-    'Turn on Developer mode. In Chrome and Brave the switch is at the top right; in Edge it’s on the left.',
+    'Turn on “Developer mode”. In Chrome and Brave the switch is at the top right; in Edge it’s on the left.',
   'web.extensionPage.installStepFour':
-    'Click Load unpacked and choose the folder you unzipped: the one with manifest.json directly inside.',
+    'Click “Load unpacked” and choose the folder you unzipped: the one with manifest.json directly inside.',
   'web.extensionPage.installStepFive':
     'Pin Chatofy so it’s always in reach: click the puzzle piece in the toolbar, then the pin next to Chatofy.',
   'web.extensionPage.installShotAlt':
@@ -1311,7 +1311,7 @@ export const en = {
     'A Facebook call opens in a window with no toolbar, so there’s no icon to click. Start Chatofy there with Alt+Shift+C or the right-click menu.',
   'web.extensionPage.useVoiceTitle': 'Let the others hear you translated',
   'web.extensionPage.useVoiceBody':
-    'Tick “{setting}” in the popup. Chatofy opens a page where your browser asks for your microphone, once. The first time, reload the call page, then start again with Alt+Shift+C or the right-click menu. While it runs, the others hear your translation read aloud instead of your own voice.',
+    'Select “{setting}” in the popup. Chatofy opens a page where your browser asks for your microphone, once. The first time, reload the call page, then start again with Alt+Shift+C or the right-click menu. While it runs, the others hear your translation read aloud instead of your own voice.',
   'web.extensionPage.useCredits':
     'Translating a call uses credits from your Chatofy account, just as on the website. The popup shows how many you have left.',
   'web.extensionPage.usePricing': 'See pricing',
@@ -1320,12 +1320,12 @@ export const en = {
   'web.extensionPage.updateStepTwo':
     'Download it from this page and unzip it over the same folder, replacing the old files.',
   'web.extensionPage.updateStepThree':
-    'Click Reload in the popup, or the reload arrow on Chatofy at chrome://extensions.',
+    'Click “Reload” in the popup, or the reload arrow on Chatofy at chrome://extensions.',
   'web.extensionPage.updateSameFolder':
-    'Keep the same folder and Chatofy stays signed in, with your settings. Loaded from a new folder, it counts as a different extension and starts signed out.',
+    'Unzipping over the same folder is simplest: Chatofy stays signed in, with your settings. If you load it from another folder, remove the old copy so only one Chatofy is listed.',
   'web.extensionPage.permissionsTitle': 'What it asks your browser for',
   'web.extensionPage.permissionsBody':
-    'Your browser lists these when you add Chatofy. Here’s what each one is for.',
+    'Chrome lists what Chatofy can access under “Details” at chrome://extensions. Here’s what each permission is for.',
   'web.extensionPage.permTabCaptureLabel': 'Call audio',
   'web.extensionPage.permTabCapture':
     'Hears the call tab you start Chatofy on. That audio is what gets translated.',
@@ -1354,7 +1354,7 @@ export const en = {
   'web.extensionPage.permMicrophone':
     'Not something an extension can ask for when you add it. If you turn on “{setting}”, Chatofy opens its own page and your browser asks you there, once.',
   'web.extensionPage.permissionsOff':
-    'You can switch Chatofy off for any of the three sites in the popup, under “{runsOn}”. To take its access away entirely, use Site access under Details at chrome://extensions.',
+    'You can switch Chatofy off for any of the three sites in the popup, under “{runsOn}”. To take its access away entirely, use “Site access” under “Details” at chrome://extensions.',
   'web.extensionPage.troubleTitle': 'If something isn’t working',
   'web.extensionPage.troubleShortcutQuestion': 'Alt+Shift+C does nothing',
   'web.extensionPage.troubleShortcutAnswer':
