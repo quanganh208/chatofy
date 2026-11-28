@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import type { ColorValue } from 'react-native';
 import { Tabs, usePathname, useRouter, type Href } from 'expo-router';
-import { createTranslator, en } from '@chatofy/i18n';
+
 import { appGuardRedirect } from '@/auth/route-guard';
 import { useAuth } from '@/providers/auth-provider';
 import { Clock, Mic, Settings, Video, type LucideIcon } from 'lucide-react-native';
 
+import { useT } from '@/i18n/locale-provider';
 // English for now, matching the other screens; device-locale selection is a follow-up.
-const t = createTranslator(en);
 
 /** Build a tabBarIcon render fn from a lucide glyph, the icon set web draws too. */
 function tabIcon(Glyph: LucideIcon) {
@@ -21,6 +21,7 @@ function tabIcon(Glyph: LucideIcon) {
 }
 
 export default function AppLayout() {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const { session, isLoading } = useAuth();

@@ -17,7 +17,7 @@ import { Platform, View } from 'react-native';
 import { exchangeCodeAsync } from 'expo-auth-session';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
-import { createTranslator, en, type MessageKey } from '@chatofy/i18n';
+import { type MessageKey } from '@chatofy/i18n';
 import { clientIdFor, finishGoogleSignIn } from '@/auth/google-sign-in';
 import { GOOGLE_CLIENT_IDS } from '@/config/google-client-ids';
 import { useAuth } from '@/providers/auth-provider';
@@ -25,10 +25,9 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 
+import { useT } from '@/i18n/locale-provider';
 // Lets the browser sheet hand control back to the app on platforms that need it.
 WebBrowser.maybeCompleteAuthSession();
-
-const t = createTranslator(en);
 
 interface GoogleSignInButtonProps {
   onSignedIn: () => void;
@@ -36,6 +35,7 @@ interface GoogleSignInButtonProps {
 }
 
 export function GoogleSignInButton(props: GoogleSignInButtonProps) {
+  const t = useT();
   if (!clientIdFor(Platform.OS, GOOGLE_CLIENT_IDS)) return null;
   return (
     <>
@@ -50,6 +50,7 @@ export function GoogleSignInButton(props: GoogleSignInButtonProps) {
 }
 
 function ConfiguredGoogleButton({ onSignedIn, onError }: GoogleSignInButtonProps) {
+  const t = useT();
   const { signInWithGoogle } = useAuth();
   const [busy, setBusy] = useState(false);
   // The hook's own exchange is off: `promptAsync` resolves before it runs, and a

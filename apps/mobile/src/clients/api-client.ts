@@ -19,10 +19,12 @@ import {
   creditBalanceSchema,
   creditUsageListReadSchema,
   preferencesReadResponseSchema,
+  userSchema,
   voiceGenderSchema,
   type GenerateMinutesRequest,
   type LanguageCode,
   type SaveConversationRequest,
+  type UpdateMeRequest,
   type UpdatePreferencesRequest,
   type UserPreferencesPatch,
 } from '@chatofy/types';
@@ -117,6 +119,23 @@ export type TtsVoice = z.infer<typeof ttsVoiceSchema>;
 /** Voices available for a language. */
 export function listVoices(language: LanguageCode) {
   return api.apiFetch(`/translate/voices?language=${language}`, ttsVoicesResponseSchema);
+}
+
+/**
+ * The signed-in account as the API holds it now. Read rather than taken from the
+ * stored session, because a choice made on web since sign-in (the interface
+ * language, the photo) lives here and not in the session this phone saved.
+ */
+export function getMe() {
+  return api.apiFetch('/auth/me', userSchema);
+}
+
+/**
+ * Changes the caller's own settings: today, the interface language. Names no user
+ * id; which row changes is decided by the verified token.
+ */
+export function updateMe(body: UpdateMeRequest) {
+  return api.apiFetch('/auth/me', userSchema, { method: 'PATCH', body: JSON.stringify(body) });
 }
 
 /** The caller's credit balance, plan and whether this account may check out. */

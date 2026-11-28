@@ -32,7 +32,11 @@ describe('languageNameKey', () => {
 
 describe('sentenceLanguageName', () => {
   it('leaves an English name as written', () => {
-    assert.equal(sentenceLanguageName('Vietnamese'), 'Vietnamese');
+    assert.equal(sentenceLanguageName('en', 'Vietnamese'), 'Vietnamese');
+  });
+
+  it('lower-cases a Vietnamese name inside a sentence', () => {
+    assert.equal(sentenceLanguageName('vi', 'Tiếng Anh'), 'tiếng Anh');
   });
 });
 

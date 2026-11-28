@@ -10,7 +10,7 @@ import { useCallback } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { useFocusEffect } from 'expo-router';
-import { createTranslator, en, type MessageKey } from '@chatofy/i18n';
+import { type MessageKey, type Translate } from '@chatofy/i18n';
 import type { CreditBalance, CreditUsageKind } from '@chatofy/types';
 import { space, fontSize, fontWeight } from '@chatofy/ui';
 import { getCreditBalance, listCreditUsage } from '@/clients/api-client';
@@ -22,8 +22,8 @@ import { ListRow } from '@/ui/components/list-row';
 import { creditAmountMessage, creditDate, creditSign } from './credit-amount';
 import { buyActionFor, useCreditBalance, type CreditFetchers } from './use-credit-balance';
 
+import { useT } from '@/i18n/locale-provider';
 // English, like the rest of settings.
-const t = createTranslator(en);
 
 const FETCHERS: CreditFetchers = { balance: getCreditBalance, usage: listCreditUsage };
 
@@ -36,7 +36,7 @@ const USAGE_KIND_KEY: Record<CreditUsageKind, MessageKey> = {
   void: 'common.billing.usageKind.void',
 };
 
-function credits(amount: number): string {
+function credits(t: Translate, amount: number): string {
   const message = creditAmountMessage(amount);
   return t(message.key, message.vars);
 }
@@ -48,6 +48,7 @@ function openBillingOnWeb(): void {
 }
 
 export function CreditsSummary({ signedIn }: { signedIn: boolean }) {
+  const t = useT();
   const { colors } = useTheme();
   const state = useCreditBalance(FETCHERS, signedIn);
   const { refetch } = state;
@@ -87,7 +88,7 @@ export function CreditsSummary({ signedIn }: { signedIn: boolean }) {
             subtitle={
               entry.label ? `${entry.label} · ${creditDate(entry.at)}` : creditDate(entry.at)
             }
-            trailing={`${creditSign(entry.credits)}${credits(entry.credits)}`}
+            trailing={`${creditSign(entry.credits)}${credits(t, entry.credits)}`}
           />
         ))
       )}
@@ -96,6 +97,7 @@ export function CreditsSummary({ signedIn }: { signedIn: boolean }) {
 }
 
 function BalanceLines({ balance }: { balance: CreditBalance }) {
+  const t = useT();
   const { colors } = useTheme();
   const planName = t(balance.plan === 'pro' ? 'common.billing.planPro' : 'common.billing.planFree');
   const proSource =
@@ -107,10 +109,14 @@ function BalanceLines({ balance }: { balance: CreditBalance }) {
 
   return (
     <>
-      <Line label={t('common.billing.totalCredits')} value={credits(balance.totalCredits)} strong />
+      <Line
+        label={t('common.billing.totalCredits')}
+        value={credits(t, balance.totalCredits)}
+        strong
+      />
       <Line
         label={t('common.billing.planCredits')}
-        value={credits(balance.planCredits)}
+        value={credits(t, balance.planCredits)}
         detail={
           balance.planResetsAt
             ? t('common.billing.planResetsOn', { date: creditDate(balance.planResetsAt) })
@@ -119,7 +125,7 @@ function BalanceLines({ balance }: { balance: CreditBalance }) {
       />
       <Line
         label={t('common.billing.topupCredits')}
-        value={credits(balance.topupCredits)}
+        value={credits(t, balance.topupCredits)}
         detail={t('common.billing.topupNeverExpire')}
       />
       <Line

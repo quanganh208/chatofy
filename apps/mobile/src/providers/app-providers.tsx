@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { QueryProvider } from './query-provider';
 import { AuthProvider } from './auth-provider';
+import { LocaleProvider } from '@/i18n/locale-provider';
 import { PreferencesProvider } from './preferences-provider';
 import { ThemeProvider } from './theme-provider';
 
@@ -14,9 +15,11 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <QueryProvider>
       <AuthProvider>
-        <PreferencesProvider>
-          <ThemeProvider>{children}</ThemeProvider>
-        </PreferencesProvider>
+        <LocaleProvider>
+          <PreferencesProvider>
+            <ThemeProvider>{children}</ThemeProvider>
+          </PreferencesProvider>
+        </LocaleProvider>
       </AuthProvider>
     </QueryProvider>
   );

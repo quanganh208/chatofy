@@ -16,7 +16,7 @@ import { Text } from '@/components/ui/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-import { createTranslator, en } from '@chatofy/i18n';
+
 import { toLanguageCode } from '@chatofy/types/domain';
 import { useTheme } from '@/providers/theme-provider';
 import { useConferenceNative, type PeerState } from '@/conference/use-conference-native';
@@ -35,8 +35,8 @@ import {
   stopMeetingForegroundService,
 } from '../../../modules/meeting-foreground-service';
 
+import { useT } from '@/i18n/locale-provider';
 // English for now; device-locale selection is a follow-up.
-const t = createTranslator(en);
 
 /** Per-speaker accumulation state: the open entry and its turn, or null once it closes. */
 type OpenEntries = Map<string, { id: string; turnId: string | undefined } | null>;
@@ -90,6 +90,7 @@ function foldTranscript(
 }
 
 export default function ConferenceCallScreen() {
+  const t = useT();
   const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{

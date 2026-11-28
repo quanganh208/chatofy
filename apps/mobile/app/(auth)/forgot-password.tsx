@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { createTranslator, en, type MessageKey } from '@chatofy/i18n';
+import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
 import { useAuth } from '@/providers/auth-provider';
 import { AuthField } from '@/components/auth/auth-field';
@@ -17,9 +17,9 @@ import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 
-const t = createTranslator(en);
-
+import { useT } from '@/i18n/locale-provider';
 export default function ForgotPasswordScreen() {
+  const t = useT();
   const router = useRouter();
   const { forgotPassword } = useAuth();
 

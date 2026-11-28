@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { createTranslator, en, type MessageKey } from '@chatofy/i18n';
+import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
 import { validateRegistration } from '@/auth/register-form-state';
 import { useAuth } from '@/providers/auth-provider';
@@ -20,10 +20,11 @@ import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 
+import { useT } from '@/i18n/locale-provider';
 // English for now, matching the conference screens; device-locale selection is a follow-up.
-const t = createTranslator(en);
 
 export default function SignUpScreen() {
+  const t = useT();
   const router = useRouter();
   const { signUp } = useAuth();
 

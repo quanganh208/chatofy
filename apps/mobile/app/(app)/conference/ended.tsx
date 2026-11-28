@@ -24,8 +24,6 @@ import { Text } from '@/components/ui/text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
 import {
-  createTranslator,
-  en,
   meetingDuration,
   meetingLanguages,
   meetingParticipants,
@@ -41,10 +39,11 @@ import {
 import { useTheme } from '@/providers/theme-provider';
 import { useConferenceEnd } from '@/conference/use-conference-end';
 
+import { useT } from '@/i18n/locale-provider';
 // English for now, matching the conference screens; device-locale selection is a follow-up.
-const t = createTranslator(en);
 
 export default function ConferenceEndedScreen() {
+  const t = useT();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ roomId?: string; lang?: string }>();
   const roomId = typeof params.roomId === 'string' ? params.roomId : '';
@@ -89,6 +88,7 @@ export default function ConferenceEndedScreen() {
 
 /** One line and the way out — loading, a room the caller was not in, a failed read. */
 function Notice({ messageKey }: { messageKey: MessageKey }) {
+  const t = useT();
   const { colors } = useTheme();
   return (
     <>
@@ -99,6 +99,7 @@ function Notice({ messageKey }: { messageKey: MessageKey }) {
 }
 
 function BackToLobby() {
+  const t = useT();
   const { colors } = useTheme();
   const router = useRouter();
   return (
@@ -117,6 +118,7 @@ function BackToLobby() {
 }
 
 function SummaryCard({ conference }: { conference: ConferenceDetailResponse }) {
+  const t = useT();
   const { colors } = useTheme();
   const rows: [string, string][] = [
     [
@@ -163,6 +165,7 @@ function MinutesPanel({
   canGenerate: boolean;
   onGenerate: () => void;
 }) {
+  const t = useT();
   const { colors } = useTheme();
   const ready = minutes?.status === 'ready' ? minutes : null;
 
@@ -216,6 +219,7 @@ function MinutesPanel({
 }
 
 function MinutesContent({ minutes }: { minutes: ConferenceMinutes }) {
+  const t = useT();
   const { colors } = useTheme();
   // One group per heading, each opened by a hairline, the way the web panel's
   // `Section` divides them.

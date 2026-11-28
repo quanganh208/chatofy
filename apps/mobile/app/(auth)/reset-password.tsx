@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { createTranslator, en, type MessageKey } from '@chatofy/i18n';
+import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
 import { readLinkToken } from '@/auth/deep-link-token';
 import { validateNewPassword } from '@/auth/register-form-state';
@@ -19,9 +19,9 @@ import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 
-const t = createTranslator(en);
-
+import { useT } from '@/i18n/locale-provider';
 export default function ResetPasswordScreen() {
+  const t = useT();
   const router = useRouter();
   const { resetPassword } = useAuth();
   const { token: rawToken } = useLocalSearchParams<{ token?: string }>();

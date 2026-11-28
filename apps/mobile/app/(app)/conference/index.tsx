@@ -19,7 +19,7 @@ import { Text } from '@/components/ui/text';
 import { useRouter } from 'expo-router';
 import { mediaDevices, RTCView, MediaStream } from 'react-native-webrtc';
 import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-import { createTranslator, en } from '@chatofy/i18n';
+
 import { conferenceRoomIdSchema } from '@chatofy/types/events';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
@@ -28,10 +28,11 @@ import { LanguagePicker, type SourceLanguage } from '@/components/conference/lan
 import { VoiceGenderPicker } from '@/components/conference/voice-gender-picker';
 import { CreateConferenceRoomError, createConferenceRoom } from '@/conference/conference-rooms-api';
 
+import { useT } from '@/i18n/locale-provider';
 // English for now; device-locale selection is a follow-up.
-const t = createTranslator(en);
 
 export default function ConferenceLobbyScreen() {
+  const t = useT();
   const { colors } = useTheme();
   const router = useRouter();
 
