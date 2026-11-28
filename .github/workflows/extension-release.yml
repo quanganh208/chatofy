@@ -148,7 +148,7 @@ jobs:
 
           **First install:** unzip it somewhere you will keep, open \`chrome://extensions\`, turn on Developer mode, choose **Load unpacked** and pick the \`chatofy-extension\` folder.
 
-          **Updating:** press **Update** in the extension's popup and, the first time, choose the folder Chrome loaded it from; the extension installs the new version and restarts. By hand: unzip this file, then on \`chrome://extensions\` choose **Load unpacked** and pick the new \`chatofy-extension\` folder. It replaces the old one (the extension id is fixed), and the old folder can then be deleted. If you unzipped over the folder Chrome already uses, press the reload arrow on \`chrome://extensions\` instead. Your sign-in and settings stay either way; never press **Remove**, which erases them.
+          **Updating:** press **Update** in the extension's popup and, the first time, choose the folder Chrome loaded it from; the extension installs the new version and restarts. By hand: unzip this file somewhere other than the old folder, then on \`chrome://extensions\` choose **Load unpacked** and pick the new \`chatofy-extension\` folder. It replaces the old one, and the old folder can then be deleted. If you unzipped over the folder Chrome already uses, press the reload arrow on \`chrome://extensions\` instead. Your sign-in and settings stay either way; never press **Remove**, which erases them.
           NOTES
           gh release create "$TAG" "$asset" \
             --target "$SHA" \

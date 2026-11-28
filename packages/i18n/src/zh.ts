@@ -1008,7 +1008,7 @@ export const zh: Messages = {
     '这个按钮从 0.4.0 版开始才有。如果你的版本更旧，先按下面的方法手动更新一次，之后点一下就能更新。',
   'web.extensionPage.updateManualTitle': '手动更新',
   'web.extensionPage.updateStepOne':
-    '从本页下载新版本并解压，会得到一个名为 chatofy-extension 的文件夹。',
+    '从本页下载新版本，解压到旧文件夹以外的位置，会得到新的 chatofy-extension 文件夹。',
   'web.extensionPage.updateStepTwo':
     '在 chrome://extensions 里点击“加载未打包的扩展程序”，选择这个新文件夹。新版本会替换旧版本，登录状态和设置都会保留。之后可以删除旧文件夹。',
   'web.extensionPage.updateSameFolder':

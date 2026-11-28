@@ -1051,9 +1051,9 @@ export const vi: Messages = {
     'Nút này có từ bản 0.4.0. Nếu bạn đang dùng bản cũ hơn, hãy cập nhật thủ công một lần theo hướng dẫn bên dưới. Từ lần sau, bạn chỉ cần bấm một nút.',
   'web.extensionPage.updateManualTitle': 'Cập nhật thủ công',
   'web.extensionPage.updateStepOne':
-    'Tải bản mới ở trang này rồi giải nén. Bạn sẽ có thư mục chatofy-extension.',
+    'Tải bản mới ở trang này rồi giải nén ra một chỗ khác với thư mục cũ. Bạn sẽ có một thư mục chatofy-extension mới.',
   'web.extensionPage.updateStepTwo':
-    'Trong chrome://extensions, bấm “Tải tiện ích đã giải nén” rồi chọn thư mục mới này. Bản mới sẽ thay bản cũ, bạn không phải đăng nhập lại và cài đặt vẫn giữ nguyên. Sau đó bạn có thể xoá thư mục cũ.',
+    'Mở chrome://extensions, bấm “Tải tiện ích đã giải nén” rồi chọn thư mục mới này. Bản mới sẽ thay bản cũ, bạn không phải đăng nhập lại và cài đặt vẫn giữ nguyên. Sau đó bạn có thể xoá thư mục cũ.',
   'web.extensionPage.updateSameFolder':
     'Nếu bạn giải nén đè lên đúng thư mục Chrome đang dùng, chỉ cần bấm mũi tên tải lại ở mục Chatofy trong chrome://extensions, hoặc bấm “Tải lại” trong cửa sổ Chatofy. Đừng bấm “Xoá” ở mục Chatofy, vì khi đó bạn sẽ phải đăng nhập và cài đặt lại từ đầu.',
   'web.extensionPage.permissionsTitle': 'Chatofy cần những quyền nào',
