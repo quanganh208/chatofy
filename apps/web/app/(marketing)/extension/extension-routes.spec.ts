@@ -14,6 +14,7 @@ import * as latest from './latest.json/route';
 import * as download from './download/route';
 import * as latestZip from './latest.zip/route';
 import { resetExtensionReleaseMemo } from '@/lib/extension-release';
+import { resetExtensionZipMemo } from '@/lib/extension-zip-relay';
 
 const ASSET =
   'https://github.com/quanganh208/chatofy/releases/download/extension-v0.2.0/chatofy-extension-0.2.0.zip';
@@ -36,6 +37,7 @@ function githubAnswers(body: unknown, status = 200) {
 
 afterEach(() => {
   resetExtensionReleaseMemo();
+  resetExtensionZipMemo();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -221,6 +223,65 @@ describe('/extension/latest.zip', () => {
     vi.stubGlobal('fetch', fetchMock);
     expect((await latestZip.GET()).status).toBe(404);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches the asset once for concurrent requests, and keeps it for later ones', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      if (urlOf(input) !== ASSET) return Response.json([RELEASE]);
+      await gate;
+      return new Response(ZIP, { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const assetCalls = () => fetchMock.mock.calls.filter(([input]) => urlOf(input) === ASSET);
+
+    const pending = Array.from({ length: 5 }, () => latestZip.GET());
+    // Let every request reach the asset before it answers.
+    await vi.waitFor(() => expect(assetCalls()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    release();
+    const responses = await Promise.all([...pending, latestZip.GET()]);
+    for (const response of responses) {
+      expect(response.status).toBe(200);
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(ZIP);
+    }
+    expect(assetCalls()).toHaveLength(1);
+  });
+
+  it('fetches again when the release names a new asset', async () => {
+    const NEXT = ASSET.replaceAll('0.2.0', '0.2.1');
+    const NEXT_ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 9]);
+    let current = RELEASE;
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = urlOf(input);
+      if (url === ASSET) return Promise.resolve(new Response(ZIP));
+      if (url === NEXT) return Promise.resolve(new Response(NEXT_ZIP));
+      return Promise.resolve(Response.json([current]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    expect(new Uint8Array(await (await latestZip.GET()).arrayBuffer())).toEqual(ZIP);
+    current = {
+      ...RELEASE,
+      tag_name: 'extension-v0.2.1',
+      assets: [{ name: 'chatofy-extension-0.2.1.zip', size: 5, browser_download_url: NEXT }],
+    };
+    expect(new Uint8Array(await (await latestZip.GET()).arrayBuffer())).toEqual(NEXT_ZIP);
+    const assets = fetchMock.mock.calls.map(([input]) => urlOf(input));
+    expect(assets.filter((url) => url === ASSET)).toHaveLength(1);
+    expect(assets.filter((url) => url === NEXT)).toHaveLength(1);
+  });
+
+  it('does not keep a failed fetch: the next request asks again', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let assetStatus = 503;
+    const fetchMock = releaseServes(() =>
+      assetStatus === 200 ? new Response(ZIP) : new Response('busy', { status: assetStatus }),
+    );
+    expect((await latestZip.GET()).status).toBe(502);
+    assetStatus = 200;
+    expect((await latestZip.GET()).status).toBe(200);
+    expect(fetchMock.mock.calls.filter(([input]) => urlOf(input) === ASSET)).toHaveLength(2);
   });
 
   it('answers a preflight with the CORS headers', () => {
