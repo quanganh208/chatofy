@@ -714,14 +714,23 @@ the popup's "new version" notice is the update path.
 2. Merge to `main`.
 3. Once CI passes, `.github/workflows/extension-release.yml` builds the extension
    against the production API and web URLs, zips it, runs `verify:build`, and
-   creates the release with `chatofy-extension-<version>.zip` attached. A version
+   creates the release with `chatofy-extension.zip` attached: one top-level
+   `chatofy-extension/` folder with `manifest.json` inside, under the same name
+   every version, so unzipping a new release lands on the old folder. A version
    that already has a release is skipped, so ordinary merges pass through. It can
    also be run by hand (`workflow_dispatch`).
 
 The web app reads the newest `extension-v*` release to serve
 `/extension/latest.json` and the download page. The popup fetches that JSON at
 most once a day and shows the notice when the installed version is older, with
-Download, How to update, and Reload. The manifest carries a fixed public `key`, so
+Update, How to update, and Reload. Update opens the extension's own update page:
+the reader picks the extension's folder once (File System Access; the folder is
+accepted only when its `manifest.json` carries the same `key` and the running
+version), the page fetches `/extension/latest.zip` (the web streams the release
+asset with CORS `*`, so no host permission is needed), checks the new manifest,
+writes the files with `manifest.json` last, removes files the new build no longer
+has, and calls `chrome.runtime.reload()`. Any refusal happens before the first
+write. Builds before 0.4.0 have no Update button and are updated by hand once. The manifest carries a fixed public `key`, so
 the extension id (`enpjmmejnkgfekgcbohgjcbbhckngham`) does not depend on the
 folder it was loaded from; unzipping a new version over the old folder and
 reloading keeps sign-in and settings. The matching private key was discarded: it
