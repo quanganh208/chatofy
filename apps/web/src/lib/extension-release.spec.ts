@@ -21,7 +21,6 @@ function release(
     assets: { name: string; size: number; browser_download_url: string }[];
   }> = {},
 ) {
-  const version = tag.replace(/^extension-v/, '');
   return {
     tag_name: tag,
     draft: false,
@@ -31,9 +30,9 @@ function release(
     body: 'notes',
     assets: [
       {
-        name: `chatofy-extension-${version}.zip`,
+        name: 'chatofy-extension.zip',
         size: 1_234_567,
-        browser_download_url: download(`chatofy-extension-${version}.zip`, tag),
+        browser_download_url: download('chatofy-extension.zip', tag),
       },
     ],
     ...overrides,
@@ -59,7 +58,7 @@ describe('pickLatestExtensionRelease', () => {
       version: '0.10.0',
       publishedAt: '2026-12-01T00:00:00Z',
       releaseUrl: `https://github.com/${EXTENSION_REPO}/releases/tag/extension-v0.10.0`,
-      assetUrl: download('chatofy-extension-0.10.0.zip', 'extension-v0.10.0'),
+      assetUrl: download('chatofy-extension.zip', 'extension-v0.10.0'),
       size: 1_234_567,
     });
   });
@@ -104,7 +103,7 @@ describe('pickLatestExtensionRelease', () => {
     expect(picked?.version).toBe('0.2.0');
   });
 
-  it('prefers the asset named for the version over any other zip', () => {
+  it('accepts the per-version name earlier releases used, over any other zip', () => {
     const tag = 'extension-v0.2.0';
     const picked = pickLatestExtensionRelease([
       release(tag, {
@@ -119,6 +118,27 @@ describe('pickLatestExtensionRelease', () => {
       }),
     ]);
     expect(picked?.size).toBe(7);
+  });
+
+  it('prefers the stable asset name over the per-version one', () => {
+    const tag = 'extension-v0.4.0';
+    const picked = pickLatestExtensionRelease([
+      release(tag, {
+        assets: [
+          {
+            name: 'chatofy-extension-0.4.0.zip',
+            size: 7,
+            browser_download_url: download('chatofy-extension-0.4.0.zip', tag),
+          },
+          {
+            name: 'chatofy-extension.zip',
+            size: 8,
+            browser_download_url: download('chatofy-extension.zip', tag),
+          },
+        ],
+      }),
+    ]);
+    expect(picked?.assetUrl).toBe(download('chatofy-extension.zip', tag));
   });
 
   it('returns null for an empty list', () => {

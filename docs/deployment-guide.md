@@ -714,17 +714,39 @@ the popup's "new version" notice is the update path.
 2. Merge to `main`.
 3. Once CI passes, `.github/workflows/extension-release.yml` builds the extension
    against the production API and web URLs, zips it, runs `verify:build`, and
-   creates the release with `chatofy-extension-<version>.zip` attached. A version
+   creates the release with `chatofy-extension.zip` attached: one top-level
+   `chatofy-extension/` folder with `manifest.json` inside, under the same name
+   every version, so unzipping a new release lands on the old folder. A version
    that already has a release is skipped, so ordinary merges pass through. It can
    also be run by hand (`workflow_dispatch`).
 
 The web app reads the newest `extension-v*` release to serve
 `/extension/latest.json` and the download page. The popup fetches that JSON at
 most once a day and shows the notice when the installed version is older, with
-Download, How to update, and Reload. The manifest carries a fixed public `key`, so
-the extension id (`enpjmmejnkgfekgcbohgjcbbhckngham`) does not depend on the
-folder it was loaded from; unzipping a new version over the old folder and
-reloading keeps sign-in and settings. The matching private key was discarded: it
+Update, How to update, and Reload. Update opens the extension's own update page:
+the reader picks the extension's folder once (File System Access; the folder is
+accepted only when its `manifest.json` carries the same `key` and the running
+version), the page fetches `/extension/latest.zip` (the web streams the release
+asset with CORS `*`, so no host permission is needed, and holds the bytes per
+asset URL so GitHub is asked once per build), checks the new manifest, writes the
+files with `manifest.json` last and then the new `build-files.json`, and calls
+`chrome.runtime.reload()`. Every build ships `build-files.json`, the sorted list of
+the files it emitted (written by the `build:done` hook in `wxt.config.ts`, so
+`wxt zip` and the release repack carry it; the release workflow fails without it).
+The updater deletes only files the running build's list names and the new build
+lacks, one file at a time, then any directory that list implied, the new build does
+not, and that is now empty; it never removes a directory with anything in it.
+Anything else in the folder — the person's own files, whatever their name, or a
+Chrome `.crswap` leftover — is left alone, and a folder without the list loses
+nothing. Every refusal happens before the first write. Chrome reads unpacked files
+lazily, so a write that fails part way leaves old and new files mixed in the running
+extension; the page retries the install once at once before reporting it. Builds
+before 0.4.0 have no Update button and are updated by hand once: unzip somewhere other than the old folder, then **Load
+unpacked** on the new `chatofy-extension` folder. The manifest carries a fixed
+public `key`, so the extension id (`enpjmmejnkgfekgcbohgjcbbhckngham`) does not
+depend on the folder it was loaded from; loading a new folder replaces the old
+copy and keeps sign-in and settings, as does unzipping over the loaded folder and
+reloading. The matching private key was discarded: it
 only signs a CRX.
 
 ## Known gaps

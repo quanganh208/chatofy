@@ -663,14 +663,18 @@ describe('the update notice', () => {
   };
   const notice = () => document.getElementById('update');
 
-  it('says a newer version is out, and offers to download it, explain, and reload', async () => {
+  it('says a newer version is out, and offers to install it, explain, and reload', async () => {
     await mount({ latest: release });
     expect(notice()?.hidden).toBe(false);
     expect(notice()?.textContent).toContain(t('extension.update.available', { version: '0.3.0' }));
 
-    await settle(() => document.getElementById('update-download')?.click());
+    // Update opens the extension's own update page; the by-hand path stays one click away.
+    await settle(() => document.getElementById('update-install')?.click());
     await settle(() => document.getElementById('update-how-to')?.click());
-    expect(opened).toEqual([release.downloadUrl, 'http://localhost:3001/extension#update']);
+    expect(opened).toEqual([
+      'chrome-extension://test/update.html',
+      'http://localhost:3001/extension#update',
+    ]);
 
     await settle(() => document.getElementById('update-reload')?.click());
     expect(reloads).toBe(1);

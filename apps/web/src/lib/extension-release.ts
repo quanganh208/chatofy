@@ -5,12 +5,15 @@ import { z } from 'zod';
  *
  * The extension is not in the Chrome Web Store. Each release is a load-unpacked zip on
  * this repository's GitHub Releases, tagged `extension-vX.Y.Z` with one asset named
- * `chatofy-extension-X.Y.Z.zip`. The same repository tags other things too, so the
- * lookup filters by the tag prefix rather than trusting "latest release".
+ * `chatofy-extension.zip` whose one top-level folder is `chatofy-extension/`, so every
+ * version unzips over the last. Releases before that named the asset
+ * `chatofy-extension-X.Y.Z.zip` and still count. The same repository tags other things
+ * too, so the lookup filters by the tag prefix rather than trusting "latest release".
  *
- * Three readers share this one module so they cannot disagree about which build is
- * current: the `/extension` page, `/extension/download` (a redirect to the zip) and
- * `/extension/latest.json` (what the extension's popup polls to say a newer build is out).
+ * Four readers share this one module so they cannot disagree about which build is
+ * current: the `/extension` page, `/extension/download` (a redirect to the zip),
+ * `/extension/latest.json` (what the extension's popup polls to say a newer build is out)
+ * and `/extension/latest.zip` (the zip's bytes, for the extension's own updater).
  *
  * The lookup never throws. Every failure — network, timeout, a non-2xx, a body that is
  * not a release list — collapses into `unavailable`, which each reader answers on its
@@ -42,6 +45,9 @@ export const RELEASE_REVALIDATE_SECONDS = 600;
 
 /** Bounds the page's time to first byte when GitHub hangs rather than refuses. */
 export const RELEASE_TIMEOUT_MS = 5_000;
+
+/** The release asset's name since releases unzip into one stable folder. */
+export const RELEASE_ASSET_NAME = 'chatofy-extension.zip';
 
 const TAG_PATTERN = /^extension-v(\d+)\.(\d+)\.(\d+)$/;
 
@@ -115,9 +121,10 @@ export function pickLatestExtensionRelease(releases: ReleaseList): ExtensionRele
         asset.name.toLowerCase().endsWith('.zip') &&
         asset.browser_download_url.startsWith(DOWNLOAD_PREFIX),
     );
-    // The name the release workflow gives it, else the only zip there is.
-    const asset =
-      zips.find((candidate) => candidate.name === `chatofy-extension-${version}.zip`) ?? zips[0];
+    // The name the release workflow gives it, then the per-version name earlier releases
+    // used, else the only zip there is.
+    const named = (name: string) => zips.find((candidate) => candidate.name === name);
+    const asset = named(RELEASE_ASSET_NAME) ?? named(`chatofy-extension-${version}.zip`) ?? zips[0];
     if (!asset) continue;
     if (best && compareVersions(parts, best.parts) <= 0) continue;
     best = {

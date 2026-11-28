@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import type { MessageKey } from '@chatofy/i18n';
 import { LANGUAGE_CODES, type LanguageTable } from '@chatofy/types';
 import { dawn } from '@chatofy/ui';
@@ -69,6 +70,15 @@ export async function Hero() {
               <Link href="/conference">{t('web.landing.meetingsStart')}</Link>
             </Button>
           </div>
+          {/* The third way in, as a text link: the meeting may already be on Meet or
+              Zoom, and the extension brings the translation there. */}
+          <Link
+            href="/extension"
+            className="text-body text-prose hover:text-foreground focus-visible:ring-ring/50 inline-flex w-fit items-center gap-1.5 rounded-sm font-medium underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:outline-none"
+          >
+            {t('web.extensionPage.entryHero')}
+            <ArrowRight aria-hidden className="size-4" />
+          </Link>
         </div>
 
         <div className="relative flex flex-col">

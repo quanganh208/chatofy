@@ -342,7 +342,7 @@ export const zh: Messages = {
     'Chatofy 套餐：每月免费点数、Pro 套餐，以及永不过期的充值点数。1 点就是 1 分钟翻译字幕。',
   'web.meta.extension': '浏览器扩展程序 · Chatofy',
   'web.meta.extensionDescription':
-    '在 Google Meet、Zoom 和 Facebook 通话里直接双向翻译。下载适用于 Google Chrome 的 Chatofy 扩展程序，五步就能装好。',
+    '在 Google Meet、Zoom 和 Facebook 通话里直接双向翻译。下载适用于 Google Chrome 的 Chatofy 扩展程序，三步就能装好。',
 
   // ---- web.translate ----
   'web.translate.startTranslating': '开始翻译',
@@ -954,11 +954,12 @@ export const zh: Messages = {
   // ---- web.extensionPage: /extension 页面 ----
   'web.extensionPage.title': '在通话里直接翻译',
   'web.extensionPage.intro':
-    'Chatofy 扩展程序可以在 Google Meet、Zoom 网页版和 Facebook 通话中使用。别人说的话，你能用自己的语言听到，也能看到文字。再打开一个选项，对方也能用他们的语言听到你说的话。',
+    'Chatofy 在 Google Meet、Zoom 网页版和 Facebook 通话中实时翻译：你用自己的语言听别人说话；再打开一个选项，对方也能用他们的语言听到你。',
   'web.extensionPage.notInStore':
     '扩展程序还没上架 Chrome 应用商店。在这里下载后，自己添加到浏览器就行，几分钟就能装好。',
   'web.extensionPage.releaseMeta': '版本 {version} · {date} · {size}',
   'web.extensionPage.download': '下载扩展程序',
+  'web.extensionPage.howToInstall': '查看安装方法',
   'web.extensionPage.releaseNotes': '查看这个版本的更新内容',
   'web.extensionPage.browsers':
     '专为电脑上的 Google Chrome 开发和测试。Edge 和 Brave 基于 Chromium，应该也能用，但还没测试过。不支持 Firefox 和手机，也不支持 Zoom 桌面应用。',
@@ -966,19 +967,21 @@ export const zh: Messages = {
   'web.extensionPage.unavailable': '没能查到最新版本，请稍后再试。',
   'web.extensionPage.onGithub': '在 GitHub 上查看',
   'web.extensionPage.navLabel': '浏览器扩展程序',
+  'web.extensionPage.navShort': '扩展程序',
+  'web.extensionPage.entryHero': '在 Google Meet 和 Zoom 里使用',
+  'web.extensionPage.entryConference': '在 Google Meet 或 Zoom 开会？',
+  'web.extensionPage.entryConferenceLink': '用 Chatofy 扩展程序翻译',
   'web.extensionPage.onThisPage': '本页内容',
+  'web.extensionPage.heroShotAlt':
+    'Chatofy 弹出窗口打开在 Google Meet 标签页上，尚未登录，显示“在网页上登录”按钮。',
   'web.extensionPage.installTitle': '安装',
   'web.extensionPage.installBody':
-    '只需做一次，共五步。之后 Chatofy 就和其他扩展程序一样留在浏览器里。',
+    '只需做一次，共三步。之后 Chatofy 就和其他扩展程序一样留在浏览器里。',
   'web.extensionPage.installStepOne':
-    '下载 zip 文件，解压到一个会长期保留的文件夹，比如 Documents/Chatofy。浏览器每次都从这个文件夹加载 Chatofy，所以不要移动或删除它。',
+    '下载 zip 文件，解压到一个会长期保留的位置，比如 Documents。里面是 chatofy-extension 文件夹，浏览器每次都从这个文件夹加载 Chatofy，所以不要移动或删除它。',
   'web.extensionPage.installStepTwo':
-    '打开新标签页，进入 chrome://extensions。在 Edge 上这个页面是 edge://extensions，在 Brave 上是 brave://extensions。',
+    '进入 chrome://extensions（Edge 上是 edge://extensions，Brave 上是 brave://extensions），打开“开发者模式”：Chrome 和 Brave 在右上角，Edge 在左侧。然后点击“加载未打包的扩展程序”，选择 chatofy-extension 文件夹，也就是里面直接有 manifest.json 的那个。',
   'web.extensionPage.installStepThree':
-    '打开“开发者模式”。Chrome 和 Brave 的开关在右上角，Edge 的在左侧。',
-  'web.extensionPage.installStepFour':
-    '点击“加载未打包的扩展程序”，选择刚才解压出来的文件夹，也就是里面直接有 manifest.json 的那个。',
-  'web.extensionPage.installStepFive':
     '把 Chatofy 固定到工具栏：点击工具栏上的拼图图标，再点击 Chatofy 旁边的图钉。',
   'web.extensionPage.installShotAlt':
     'Chrome 的扩展程序页面：开发者模式已打开，左上角是“加载未打包的扩展程序”按钮，Chatofy 已经添加好。',
@@ -990,8 +993,6 @@ export const zh: Messages = {
     '在 Google Meet、Zoom 网页版或 Facebook 上加入通话，然后用三种方式之一启动 Chatofy：点击图标再点“{start}”，按 Alt+Shift+C，或在通话画面上点右键并选择 Chatofy。',
   'web.extensionPage.useStepFour':
     '第一次使用时，Chatofy 会告诉你它会录下什么。也请告诉通话里的其他人，他们自己的 App 不会提醒他们。',
-  'web.extensionPage.useShotAlt':
-    'Chatofy 弹出窗口打开在 Google Meet 标签页上，正等你输入邮箱和密码。',
   'web.extensionPage.useFacebook':
     'Facebook 通话会在没有工具栏的窗口里打开，没有图标可以点。在那里请用 Alt+Shift+C 或右键菜单启动 Chatofy。',
   'web.extensionPage.useVoiceTitle': '让对方听到你的译文',
@@ -1001,12 +1002,17 @@ export const zh: Messages = {
     '翻译通话会使用你 Chatofy 账号里的点数，和在网站上一样。弹出窗口会显示还剩多少点数。',
   'web.extensionPage.usePricing': '查看价格',
   'web.extensionPage.updateTitle': '更新',
-  'web.extensionPage.updateStepOne': '有新版本时，Chatofy 弹出窗口会提醒你。',
-  'web.extensionPage.updateStepTwo': '在这个页面下载新版本，解压到原来的文件夹，覆盖旧文件。',
-  'web.extensionPage.updateStepThree':
-    '在弹出窗口里点击“重新加载”，或者在 chrome://extensions 里点击 Chatofy 上的刷新箭头。',
+  'web.extensionPage.updateLead':
+    '有新版本时，Chatofy 弹出窗口里会出现“更新”按钮。点击它，第一次时选择你的 Chatofy 文件夹，就完成了：登录状态和设置都会保留。',
+  'web.extensionPage.updateFirstVersion':
+    '这个按钮从 0.4.0 版开始才有。如果你的版本更旧，先按下面的方法手动更新一次，之后点一下就能更新。',
+  'web.extensionPage.updateManualTitle': '手动更新',
+  'web.extensionPage.updateStepOne':
+    '从本页下载新版本，解压到旧文件夹以外的位置，会得到新的 chatofy-extension 文件夹。',
+  'web.extensionPage.updateStepTwo':
+    '在 chrome://extensions 里点击“加载未打包的扩展程序”，选择这个新文件夹。新版本会替换旧版本，登录状态和设置都会保留。之后可以删除旧文件夹。',
   'web.extensionPage.updateSameFolder':
-    '最简单的是解压到原来的文件夹：Chatofy 会保持登录，设置也都还在。如果解压到了别的文件夹，再点一次“加载未打包的扩展程序”并选择新文件夹，新版本会替换旧版本，登录状态不变。不要点“移除”，那会清除登录状态和设置。',
+    '如果你是解压覆盖到 Chrome 正在使用的那个文件夹，只需在 chrome://extensions 里点击 Chatofy 上的刷新箭头，或点击弹出窗口里的“重新加载”。不要点“移除”，那会清除登录状态和设置。',
   'web.extensionPage.permissionsTitle': '它向浏览器要了哪些权限',
   'web.extensionPage.permissionsBody':
     'Chrome 会在 chrome://extensions 的“详情”里列出 Chatofy 能访问的内容。下面说明每项权限的用途。',
@@ -1334,7 +1340,7 @@ export const zh: Messages = {
   'extension.consent.title': '开始之前',
   'extension.consent.recordsAudio': '这会录下通话的声音。',
   'extension.consent.whereAudioGoes':
-    '这个标签页里说的每句话都会发到你的 Chatofy 服务器，转成文字并翻译。通话里的其他人不会在自己的 App 里收到任何提示。',
+    '这个标签页里说的每句话都会发到 Chatofy 服务器，转成文字并翻译。通话里的其他人不会在自己的 App 里收到任何提示。',
   'extension.consent.loudspeaker': '如果用外放播放译文，麦克风会把它收进去，通话里的人也会听到。',
   'extension.consent.acknowledge': '我知道了',
 
@@ -1343,7 +1349,7 @@ export const zh: Messages = {
   'extension.capture.start': '开始',
   'extension.capture.stop': '停止',
 
-  'extension.signIn.intro': 'Chatofy 通过你的账号翻译，请在 Chatofy 网站上登录后开始。',
+  'extension.signIn.intro': '登录 Chatofy 账号即可开始翻译。',
   'extension.signIn.openWeb': '在网页上登录',
   'extension.signIn.waiting': '请在刚打开的标签页中完成登录。',
   'extension.signIn.reopen': '重新打开标签页',
@@ -1403,16 +1409,42 @@ export const zh: Messages = {
   'extension.credits.exhausted': '点数用完了，翻译已停止。请到 Chatofy 网站购买更多点数。',
 
   'extension.update.available': '新版本 {version} 已发布',
-  'extension.update.download': '下载',
   'extension.update.howTo': '查看更新步骤',
   'extension.update.reload': '重新加载',
+  'extension.update.install': '更新',
+  'extension.update.pageTitle': '更新 Chatofy',
+  'extension.update.pageIntro':
+    'Chatofy 可以把新版本写进自己的文件夹，然后重启。登录状态和设置都会保留。',
+  'extension.update.installedVersion': '你现在用的是 {version} 版。',
+  'extension.update.folderHint':
+    '第一次需要选择你在 chrome://extensions 加载的文件夹，Chrome 会问你是否允许 Chatofy 修改它。',
+  'extension.update.chooseFolder': '选择 Chatofy 文件夹',
+  'extension.update.savedFolder': '将更新文件夹“{folder}”。',
+  'extension.update.installNow': '立即更新',
+  'extension.update.chooseOtherFolder': '换个文件夹',
+  'extension.update.choosing': '请在打开的窗口里选择文件夹…',
+  'extension.update.downloading': '正在下载新版本…',
+  'extension.update.installing': '正在安装 {version} 版…',
+  'extension.update.restarting': '已更新到 {version} 版，Chatofy 正在重启…',
+  'extension.update.errorUnsupported': '这个浏览器不允许 Chatofy 修改文件夹，请手动更新。',
+  'extension.update.errorPermission': 'Chrome 没有允许 Chatofy 修改这个文件夹，请重试并选择允许。',
+  'extension.update.errorWrongFolder':
+    '这不是 Chatofy 的文件夹，请选择你在 chrome://extensions 加载的那个文件夹。',
+  'extension.update.errorOtherCopy':
+    '这个文件夹里是 {folderVersion} 版，Chrome 运行的是 {version} 版。请选择你在 chrome://extensions 加载的那个文件夹。',
+  'extension.update.errorNoRelease': '没有可安装的新版本，文件夹没有改动。',
+  'extension.update.errorDownload': '没能下载新版本，请检查网络后重试。',
+  'extension.update.errorBadPackage':
+    '下载的文件不是可安装的 Chatofy 更新，文件夹没有改动。请手动更新。',
+  'extension.update.errorWrite':
+    '试了两次仍没能写入全部新文件。Chatofy 的文件夹里新旧文件混在一起，可能无法正常运行。请立即重试，或手动更新。',
 
   'extension.status.ready': '已就绪。',
   'extension.status.offOn': 'Chatofy 已在 {site} 上关闭。',
   'extension.status.unavailable': '这个标签页上不可用。',
-  'extension.status.noTab': '没有可录制的标签页。',
-  'extension.status.capturing': '正在录制这个标签页。',
-  'extension.status.capturingForYou': '正在录制这个标签页。你说的话只翻译给你自己听。',
+  'extension.status.noTab': '还没有可翻译的通话标签页。',
+  'extension.status.capturing': '正在翻译这个通话。',
+  'extension.status.capturingForYou': '正在翻译这个通话。你说的话只翻译给你自己听。',
   'extension.status.capturingIntoMeeting': '正在双向翻译通话：别人说的和你说的。',
   'extension.status.meetingAudioError': '通话声音：{error}',
   'extension.status.microphoneError': '你的麦克风：{error}',
@@ -1426,7 +1458,7 @@ export const zh: Messages = {
   'extension.error.signInFirst': '请先登录 Chatofy',
   'extension.error.tabClosed': '通话标签页已刷新或关闭，请在这个标签页上重新启动 Chatofy。',
   'extension.error.microphoneFailed': '没能翻译你说的话，请重试。',
-  'extension.error.tabCaptureFailed': '没能翻译这个标签页，请重试。',
+  'extension.error.tabCaptureFailed': '没能翻译这个通话，请重试。',
   'extension.error.preparePageFailed': '没能在这个页面接入麦克风，请重试。',
   'extension.error.relayTabLost': '你说的话传不到通话里了。请回到通话标签页，重新启动 Chatofy。',
   'extension.error.relayTabUnreachable':
