@@ -37,6 +37,43 @@ function harness() {
 const line = (text: string) => ({ id: text, speaker: 'them', text }) as never;
 
 describe('OverlayPublisher', () => {
+  describe('the answer to a query', () => {
+    it('carries the hints learned since the last publish', () => {
+      // A restarted worker learns all three without publishing anything.
+      const h = harness();
+      h.publisher.setSignedIn(false);
+      h.publisher.setShortcut('Alt+Shift+C');
+
+      expect(h.publisher.current.signedIn).toBe(false);
+      expect(h.publisher.current.shortcut).toBe('Alt+Shift+C');
+      expect(h.rendered).toHaveLength(0);
+    });
+  });
+
+  describe('a one-off expand', () => {
+    it('rides on that render only and is never held', () => {
+      const h = harness();
+      h.publisher.setTarget(7);
+
+      h.publisher.republish({ expand: true });
+      expect(h.last()?.expand).toBe(true);
+      expect(h.publisher.current.expand).toBeUndefined();
+
+      h.publisher.republish();
+      expect(h.last()?.expand).toBeUndefined();
+    });
+
+    it('is suppressed with every other render while capture is unknown', () => {
+      const h = harness();
+      h.publisher.setTarget(7);
+      h.publisher.markCaptureUnknown();
+
+      h.publisher.republish({ expand: true });
+
+      expect(h.rendered).toHaveLength(0);
+    });
+  });
+
   describe('where renders go', () => {
     it('sends nothing while no tab is being captured', () => {
       const h = harness();

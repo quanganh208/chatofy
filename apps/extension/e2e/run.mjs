@@ -1072,6 +1072,11 @@ try {
   watchCsp(starter, 'popup.html (start)');
   await starter.goto(`chrome-extension://${extensionId}/popup.html`);
   await starter.waitForTimeout(300);
+  // Signed in for this one start. Without a session the worker refuses on that
+  // alone, and this check would pass with the platform gate deleted.
+  await worker.evaluate(() =>
+    chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' }),
+  );
   await starter.evaluate(
     (tabId) => chrome.runtime.sendMessage({ to: 'worker', type: 'start', tabId }),
     await worker.evaluate(
@@ -1083,11 +1088,99 @@ try {
     'the worker refuses to capture a platform that is switched off',
     (await worker.evaluate(() => chrome.offscreen.hasDocument())) === false,
   );
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.accessToken'));
   await starter.close();
 
   await setSites([]);
   await page.waitForTimeout(600);
   check('switching it back on restores the overlay', (await overlayHosts()) === 1);
+
+  // ------------------------------------------- signing in and out, live
+  // Every overlay offers Start or Sign in by whether a session is stored, and a
+  // sign-in finishing in another tab must flip it without a reload. The panel is
+  // behind a closed shadow root, so what is checked is the render the worker
+  // sends: its own `chrome.tabs.sendMessage`, wrapped to note each one.
+  const meetTabId = await worker.evaluate(
+    async () => (await chrome.tabs.query({ url: 'https://meet.google.com/*' }))[0].id,
+  );
+  await worker.evaluate(() => {
+    self.__renders = [];
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    chrome.tabs.sendMessage = (tabId, message, ...rest) => {
+      if (message?.to === 'content' && message.type === 'render') {
+        self.__renders.push({
+          tabId,
+          signedIn: message.state?.signedIn,
+          expand: message.state?.expand,
+        });
+      }
+      return send(tabId, message, ...rest);
+    };
+  });
+  const lastSignedIn = () =>
+    worker.evaluate(
+      (tabId) => self.__renders.filter((r) => r.tabId === tabId).at(-1)?.signedIn,
+      meetTabId,
+    );
+  await worker.evaluate(() =>
+    chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' }),
+  );
+  await page.waitForTimeout(500);
+  check(
+    'a session starting re-renders the meeting overlay as signed in',
+    (await lastSignedIn()) === true,
+    `last render: ${await lastSignedIn()}`,
+  );
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.accessToken'));
+  await page.waitForTimeout(500);
+  check(
+    'a session ending re-renders it as signed out, offering sign-in',
+    (await lastSignedIn()) === false,
+    `last render: ${await lastSignedIn()}`,
+  );
+
+  // Signed out, a start captures nothing — not even long enough for the
+  // offscreen document to refuse — and opens that tab's panel on the prompt.
+  // Sent from an extension page: the popup's Start, which reaches the same
+  // choke point the shortcut and the menu do.
+  const asker = await context.newPage();
+  watchCsp(asker, 'popup.html (signed out)');
+  await asker.goto(`chrome-extension://${extensionId}/popup.html`);
+  await asker.waitForTimeout(300);
+  await worker.evaluate(() => {
+    self.__renders = [];
+  });
+  await asker.evaluate(
+    (tabId) => chrome.runtime.sendMessage({ to: 'worker', type: 'start', tabId }),
+    meetTabId,
+  );
+  await asker.waitForTimeout(900);
+  check(
+    'a signed-out start opens no offscreen document',
+    (await worker.evaluate(() => chrome.offscreen.hasDocument())) === false,
+  );
+  const refusal = await worker.evaluate(
+    (tabId) => self.__renders.filter((r) => r.tabId === tabId).at(-1),
+    meetTabId,
+  );
+  check(
+    'a signed-out start opens the meeting overlay on its sign-in prompt',
+    refusal?.expand === true && refusal?.signedIn === false,
+    JSON.stringify(refusal),
+  );
+
+  // The sign-in message is honoured only from the overlay. The popup page is
+  // an extension context with no tab, which is exactly the sender to refuse.
+  const tabsBefore = await worker.evaluate(async () => (await chrome.tabs.query({})).length);
+  await asker.evaluate(() => chrome.runtime.sendMessage({ to: 'worker', type: 'signIn' }));
+  await asker.waitForTimeout(600);
+  const tabsAfter = await worker.evaluate(async () => (await chrome.tabs.query({})).length);
+  check(
+    'a sign-in asked for by anything but the overlay opens no tab',
+    tabsAfter === tabsBefore,
+    `${tabsBefore} tabs before, ${tabsAfter} after`,
+  );
+  await asker.close();
 
   // ------------------------------------------------------ the screenshot set
   /**
@@ -1160,6 +1253,7 @@ try {
     ['panel-recording-empty', { ...idle, capturing: true }],
     ['panel-with-turns', { ...idle, capturing: true, lines: turns }],
     ['error-capture', { ...idle, errors: { capture: 'This tab cannot be captured.' } }],
+    ['panel-signed-out', { ...idle, signedIn: false }],
     [
       'error-both-legs',
       {

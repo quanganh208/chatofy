@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   UPDATE_CHECK_KEY,
+  UPDATE_CHECK_NOTHING_NEWER_TTL_MS,
   UPDATE_CHECK_TTL_MS,
   checkForUpdate,
   compareVersions,
@@ -97,7 +98,7 @@ describe('checkForUpdate', () => {
     expect(await check('0.4.0')).toBeNull();
   });
 
-  it('caches the answer for a day, then asks again', async () => {
+  it('keeps an answer naming a newer release for a day, then asks again', async () => {
     answer(200, RELEASE);
     await check();
     expect(store[UPDATE_CHECK_KEY]).toMatchObject({ checkedAt: NOW });
@@ -106,6 +107,42 @@ describe('checkForUpdate', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await check('0.2.0', NOW + UPDATE_CHECK_TTL_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a newer release past the hour that an answer with nothing newer gets', async () => {
+    answer(200, RELEASE);
+    await check();
+
+    expect(await check('0.2.0', NOW + UPDATE_CHECK_NOTHING_NEWER_TTL_MS + 1)).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after an hour when the cached answer had nothing newer', async () => {
+    // Already on 0.3.0: the cached release is not newer, so a 0.3.1 published
+    // since must be found within the hour rather than the day.
+    answer(200, RELEASE);
+    expect(await check('0.3.0')).toBeNull();
+
+    expect(await check('0.3.0', NOW + UPDATE_CHECK_NOTHING_NEWER_TTL_MS - 1)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    answer(200, {
+      ...RELEASE,
+      version: '0.3.1',
+      downloadUrl: RELEASE.downloadUrl.replaceAll('0.3.0', '0.3.1'),
+    });
+    expect(await check('0.3.0', NOW + UPDATE_CHECK_NOTHING_NEWER_TTL_MS)).toMatchObject({
+      version: '0.3.1',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again after an hour when the cached answer was "no release"', async () => {
+    answer(404, { version: null });
+    await check();
+
+    await check('0.2.0', NOW + UPDATE_CHECK_NOTHING_NEWER_TTL_MS);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

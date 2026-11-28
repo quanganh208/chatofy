@@ -349,6 +349,9 @@ export const OVERLAY_STYLE = `
     min-width: 0;
   }
   .hint { color: ${color.textMuted}; font-size: ${fontSize.sm}px; flex: 1 0 100%; }
+  /* Signed out, the line above the button that says what it is for. Full text
+     colour rather than the hint's muted one: it is the panel's message, not a tip. */
+  .prompt { color: ${color.text}; font-size: ${fontSize.sm}px; flex: 1 0 100%; }
   /* The browser's own hidden-attribute rule is UA-origin, and every rule above is
      an author one, so the indicator and the error bar outranked it and ignored the
      property entirely. Belt and braces: last position would win the tie on its own,

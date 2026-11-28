@@ -31,7 +31,7 @@ export interface OverlayPublisherDeps {
  *
  * Held rather than recomputed because a content script that loads late asks for
  * it — the `query` message answers from here. The decorations (`shortcut`,
- * `settings`, `patched`) are set by the worker as it learns them and re-applied
+ * `settings`, `signedIn`, `patched`) are set by the worker as it learns them and re-applied
  * to every state, so a caller that only knows about transcript lines cannot
  * accidentally drop the shortcut hint someone in a toolbar-less call window
  * needs to stop.
@@ -40,6 +40,7 @@ export class OverlayPublisher {
   private state: OverlayState = { capturing: false, lines: [], outbound: 'off', errors: {} };
   private shortcut: string | undefined;
   private settings: OverlayState['settings'];
+  private signedIn: boolean | undefined;
   private target: number | null = null;
   /** See `markCaptureUnknown`. False in the normal case: this worker started the capture. */
   private captureUnknown = false;
@@ -48,9 +49,22 @@ export class OverlayPublisher {
 
   constructor(private readonly deps: OverlayPublisherDeps) {}
 
-  /** What a late-loading content script or the popup gets when it asks. */
+  /**
+   * What a late-loading content script or the popup gets when it asks.
+   *
+   * Decorated with the hints as they are NOW, not as they were at the last
+   * publish. A restarted worker learns whether it is signed in, and its shortcut
+   * and settings, without publishing anything — so the held state still carries
+   * none of them, and a reload of the last captured tab would be answered with a
+   * Start for someone who is signed out.
+   */
   get current(): OverlayState {
-    return this.state;
+    return {
+      ...this.state,
+      shortcut: this.shortcut,
+      settings: this.settings,
+      signedIn: this.signedIn,
+    };
   }
 
   get capturing(): boolean {
@@ -79,9 +93,19 @@ export class OverlayPublisher {
     this.settings = settings;
   }
 
-  /** Re-send the state already held, after a decoration changed. */
-  republish(): void {
-    this.publish(this.state);
+  setSignedIn(signedIn: boolean | undefined): void {
+    this.signedIn = signedIn;
+  }
+
+  /**
+   * Re-send the state already held, after a decoration changed.
+   *
+   * `once` rides on this render only and is never stored: `expand` opens the
+   * panel when the worker sends it, and a later push carrying it again would
+   * reopen a panel the reader had since collapsed.
+   */
+  republish(once: Pick<OverlayState, 'expand'> = {}): void {
+    this.publish(this.state, once);
   }
 
   /**
@@ -133,11 +157,12 @@ export class OverlayPublisher {
     this.resolveKnown();
   }
 
-  publish(state: OverlayState): void {
+  publish(state: OverlayState, once: Pick<OverlayState, 'expand'> = {}): void {
     this.state = {
       ...state,
       shortcut: this.shortcut,
       settings: this.settings,
+      signedIn: this.signedIn,
       patched: this.deps.patchedFor(this.target),
     };
     // Before the early return: a state change renames the menu item even when
@@ -148,7 +173,7 @@ export class OverlayPublisher {
     // state is still stored, so the moment the truth arrives the next push is
     // built on top of it.
     if (this.captureUnknown && !this.state.capturing) return;
-    this.deps.render(this.target, this.state);
+    this.deps.render(this.target, { ...this.state, ...once });
   }
 
   /** Reset to nothing captured, keeping the transcript on screen. */

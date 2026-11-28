@@ -71,6 +71,26 @@ export function onSessionStarted(listener: () => void): () => void {
 }
 
 /**
+ * Call `listener` with whether a session is stored, each time that answer flips:
+ * a sign-in writing the first token, or a sign-out or failed refresh clearing it.
+ * Returns the unsubscribe.
+ *
+ * A refresh replacing one token with another is not a flip and is not reported,
+ * so the worker does not re-render every meeting tab each time a session renews.
+ */
+export function onSignedInChanged(listener: (signedIn: boolean) => void): () => void {
+  const present = (value: unknown) => typeof value === 'string' && value.length > 0;
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    const change = changes[ACCESS_KEY];
+    if (area !== 'local' || change === undefined) return;
+    const now = present(change.newValue);
+    if (now !== present(change.oldValue)) listener(now);
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
+}
+
+/**
  * Both, in one call.
  *
  * Never one without the other: an access token left behind without its refresh
