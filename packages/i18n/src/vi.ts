@@ -330,7 +330,7 @@ export const vi: Messages = {
     'Gói của Chatofy: điểm miễn phí mỗi tháng, gói Pro và điểm nạp thêm không bao giờ hết hạn. Một điểm là một phút phụ đề đã dịch.',
   'web.meta.extension': 'Tiện ích trình duyệt · Chatofy',
   'web.meta.extensionDescription':
-    'Dịch hai chiều ngay trong cuộc gọi Google Meet, Zoom và Facebook. Tải tiện ích Chatofy cho Google Chrome, cài xong sau năm bước.',
+    'Dịch hai chiều ngay trong cuộc gọi Google Meet, Zoom và Facebook. Tải tiện ích Chatofy cho Google Chrome, cài xong sau ba bước.',
 
   'web.translate.startTranslating': 'Bắt đầu dịch',
   'web.translate.startConversation': 'Bắt đầu trò chuyện',
@@ -996,11 +996,12 @@ export const vi: Messages = {
   // ---- web.extensionPage: trang /extension ----
   'web.extensionPage.title': 'Dịch ngay trong cuộc gọi',
   'web.extensionPage.intro':
-    'Tiện ích Chatofy chạy trong Google Meet, Zoom bản web và cuộc gọi Facebook. Người khác nói gì, bạn nghe và đọc được bằng tiếng của mình. Bật thêm một tuỳ chọn, họ cũng nghe bạn bằng tiếng của họ.',
+    'Chatofy dịch ngay trong cuộc gọi Google Meet, Zoom bản web và Facebook: bạn nghe người khác bằng tiếng của mình, và khi bật thêm một tuỳ chọn, họ cũng nghe bạn bằng tiếng của họ.',
   'web.extensionPage.notInStore':
     'Tiện ích chưa có trên Chrome Web Store. Bạn tải về từ trang này rồi tự thêm vào trình duyệt, mất vài phút.',
   'web.extensionPage.releaseMeta': 'Phiên bản {version} · {date} · {size}',
   'web.extensionPage.download': 'Tải tiện ích',
+  'web.extensionPage.howToInstall': 'Xem cách cài',
   'web.extensionPage.releaseNotes': 'Xem bản này có gì mới',
   'web.extensionPage.browsers':
     'Làm cho Google Chrome trên máy tính và mới chỉ thử trên Chrome. Edge và Brave cũng dựa trên Chromium nên có thể dùng được, nhưng chưa thử. Không dùng được trên Firefox, điện thoại hay ứng dụng Zoom trên máy tính.',
@@ -1008,19 +1009,21 @@ export const vi: Messages = {
   'web.extensionPage.unavailable': 'Chưa kiểm tra được phiên bản mới nhất. Bạn thử lại nhé.',
   'web.extensionPage.onGithub': 'Xem trên GitHub',
   'web.extensionPage.navLabel': 'Tiện ích trình duyệt',
+  'web.extensionPage.navShort': 'Tiện ích',
+  'web.extensionPage.entryHero': 'Dùng ngay trong Google Meet và Zoom',
+  'web.extensionPage.entryConference': 'Bạn họp trên Google Meet hay Zoom?',
+  'web.extensionPage.entryConferenceLink': 'Dịch bằng tiện ích Chatofy',
   'web.extensionPage.onThisPage': 'Trên trang này',
+  'web.extensionPage.heroShotAlt':
+    'Cửa sổ Chatofy mở trên một tab Google Meet, đang chờ bạn nhập email và mật khẩu.',
   'web.extensionPage.installTitle': 'Cài đặt',
   'web.extensionPage.installBody':
-    'Chỉ cần làm năm bước này một lần. Sau đó Chatofy nằm sẵn trong trình duyệt như mọi tiện ích khác.',
+    'Chỉ cần làm ba bước này một lần. Sau đó Chatofy nằm sẵn trong trình duyệt như mọi tiện ích khác.',
   'web.extensionPage.installStepOne':
-    'Tải tệp zip về rồi giải nén vào một thư mục bạn sẽ giữ lâu dài, ví dụ Documents/Chatofy. Trình duyệt luôn mở Chatofy từ thư mục này, nên bạn đừng chuyển chỗ hay xoá thư mục.',
+    'Tải tệp zip về rồi giải nén vào nơi bạn sẽ giữ lâu dài, ví dụ thư mục Documents. Bên trong là thư mục chatofy-extension. Trình duyệt luôn mở Chatofy từ thư mục này, nên bạn đừng chuyển chỗ hay xoá nó.',
   'web.extensionPage.installStepTwo':
-    'Mở tab mới và vào chrome://extensions. Trên Edge, trang này là edge://extensions, trên Brave là brave://extensions.',
+    'Mở chrome://extensions (trên Edge là edge://extensions, trên Brave là brave://extensions) và bật “Chế độ dành cho nhà phát triển”: ở góc trên bên phải trên Chrome và Brave, ở cột bên trái trên Edge. Rồi bấm “Tải tiện ích đã giải nén” và chọn thư mục chatofy-extension, tức thư mục có tệp manifest.json nằm ngay bên trong.',
   'web.extensionPage.installStepThree':
-    'Bật “Chế độ dành cho nhà phát triển”. Trên Chrome và Brave, nút gạt nằm ở góc trên bên phải, còn trên Edge thì ở cột bên trái.',
-  'web.extensionPage.installStepFour':
-    'Bấm “Tải tiện ích đã giải nén” rồi chọn thư mục vừa giải nén, tức thư mục có tệp manifest.json nằm ngay bên trong.',
-  'web.extensionPage.installStepFive':
     'Ghim Chatofy để luôn thấy biểu tượng: bấm biểu tượng mảnh ghép trên thanh công cụ, rồi bấm biểu tượng ghim cạnh Chatofy.',
   'web.extensionPage.installShotAlt':
     'Trang Tiện ích của Chrome: “Chế độ dành cho nhà phát triển” đang bật, nút “Tải tiện ích đã giải nén” ở góc trên bên trái, và Chatofy đã nằm trong danh sách.',
@@ -1034,8 +1037,6 @@ export const vi: Messages = {
     'Vào cuộc gọi trên Google Meet, Zoom bản web hoặc Facebook. Sau đó bật Chatofy bằng một trong ba cách: bấm biểu tượng rồi bấm {start}, nhấn Alt+Shift+C, hoặc nhấp chuột phải vào cuộc gọi và chọn Chatofy.',
   'web.extensionPage.useStepFour':
     'Lần đầu, Chatofy cho bạn biết sẽ ghi âm những gì. Bạn cũng nên báo cho người trong cuộc gọi, vì ứng dụng của họ sẽ không báo.',
-  'web.extensionPage.useShotAlt':
-    'Cửa sổ Chatofy mở trên một tab Google Meet, đang chờ bạn nhập email và mật khẩu.',
   'web.extensionPage.useFacebook':
     'Cuộc gọi Facebook mở trong một cửa sổ không có thanh công cụ, nên không có biểu tượng nào để bấm. Ở đó, bạn bật Chatofy bằng Alt+Shift+C hoặc menu chuột phải.',
   'web.extensionPage.useVoiceTitle': 'Để người khác nghe bản dịch lời bạn nói',
@@ -1045,13 +1046,17 @@ export const vi: Messages = {
     'Dịch cuộc gọi sẽ trừ điểm trong tài khoản Chatofy, giống như khi dùng trên web. Cửa sổ Chatofy cho bạn biết còn bao nhiêu điểm.',
   'web.extensionPage.usePricing': 'Xem bảng giá',
   'web.extensionPage.updateTitle': 'Cập nhật',
-  'web.extensionPage.updateStepOne': 'Khi có phiên bản mới, cửa sổ Chatofy sẽ báo cho bạn.',
+  'web.extensionPage.updateLead':
+    'Cửa sổ Chatofy có nút Cập nhật. Bấm vào, lần đầu thì chọn thư mục Chatofy của bạn, vậy là xong: đăng nhập và cài đặt vẫn giữ nguyên.',
+  'web.extensionPage.updateFirstVersion':
+    'Nút này có từ phiên bản 0.4.0. Nếu bản của bạn cũ hơn, hãy cập nhật bằng tay một lần theo cách bên dưới; từ đó về sau chỉ cần một cú bấm.',
+  'web.extensionPage.updateManualTitle': 'Cập nhật bằng tay',
+  'web.extensionPage.updateStepOne':
+    'Tải bản mới từ trang này rồi giải nén vào đúng chỗ lần trước, để thay thư mục chatofy-extension cũ.',
   'web.extensionPage.updateStepTwo':
-    'Tải bản mới từ trang này rồi giải nén đè lên đúng thư mục cũ, thay hết các tệp cũ.',
-  'web.extensionPage.updateStepThree':
     'Bấm “Tải lại” trong cửa sổ Chatofy, hoặc bấm mũi tên tải lại ở mục Chatofy trong chrome://extensions.',
   'web.extensionPage.updateSameFolder':
-    'Cách đơn giản nhất là giải nén đè lên thư mục cũ: Chatofy vẫn đăng nhập sẵn và giữ nguyên cài đặt. Nếu đã giải nén ra thư mục khác, bấm lại “Tải tiện ích đã giải nén” và chọn thư mục mới: bản mới sẽ thay chỗ bản cũ, vẫn giữ đăng nhập. Đừng bấm “Xoá”, vì làm vậy sẽ mất đăng nhập và cài đặt.',
+    'Nếu đã giải nén ra chỗ khác, bấm lại “Tải tiện ích đã giải nén” và chọn thư mục mới: bản mới sẽ thay chỗ bản cũ, vẫn giữ đăng nhập. Đừng bấm “Xoá”, vì làm vậy sẽ mất đăng nhập và cài đặt.',
   'web.extensionPage.permissionsTitle': 'Tiện ích xin trình duyệt những quyền gì',
   'web.extensionPage.permissionsBody':
     'Chrome liệt kê những gì Chatofy được truy cập ở mục “Chi tiết” trong chrome://extensions. Dưới đây là công dụng của từng quyền.',

@@ -342,7 +342,7 @@ export const zh: Messages = {
     'Chatofy 套餐：每月免费点数、Pro 套餐，以及永不过期的充值点数。1 点就是 1 分钟翻译字幕。',
   'web.meta.extension': '浏览器扩展程序 · Chatofy',
   'web.meta.extensionDescription':
-    '在 Google Meet、Zoom 和 Facebook 通话里直接双向翻译。下载适用于 Google Chrome 的 Chatofy 扩展程序，五步就能装好。',
+    '在 Google Meet、Zoom 和 Facebook 通话里直接双向翻译。下载适用于 Google Chrome 的 Chatofy 扩展程序，三步就能装好。',
 
   // ---- web.translate ----
   'web.translate.startTranslating': '开始翻译',
@@ -954,11 +954,12 @@ export const zh: Messages = {
   // ---- web.extensionPage: /extension 页面 ----
   'web.extensionPage.title': '在通话里直接翻译',
   'web.extensionPage.intro':
-    'Chatofy 扩展程序可以在 Google Meet、Zoom 网页版和 Facebook 通话中使用。别人说的话，你能用自己的语言听到，也能看到文字。再打开一个选项，对方也能用他们的语言听到你说的话。',
+    'Chatofy 在 Google Meet、Zoom 网页版和 Facebook 通话中实时翻译：你用自己的语言听别人说话；再打开一个选项，对方也能用他们的语言听到你。',
   'web.extensionPage.notInStore':
     '扩展程序还没上架 Chrome 应用商店。在这里下载后，自己添加到浏览器就行，几分钟就能装好。',
   'web.extensionPage.releaseMeta': '版本 {version} · {date} · {size}',
   'web.extensionPage.download': '下载扩展程序',
+  'web.extensionPage.howToInstall': '查看安装方法',
   'web.extensionPage.releaseNotes': '查看这个版本的更新内容',
   'web.extensionPage.browsers':
     '专为电脑上的 Google Chrome 开发和测试。Edge 和 Brave 基于 Chromium，应该也能用，但还没测试过。不支持 Firefox 和手机，也不支持 Zoom 桌面应用。',
@@ -966,19 +967,21 @@ export const zh: Messages = {
   'web.extensionPage.unavailable': '没能查到最新版本，请稍后再试。',
   'web.extensionPage.onGithub': '在 GitHub 上查看',
   'web.extensionPage.navLabel': '浏览器扩展程序',
+  'web.extensionPage.navShort': '扩展程序',
+  'web.extensionPage.entryHero': '在 Google Meet 和 Zoom 里使用',
+  'web.extensionPage.entryConference': '在 Google Meet 或 Zoom 开会？',
+  'web.extensionPage.entryConferenceLink': '用 Chatofy 扩展程序翻译',
   'web.extensionPage.onThisPage': '本页内容',
+  'web.extensionPage.heroShotAlt':
+    'Chatofy 弹出窗口打开在 Google Meet 标签页上，正等你输入邮箱和密码。',
   'web.extensionPage.installTitle': '安装',
   'web.extensionPage.installBody':
-    '只需做一次，共五步。之后 Chatofy 就和其他扩展程序一样留在浏览器里。',
+    '只需做一次，共三步。之后 Chatofy 就和其他扩展程序一样留在浏览器里。',
   'web.extensionPage.installStepOne':
-    '下载 zip 文件，解压到一个会长期保留的文件夹，比如 Documents/Chatofy。浏览器每次都从这个文件夹加载 Chatofy，所以不要移动或删除它。',
+    '下载 zip 文件，解压到一个会长期保留的位置，比如 Documents。里面是 chatofy-extension 文件夹，浏览器每次都从这个文件夹加载 Chatofy，所以不要移动或删除它。',
   'web.extensionPage.installStepTwo':
-    '打开新标签页，进入 chrome://extensions。在 Edge 上这个页面是 edge://extensions，在 Brave 上是 brave://extensions。',
+    '进入 chrome://extensions（Edge 上是 edge://extensions，Brave 上是 brave://extensions），打开“开发者模式”：Chrome 和 Brave 在右上角，Edge 在左侧。然后点击“加载未打包的扩展程序”，选择 chatofy-extension 文件夹，也就是里面直接有 manifest.json 的那个。',
   'web.extensionPage.installStepThree':
-    '打开“开发者模式”。Chrome 和 Brave 的开关在右上角，Edge 的在左侧。',
-  'web.extensionPage.installStepFour':
-    '点击“加载未打包的扩展程序”，选择刚才解压出来的文件夹，也就是里面直接有 manifest.json 的那个。',
-  'web.extensionPage.installStepFive':
     '把 Chatofy 固定到工具栏：点击工具栏上的拼图图标，再点击 Chatofy 旁边的图钉。',
   'web.extensionPage.installShotAlt':
     'Chrome 的扩展程序页面：开发者模式已打开，左上角是“加载未打包的扩展程序”按钮，Chatofy 已经添加好。',
@@ -990,8 +993,6 @@ export const zh: Messages = {
     '在 Google Meet、Zoom 网页版或 Facebook 上加入通话，然后用三种方式之一启动 Chatofy：点击图标再点“{start}”，按 Alt+Shift+C，或在通话画面上点右键并选择 Chatofy。',
   'web.extensionPage.useStepFour':
     '第一次使用时，Chatofy 会告诉你它会录下什么。也请告诉通话里的其他人，他们自己的 App 不会提醒他们。',
-  'web.extensionPage.useShotAlt':
-    'Chatofy 弹出窗口打开在 Google Meet 标签页上，正等你输入邮箱和密码。',
   'web.extensionPage.useFacebook':
     'Facebook 通话会在没有工具栏的窗口里打开，没有图标可以点。在那里请用 Alt+Shift+C 或右键菜单启动 Chatofy。',
   'web.extensionPage.useVoiceTitle': '让对方听到你的译文',
@@ -1001,12 +1002,17 @@ export const zh: Messages = {
     '翻译通话会使用你 Chatofy 账号里的点数，和在网站上一样。弹出窗口会显示还剩多少点数。',
   'web.extensionPage.usePricing': '查看价格',
   'web.extensionPage.updateTitle': '更新',
-  'web.extensionPage.updateStepOne': '有新版本时，Chatofy 弹出窗口会提醒你。',
-  'web.extensionPage.updateStepTwo': '在这个页面下载新版本，解压到原来的文件夹，覆盖旧文件。',
-  'web.extensionPage.updateStepThree':
+  'web.extensionPage.updateLead':
+    'Chatofy 弹出窗口里有“更新”按钮。点击它，第一次时选择你的 Chatofy 文件夹，就完成了：登录状态和设置都会保留。',
+  'web.extensionPage.updateFirstVersion':
+    '这个按钮从 0.4.0 版开始才有。如果你的版本更旧，先按下面的方法手动更新一次，之后点一下就能更新。',
+  'web.extensionPage.updateManualTitle': '手动更新',
+  'web.extensionPage.updateStepOne':
+    '从本页下载新版本，解压到上次的位置，替换旧的 chatofy-extension 文件夹。',
+  'web.extensionPage.updateStepTwo':
     '在弹出窗口里点击“重新加载”，或者在 chrome://extensions 里点击 Chatofy 上的刷新箭头。',
   'web.extensionPage.updateSameFolder':
-    '最简单的是解压到原来的文件夹：Chatofy 会保持登录，设置也都还在。如果解压到了别的文件夹，再点一次“加载未打包的扩展程序”并选择新文件夹，新版本会替换旧版本，登录状态不变。不要点“移除”，那会清除登录状态和设置。',
+    '如果解压到了别的位置，再点一次“加载未打包的扩展程序”并选择新文件夹：新版本会替换旧版本，登录状态不变。不要点“移除”，那会清除登录状态和设置。',
   'web.extensionPage.permissionsTitle': '它向浏览器要了哪些权限',
   'web.extensionPage.permissionsBody':
     'Chrome 会在 chrome://extensions 的“详情”里列出 Chatofy 能访问的内容。下面说明每项权限的用途。',
