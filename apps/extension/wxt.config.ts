@@ -23,6 +23,10 @@ const MANIFEST_MESSAGES = {
 
 const CHROME_LOCALES: Record<string, Messages> = { en, vi, zh_CN: zh, zh_TW: zh };
 
+/** Base64 SubjectPublicKeyInfo (RSA-2048) behind the manifest's `key`; see below. */
+const EXTENSION_PUBLIC_KEY =
+  'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0CtI1fUeHBwnIWOxR4H//wndRZirTiXJO9zmErHzK9H6byHc4P/ZU4poAWArRbvOjC5RcOosrRKRRsNASQbLO1p35eQCiI55DpZQt4Z9t/HK61OqMRUIstqbZULILKL6bUuTwL1EA/ozU/pQ7hQp0UZ/Y+Ilcbi2tDARdCTAE2a2gCFnWxvmFnQszH9YJJq0hdn8i5IrktHnqLCoubptNh/8soH8C0exYWCPZ1hHGSe1eur2OeaLAo7L1IP8ZhiS+oEfP/mSLDSTJaZFFjhzqtfNxqJDM7qOxaTn5Y0adYZqMtXMGoqWOA1DBTW1s8AVYEOFv6m1F/2vmtra+dvguwIDAQAB';
+
 function manifestMessages(messages: Messages): string {
   const entries = Object.entries(MANIFEST_MESSAGES).map(([name, key]) => [
     name,
@@ -93,6 +97,15 @@ export default defineConfig({
   // `.local` variants), so the API host granted below is the one the bundle was
   // compiled against. An object is evaluated at import, before any of those load.
   manifest: () => ({
+    // The extension's id, fixed. A load-unpacked extension without a `key` takes
+    // its id from the folder it was loaded from, so someone who unzips a new
+    // release next to the old one instead of over it gets a NEW extension: a
+    // fresh id, a fresh storage area, and with it no sign-in, no settings and no
+    // recording-notice acknowledgement. Chrome derives the id from this public
+    // key alone (`enpjmmejnkgfekgcbohgjcbbhckngham`), so the matching private key
+    // was discarded when it was generated — it signs a CRX, and releases ship as
+    // a zip because Chrome on Windows and macOS refuses self-hosted CRX installs.
+    key: EXTENSION_PUBLIC_KEY,
     name: '__MSG_extensionName__',
     description: '__MSG_extensionDescription__',
     default_locale: 'en',

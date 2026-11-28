@@ -1,0 +1,143 @@
+name: Extension release
+
+# Publishes the Chrome extension as a load-unpacked zip on GitHub Releases, once
+# per version in apps/extension/package.json.
+#
+# Not a CRX and not a store listing: Chrome on Windows and macOS refuses to
+# install a self-hosted CRX, so the zip is the artifact and the popup's "new
+# version" notice is the update path. The web app reads the newest
+# `extension-v*` release to serve `/extension/latest.json`, which is what that
+# notice asks.
+#
+# Gated on CI the same way deploy.yml is, and for the same reasons: `workflow_run`
+# waits for CI where `on: push` would race it, and the job-level `if:` refuses any
+# run that did not come from a push to this repository's `main` — this job holds
+# `contents: write`. `workflows: [CI]` matches CI by its `name:`, not its file.
+#
+# Bumping the version is the release decision. A run on a version that already
+# has a release does nothing, so every other merge to main passes through here
+# as a skip.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# One release at a time. Two merges in a row would otherwise both see "no release
+# yet" for the same version and race to create it.
+concurrency:
+  group: extension-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: '26'
+  # Baked into the bundle at build time; `prezip` refuses a missing or localhost
+  # value for either. Neither is a secret: both ship inside the zip.
+  WXT_API_BASE_URL: https://chatofy-api.quanganh208.dev
+  WXT_WEB_BASE_URL: https://chatofy.quanganh208.dev
+
+jobs:
+  release:
+    name: Package and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # See deploy.yml for why each test is here. A manual run is held to main too:
+    # the web offers the highest version to every installed popup, so a build
+    # published from an untested branch would reach users at once, and the real
+    # merge of that version would then skip as "already released".
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'
+      )
+    steps:
+      # The commit CI validated. Under `workflow_run` the default checkout is not
+      # guaranteed to be that commit.
+      - name: Checkout the validated commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+
+      - name: Read the version and check for an existing release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./apps/extension/package.json').version")"
+          tag="extension-v${version}"
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          # Only "release not found" means publish. Any other failure (auth, network)
+          # stops here rather than being read as "no release yet".
+          if gh release view "$tag" > /dev/null 2> view-error.txt; then
+            echo "::notice::${tag} is already released; bump apps/extension/package.json to publish a new one."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif grep -qi 'not found' view-error.txt; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            cat view-error.txt >&2
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6
+        if: steps.version.outputs.exists == 'false'
+
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.exists == 'false'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.version.outputs.exists == 'false'
+        run: pnpm install --frozen-lockfile
+
+      # Through turbo so the workspace packages the extension imports are built
+      # first; they resolve from their `dist`, which is not committed.
+      - name: Build the extension
+        if: steps.version.outputs.exists == 'false'
+        run: pnpm turbo run build --filter=extension
+
+      # The same gates CI's e2e job relies on, on the bundle that actually ships.
+      - name: Package and verify
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          set -euo pipefail
+          pnpm --filter extension zip
+          pnpm --filter extension verify:build
+
+      - name: Publish the release
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          set -euo pipefail
+          built="apps/extension/.output/extension-${VERSION}-chrome.zip"
+          test -f "$built" || { echo "::error::expected $built"; ls apps/extension/.output; exit 1; }
+          asset="chatofy-extension-${VERSION}.zip"
+          mv "$built" "$asset"
+          cat > notes.md <<NOTES
+          Chatofy browser extension ${VERSION} for Chrome, as a load-unpacked zip.
+
+          **First install:** unzip it to a folder you will keep, open \`chrome://extensions\`, turn on Developer mode, choose **Load unpacked** and pick that folder.
+
+          **Updating:** unzip over the same folder, replacing the old files, then press **Reload** in the extension's popup (or on \`chrome://extensions\`). Your sign-in and settings stay.
+          NOTES
+          gh release create "$TAG" "$asset" \
+            --target "$SHA" \
+            --title "Chatofy extension ${VERSION}" \
+            --notes-file notes.md

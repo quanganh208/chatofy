@@ -1,6 +1,7 @@
 import { BrandMark, BrandWordmark, Button, StatusIndicator } from '@chatofy/ui/react';
 import { SettingsPane } from './settings-pane';
 import { SignInPane } from './sign-in-pane';
+import { UpdateNotice } from './update-notice';
 import { usePopup } from './use-popup';
 import { t } from '../../src/i18n';
 
@@ -48,6 +49,10 @@ export function Popup() {
           className="border-hairline bg-secondary text-hint flex-none rounded-full border px-2.5 py-1"
         />
       </header>
+
+      {/* Signed in or not: an outdated build is worth knowing about either way.
+          Not during the recording notice, which is the whole popup while it shows. */}
+      <UpdateNotice hidden={consenting} />
 
       <SignInPane popup={popup} hidden={!authenticating} />
 

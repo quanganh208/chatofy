@@ -703,10 +703,34 @@ take the same form. They are listed in
 **Old clients keep working.** A client from before this change sends no
 `conversationId`, so its usage rows carry no conversation link.
 
+## Releasing the extension
+
+The Chrome extension ships as a load-unpacked zip on GitHub Releases, tagged
+`extension-v<version>`. There is no CRX and no store listing: Chrome on Windows
+and macOS refuses to install a self-hosted CRX, so nothing updates on its own and
+the popup's "new version" notice is the update path.
+
+1. Bump `version` in `apps/extension/package.json` (the manifest takes it from there).
+2. Merge to `main`.
+3. Once CI passes, `.github/workflows/extension-release.yml` builds the extension
+   against the production API and web URLs, zips it, runs `verify:build`, and
+   creates the release with `chatofy-extension-<version>.zip` attached. A version
+   that already has a release is skipped, so ordinary merges pass through. It can
+   also be run by hand (`workflow_dispatch`).
+
+The web app reads the newest `extension-v*` release to serve
+`/extension/latest.json` and the download page. The popup fetches that JSON at
+most once a day and shows the notice when the installed version is older, with
+Download, How to update, and Reload. The manifest carries a fixed public `key`, so
+the extension id (`enpjmmejnkgfekgcbohgjcbbhckngham`) does not depend on the
+folder it was loaded from; unzipping a new version over the old folder and
+reloading keeps sign-in and settings. The matching private key was discarded: it
+only signs a CRX.
+
 ## Known gaps
 
 - **Chinese speech has limits that are known and not fixed.** Kokoro spells Latin acronyms letter by letter ("ChatGPT"); `℃` and `¥` are not verbalized before synthesis; nobody has yet listened to the zh voices (47 `zf_xiaoxiao`, 51 `zm_yunxia`) for naturalness — they were chosen by round-trip intelligibility. Traditional-script output and Cantonese are out of scope.
-- **Rebuild the extension after a registry change.** A build from before zh drops its whole saved-context list once any glossary entry has a zh side; builds since read the list entry by entry. Only the maintainer's own builds exist, so this is a rebuild-and-reload, not a store release.
+- **Rebuild the extension after a registry change.** A build from before zh drops its whole saved-context list once any glossary entry has a zh side; builds since read the list entry by entry. Every published release (`extension-v0.2.0` on) already reads it entry by entry, so only an older local build needs a rebuild-and-reload.
 
 - **No WebSocket keepalive.** Cloudflare drops idle sockets after roughly 100 seconds, and a user pausing mid-conversation is ordinary. Localhost development never exercises this. The minimal fix is server-side (`ws.ping()` in the gateway); client reconnect is a larger follow-up.
 - **The runner is root-equivalent** through the Docker daemon. **The repository is public**, so the three rules that used to bound this no longer all hold equally, and what is left is worth stating plainly because two of them moved:

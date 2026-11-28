@@ -25,11 +25,11 @@
     "extension#build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", ".output/**", "!.output/*-dev/**"],
-      // In the cache key, not merely passed through. WXT reads this from a
-      // gitignored `.env`, so turbo cannot see it as an input file — without it
+      // In the cache key, not merely passed through. WXT reads these from a
+      // gitignored `.env`, so turbo cannot see them as input files — without them
       // here, a cache entry built against localhost restores on top of a release
       // build and nothing says so.
-      "env": ["WXT_API_BASE_URL"]
+      "env": ["WXT_API_BASE_URL", "WXT_WEB_BASE_URL"]
     },
     // Same reasoning as the extension's, and split the same way: a package task
     // does not inherit the generic one, so the dependency and outputs repeat.

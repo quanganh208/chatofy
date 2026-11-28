@@ -99,6 +99,7 @@ D = dev root `.env`, P = prod.env. "Pinned" means compose sets it per service;
 | `EXPO_PUBLIC_API_BASE_URL`                                                         | mobile                                  | yes                                             | —                                | mobile `.env`    | —                   |
 | `EXPO_PUBLIC_WEB_BASE_URL`                                                         | mobile (bundle time)                    | release yes                                     | `http://10.0.2.2:3001`           | mobile `.env`    | —                   |
 | `WXT_API_BASE_URL`                                                                 | extension (bundle + manifest host)      | release yes                                     | `http://localhost:3000`          | extension `.env` | —                   |
+| `WXT_WEB_BASE_URL`                                                                 | extension (bundle: update notice)       | release yes                                     | `http://localhost:3001`          | extension `.env` | —                   |
 
 ## Secrets
 
@@ -333,6 +334,14 @@ only when they are real environment variables (CI, Docker). A local `turbo run
 build` that takes them from the root `.env` does not see them in the hash, so
 after changing either one, rebuild with `--force` or a stale CSP can be
 replayed from cache.
+
+The extension bakes `WXT_API_BASE_URL` and `WXT_WEB_BASE_URL` into its bundle the
+same way, and both are in its turbo cache key. `prezip`
+(`apps/extension/scripts/require-release-urls.mjs`) refuses to package either one
+unset or on localhost; the release workflow
+(`.github/workflows/extension-release.yml`) sets the production values. Only the
+API URL becomes a manifest host permission: the popup reads the web URL's
+`/extension/latest.json`, which answers CORS for any origin.
 
 ## Compose
 

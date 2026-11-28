@@ -1,8 +1,11 @@
+import Link from 'next/link';
+import type { Route } from 'next';
 import { Globe, Puzzle, Smartphone } from 'lucide-react';
 import { dawn } from '@chatofy/ui';
 import { Badge } from '@chatofy/ui/react';
 import { getT } from '@/i18n/server';
 import { Reveal } from '@/components/motion/reveal';
+import { cn } from '@/lib/utils';
 import { Section } from './section';
 
 /** The tiles' decorative band — the dawn trio, left to right. */
@@ -17,12 +20,14 @@ const DAWN_BAND = `linear-gradient(90deg, ${dawn.peach}, ${dawn.lavender}, ${daw
  * no store; a tile promising more would be the one false line on the page.
  *
  * Each tile carries its status as a quiet outline badge, so the three are comparable at
- * a glance: available now, not in the Chrome Web Store yet (it is a load-unpacked build),
- * in development. A readout, never a control — the badge is a `span`.
+ * a glance: available now, downloaded from this site (it is a load-unpacked build, not
+ * a store listing), in development. A readout, never a control — the badge is a `span`.
  *
- * No install links: the extension is a load-unpacked build and the mobile app an Expo
- * one, so a button here would point at nothing. What each tile claims is what the surface
- * is FOR, and all three are traceable to the README.
+ * One install link: the extension's whole tile leads to `/extension`, where the zip, the
+ * install steps and the permissions are. It is a link, not a filled button — the section
+ * spends no accent — and the tile only gains a hover edge. The phone tile has none,
+ * because the mobile app is an Expo development build with nothing to download. What
+ * each tile claims is what the surface is FOR, and all three are traceable to the README.
  *
  * Tiles on the page ground, each topped with a thin dawn band — decoration, never under
  * text, and the only colour in this section. Not cards and not icon circles: the three
@@ -31,7 +36,13 @@ const DAWN_BAND = `linear-gradient(90deg, ${dawn.peach}, ${dawn.lavender}, ${daw
 export async function Surfaces() {
   const t = await getT();
 
-  const surfaces = [
+  const surfaces: {
+    Icon: typeof Globe;
+    title: string;
+    body: string;
+    status: string;
+    href?: Route;
+  }[] = [
     {
       Icon: Globe,
       title: t('web.landing.surfaceBrowserTitle'),
@@ -43,6 +54,7 @@ export async function Surfaces() {
       title: t('web.landing.surfaceExtensionTitle'),
       body: t('web.landing.surfaceExtensionBody'),
       status: t('web.landing.surfaceStatusExtension'),
+      href: '/extension',
     },
     {
       Icon: Smartphone,
@@ -55,9 +67,15 @@ export async function Surfaces() {
   return (
     <Section id="where-it-runs" title={t('web.landing.surfacesTitle')}>
       <div className="grid gap-4 md:grid-cols-3">
-        {surfaces.map((surface, index) => (
-          <Reveal key={surface.title} delay={index * 90}>
-            <div className="border-hairline flex h-full flex-col gap-3 rounded-2xl border p-6">
+        {surfaces.map((surface, index) => {
+          const tile = (
+            <div
+              className={cn(
+                'border-hairline flex h-full flex-col gap-3 rounded-2xl border p-6',
+                surface.href &&
+                  'duration-base ease-standard group-hover:border-foreground/25 transition motion-reduce:transition-none',
+              )}
+            >
               <span
                 aria-hidden
                 className="h-1 w-12 rounded-full"
@@ -77,8 +95,22 @@ export async function Surfaces() {
                 {surface.status}
               </Badge>
             </div>
-          </Reveal>
-        ))}
+          );
+          return (
+            <Reveal key={surface.title} delay={index * 90}>
+              {surface.href ? (
+                <Link
+                  href={surface.href}
+                  className="group focus-visible:ring-ring/50 block h-full rounded-2xl focus-visible:ring-[3px] focus-visible:outline-none"
+                >
+                  {tile}
+                </Link>
+              ) : (
+                tile
+              )}
+            </Reveal>
+          );
+        })}
       </div>
     </Section>
   );
