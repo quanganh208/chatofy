@@ -424,8 +424,11 @@ export const OVERLAY_STYLE = `
   /* The corner that resizes the panel: the one diagonally opposite the corner
      the panel is anchored to, which is the one facing open space. A button, so
      it is reachable by keyboard and takes arrow keys; drawn as the two short
-     strokes a resize corner is recognised by, turned to face its corner. Above
-     the title bar, which it overlaps when it sits on a top corner. */
+     strokes a resize corner is recognised by, turned to face its corner. On a
+     top corner it sits in the title bar, whose control on that side (the grip
+     or the collapse button) is moved in by the handle's width so the handle
+     never covers it: a press on the covered part would resize instead of
+     moving or collapsing. */
   .resize {
     position: absolute;
     z-index: 1;
@@ -454,6 +457,8 @@ export const OVERLAY_STYLE = `
   .panel[data-resize-from='top-left'] .resize { left: 1px; top: 1px; cursor: nwse-resize; }
   .panel[data-resize-from='bottom-left'] .resize { left: 1px; bottom: 1px; cursor: nesw-resize; }
   .panel[data-resize-from='top-right'] .resize { right: 1px; top: 1px; cursor: nesw-resize; }
+  .panel[data-resize-from='top-left'] .grip { margin-left: 16px; }
+  .panel[data-resize-from='top-right'] .collapse { margin-right: 14px; }
   .panel[data-resize-from$='right'] .resize::before,
   .panel[data-resize-from$='right'] .resize::after { right: 4px; border-right-width: 1.5px; }
   .panel[data-resize-from$='left'] .resize::before,
