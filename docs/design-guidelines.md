@@ -518,8 +518,9 @@ looks for content that does not exist.
 
 `Select` is the shape for a choice among many named things: web's voice and AI Context
 pickers (`translate/voice-picker.tsx`, `translate/context-picker.tsx`) and the extension
-Settings page's AI Context picker (`apps/extension/src/pages/settings-translation-audio.tsx`,
-under Translation). A choice between two named things is a
+Settings page's AI Context and voice pickers
+(`apps/extension/src/pages/settings-context-row.tsx` under Translation,
+`settings-voice-picker.tsx` under Audio). A choice between two named things is a
 `SegmentedControl` instead — see _No longer duplicated_ below.
 
 Its trigger **follows the field**, not the button: the same fill, edge and states as
@@ -648,13 +649,14 @@ menu, and the popup already renders `LanguagePairPicker` directly above it with 
 same uppercase label and the same segmented shape.
 
 The popup no longer carries the voice at all. It moved with the other settings to the
-Settings page's Audio section and the welcome page's defaults step, both a
-`SegmentedControl` (`apps/extension/src/pages/settings-translation-audio.tsx`,
-`entrypoints/welcome/welcome-optional-steps.tsx`), and mid-call to the overlay's own
-voice menu. What is left in the 320px popup is what starting on this tab needs, one job
-per state, and it never scrolls. happy-dom has no box model to assert that with, so the
-gate is the e2e harness: `apps/extension/e2e/run.mjs:2158` fails any popup state that
-scrolls, and `:2163` any that scrolls sideways, on the built extension in a real Chrome.
+Settings page's Audio section, where each language has its named voice, speed and volume
+like web (`apps/extension/src/pages/settings-voice-group.tsx`), the welcome page's
+defaults step, a `SegmentedControl` (`entrypoints/welcome/welcome-optional-steps.tsx`),
+and mid-call to the overlay's quick settings panel
+(`entrypoints/content/overlay-quick-settings.ts`). What is left in the 320px popup is what
+starting on this tab needs, one job per state, and it never scrolls. happy-dom has no box
+model to assert that with, so the gate is the e2e harness: `apps/extension/e2e/run.mjs:2302`
+fails any popup state that scrolls, and `:2307` any that scrolls sideways, on the built extension in a real Chrome.
 The measured worst case is 560px in vi and en with every notice a state can carry, under
 Chrome's 600px cap (recorded in `entrypoints/popup/style.css`).
 
@@ -1167,20 +1169,27 @@ Back and the secondary share the second.
 **Settings** (`entrypoints/options/main.tsx`, body in `src/pages/`) — the options page,
 one section per `#hash`.
 
-| State                              | Renders at                                                                                                                                                                   |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| section from the hash              | `settings-pane.tsx:48` `sectionFromHash`, unknown → Translation; `:99` a vertical `Tabs`, only the open section in the DOM; the active bar on the label's left edge (`:118`) |
-| Translation, contexts listed       | `settings-translation-audio.tsx:89` — the AI Context `Select`                                                                                                                |
-| Translation, no contexts           | `settings-translation-audio.tsx:82` — the row's note in place of an empty control; signed out, a link to `#account` (`:89`)                                                  |
-| Audio, microphone needed           | `settings-translation-audio.tsx:148` — a warning with an outline Allow, which opens the microphone page                                                                      |
-| Sites, Chatofy off everywhere      | `settings-sites-appearance.tsx:59` — the platform switches disabled under the master                                                                                         |
-| Account, not yet read              | `settings-account-about.tsx:27` — nothing                                                                                                                                    |
-| Account, signed out                | `settings-account-about.tsx:28` — the shared `SignInPane` and its one accent                                                                                                 |
-| Account, credits loading or failed | `credits-pane.tsx:62,63` — the failure sentence with its next step, no status code                                                                                           |
-| Account, signed in                 | `settings-account-about.tsx:44` — "Signed in" with no note (the extension does not hold the email), ghost Sign out                                                           |
-| Account, checkout closed           | `credits-pane.tsx:56` — the group's note                                                                                                                                     |
-| Account, no usage yet              | `credits-pane.tsx:102`                                                                                                                                                       |
-| About, checking / current / update | `settings-account-about.tsx:80` the status note; `:90` Update the one accent, only while a release is waiting                                                                |
+| State                              | Renders at                                                                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| section from the hash              | `settings-pane.tsx:61` `sectionFromHash` (`settings-sections.ts`), unknown → Translation; `:100` a vertical `Tabs`, only the open section in the DOM; the active bar on the label's left edge (`:116`) |
+| Translation, contexts listed       | `settings-context-row.tsx:50` — the AI Context `Select`, a link to create or edit contexts on web under it                                                                                             |
+| Translation, no contexts           | `settings-context-row.tsx:32` — the row's note in place of an empty control, with the link to web; signed out, a link to `#account` (`:40`)                                                            |
+| Translation, auto-detect           | `settings-translation-section.tsx` — "Auto-detect" offered as the spoken language only when the target is vi or en (`canAutoDetectInto`)                                                               |
+| Audio, voice per language          | `settings-voice-group.tsx` — speak switch, named voice `Select`, outline sample button, speed (hidden on explicit `speedAdjustable: false`), volume; signed out disabled (`:72`)                       |
+| Audio, outbound on                 | `settings-audio-section.tsx:98` — a second voice group for the language the other people hear: voice and speed, no volume                                                                              |
+| Audio, microphone needed           | `settings-audio-section.tsx:77` — a warning with an outline Allow, which opens the microphone page                                                                                                     |
+| Display                            | `settings-display.tsx:107` — text size, translation only, speaker labels, timestamps, order, background opacity; stored on this device only, said in the group's note                                  |
+| Sites, Chatofy off everywhere      | `settings-sites-appearance.tsx:63` — the platform switches disabled under the master                                                                                                                   |
+| Appearance, interface language     | `settings-interface-language.tsx:41` — outline `Select` of en/vi/zh in their own names, writes the account; signed out disabled with a note; a failure in `role=alert` (`:32`)                         |
+| Account, not yet read              | `settings-account-about.tsx:27` — nothing                                                                                                                                                              |
+| Account, signed out                | `settings-account-about.tsx:28` — the shared `SignInPane` and its one accent                                                                                                                           |
+| Account, credits loading or failed | `credits-pane.tsx:65,66` — the failure sentence with its next step, no status code                                                                                                                     |
+| Account, signed in                 | `settings-account-about.tsx:44` — "Signed in" with no note (the extension does not hold the email), ghost Sign out                                                                                     |
+| Account, checkout closed           | `credits-pane.tsx:61` — the group's note                                                                                                                                                               |
+| Account, no usage yet              | `credits-pane.tsx:106`                                                                                                                                                                                 |
+| Account, checkout open             | `credits-pane.tsx:129` — an outline Top up that opens billing on web                                                                                                                                   |
+| On the web                         | `settings-on-the-web.tsx:28` — one row per web destination (AI Context, glossary, history, team, billing, profile), an outline Open each; no accent                                                    |
+| About, checking / current / update | `settings-account-about.tsx:86` the status note; `:88` Update the one accent, only while a release is waiting                                                                                          |
 
 **Update** (`entrypoints/update/update-page.tsx`)
 
