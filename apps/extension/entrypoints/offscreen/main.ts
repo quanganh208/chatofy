@@ -114,6 +114,13 @@ chrome.runtime.onMessage.addListener((message) => {
     return;
   }
 
+  if (forOffscreen.type === 'voice') {
+    // Applied in place: volume now, the rest from each leg's next turn. Never a
+    // reopen, which would cost the reader the turns in flight.
+    capture.setVoice(forOffscreen.voice, forOffscreen.outboundVoice);
+    return;
+  }
+
   if (forOffscreen.type === 'status.query') {
     capture.reportStatus();
     return;

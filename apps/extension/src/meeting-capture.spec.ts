@@ -418,6 +418,136 @@ describe('MeetingCapture', () => {
     });
   });
 
+  describe('speak off', () => {
+    it('asks the server for no speech and never lowers the meeting', async () => {
+      // `busy` opens with the turn, not with sound: ducking on it with nothing to
+      // say would put the meeting at a fifth of its volume for every turn.
+      const h = harness();
+      const muted = { speak: false, gender: 'female', speed: 1, volume: 1 } as const;
+      await new MeetingCapture(h.deps).begin(
+        'stream-1',
+        settings({ outbound: true, voice: muted }),
+      );
+      const duck = h.context.gains[0]!;
+      const before = [...duck.targets];
+
+      expect(h.sessions.inbound!.startOptions?.voiceOutput).toBe(false);
+      // The user's own leg still speaks: it exists to be heard.
+      expect(h.sessions.outbound!.startOptions?.voiceOutput).toBe(true);
+      expect(h.sessions.outbound!.startOptions).toMatchObject({ voiceGender: 'male', speed: 1 });
+
+      h.sessions.inbound!.deps.onBusy(true);
+      h.sessions.inbound!.deps.onBusy(false);
+      expect(duck.targets).toEqual(before);
+    });
+
+    it('lets a held duck go when speak is turned off mid-call', async () => {
+      vi.useFakeTimers();
+      try {
+        const h = harness();
+        const capture = new MeetingCapture(h.deps);
+        const current = settings();
+        await capture.begin('stream-1', current);
+        const duck = h.context.gains[0]!;
+        h.sessions.inbound!.deps.onBusy(true);
+        expect(duck.targets.at(-1)).toBeLessThan(1);
+
+        capture.setVoice({ ...current.voice, speak: false }, current.outboundVoice);
+        vi.runAllTimers();
+        expect(duck.targets.at(-1)).toBe(1);
+        // And the next turn opening does not duck again.
+        h.sessions.inbound!.deps.onBusy(true);
+        expect(duck.targets.at(-1)).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('a voice change mid-call', () => {
+    it('reconfigures each leg once, from its next turn, without a restart', async () => {
+      const h = harness();
+      const capture = new MeetingCapture(h.deps);
+      const hints = { topic: 'standup' };
+      h.deps.loadContextHints = () => Promise.resolve(hints);
+      const current = settings({
+        outbound: true,
+        voice: { speak: true, gender: 'female', voice: 'vi-1', speed: 1, volume: 1 },
+      });
+      await capture.begin('stream-1', current);
+      const { inbound, outbound } = h.sessions;
+
+      capture.setVoice(
+        { speak: true, gender: 'male', speed: 1.5, volume: 1 },
+        { gender: 'female', voice: 'en-2', speed: 0.75, volume: 1 },
+      );
+
+      expect(inbound!.started).toBe(1);
+      expect(inbound!.stopped).toBe(0);
+      expect(outbound!.started).toBe(1);
+      expect(outbound!.stopped).toBe(0);
+      expect(inbound!.reconfigured).toHaveLength(1);
+      // Whole options with only the voice replaced; the cleared token is gone.
+      expect(inbound!.reconfigured[0]).toEqual({
+        languagePair: { source: 'en', target: 'vi' },
+        voiceGender: 'male',
+        voiceOutput: true,
+        speed: 1.5,
+        hints,
+      });
+      expect(outbound!.reconfigured).toEqual([
+        {
+          languagePair: { source: 'vi', target: 'en' },
+          voiceGender: 'female',
+          voiceOutput: true,
+          voice: 'en-2',
+          speed: 0.75,
+          hints,
+        },
+      ]);
+    });
+
+    it('moves only the volume of the leg it belongs to, and reconfigures nothing', async () => {
+      const h = harness();
+      const capture = new MeetingCapture(h.deps);
+      const current = settings({ outbound: true });
+      await capture.begin('stream-1', current);
+      const { inbound, outbound } = h.sessions;
+      // Built at each leg's own volume.
+      expect(inbound!.deps.volume).toBe(1);
+      expect(outbound!.deps.volume).toBe(1);
+
+      capture.setVoice({ ...current.voice, volume: 0.3 }, current.outboundVoice);
+
+      expect(inbound!.volumes).toEqual([0.3]);
+      expect(outbound!.volumes).toEqual([1]);
+      expect(inbound!.reconfigured).toHaveLength(0);
+      expect(outbound!.reconfigured).toHaveLength(0);
+    });
+
+    it('builds each leg at its stored volume', async () => {
+      const h = harness();
+      await new MeetingCapture(h.deps).begin(
+        'stream-1',
+        settings({
+          outbound: true,
+          voice: { speak: true, gender: 'female', speed: 1, volume: 0.4 },
+          outboundVoice: { gender: 'male', speed: 1, volume: 0.8 },
+        }),
+      );
+      expect(h.sessions.inbound!.deps.volume).toBe(0.4);
+      expect(h.sessions.outbound!.deps.volume).toBe(0.8);
+    });
+
+    it('is a no-op when nothing is capturing', () => {
+      const h = harness();
+      const current = settings();
+      expect(() =>
+        new MeetingCapture(h.deps).setVoice(current.voice, current.outboundVoice),
+      ).not.toThrow();
+    });
+  });
+
   describe('AI Context hints', () => {
     it("the selected context's hints reach LegRunner.start", async () => {
       const h = harness();

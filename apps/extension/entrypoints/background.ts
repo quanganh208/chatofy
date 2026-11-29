@@ -37,7 +37,8 @@ import {
 import { fetchAccountLocale, followLocale, loadLocale } from '../src/account-locale';
 import { applyLocale, locale, t } from '../src/i18n';
 import { isSettingsSection } from '../src/pages/settings-sections';
-import { parseVoicePatch } from '../src/preferences-mapping';
+import { listVoiceCatalog } from '../src/voice-catalog';
+import { createWorkerVoiceChange } from '../src/worker-voice-change';
 import { loadSetupProgress, missingRequiredStep, openWelcome } from '../src/setup-progress';
 import { noticeAdmitsStart, unreadNoticeMessage } from '../src/recording-notice-refusal';
 import { startFailureTarget } from '../src/start-failure-target';
@@ -355,6 +356,26 @@ async function refreshSettingsHint(): Promise<void> {
     relayFailures.settingsSettled(run, outbound, false);
   }
 }
+
+/**
+ * A voice change from any surface: kept when asked, and handed to a running
+ * capture in place. One handler for the worker's life, because its queue is
+ * what keeps a late drag position from landing after the value let go on.
+ */
+const voiceChange = createWorkerVoiceChange({
+  loadSettings,
+  record: recordSyncedFields,
+  sendPending: sendPendingPreferences,
+  afterRecorded: async () => {
+    // The overlay's own voice controls read these.
+    await refreshSettingsHint();
+    publisher.republish();
+  },
+  isCapturing: () => publisher.capturing,
+  sendToOffscreen: (message) => {
+    void chrome.runtime.sendMessage(message).catch(() => undefined);
+  },
+});
 
 /**
  * Start capturing a tab, unless one of the gates below refuses.
@@ -848,25 +869,36 @@ export default defineBackground(() => {
         return undefined;
 
       case 'voice':
-        void (async () => {
-          // Field by field: one unreadable field from a content script drops that
-          // field, not the whole change.
-          const voicePatch = parseVoicePatch(forWorker.patch);
-          const language = languageCodeSchema.safeParse(forWorker.language);
-          // Nothing to apply yet for a change that is not kept: the running
-          // capture reads its voice from the account cache when it opens, so a
-          // value still being dragged would be reopened onto and then lost.
-          if (voicePatch === null || forWorker.persist !== true) return;
-          const current = await loadSettings();
-          const recorded = await recordSyncedFields({
-            voice: voicePatch,
-            voiceLanguage: language.success ? language.data : undefined,
-          });
-          // Unchanged, or signed out: the capture would reopen on what it has.
-          if (!recorded) return;
-          await applyRecordedChange(recorded, current.apiBaseUrl);
-        })().catch(reportToggleFailure);
+        // Applied in place, never by a reopen: the turns in flight are kept, and
+        // a volume drag is heard as it moves (`worker-voice-change.ts`).
+        voiceChange(forWorker).catch(reportToggleFailure);
         return undefined;
+
+      case 'voices': {
+        // Only this extension's own pages and content scripts: the answer is
+        // fetched with the reader's token.
+        if (sender.id !== chrome.runtime.id) return undefined;
+        const language = languageCodeSchema.safeParse(forWorker.language);
+        if (!language.success) {
+          sendResponse(null);
+          return undefined;
+        }
+        void loadSettings()
+          .then((settings) => listVoiceCatalog(settings.apiBaseUrl, language.data))
+          .then(
+            (catalog) =>
+              sendResponse(
+                catalog.status === 'ready'
+                  ? catalog.speedAdjustable === undefined
+                    ? { voices: catalog.voices }
+                    : { voices: catalog.voices, speedAdjustable: catalog.speedAdjustable }
+                  : null,
+              ),
+            () => sendResponse(null),
+          );
+        // `true` keeps the message channel open for the response above.
+        return true;
+      }
 
       case 'openSettings':
         // A section the page does not have opens the page at its first one,

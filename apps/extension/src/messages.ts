@@ -63,9 +63,9 @@ export interface CaptureSettings {
   /**
    * How the user's own translation is spoken: the stored voice of the language
    * the other people hear. No `speak`, because that leg exists to be heard — a
-   * silent outbound translation reaches nobody. `volume` is carried for where
-   * the leg plays on this machine; audio handed to the meeting is left at the
-   * level the meeting's own client plays it.
+   * silent outbound translation reaches nobody. `volume` is how loud the other
+   * people hear it: applied to the samples handed to the meeting page, or to
+   * this machine's speakers while the leg only monitors.
    */
   outboundVoice: Omit<CaptureVoice, 'speak'>;
   /** `http(s)://host` of the API. The socket URL is derived from it. */

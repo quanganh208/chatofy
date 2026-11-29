@@ -13,7 +13,9 @@ import {
   recordSyncedFields,
   sendPendingPreferences,
 } from './preferences-store';
+import { loadSettings } from './settings';
 import { loadTheme } from './theme';
+import { createWorkerVoiceChange } from './worker-voice-change';
 
 const store = new Map<string, unknown>();
 const requests: { method: string; body?: unknown }[] = [];
@@ -120,6 +122,37 @@ describe('recording and sending synced fields', () => {
     expect(store.get(PENDING_PREFERENCES_KEY)).toMatchObject({
       contexts: { worker: { patch: { pairs: { extension: { source: 'en', target: 'zh' } } } } },
     });
+  });
+});
+
+describe('a volume drag through the worker', () => {
+  it("is one account write, carrying only that language's volume", async () => {
+    store.set('chatofy.accessToken', 'token');
+    store.set(PREFERENCES_KEY, {
+      ...defaultUserPreferences('en'),
+      pairs: { ...defaultUserPreferences('en').pairs, extension: languagePairOf('en', 'vi') },
+    });
+    const live: number[] = [];
+    const handle = createWorkerVoiceChange({
+      loadSettings,
+      record: recordSyncedFields,
+      sendPending: sendPendingPreferences,
+      afterRecorded: () => Promise.resolve(),
+      isCapturing: () => true,
+      sendToOffscreen: (message) => live.push(message.voice.volume),
+    });
+
+    const drag = Array.from({ length: 20 }, (_, i) =>
+      handle({ patch: { volume: 1 - (i + 1) * 0.03 }, persist: false }),
+    );
+    await Promise.all([...drag, handle({ patch: { volume: 0.4 }, persist: true })]);
+
+    const patches = requests.filter((r) => r.method === 'PATCH');
+    expect(patches).toHaveLength(1);
+    expect(patches[0]!.body).toEqual({ preferences: { voices: { vi: { volume: 0.4 } } } });
+    // Every position was heard live, in order, ending on the value let go on.
+    expect(live).toHaveLength(21);
+    expect(live.at(-1)).toBe(0.4);
   });
 });
 
