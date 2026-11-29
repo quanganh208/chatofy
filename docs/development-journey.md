@@ -2906,3 +2906,23 @@ A prod en→vi conversation (an IELTS mock interview, 268 s, 50 turns) was check
   - Short dictated phrases were split into pieces translated and spoken alone ("describe a time" / "when you helped a stranger").
   - The speaker split left "Yes, I understand." (140 ms gap) inside the interviewer's turn.
 - **Spend:** 41 Command Code calls, 1 Scribe call and $1.58 of judge spend.
+
+## The 8 s ceiling cut was not the cause; a sub-300 ms handoff was, and no split rule for it shipped (20/11/2026)
+
+The entry above blamed the ceiling cut for "since hoping?". Replaying the recording through the capture pump and the real planner says otherwise.
+
+- **The cut lands in real pauses.** All 15 replayed forced cuts in that interview fall in 280–980 ms gaps by Scribe timing; none is inside a word. Over 10 diarized recordings, 22 of 138 forced cuts have a speaker change within 2 s after them, and only 3 of those changes come at a gap under 300 ms. A wider quiet requirement would still have cut at the incident's 280 ms stammer pause.
+- **The defect was the handoff.** The next turn opened with the interviewer's "uh, childhood?" and the candidate followed 260 ms later. The speaker split only considers pauses of 300 ms or more, found none, and the whole turn went to the candidate, so the two halves of the question never shared a speaker and were never repaired together.
+- **The span-majority ruler cannot judge a pause floor.** It credits every span with its own majority speaker, so more splits score better by construction (the 161 → 102 number recorded on 03/11). A fair ruler sends the spans through the real client clusterer (`auto-attribution.ts`, settle path), maps clusters one-to-one to Scribe speakers and scores every word. On it, over 10 recordings and 4,525 words:
+
+  | Floor                                                                              | Wrong words | Spans | Same-speaker carves | Changes caught | New phantom on mono audio |
+  | ---------------------------------------------------------------------------------- | ----------- | ----- | ------------------- | -------------- | ------------------------- |
+  | 300 (shipped)                                                                      | 388         | 145   | 10                  | 60 / 113       | —                         |
+  | 260                                                                                | 365         | 183   | 20                  | 70 / 113       | 1 of 7                    |
+  | 200                                                                                | 349         | 217   | 31                  | 73 / 113       | 1 of 7                    |
+  | 200 only after a forced cut                                                        | 383         | 153   | 12                  | 61 / 113       | 0                         |
+  | 300, plus a 260–300 ms pause when both flanks are ≥ 500 ms and their cosine < 0.20 | 365         | 167   | 13                  | 70 / 113       | 0 of 7                    |
+
+- **The banded rule passed two of three bars and failed the third.** Decoding its 13 changed turns piece by piece with the prod models cost no words (21 vs 23 errors over 242 words), and its 4 new wordless pieces decoded empty. But the cosines it admits sit on the bar: 5 of 14 at 0.18–0.19, against a rejected minimum of 0.204, and two of those five are on Scribe-confirmed single-speaker recordings, which avoid a phantom only because the Silero gate drops the piece. The bar was also picked on the same recordings. Not shipped.
+- **Bigger attribution losses are in the clusterer.** One recording loses 202 words at every floor to an early merge of its two voices that never recovers, and the two-cluster cap costs about 80 words on the two three-speaker recordings.
+- **Spend:** none. CAM++ and the STT models ran locally from the host model folder; nothing touched the prod sidecars.
