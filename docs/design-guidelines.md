@@ -652,10 +652,11 @@ Settings page's Audio section and the welcome page's defaults step, both a
 `SegmentedControl` (`apps/extension/src/pages/settings-translation-audio.tsx`,
 `entrypoints/welcome/welcome-optional-steps.tsx`), and mid-call to the overlay's own
 voice menu. What is left in the 320px popup is what starting on this tab needs, one job
-per state, and it never scrolls. That fit is a measurement, not a gate — every state at
-560px or less in vi and en with every notice it can carry, under Chrome's 600px cap,
-recorded in `entrypoints/popup/style.css` — because happy-dom has no box model to
-assert it with.
+per state, and it never scrolls. happy-dom has no box model to assert that with, so the
+gate is the e2e harness: `apps/extension/e2e/run.mjs:2158` fails any popup state that
+scrolls, and `:2163` any that scrolls sideways, on the built extension in a real Chrome.
+The measured worst case is 560px in vi and en with every notice a state can carry, under
+Chrome's 600px cap (recorded in `entrypoints/popup/style.css`).
 
 ## Mobile
 
