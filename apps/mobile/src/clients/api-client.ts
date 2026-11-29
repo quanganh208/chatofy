@@ -18,11 +18,20 @@ import {
   conversationSummaryResponseSchema,
   creditBalanceSchema,
   creditUsageListReadSchema,
+  glossaryItemListResponseSchema,
+  glossaryItemSchema,
+  glossaryListResponseSchema,
+  glossarySchema,
+  minutesResponseSchema,
   preferencesReadResponseSchema,
   userSchema,
   voiceGenderSchema,
   type GenerateMinutesRequest,
   type LanguageCode,
+  type PatchGlossaryRequest,
+  type RenameConversationRequest,
+  type SaveGlossaryItemRequest,
+  type SaveGlossaryRequest,
   type SaveConversationRequest,
   type UpdateMeRequest,
   type UpdatePreferencesRequest,
@@ -100,6 +109,36 @@ export function getConversation(conversationId: string) {
   );
 }
 
+/**
+ * Renames a stored conversation. Answers with the list row's shape, so a caller can
+ * put it straight into a list; 400 when the trimmed title is empty or too long.
+ */
+export function renameConversation(conversationId: string, body: RenameConversationRequest) {
+  return api.apiFetch(
+    `/conversations/${encodeURIComponent(conversationId)}`,
+    conversationSummaryResponseSchema,
+    { method: 'PATCH', body: JSON.stringify(body) },
+  );
+}
+
+/** The minutes generated earlier for a conversation; throws (404) when there are none. */
+export function getConversationMinutes(conversationId: string) {
+  return api.apiFetch(
+    `/conversations/${encodeURIComponent(conversationId)}/minutes`,
+    minutesResponseSchema,
+  );
+}
+
+/** Generates (or regenerates) a conversation's minutes, written in `language`. */
+export function generateConversationMinutes(conversationId: string, language?: LanguageCode) {
+  const body: GenerateMinutesRequest = language ? { language } : {};
+  return api.apiFetch(
+    `/conversations/${encodeURIComponent(conversationId)}/minutes`,
+    minutesResponseSchema,
+    { method: 'POST', body: JSON.stringify(body) },
+  );
+}
+
 /** Deletes a conversation and its transcript. Answers 204, which parses as `undefined`. */
 export function deleteConversation(conversationId: string) {
   return api.apiFetch(`/conversations/${encodeURIComponent(conversationId)}`, z.undefined(), {
@@ -168,4 +207,79 @@ export function updatePreferences(patch: UserPreferencesPatch) {
 /** Deletes the stored document and returns the defaults: "Reset to defaults". */
 export function resetPreferences() {
   return api.apiFetch('/me/preferences', preferencesReadResponseSchema, { method: 'DELETE' });
+}
+
+// ─── Glossaries ──────────────────────────────────────────────────────────────
+
+/**
+ * A library route in the caller's personal scope, or under one team, as web builds it.
+ * Every glossary call takes a last optional `teamId`; left out, it is the personal route.
+ */
+function libraryPath(teamId: string | undefined, rest: string): string {
+  return teamId ? `/teams/${encodeURIComponent(teamId)}${rest}` : rest;
+}
+
+/** The glossaries of the caller, or of a team, newest first. */
+export function listGlossaries(teamId?: string) {
+  return api.apiFetch(libraryPath(teamId, '/glossaries'), glossaryListResponseSchema);
+}
+
+/** Creates or replaces one glossary's name and source language. 409 at the ceiling. */
+export function saveGlossary(glossaryId: string, body: SaveGlossaryRequest, teamId?: string) {
+  return api.apiFetch(
+    libraryPath(teamId, `/glossaries/${encodeURIComponent(glossaryId)}`),
+    z.object({ glossary: glossarySchema }),
+    { method: 'PUT', body: JSON.stringify(body) },
+  );
+}
+
+/** Turns "use when translating" on or off. */
+export function patchGlossary(glossaryId: string, body: PatchGlossaryRequest, teamId?: string) {
+  return api.apiFetch(
+    libraryPath(teamId, `/glossaries/${encodeURIComponent(glossaryId)}`),
+    z.object({ glossary: glossarySchema }),
+    { method: 'PATCH', body: JSON.stringify(body) },
+  );
+}
+
+/** Deletes a glossary and every term in it. Idempotent (204). */
+export function deleteGlossary(glossaryId: string, teamId?: string) {
+  return api.apiFetch(
+    libraryPath(teamId, `/glossaries/${encodeURIComponent(glossaryId)}`),
+    z.undefined(),
+    { method: 'DELETE' },
+  );
+}
+
+/** The terms in a glossary; empty when it does not exist. */
+export function listGlossaryItems(glossaryId: string, teamId?: string) {
+  return api.apiFetch(
+    libraryPath(teamId, `/glossaries/${encodeURIComponent(glossaryId)}/items`),
+    glossaryItemListResponseSchema,
+  );
+}
+
+/** Adds a term. The body's `clientId` makes a retry land once. */
+export function addGlossaryItem(
+  glossaryId: string,
+  body: SaveGlossaryItemRequest,
+  teamId?: string,
+) {
+  return api.apiFetch(
+    libraryPath(teamId, `/glossaries/${encodeURIComponent(glossaryId)}/items`),
+    z.object({ item: glossaryItemSchema }),
+    { method: 'POST', body: JSON.stringify(body) },
+  );
+}
+
+/** Deletes one term. Idempotent (204). */
+export function deleteGlossaryItem(glossaryId: string, itemId: string, teamId?: string) {
+  return api.apiFetch(
+    libraryPath(
+      teamId,
+      `/glossaries/${encodeURIComponent(glossaryId)}/items/${encodeURIComponent(itemId)}`,
+    ),
+    z.undefined(),
+    { method: 'DELETE' },
+  );
 }

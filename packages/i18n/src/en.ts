@@ -1635,6 +1635,8 @@ export const en = {
   'mobile.translate.modeLabel': 'Conversation mode',
   'mobile.home.oneWayHint': 'One person speaks; the other reads and hears the translation.',
   'mobile.home.twoWayHint': 'Two people take turns on one phone, in Vietnamese and English.',
+  'mobile.history.share': 'Share transcript',
+  'mobile.history.shareFailed': 'Couldn’t share the transcript. Try again.',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Glossaries',

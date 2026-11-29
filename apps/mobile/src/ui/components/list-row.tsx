@@ -19,14 +19,24 @@ interface ListRowProps {
   subtitle?: string;
   trailing?: string;
   onPress?: () => void;
+  /** A long press, for the row's actions (rename, share, delete). */
+  onLongPress?: () => void;
   selected?: boolean;
 }
 
-export function ListRow({ title, subtitle, trailing, onPress, selected = false }: ListRowProps) {
+export function ListRow({
+  title,
+  subtitle,
+  trailing,
+  onPress,
+  onLongPress,
+  selected = false,
+}: ListRowProps) {
   return (
     <Pressable
       onPress={onPress}
-      disabled={!onPress}
+      onLongPress={onLongPress}
+      disabled={!onPress && !onLongPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ selected }}
       className={cn(

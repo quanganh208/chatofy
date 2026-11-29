@@ -1,128 +1,203 @@
 /**
- * One stored conversation, read from the top: each line's translation as the
- * largest thing on it, with what was said beneath. The only action is deleting it,
- * which asks first and is not an accent control.
+ * One saved conversation: its transcript and its minutes, a segmented control between
+ * them as web's History pane has two tabs. The header's menu opens the same actions as
+ * a long press on the row — rename, share the transcript, delete.
+ *
+ * The transcript reads like the live screen: the translation is the larger line, the
+ * words as spoken under it, each turn naming its language in words. Minutes are
+ * written in the interface language, generated on demand and kept by the API.
  */
 
-import { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/text';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, ScrollView, View } from 'react-native';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { fontSize, fontWeight, space } from '@chatofy/ui';
-import { deleteConversation, getConversation } from '@/clients/api-client';
+import { Ellipsis } from 'lucide-react-native';
+import { ApiClientError } from '@chatofy/api-client';
+import type { LanguageCode } from '@chatofy/types';
+import {
+  generateConversationMinutes,
+  getConversation,
+  getConversationMinutes,
+} from '@/clients/api-client';
+import { useConversationActions } from '@/components/library/conversation-actions';
+import { MinutesPanel } from '@/components/minutes/minutes-panel';
+import { HeaderAction } from '@/components/ui/header-action';
+import { Text } from '@/components/ui/text';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { detailTurns, titleOf } from '@/history/history-format';
-import { useTheme } from '@/providers/theme-provider';
+import { useLocale, useT } from '@/i18n/locale-provider';
+import { selectionTick } from '@/native/optional-native';
 import { languageNameKey } from '@/translate/status-text';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
-import { useT } from '@/i18n/locale-provider';
+
+type Pane = 'transcript' | 'minutes';
 
 export default function ConversationDetailScreen() {
   const t = useT();
-  const { colors } = useTheme();
+  const { locale } = useLocale();
   const router = useRouter();
+  const navigation = useNavigation();
   const queryClient = useQueryClient();
   const { conversationId } = useLocalSearchParams<{ conversationId: string }>();
-  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [pane, setPane] = useState<Pane>('transcript');
+  const actions = useConversationActions(() => router.back());
+  const enabled = typeof conversationId === 'string' && conversationId.length > 0;
 
   const query = useQuery({
     queryKey: ['conversation', conversationId],
     queryFn: () => getConversation(conversationId),
-    enabled: typeof conversationId === 'string' && conversationId.length > 0,
+    enabled,
   });
 
-  const remove = useMutation({
-    mutationFn: () => deleteConversation(conversationId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      router.back();
+  const minutesKey = ['conversation', conversationId, 'minutes'];
+  const minutes = useQuery({
+    queryKey: minutesKey,
+    // None generated yet is an answer, not a failure.
+    queryFn: async () => {
+      try {
+        return (await getConversationMinutes(conversationId)).minutes;
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status === 404) return null;
+        throw err;
+      }
     },
-    onError: () => setDeleteFailed(true),
+    enabled,
   });
 
-  function confirmDelete() {
-    setDeleteFailed(false);
-    Alert.alert(t('web.history.delete'), t('web.history.deleteConfirm'), [
-      { text: t('web.history.cancel'), style: 'cancel' },
-      { text: t('web.history.delete'), style: 'destructive', onPress: () => remove.mutate() },
-    ]);
-  }
+  const generate = useMutation({
+    mutationFn: () => generateConversationMinutes(conversationId, locale as LanguageCode),
+    onSuccess: (result) => {
+      queryClient.setQueryData(minutesKey, result.minutes);
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+  });
+
+  const conversation = query.data?.conversation;
+  const title = conversation ? (titleOf(conversation) ?? t('web.history.untitled')) : '';
+
+  useEffect(() => {
+    navigation.setOptions({
+      title,
+      headerRight: conversation
+        ? () => (
+            <HeaderAction
+              icon={Ellipsis}
+              label={t('web.history.moreActions')}
+              onPress={() => actions.openFor(conversation)}
+            />
+          )
+        : undefined,
+    });
+    // `actions` is rebuilt each render; its `openFor` only reads state set on call.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigation, title, conversation, t]);
 
   if (query.isPending) {
     return (
-      <View style={[styles.screen, styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.textSecondary} />
+      <View className="flex-1 items-center justify-center bg-background">
+        <ActivityIndicator className="text-muted-foreground" />
       </View>
     );
   }
 
-  if (query.isError) {
+  if (query.isError || !conversation) {
     return (
-      <View style={[styles.screen, styles.pad, { backgroundColor: colors.background }]}>
+      <View className="flex-1 gap-4 bg-background p-4">
         <InlineNotice tone="error" message={t('web.history.notFound')} />
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          {t('web.history.notFoundBody')}
-        </Text>
+        <Text className="text-base text-prose">{t('web.history.notFoundBody')}</Text>
         <GhostButton label={t('web.history.retry')} onPress={() => void query.refetch()} />
       </View>
     );
   }
 
-  const { conversation } = query.data;
   const turns = detailTurns(conversation.turns);
+  const hasMinutes = minutes.data?.status === 'ready';
+
+  const switcher = (
+    <ToggleGroup
+      type="single"
+      value={pane}
+      accessibilityLabel={title}
+      onValueChange={(value) => {
+        if ((value === 'transcript' || value === 'minutes') && value !== pane) {
+          selectionTick();
+          setPane(value);
+        }
+      }}
+    >
+      <ToggleGroupItem value="transcript" accessibilityLabel={t('common.transcript')}>
+        <Text>{t('common.transcript')}</Text>
+      </ToggleGroupItem>
+      <ToggleGroupItem
+        value="minutes"
+        accessibilityLabel={
+          hasMinutes
+            ? `${t('web.history.tabMinutes')} ${t('web.history.tabMinutesReady')}`
+            : t('web.history.tabMinutes')
+        }
+      >
+        <Text>{t('web.history.tabMinutes')}</Text>
+        {hasMinutes ? <View className="h-2 w-2 rounded-full bg-foreground" /> : null}
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{ title: titleOf(conversation) ?? t('web.history.untitled') }} />
-      <FlatList
-        data={turns}
-        keyExtractor={(turn) => String(turn.position)}
-        contentContainerStyle={styles.pad}
-        renderItem={({ item }) => (
-          <View style={[styles.turn, { borderBottomColor: colors.border }]}>
-            {item.sourceLanguage || item.speakerLabel ? (
-              <Text style={[styles.tag, { color: colors.textSecondary }]}>
-                {[
-                  item.sourceLanguage ? t(languageNameKey(item.sourceLanguage)) : null,
-                  item.speakerLabel,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-            ) : null}
-            {item.translation ? (
-              <Text style={[styles.translation, { color: colors.text }]}>{item.translation}</Text>
-            ) : null}
-            <Text style={[styles.source, { color: colors.textSecondary }]}>{item.sourceText}</Text>
-          </View>
-        )}
-        ListFooterComponent={
-          <View style={styles.footer}>
-            {deleteFailed ? (
-              <InlineNotice tone="error" message={t('web.history.deleteFailed')} />
-            ) : null}
-            <GhostButton
-              destructive
-              label={remove.isPending ? t('web.history.deleting') : t('web.history.delete')}
-              onPress={confirmDelete}
-              disabled={remove.isPending}
+    <View className="flex-1 bg-background">
+      {pane === 'transcript' ? (
+        <FlatList
+          data={turns}
+          keyExtractor={(turn) => String(turn.position)}
+          contentContainerClassName="gap-6 px-4 pb-8 pt-2"
+          ListHeaderComponent={switcher}
+          ListEmptyComponent={
+            <Text className="text-base text-prose">{t('common.minutes.nothingSaid')}</Text>
+          }
+          renderItem={({ item }) => (
+            <View className="gap-1">
+              {item.sourceLanguage || item.speakerLabel ? (
+                <Text className="text-xs font-semibold uppercase text-muted-foreground">
+                  {[
+                    item.speakerLabel,
+                    item.sourceLanguage ? t(languageNameKey(item.sourceLanguage)) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              ) : null}
+              {item.translation ? (
+                <Text className="text-md font-medium leading-6">{item.translation}</Text>
+              ) : null}
+              <Text className="text-base leading-6 text-prose">{item.sourceText}</Text>
+            </View>
+          )}
+        />
+      ) : (
+        <ScrollView contentContainerClassName="gap-6 px-4 pb-8 pt-2">
+          {switcher}
+          {minutes.isPending ? (
+            <ActivityIndicator className="text-muted-foreground" />
+          ) : minutes.isError ? (
+            <View className="gap-4">
+              <InlineNotice tone="error" message={t('common.minutes.failed')} />
+              <GhostButton label={t('web.history.retry')} onPress={() => void minutes.refetch()} />
+            </View>
+          ) : (
+            <MinutesPanel
+              minutes={minutes.data}
+              generating={generate.isPending}
+              failed={generate.isError || minutes.data?.status === 'failed'}
+              canGenerate={turns.length > 0}
+              onGenerate={() => generate.mutate()}
+              emptyText={t('web.translate.minutesEmpty')}
+              generatingText={t('web.translate.minutesGenerating')}
             />
-          </View>
-        }
-      />
+          )}
+        </ScrollView>
+      )}
+      {actions.sheets}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  center: { alignItems: 'center', justifyContent: 'center' },
-  pad: { padding: space.lg, gap: space.md },
-  body: { fontSize: fontSize.base },
-  turn: { paddingVertical: space.md, gap: space.xs, borderBottomWidth: StyleSheet.hairlineWidth },
-  tag: { fontSize: fontSize.xs, fontWeight: fontWeight.medium },
-  translation: { fontSize: fontSize.md, fontWeight: fontWeight.medium },
-  source: { fontSize: fontSize.base },
-  footer: { marginTop: space.lg, gap: space.sm },
-});

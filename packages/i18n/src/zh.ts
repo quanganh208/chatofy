@@ -1290,6 +1290,8 @@ export const zh: Messages = {
   'mobile.translate.modeLabel': '对话模式',
   'mobile.home.oneWayHint': '一人说话，另一人阅读并收听译文。',
   'mobile.home.twoWayHint': '两人在一部手机上轮流说越南语和英语。',
+  'mobile.history.share': '分享转写',
+  'mobile.history.shareFailed': '没能分享转写，请重试。',
 
   // ---- web.glossary ----
   'web.glossary.title': '术语表',
