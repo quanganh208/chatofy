@@ -4,7 +4,7 @@ import { formatCredits, loadCredits, type CreditsResult } from '../../src/credit
 import { OPTIONS_PAGE, openExtensionPage } from '../../src/extension-page-tab';
 import { t } from '../../src/i18n';
 import { openWebLinkFromClick } from '../../src/web-links';
-import { ExternalLinkIcon } from '../../src/pages/settings-on-the-web';
+import { ExternalLinkIcon } from '../../src/pages/external-link-icon';
 
 /**
  * The popup's last line: what is left to translate with, and the ways to Settings

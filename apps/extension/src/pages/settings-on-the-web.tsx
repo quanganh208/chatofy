@@ -2,6 +2,7 @@ import type { MessageKey } from '@chatofy/i18n';
 import { Button } from '@chatofy/ui/react';
 import { t } from '../i18n';
 import { openWebLinkFromClick, type WebLinkName } from '../web-links';
+import { ExternalLinkIcon } from './external-link-icon';
 import { SettingsGroup, SettingsRow } from './settings-group';
 
 /**
@@ -41,26 +42,5 @@ export function OnTheWebSection() {
         </SettingsRow>
       ))}
     </SettingsGroup>
-  );
-}
-
-/** The "leaves this page" mark. Inline: the extension carries no icon library. */
-export function ExternalLinkIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      width="14"
-      height="14"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M15 3h6v6" />
-      <path d="M10 14 21 3" />
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-    </svg>
   );
 }
