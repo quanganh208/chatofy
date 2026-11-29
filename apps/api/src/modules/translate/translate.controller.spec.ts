@@ -3,12 +3,18 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import type { Request } from 'express';
 import { ZodValidationException, ZodValidationPipe } from 'nestjs-zod';
+import { LANGUAGE_CODES } from '@chatofy/types';
 import { InMemoryCreditLedger } from '../../../test/utils/in-memory-credit-ledger';
 import { CodedHttpException } from '../../common/exceptions/coded-http.exception';
 import { UserThrottlerGuard } from '../auth/user-throttler.guard';
 import { START_MIN_CREDIT_SECONDS } from '../credits/credit-pricing';
 import { TranslateRequestDto } from './dto/translate.dto';
-import { TranslateController } from './translate.controller';
+import { VoicePreviewRequestDto } from './dto/voices.dto';
+import {
+  TranslateController,
+  VOICE_PREVIEWS_PER_MINUTE,
+} from './translate.controller';
+import { VOICE_PREVIEW_SAMPLE } from './voice-preview-sample';
 import { LanguageUnavailableException } from '../../common/exceptions/language-unavailable.exception';
 import { DeclaredLanguageIdentifier } from './session/language-identifier';
 import type { PipelineTranslatorService } from './services/pipeline-translator.service';
@@ -38,6 +44,8 @@ function controllerWith(
 ): {
   controller: TranslateController;
   translateTurn: ReturnType<typeof vi.fn>;
+  synthesize: ReturnType<typeof vi.fn>;
+  refusalOf: ReturnType<typeof vi.fn>;
 } {
   const translateTurn = vi.fn().mockResolvedValue({
     sourceText: 'xin chào',
@@ -45,9 +53,17 @@ function controllerWith(
     audioBase64: '',
     audioMimeType: 'audio/mpeg',
   });
-  const pipeline = { translateTurn } as unknown as PipelineTranslatorService;
+  const synthesize = vi.fn().mockResolvedValue({
+    bytes: new Uint8Array([82, 73, 70, 70]),
+    mimeType: 'audio/wav',
+  });
+  const pipeline = {
+    translateTurn,
+    synthesize,
+  } as unknown as PipelineTranslatorService;
+  const refusalOf = vi.fn().mockReturnValue(refusal);
   const languageSupport = {
-    refusal: vi.fn().mockReturnValue(refusal),
+    refusal: refusalOf,
   } as unknown as SpeechLanguageSupport;
   const controller = new TranslateController(
     pipeline,
@@ -55,7 +71,7 @@ function controllerWith(
     new DeclaredLanguageIdentifier(),
     ledger,
   );
-  return { controller, translateTurn };
+  return { controller, translateTurn, synthesize, refusalOf };
 }
 
 /** A ledger whose one user holds `credits` whole credits and no Free grant. */
@@ -185,5 +201,138 @@ describe('TranslateController', () => {
     expect(
       pipe.transform(REQUEST, { type: 'body', metatype: TranslateRequestDto }),
     ).toMatchObject({ languagePair: { source: 'vi', target: 'en' } });
+  });
+});
+
+const PREVIEW: VoicePreviewRequestDto = {
+  language: 'vi',
+  voice: 'p225',
+  gender: 'female',
+  speed: 1.25,
+};
+
+/** A route handler, read off the prototype as metadata's key — never called. */
+function routeHandler(name: keyof TranslateController): object {
+  return Object.getOwnPropertyDescriptor(TranslateController.prototype, name)
+    ?.value as object;
+}
+
+describe('TranslateController.previewVoice', () => {
+  it('speaks the server-owned sample in the requested voice and returns it as base64', async () => {
+    const { controller, synthesize } = controllerWith(null);
+
+    await expect(controller.previewVoice(PREVIEW)).resolves.toEqual({
+      audioBase64: Buffer.from([82, 73, 70, 70]).toString('base64'),
+      audioMimeType: 'audio/wav',
+    });
+    expect(synthesize).toHaveBeenCalledWith({
+      text: VOICE_PREVIEW_SAMPLE.vi,
+      language: 'vi',
+      voiceGender: 'female',
+      speed: 1.25,
+      voice: 'p225',
+    });
+  });
+
+  // The live path forwards a token unchecked and the backend falls back to the
+  // gender's voice; a preview that rejected it would promise a failure the
+  // call itself never has.
+  it('forwards an unknown voice token as-is, like a live turn does', async () => {
+    const { controller, synthesize } = controllerWith(null);
+
+    await controller.previewVoice({ ...PREVIEW, voice: 'not-in-catalog' });
+
+    expect(synthesize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        voice: 'not-in-catalog',
+        voiceGender: 'female',
+      }),
+    );
+  });
+
+  it('asks only whether the language can be spoken, never whether it can be recognised', async () => {
+    const { controller, refusalOf } = controllerWith(null);
+
+    await controller.previewVoice({ ...PREVIEW, language: 'zh' });
+
+    expect(refusalOf).toHaveBeenCalledWith({
+      recognition: null,
+      spoken: 'zh',
+      voiceOutput: true,
+    });
+  });
+
+  it('refuses a language the TTS backend does not serve with a 503, before synthesizing', async () => {
+    const { controller, synthesize } = controllerWith(
+      'This server cannot speak zh right now',
+    );
+
+    const err = await controller
+      .previewVoice({ ...PREVIEW, language: 'zh' })
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(LanguageUnavailableException);
+    expect((err as LanguageUnavailableException).getStatus()).toBe(503);
+    expect((err as Error).message).toBe(
+      'This server cannot speak zh right now',
+    );
+    expect(synthesize).not.toHaveBeenCalled();
+  });
+
+  it('is not gated on credits and charges none', async () => {
+    const ledger = fundedLedger(0);
+    const { controller, synthesize } = controllerWith(null, ledger);
+
+    await expect(controller.previewVoice(PREVIEW)).resolves.toMatchObject({
+      audioMimeType: 'audio/wav',
+    });
+    expect(synthesize).toHaveBeenCalledOnce();
+    expect((await ledger.balance(USER_ID)).available).toBe(0);
+  });
+
+  it('is throttled per account at its own, lower limit', () => {
+    const handler = routeHandler('previewVoice');
+    const guards = Reflect.getMetadata(GUARDS_METADATA, handler) as unknown[];
+    expect(guards).toContain(UserThrottlerGuard);
+    // `@Throttle` stores each named throttler's limit under
+    // `THROTTLER:LIMIT<name>`; the package does not export the key.
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', handler)).toBe(
+      VOICE_PREVIEWS_PER_MINUTE,
+    );
+  });
+
+  it('has a sample sentence for every registry language', () => {
+    for (const language of LANGUAGE_CODES) {
+      expect(VOICE_PREVIEW_SAMPLE[language].trim()).not.toBe('');
+    }
+  });
+
+  // The schema is strict: a caller that sends its own text must be told no,
+  // not quietly hear the sample — this route must never speak caller text.
+  it('refuses a body carrying text with a 400, before the controller runs', () => {
+    const pipe = new ZodValidationPipe();
+
+    let thrown: unknown;
+    try {
+      pipe.transform(
+        { ...PREVIEW, text: 'say anything I like' },
+        { type: 'body', metatype: VoicePreviewRequestDto },
+      );
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(ZodValidationException);
+    expect((thrown as ZodValidationException).getStatus()).toBe(400);
+  });
+
+  it('refuses a speed outside the picker range with a 400', () => {
+    const pipe = new ZodValidationPipe();
+    expect(() => {
+      pipe.transform(
+        { ...PREVIEW, speed: 3 },
+        { type: 'body', metatype: VoicePreviewRequestDto },
+      );
+    }).toThrow(ZodValidationException);
   });
 });
