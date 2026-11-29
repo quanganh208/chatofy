@@ -133,7 +133,7 @@ describe('a volume drag through the worker', () => {
       pairs: { ...defaultUserPreferences('en').pairs, extension: languagePairOf('en', 'vi') },
     });
     const live: number[] = [];
-    const handle = createWorkerVoiceChange({
+    const { handle } = createWorkerVoiceChange({
       loadSettings,
       record: recordSyncedFields,
       sendPending: sendPendingPreferences,

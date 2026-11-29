@@ -363,6 +363,16 @@ async function refreshSettingsHint(): Promise<void> {
  * capture in place. One handler for the worker's life, because its queue is
  * what keeps a late drag position from landing after the value let go on.
  */
+/**
+ * Set once `begin` has been sent and cleared by a stop or the next hand-over.
+ * `publisher.capturing` only turns true when offscreen reports the capture
+ * running — after its token, hints and tab — and a voice change in between
+ * must still reach it, or speak off is synthesized and charged until the next
+ * change. Left set after a capture that failed to start: offscreen then only
+ * records the voice, which its next `begin` replaces.
+ */
+let beginSent = false;
+
 const voiceChange = createWorkerVoiceChange({
   loadSettings,
   record: recordSyncedFields,
@@ -372,7 +382,7 @@ const voiceChange = createWorkerVoiceChange({
     await refreshSettingsHint();
     publisher.republish();
   },
-  isCapturing: () => publisher.capturing,
+  isCapturing: () => publisher.capturing || beginSent,
   sendToOffscreen: (message) => {
     void chrome.runtime.sendMessage(message).catch(() => undefined);
   },
@@ -439,6 +449,7 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
       // B's popup too.
       publisher.reset({ reopening });
       relayFailures.resetRelay();
+      beginSent = false;
       // Tell the tab we are leaving that it is no longer being captured, before
       // `activeTabId` moves. Otherwise its overlay keeps showing the recording
       // indicator for a capture that has moved elsewhere.
@@ -456,6 +467,9 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
     },
     refreshPatched,
     begin: async (streamId, target, settings) => {
+      // Before the send, so a change forwarded in the same moment is not lost:
+      // landing ahead of `begin` it is overwritten, and `resendVoice` repairs it.
+      beginSent = true;
       await chrome.runtime.sendMessage({
         to: 'offscreen',
         type: 'begin',
@@ -466,11 +480,13 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
         locale,
       });
     },
+    resendVoice: voiceChange.sendCurrent,
     stop: stopCapture,
   });
 }
 
 async function stopCapture(): Promise<void> {
+  beginSent = false;
   await offscreen.endCapture();
   // A stop this worker performed is authoritative — there is nothing left to ask
   // and nothing left to wait for. Without this, a status that never arrived would
@@ -874,7 +890,7 @@ export default defineBackground(() => {
         // a volume drag is heard as it moves (`worker-voice-change.ts`).
         // A failure here is the change not being recorded; the capture itself
         // is fine, so the meeting tab is not told its capture failed.
-        voiceChange(forWorker).catch((err: unknown) => {
+        voiceChange.handle(forWorker).catch((err: unknown) => {
           console.warn('[chatofy] voice change failed', err);
         });
         return undefined;

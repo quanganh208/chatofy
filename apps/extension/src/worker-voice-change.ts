@@ -24,6 +24,12 @@ export interface WorkerVoiceChangeDeps {
   sendPending: (apiBaseUrl: string) => Promise<void>;
   /** After a kept change: show it on the surfaces that read the cached settings. */
   afterRecorded: () => Promise<void>;
+  /**
+   * True while the offscreen document holds a capture, including one that is
+   * still starting: a start reports itself running only after its token,
+   * context hints and tab are open, and a change in that window must still
+   * reach it (offscreen keeps it for the legs it has not built yet).
+   */
   isCapturing: () => boolean;
   sendToOffscreen: (message: OffscreenVoiceMessage) => void;
 }
@@ -35,16 +41,34 @@ export interface RawVoiceMessage {
   language?: unknown;
 }
 
-export function createWorkerVoiceChange(deps: WorkerVoiceChangeDeps) {
+export interface WorkerVoiceChange {
+  handle: (message: RawVoiceMessage) => Promise<void>;
+  /**
+   * Hand the capture the voices stored now. Called once a start has sent
+   * `begin`: that message carries the settings read before the hand-over, so a
+   * change recorded since — or forwarded ahead of `begin` and overwritten by
+   * it — would otherwise never reach the capture. Queued behind any change in
+   * flight, so it cannot land after a newer one.
+   */
+  sendCurrent: () => Promise<void>;
+}
+
+export function createWorkerVoiceChange(deps: WorkerVoiceChangeDeps): WorkerVoiceChange {
   let queue: Promise<unknown> = Promise.resolve();
+
+  const enqueue = (task: () => Promise<void>): Promise<void> => {
+    const run = queue.then(task);
+    queue = run.catch(() => undefined);
+    return run;
+  };
 
   /**
    * Resolves once the change is live and, when kept, saved. The save runs
    * outside the queue, so the next drag position is not held behind a request.
    */
-  return async function handle(message: RawVoiceMessage): Promise<void> {
+  async function handle(message: RawVoiceMessage): Promise<void> {
     let accountSave: Promise<void> = Promise.resolve();
-    const live = queue.then(async () => {
+    const live = enqueue(async () => {
       // Field by field: one unreadable field from a content script drops that
       // field, not the whole change.
       const patch = parseVoicePatch(message.patch);
@@ -73,10 +97,18 @@ export function createWorkerVoiceChange(deps: WorkerVoiceChangeDeps) {
         ...liveVoicesOf(settings, patch, language),
       });
     });
-    queue = live.catch(() => undefined);
     await live;
     await accountSave;
-  };
+  }
+
+  const sendCurrent = (): Promise<void> =>
+    enqueue(async () => {
+      if (!deps.isCapturing()) return;
+      const { voice, outboundVoice } = await deps.loadSettings();
+      deps.sendToOffscreen({ to: 'offscreen', type: 'voice', voice, outboundVoice });
+    });
+
+  return { handle, sendCurrent };
 }
 
 /**

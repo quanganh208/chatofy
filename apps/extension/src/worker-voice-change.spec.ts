@@ -33,7 +33,7 @@ function setup(capturing = true) {
     isCapturing: () => capturing,
     sendToOffscreen: (message) => sent.push(message),
   };
-  return { deps, recorded, sent, handle: createWorkerVoiceChange(deps) };
+  return { deps, recorded, sent, handle: createWorkerVoiceChange(deps).handle };
 }
 
 describe('liveVoicesOf', () => {
@@ -108,7 +108,7 @@ describe('the worker voice handler', () => {
     const slow = new Promise<void>((resolve) => (release = resolve));
     // The first change is held up in its write; the second must wait for it.
     deps.record = () => slow.then(() => true);
-    const handle = createWorkerVoiceChange(deps);
+    const { handle } = createWorkerVoiceChange(deps);
 
     const first = handle({ patch: { volume: 0.2 }, persist: true });
     const second = handle({ patch: { volume: 0.9 }, persist: false });

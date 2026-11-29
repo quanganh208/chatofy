@@ -20,6 +20,7 @@ function steps(overrides: Partial<CaptureStartSteps> = {}) {
     recordTarget: vi.fn(step('recordTarget', Promise.resolve())),
     refreshPatched: vi.fn(step('refreshPatched', Promise.resolve())),
     begin: vi.fn(step('begin', Promise.resolve())),
+    resendVoice: vi.fn(step('resendVoice', Promise.resolve())),
     stop: vi.fn(step('stop', Promise.resolve())),
     ...overrides,
   };
@@ -62,6 +63,13 @@ describe('runCaptureStart', () => {
     await expect(runCaptureStart(2, all)).rejects.toThrow('begin');
   });
 
+  it('keeps a started capture when the current voice cannot be handed over', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { all } = steps({ resendVoice: () => Promise.reject(new Error('storage')) });
+    await expect(runCaptureStart(2, all)).resolves.toBeUndefined();
+    expect(all.stop).not.toHaveBeenCalled();
+  });
+
   it('does not ask about the microphone patch when the outbound leg is off', async () => {
     const { all } = steps({
       loadSettings: () => Promise.resolve({ outbound: false } as CaptureSettings),
@@ -82,6 +90,7 @@ describe('runCaptureStart', () => {
       'recordTarget',
       'refreshPatched',
       'begin',
+      'resendVoice',
     ]);
     expect(all.begin).toHaveBeenCalledWith('stream', 2, SETTINGS);
     expect(all.stop).not.toHaveBeenCalled();
