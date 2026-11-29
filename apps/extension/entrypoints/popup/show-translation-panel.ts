@@ -38,7 +38,11 @@ export async function showTranslationPanel(): Promise<boolean> {
   if (!state?.capturing) return false;
 
   const expand: ExtensionMessage = { to: 'content', type: 'expand' };
-  await chrome.tabs.sendMessage(tabId, expand);
+  // Not fatal: a tab with no listener (reloaded, its content script not back
+  // yet) still holds the call, and bringing it forward is most of the answer.
+  await chrome.tabs.sendMessage(tabId, expand).catch((error: unknown) => {
+    console.warn('[chatofy] could not open the translation panel', error);
+  });
   const tab = await chrome.tabs.update(tabId, { active: true });
   if (tab?.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
   return true;
