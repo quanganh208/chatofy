@@ -1649,7 +1649,7 @@ export const zh: Messages = {
   'extension.web.opensInNewTab': '{label}，在新标签页中打开',
   'extension.web.editContexts': '在网页版创建或编辑',
   'extension.web.topUp': '充值',
-  'extension.popup.openWeb': '打开 Chatofy 网页版',
+  'extension.popup.openWeb': '网页版',
   'extension.overlay.quickSettings': '快捷设置',
   'extension.overlay.speak': '朗读',
   'extension.overlay.speed': '语速',

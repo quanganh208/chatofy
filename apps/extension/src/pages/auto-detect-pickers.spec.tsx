@@ -38,7 +38,7 @@ const settingsPage = async () => {
 };
 
 /** A signed-in page whose account holds this extension pair. */
-const withPair = (extension: { source: LanguageCode; target: LanguageCode }) => ({
+const withPair = (extension: { source: LanguageCode | 'detect'; target: LanguageCode }) => ({
   local: SIGNED_IN,
   account: {
     pairs: { ...defaultUserPreferences('en').pairs, extension },
@@ -85,5 +85,28 @@ describe('auto-detect in the settings picker', () => {
     expect(harness.sent.find((m) => m.type === 'settings')).toMatchObject({
       languagePair: { source: 'detect', target: 'en' },
     });
+  });
+});
+
+describe('auto-detect in the popup picker', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('names a chosen detect source by its short face, which fits a 320 px field', async () => {
+    installChrome({
+      ...withPair({ source: 'detect', target: 'vi' }),
+      tabs: [{ id: 1, url: 'https://meet.google.com/abc-defg-hij' }],
+    });
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.resetModules();
+    await act(async () => {
+      await import('../../entrypoints/popup/main');
+    });
+    await until(() => document.querySelectorAll('[role=combobox]').length >= 2);
+    await settle();
+    const source = document.querySelectorAll('[role=combobox]')[0];
+    expect(source?.textContent).toBe(t('extension.overlay.detectShort'));
+    expect(await openSourceOptions()).toContain(t('extension.languagePair.autoDetect'));
   });
 });

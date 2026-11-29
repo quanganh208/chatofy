@@ -164,7 +164,7 @@ already is, rather than becoming a second one to keep in step. The row links to 
   holds 4.5:1.
 - _Web-only features_ (AI Context authoring, glossary, history, team, billing, profile)
   are links, never copies: Settings › On the web, the context row, Top up, and the
-  popup's Open Chatofy web (`src/web-links.ts`, on `WEB_BASE_URL`).
+  popup's Web app link (`src/web-links.ts`, on `WEB_BASE_URL`).
 
 **The offscreen document reads no storage; the worker answers for it.** An offscreen
 document gets `chrome.runtime` and nothing else, so `chrome.storage` is `undefined`

@@ -2103,7 +2103,9 @@ export const en = {
   'extension.web.opensInNewTab': '{label}, opens in a new tab',
   'extension.web.editContexts': 'Create or edit on the web',
   'extension.web.topUp': 'Top up',
-  'extension.popup.openWeb': 'Open Chatofy web',
+  // Short on purpose: it shares the popup's 320 px footer with the credits
+  // readout and Settings, and a longer label cut the balance to an ellipsis.
+  'extension.popup.openWeb': 'Web app',
   // ---- extension: the overlay's quick settings ----
   'extension.overlay.quickSettings': 'Quick settings',
   'extension.overlay.speak': 'Read aloud',

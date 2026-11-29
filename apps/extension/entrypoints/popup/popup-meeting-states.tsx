@@ -45,17 +45,21 @@ function CallLine({ url, site }: { url: string; site: MeetingSite | undefined })
 
 export function ReadyState({ popup, site }: { popup: PopupModel; site: MeetingSite | undefined }) {
   const { settings, actions } = popup;
+  const pair = settings?.languagePair ?? DEFAULT_CAPTURE_PAIR;
+  const detect = detectOption(pair.target);
   return (
     <>
       <CallLine url={popup.url} site={site} />
 
       {/* The shared picker's words, which default to English without these. */}
       <LanguagePairPicker<SessionLanguagePair>
-        value={settings?.languagePair ?? DEFAULT_CAPTURE_PAIR}
+        value={pair}
         disabled={!settings}
         labels={pairLabels()}
         nameLanguage={languageName}
-        detectOption={detectOption((settings?.languagePair ?? DEFAULT_CAPTURE_PAIR).target)}
+        // The closed field shows the overlay's compact "Auto": the full label
+        // ("Auto-detect", "Tự nhận diện") is cut off in a 320 px half-width field.
+        detectOption={detect && { ...detect, short: t('extension.overlay.detectShort') }}
         // A pick the server cannot honour becomes a declared pair, as on web.
         onChange={(pair) => actions.changePair(representablePair(pair))}
       />

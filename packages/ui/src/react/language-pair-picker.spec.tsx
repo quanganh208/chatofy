@@ -215,6 +215,34 @@ describe('LanguagePairPicker with a detect option', () => {
   });
 });
 
+describe('LanguagePairPicker with a short detect face', () => {
+  it('shows the short face in the closed field and the full label in the list', async () => {
+    render(
+      <LanguagePairPicker<SessionLanguagePair>
+        value={{ source: 'detect', target: 'vi' }}
+        onChange={vi.fn()}
+        detectOption={{ label: 'Auto-detect', short: 'Auto' }}
+      />,
+    );
+    const source = screen.getByRole('combobox', { name: 'Source' });
+    expect(source.textContent).toContain('Auto');
+    expect(source.textContent).not.toContain('Auto-detect');
+    await userEvent.click(source);
+    expect(optionNames()[0]).toBe('Auto-detect');
+  });
+
+  it('leaves a declared source named in full', () => {
+    render(
+      <LanguagePairPicker<SessionLanguagePair>
+        value={{ source: 'en', target: 'vi' }}
+        onChange={vi.fn()}
+        detectOption={{ label: 'Auto-detect', short: 'Auto' }}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Source' }).textContent).toContain('English');
+  });
+});
+
 describe('LanguagePairPicker with unavailable languages', () => {
   const unavailable = { codes: ['zh'] as const, reason: 'not available two-way' };
 

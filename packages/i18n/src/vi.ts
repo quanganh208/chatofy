@@ -1728,7 +1728,7 @@ export const vi: Messages = {
   'extension.web.opensInNewTab': '{label}, mở trong thẻ mới',
   'extension.web.editContexts': 'Tạo hoặc sửa trên web',
   'extension.web.topUp': 'Nạp thêm',
-  'extension.popup.openWeb': 'Mở Chatofy trên web',
+  'extension.popup.openWeb': 'Bản web',
   'extension.overlay.quickSettings': 'Cài đặt nhanh',
   'extension.overlay.speak': 'Đọc bản dịch',
   'extension.overlay.speed': 'Tốc độ',

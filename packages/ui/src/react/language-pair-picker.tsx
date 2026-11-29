@@ -104,13 +104,18 @@ export function pairAfterPick(
 /**
  * The "detect it" entry a source picker may lead with.
  *
- * Opt-in, and only where the caller's pair can hold an undeclared source: the
- * extension popup passes none, so its picker offers exactly the registry it
- * always did. Which surfaces offer it, and when, is the caller's call — this
- * component cannot know whether the session it configures can identify a turn.
+ * Opt-in, and only where the caller's pair can hold an undeclared source. Which
+ * surfaces offer it, and when, is the caller's call — this component cannot know
+ * whether the session it configures can identify a turn.
  */
 interface DetectOption {
   label: string;
+  /**
+   * What the closed trigger shows while detect is chosen, when `label` is too
+   * long for it. The list always shows `label`. For the 320 px extension popup,
+   * where a field holds about ten characters.
+   */
+  short?: string;
 }
 
 /**
@@ -166,7 +171,9 @@ export function LanguageSelect<V extends SourceChoice = LanguageCode>({
   return (
     <Select value={value} onValueChange={(code) => onPick(code as V)} disabled={disabled}>
       <SelectTrigger aria-label={label} size={size} className={cn('min-w-0', className)}>
-        <SelectValue />
+        <SelectValue>
+          {value === AUTO_DETECT && detectOption?.short ? detectOption.short : undefined}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {detectOption ? <SelectItem value={AUTO_DETECT}>{detectOption.label}</SelectItem> : null}
