@@ -6,6 +6,7 @@ import {
   representablePair,
   samePair,
   sessionLanguagePairSchema,
+  type LanguageCode,
   type SessionLanguagePair,
 } from '@chatofy/types';
 import { languageNameForSentence } from '@chatofy/i18n';
@@ -38,6 +39,8 @@ export function decodePairOption(value: string): SessionLanguagePair | null {
   return parsed.success ? representablePair(parsed.data) : null;
 }
 
+const shortName = (code: LanguageCode): string => t(`web.languageShort.${code}`);
+
 /**
  * Every declared pair, the default first because it is the one a fresh capture
  * already runs, then "Auto-detect into …" for each target the shipped
@@ -55,16 +58,17 @@ function pairOptions(): MenuOption<string>[] {
       source: t(`common.languageName.${pair.source}`),
       target: languageNameForSentence(t, locale, pair.target),
     }),
-    // Language codes, not names: the face has to fit beside Stop on a 300px
-    // panel, and the full pair is the button's accessible name.
-    short: `${pair.source.toUpperCase()} → ${pair.target.toUpperCase()}`,
+    // Short names ("EN", "Việt", "越"), the reader-facing ones web uses: the
+    // face has to fit beside Stop on a 300 px panel, and a bare code is never
+    // a language's name outside English. The full pair is the accessible name.
+    short: `${shortName(pair.source)} → ${shortName(pair.target)}`,
   }));
   const detected = LANGUAGE_CODES.filter(canAutoDetectInto).map((target) => ({
     value: encodePairOption({ source: AUTO_DETECT, target }),
     label: t('extension.overlay.pairOptionDetect', {
       target: languageNameForSentence(t, locale, target),
     }),
-    short: `${t('extension.overlay.detectShort')} → ${target.toUpperCase()}`,
+    short: `${t('extension.overlay.detectShort')} → ${shortName(target)}`,
   }));
   return [...declared, ...detected];
 }

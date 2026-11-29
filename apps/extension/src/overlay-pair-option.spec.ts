@@ -65,7 +65,7 @@ describe('overlay auto-detect pair options', () => {
       },
     });
     const pair = root.querySelector<HTMLButtonElement>('.controls .menu-button')!;
-    expect(pair.textContent).toContain('Auto → EN');
+    expect(pair.textContent).toContain('Auto-detect → EN');
     expect(pair.getAttribute('aria-label')).toBe('Translate: Auto-detect into English');
 
     expect(decodePairOption('detect:vi')).toEqual({ source: 'detect', target: 'vi' });

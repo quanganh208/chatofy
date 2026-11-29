@@ -102,6 +102,17 @@ describe('LanguagePairPicker', () => {
     expect(screen.getByRole('combobox', { name: 'Translation' }).textContent).toContain('Chinese');
   });
 
+  // happy-dom has no container queries, so the classes are what can be checked:
+  // stacked drops the width-based switch to a row and turns the swap for good.
+  it('stacks at every width when asked, with the swap pointing up and down', () => {
+    renderPicker({ source: 'vi', target: 'en' }, { stacked: true });
+    const sides = screen.getByRole('combobox', { name: 'Source' }).closest('div')!.parentElement!;
+    expect(sides.className).not.toContain('@2xs:flex-row');
+    const swap = document.querySelector('svg.lucide-arrow-left-right');
+    expect(swap?.getAttribute('class')).toContain('rotate-90');
+    expect(swap?.getAttribute('class')).not.toContain('@max-2xs');
+  });
+
   it('offers every registry language on a side', async () => {
     renderPicker({ source: 'vi', target: 'en' });
     await userEvent.click(screen.getByRole('combobox', { name: 'Translation' }));

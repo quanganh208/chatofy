@@ -57,9 +57,11 @@ export function ReadyState({ popup, site }: { popup: PopupModel; site: MeetingSi
         disabled={!settings}
         labels={pairLabels()}
         nameLanguage={languageName}
-        // The closed field shows the overlay's compact "Auto": the full label
-        // ("Auto-detect", "Tự nhận diện") is cut off in a 320 px half-width field.
+        // The closed field shows the term itself ("Auto-detect", "Tự nhận diện",
+        // "自动检测"), never a second name for it; no split of the popup's 288 px
+        // row fits it beside a target name, so the two sides stack.
         detectOption={detect && { ...detect, short: t('extension.overlay.detectShort') }}
+        stacked
         // A pick the server cannot honour becomes a declared pair, as on web.
         onChange={(pair) => actions.changePair(representablePair(pair))}
       />

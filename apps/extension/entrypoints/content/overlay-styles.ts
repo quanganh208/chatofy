@@ -616,7 +616,9 @@ export const OVERLAY_STYLE = `
     min-height: 32px;
   }
   .quick-label { flex: 1; min-width: 0; color: ${color.textSecondary}; }
+  /* The read-aloud row's text in the label grey every other row uses. */
   .quick .switch {
+    color: ${color.textSecondary};
     flex: none;
     flex-direction: row-reverse;
     justify-content: space-between;
