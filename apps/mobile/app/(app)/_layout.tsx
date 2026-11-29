@@ -56,7 +56,8 @@ const TABS: { name: string; label: MessageKey; icon: LucideIcon; ownHeader?: boo
   { name: 'conference', label: 'common.nav.meetings', icon: Video },
   // The history stack draws its own headers (list, then a conversation).
   { name: 'history', label: 'web.chrome.navGroupLibrary', icon: Library, ownHeader: true },
-  { name: 'settings', label: 'web.chrome.tabMore', icon: Ellipsis },
+  // The More stack draws its own headers (the hub, then each settings page).
+  { name: 'settings', label: 'web.chrome.tabMore', icon: Ellipsis, ownHeader: true },
 ];
 
 export default function AppLayout() {

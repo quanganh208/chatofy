@@ -1637,6 +1637,16 @@ export const en = {
   'mobile.home.twoWayHint': 'Two people take turns on one phone, in Vietnamese and English.',
   'mobile.history.share': 'Share transcript',
   'mobile.history.shareFailed': 'Couldn’t share the transcript. Try again.',
+  'mobile.settings.signOutPhoneTitle': 'Sign out of this phone?',
+  'mobile.settings.signOutHint':
+    'Signs out this phone only. Other devices stay signed in until their sign-in expires.',
+  'mobile.settings.changePasswordHint':
+    'Signs out your other devices and closes any open translation or meeting. This phone stays signed in.',
+  'mobile.settings.avatarHint':
+    'Shown next to your name. Square works best. We crop to the center.',
+  'mobile.settings.photoUnavailable': 'Choosing a photo needs the latest version of the app.',
+  'mobile.settings.version': 'Version {version}',
+  'mobile.billing.qrShare': 'Share code',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Glossaries',

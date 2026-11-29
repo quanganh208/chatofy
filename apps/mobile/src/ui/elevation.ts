@@ -17,6 +17,13 @@ import { useTheme } from '@/providers/theme-provider';
  */
 export const scrim: ViewStyle = { backgroundColor: palettes.dark.bg, opacity: 0.4 };
 
+/**
+ * The ground behind a code meant to be scanned (VietQR): the light surface in both
+ * themes, since a camera reads dark modules on light. Here for the same reason as
+ * `scrim`: a class follows the theme, and this must not.
+ */
+export const scanGround: ViewStyle = { backgroundColor: palettes.light.surface };
+
 /** `{ boxShadow }` for an object lifted off the surface: a control at `sm`, a sheet at `lg`. */
 export function useElevation(step: Elevation): ViewStyle {
   const { scheme } = useTheme();

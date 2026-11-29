@@ -33,6 +33,7 @@ import {
   type SessionLanguageMode,
   type SessionLanguagePair,
   type SessionOptions,
+  type TranslationHints,
 } from '@chatofy/types';
 import { authClient } from '@/clients/auth-client';
 import { NativeAudioCapture } from '@/conference/native-audio-capture';
@@ -131,7 +132,12 @@ export interface UseTranslateConversation {
   identity: ConversationIdentity | null;
   pauses: readonly PauseInterval[];
   /** Starts in `mode`: two-way asks the server to identify each turn, where the pair allows. */
-  start: (settings: TranslateSettings, mode: ConversationMode) => Promise<void>;
+  /** `hints`: the chosen AI Context; absent starts without one. */
+  start: (
+    settings: TranslateSettings,
+    mode: ConversationMode,
+    hints?: TranslationHints,
+  ) => Promise<void>;
   /** Stops now. Turns still being translated are lost. */
   stop: () => void;
   /** Lets turns in flight finish and be spoken, then stops. */
@@ -274,7 +280,7 @@ export function useTranslateConversation(): UseTranslateConversation {
   );
 
   const start = useCallback(
-    async (settings: TranslateSettings, mode: ConversationMode) => {
+    async (settings: TranslateSettings, mode: ConversationMode, hints?: TranslationHints) => {
       if (session.isRunning) return;
       if (!micLock.acquire('translate')) {
         setError({ key: 'mobile.translate.micInUse' });
@@ -318,6 +324,8 @@ export function useTranslateConversation(): UseTranslateConversation {
         ...(Object.keys(settings.voices).length > 0 ? { voices: settings.voices } : {}),
         streamCommitted: CASCADE_STREAM_COMMITTED,
         repairDisplay: true,
+        // The chosen AI Context, resolved by the screen; absent starts without one.
+        ...(hints ? { hints } : {}),
       };
       await session.start(options);
       // A start abandoned part-way has no run to stop, so the lock is freed here

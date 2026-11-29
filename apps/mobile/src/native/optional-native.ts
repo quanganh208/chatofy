@@ -51,6 +51,22 @@ export function deviceLanguageTags(): string[] {
   }
 }
 
+type Clipboard = typeof import('expo-clipboard');
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const clipboard = optional<Clipboard>(() => require('expo-clipboard'));
+
+/** Copies `text`; false when the clipboard is unavailable or refuses. */
+export async function copyText(text: string): Promise<boolean> {
+  if (!clipboard) return false;
+  try {
+    await clipboard.setStringAsync(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type KeepAwake = typeof import('expo-keep-awake');
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports

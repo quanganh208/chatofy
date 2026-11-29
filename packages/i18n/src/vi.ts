@@ -1352,6 +1352,15 @@ export const vi: Messages = {
     'Hai người nói luân phiên trên một điện thoại, bằng tiếng Việt và tiếng Anh.',
   'mobile.history.share': 'Chia sẻ bản chép lời',
   'mobile.history.shareFailed': 'Chưa chia sẻ được bản chép lời. Bạn thử lại nhé.',
+  'mobile.settings.signOutPhoneTitle': 'Đăng xuất khỏi điện thoại này?',
+  'mobile.settings.signOutHint':
+    'Chỉ đăng xuất trên điện thoại này. Các thiết bị khác vẫn đăng nhập đến khi phiên của chúng hết hạn.',
+  'mobile.settings.changePasswordHint':
+    'Các thiết bị khác sẽ bị đăng xuất, và phiên dịch hay cuộc họp đang mở sẽ đóng lại. Điện thoại này vẫn đăng nhập.',
+  'mobile.settings.avatarHint': 'Hiện cạnh tên bạn. Ảnh vuông là đẹp nhất; ảnh được cắt vào giữa.',
+  'mobile.settings.photoUnavailable': 'Cần bản app mới nhất để chọn ảnh.',
+  'mobile.settings.version': 'Phiên bản {version}',
+  'mobile.billing.qrShare': 'Chia sẻ mã',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Bảng thuật ngữ',
