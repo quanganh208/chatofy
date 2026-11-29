@@ -1831,7 +1831,21 @@ try {
       await chrome.tabs.sendMessage(tab.id, { to: 'content', type: 'render', state });
     }, state);
 
-  const idle = { capturing: false, lines: [], outbound: 'off', errors: {}, patched: true };
+  // With the settings the worker sends, so the directions row and the quick
+  // settings are drawn as a reader sees them.
+  const panelSettings = (outbound) => ({
+    languagePair: { source: 'en', target: 'vi' },
+    voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
+    outbound,
+  });
+  const idle = {
+    capturing: false,
+    lines: [],
+    outbound: 'off',
+    errors: {},
+    patched: true,
+    settings: panelSettings(false),
+  };
   const turns = [
     {
       sessionId: 's1',
@@ -1839,6 +1853,7 @@ try {
       targetText: 'Vậy chúng ta đã chốt về câu hỏi giá chưa?',
       final: true,
       origin: 'them',
+      language: 'en',
     },
     {
       sessionId: 's1',
@@ -1846,6 +1861,7 @@ try {
       targetText: 'I think we should hold the current price for another quarter.',
       final: true,
       origin: 'me',
+      language: 'vi',
     },
     {
       sessionId: 's1',
@@ -1853,6 +1869,7 @@ try {
       targetText: 'Được, tháng Một mình xem lại',
       final: false,
       origin: 'them',
+      language: 'en',
     },
   ];
 
@@ -1883,6 +1900,30 @@ try {
     ['outbound-sending', { ...idle, capturing: true, lines: turns, outbound: 'sending' }],
     ['outbound-muted', { ...idle, capturing: true, lines: turns, outbound: 'muted' }],
     ['outbound-not-patched', { ...idle, capturing: true, outbound: 'monitor', patched: false }],
+    // Both directions on the row under the title bar, the reader's leg off then on.
+    ['panel-directions-mic-off', { ...idle, capturing: true, lines: turns }],
+    [
+      'panel-directions-mic-on',
+      {
+        ...idle,
+        capturing: true,
+        lines: turns,
+        outbound: 'sending',
+        settings: panelSettings(true),
+        microphone: 'granted',
+      },
+    ],
+    // The reader's leg on before Start, with Chrome not yet asked for the mic.
+    ['panel-mic-not-allowed', { ...idle, settings: panelSettings(true), microphone: 'prompt' }],
+    [
+      'panel-language-mismatch',
+      {
+        ...idle,
+        capturing: true,
+        lines: turns,
+        languageMismatch: { detected: 'vi', languagePair: { source: 'en', target: 'vi' } },
+      },
+    ],
   ];
 
   /**
@@ -1998,6 +2039,20 @@ try {
     await save(page, 'overlay', name);
   }
 
+  // The who-speaks-what menu, opened from the directions row: the first row under
+  // the title bar, found by measuring where the panel starts. The header is
+  // 40 px tall, so 56 px down is the middle of the row beneath it.
+  await renderOverlay({ ...idle, capturing: true, lines: turns });
+  await page.waitForTimeout(150);
+  const menuFrom = await overlayBox();
+  if (menuFrom) {
+    await page.mouse.click(menuFrom.minX + 80, menuFrom.minY + 56);
+    await page.waitForTimeout(200);
+    await save(page, 'overlay', 'panel-languages-menu-open');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+  }
+
   // A short viewport, because the panel is capped as a fraction of it and the row
   // carrying Stop is what gets cut when the transcript refuses to shrink. This is
   // the state the min-height rule exists for, and it is only visible in a picture.
@@ -2055,6 +2110,23 @@ try {
       overlayTimerLater !== null &&
       overlayTimerLater > overlayTimerFirst,
     `${overlayTimerFirst}s, then ${overlayTimerLater}s two seconds later`,
+  );
+
+  // ---- the call, said by who speaks what -------------------------------------
+  // Read out of the closed root the same way: the row under the title bar says
+  // both directions, and each line names its speaker and the language it was in.
+  await renderOverlay({ ...idle, capturing: true, lines: turns, expand: true });
+  await page.waitForTimeout(200);
+  const callText = await overlayText();
+  const directionsOff = `${copy('extension.overlay.directionThem', { from: 'EN', to: 'VI' })} · ${copy('extension.overlay.directionMeOff')}`;
+  const themInEnglish = copy('extension.overlay.speakerIn', {
+    who: copy('extension.overlay.them'),
+    language: 'EN',
+  });
+  check(
+    'the panel says both directions and labels each line with its speaker and language',
+    callText.includes(directionsOff) && callText.includes(themInEnglish),
+    callText.slice(0, 200),
   );
 
   // ---- moving and resizing the panel -----------------------------------------

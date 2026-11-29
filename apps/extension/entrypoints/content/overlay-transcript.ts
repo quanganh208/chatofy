@@ -11,7 +11,8 @@ import { isNearBottom, isNearTop } from '../../src/overlay-scroll';
  * markup become markup, on a page belonging to someone else.
  *
  * Every turn carries a side, as a label and as the colour of its rule: "You" for
- * what the reader said (the outbound leg), "Them" for the meeting. With both legs
+ * what the reader said (the outbound leg), "Them" for the meeting — with the
+ * language it was said in beside it once that is known ("Them · EN"). With both legs
  * running the list interleaves two conversations that are translations of each
  * other, and a side marked only on one of them still leaves the reader counting.
  *
@@ -114,7 +115,16 @@ export class OverlayTranscript {
       if (display.speakerLabels) {
         const who = document.createElement('span');
         who.className = 'who';
-        who.textContent = mine ? t('extension.overlay.you') : t('extension.overlay.them');
+        const side = mine ? t('extension.overlay.you') : t('extension.overlay.them');
+        // With the language it was said in when that is known: on a detected
+        // pair the side alone does not say which language a turn was in, and
+        // with both legs running both languages are on screen.
+        who.textContent = line.language
+          ? t('extension.overlay.speakerIn', {
+              who: side,
+              language: t(`web.languageShort.${line.language}`),
+            })
+          : side;
         item.append(who);
       }
 

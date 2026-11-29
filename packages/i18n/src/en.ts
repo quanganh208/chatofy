@@ -1740,7 +1740,7 @@ export const en = {
   'extension.consent.title': 'Before you start',
   'extension.consent.recordsAudio': 'Chatofy records the call’s audio.',
   'extension.consent.whereAudioGoes':
-    'Everything said in this tab is sent to the Chatofy server, turned into text and translated. With “Also translate what I say” on, so is what your microphone hears. The other people’s apps don’t tell them Chatofy is recording, so let them know yourself.',
+    'Everything said in this tab is sent to the Chatofy server, turned into text and translated. With “Translate what you say into the call” on, so is what your microphone hears. The other people’s apps don’t tell them Chatofy is recording, so let them know yourself.',
   'extension.consent.loudspeaker':
     'If the translation plays through a loudspeaker, your microphone picks it up and everyone on the call hears it too.',
   'extension.consent.acknowledge': 'I understand',
@@ -1902,12 +1902,6 @@ export const en = {
   'extension.page.updateCurrent': 'Installed version',
   // Read out for the heading that shows the two numbers side by side.
   'extension.page.updateFromTo': 'From version {from} to {to}',
-  'extension.page.stepWaiting': 'Waiting',
-  'extension.page.stepActive': 'In progress',
-  // A step the run has not reached, before it starts or after it stopped.
-  'extension.page.stepNotStarted': 'Not started',
-  'extension.page.stepDone': 'Done',
-  'extension.page.stepFailed': 'Didn’t finish',
   'extension.page.tryAgain': 'Try again',
   // The welcome page: first-run setup in four steps. Opened once, on install.
   'extension.welcome.pageTitle': 'Welcome to Chatofy',
@@ -2049,9 +2043,6 @@ export const en = {
   'extension.overlay.capturingIndicator': 'Chatofy is recording this call’s audio',
   'extension.overlay.collapse': 'Collapse',
   'extension.overlay.collapseLabel': 'Collapse Chatofy',
-  'extension.overlay.languagePair': 'Translate',
-  // {source} and {target} are `common.languageName.*`.
-  'extension.overlay.pairOption': '{source} into {target}',
   'extension.overlay.voice': 'Voice',
   'extension.overlay.voiceFemale': 'Female voice',
   'extension.overlay.voiceMale': 'Male voice',
@@ -2082,6 +2073,20 @@ export const en = {
   'extension.overlay.capturingFor': 'Recording · {elapsed}',
   // Marks the other participants' lines in the transcript.
   'extension.overlay.them': 'Them',
+  // The panel's two directions on one line, under the title bar. {from} and {to}
+  // are `web.languageShort.*`; `directionMeOff` replaces `directionMe` while the
+  // reader's own leg is off.
+  'extension.overlay.directionThem': 'Them: {from} → {to}',
+  'extension.overlay.directionMe': 'You: {from} → {to}',
+  'extension.overlay.directionMeOff': 'You: not translated',
+  // A transcript line's label: {who} is `overlay.you` or `overlay.them`, {language}
+  // the `web.languageShort.*` of the language the turn was said in.
+  'extension.overlay.speakerIn': '{who} · {language}',
+  // The hint that the other side seems to speak the reader's language instead.
+  // {language} is the mid-sentence language name. Never switches by itself.
+  'extension.overlay.mismatch': 'They seem to be speaking {language}.',
+  'extension.overlay.mismatchSwitch': 'Switch',
+  'extension.overlay.mismatchDismiss': 'Dismiss',
   // The action on the collapsed pill while capturing.
   'extension.overlay.pillOpen': 'Open',
   // Accessible names of the panel's move grip and resize corner.
@@ -2096,11 +2101,8 @@ export const en = {
   'extension.settings.interfaceLanguageBrowser': 'Follows your browser. Sign in to choose.',
   'extension.settings.interfaceLanguageFailed': 'Couldn’t change the language. Try again.',
   // ---- extension: auto-detect the call's language ----
-  // The source option in every pair picker. `pairOptionDetect` is the overlay menu's
-  // option and `detectShort` its compact face beside the target code.
+  // The source option in every pair picker.
   'extension.languagePair.autoDetect': 'Auto-detect',
-  'extension.overlay.pairOptionDetect': 'Auto-detect into {target}',
-  'extension.overlay.detectShort': 'Auto-detect',
   // ---- extension: the reading voice, per language, shared with the account ----
   // `voiceFor` titles the group; {language} is the mid-sentence language name.
   // `voiceDefaultGender` names the default voice of one gender in a voice list;

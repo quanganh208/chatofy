@@ -317,6 +317,14 @@ export const OVERLAY_STYLE = `
     flex: none;
   }
   .notice-action:hover { background: ${color.accentHover}; }
+  .notice-actions { display: flex; gap: 6px; flex: none; }
+  /* An action that must not be a second accent: an outline in the body ink. */
+  .notice-action.quiet {
+    color: ${color.text};
+    background: transparent;
+    box-shadow: inset 0 0 0 1px ${color.borderControl};
+  }
+  .notice-action.quiet:hover { background: ${color.surfaceRaised}; }
   /* A panel narrower than 340 px (the strip is 2 px inside it) leaves a notice's
      text and its button about 10 px apart on one row, reading as one run. The
      button drops under the text instead. */
@@ -431,6 +439,28 @@ export const OVERLAY_STYLE = `
   .menu-button:hover,
   .menu-button[aria-expanded='true'] { background: ${color.surfaceRaised}; }
   .menu-caret { color: ${color.textMuted}; font-size: 10px; }
+  /* The call's two directions, a full-width row under the title bar that opens
+     the who-speaks-what menu. A readout first and a control second: no border
+     box, the panel's own hairline under it, secondary ink until hovered. Wraps
+     rather than truncating — "Them: VI or EN → VI · You: not translated" is
+     the longest it gets, and every word of it is the point. */
+  .menu-button.directions {
+    display: flex;
+    justify-content: space-between;
+    gap: ${space.sm}px;
+    width: 100%;
+    padding: 7px 12px;
+    color: ${color.textSecondary};
+    border: 0;
+    border-bottom: 1px solid ${overlay.border};
+    border-radius: 0;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.4;
+    flex: none;
+  }
+  .menu-button.directions:hover,
+  .menu-button.directions[aria-expanded='true'] { color: ${color.text}; }
   .toggle {
     font: inherit;
     font-size: ${fontSize.sm + 1}px;

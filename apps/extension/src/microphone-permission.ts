@@ -38,11 +38,11 @@ export function microphoneBlockedMessage(): string {
 }
 
 /**
- * Ask Chrome, from any extension page.
+ * Ask Chrome, from any extension page or the service worker.
  *
- * Not callable from the service worker, which has no `navigator.permissions`; the
- * popup is the surface that needs the answer anyway, since it is the only one that
- * can act on it.
+ * The worker's answer is the extension origin's grant, the same one every page
+ * reads, and it is what the overlay is told: a content script's own
+ * `navigator.permissions` answers for the meeting's origin instead.
  */
 export async function microphonePermission(): Promise<PermissionState> {
   try {
@@ -102,5 +102,36 @@ export function followMicrophonePermission(listener: (state: PermissionState) =>
     stopped = true;
     status?.removeEventListener('change', onChange);
     document.removeEventListener('visibilitychange', onVisible);
+  };
+}
+
+/**
+ * Follow the grant from a context with no document — the service worker:
+ * `listener` hears the current state, then every change Chrome reports.
+ * Undefined when the query is refused, which says nothing either way. Returns
+ * the unsubscribe.
+ */
+export function watchMicrophonePermission(
+  listener: (state: PermissionState | undefined) => void,
+): () => void {
+  let stopped = false;
+  let status: PermissionStatus | undefined;
+  const onChange = () => {
+    if (status && !stopped) listener(status.state);
+  };
+  void navigator.permissions
+    .query({ name: 'microphone' })
+    .then((answer) => {
+      if (stopped) return;
+      status = answer;
+      status.addEventListener('change', onChange);
+      listener(answer.state);
+    })
+    .catch(() => {
+      if (!stopped) listener(undefined);
+    });
+  return () => {
+    stopped = true;
+    status?.removeEventListener('change', onChange);
   };
 }

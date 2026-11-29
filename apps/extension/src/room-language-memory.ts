@@ -7,12 +7,12 @@ import { sessionLanguagePairSchema, type SessionLanguagePair } from '@chatofy/ty
  * account holds one pair for every call. So the extension remembers, per room,
  * the pair used there, and the popup opens a remembered room on it.
  *
- * How it sits beside the account's pair: the room's memory wins in its own room.
- * Picking it up makes it the pair the capture runs on, which the worker reads
- * from the account, so the account's pair is always the last pair used — and
- * that is what a room with no memory opens on. Nothing here is sent to the
- * server: room keys are meeting codes and call ids, and they stay in
- * `chrome.storage.local`.
+ * How it sits beside the account's pair: the room's memory wins in its own room
+ * and nowhere else. A capture there runs on the room's pair, carried with the
+ * start (`call-language-pair.ts`), and the account's pair is not written — it
+ * stays the default a room with no memory opens on, edited from Settings and
+ * Welcome. Nothing here is sent to the server: room keys are meeting codes and
+ * call ids, and they stay in `chrome.storage.local`.
  *
  * Bounded twice: an entry older than {@link ROOM_MEMORY_MAX_AGE_MS} is ignored
  * and dropped on the next write, and past {@link ROOM_MEMORY_MAX_ROOMS} the rooms
@@ -195,4 +195,32 @@ export async function rememberRoomPair(
   const next = withRememberedPair(await readMemory(), key, parsed.data, now);
   await chrome.storage.local.set({ [ROOM_MEMORY_KEY]: next });
   return true;
+}
+
+/**
+ * Calls back with the pair remembered for the room `url` is in — now, and again
+ * whenever any context writes the memory: the popup, the worker for the panel,
+ * another tab of the same room. Undefined is "no memory". The in-call panel
+ * shows the pair the room's next capture will run on with this. Returns the
+ * unsubscribe; nothing is read or followed for a URL that names no room.
+ */
+export function followRoomPair(
+  url: string | undefined,
+  listener: (pair: SessionLanguagePair | undefined) => void,
+): () => void {
+  if (roomKeyOf(url) === undefined) return () => undefined;
+  let stopped = false;
+  const read = () =>
+    void readRoomPair(url).then((pair) => {
+      if (!stopped) listener(pair);
+    });
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && ROOM_MEMORY_KEY in changes) read();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  read();
+  return () => {
+    stopped = true;
+    chrome.storage.onChanged.removeListener(onChanged);
+  };
 }
