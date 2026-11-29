@@ -9,7 +9,7 @@ import {
   stepReveal,
   type RevealOptions,
   type RevealState,
-} from '@/lib/smooth-text-reveal';
+} from '@chatofy/realtime-client';
 
 export interface UseSmoothTextReveal {
   /** What to draw now. */

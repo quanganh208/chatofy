@@ -14,7 +14,7 @@
 
 import { useEffect } from 'react';
 import type { ColorValue } from 'react-native';
-import { Tabs, usePathname, useRouter, type Href } from 'expo-router';
+import { Tabs, useGlobalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
 import { Ellipsis, House, Library, Mic, Video, type LucideIcon } from 'lucide-react-native';
 import type { MessageKey } from '@chatofy/i18n';
 import { Text } from '@/components/ui/text';
@@ -71,7 +71,18 @@ export default function AppLayout() {
   // An effect rather than `<Redirect>`: swapping the tab navigator out from
   // under a mounted tab crashes Fabric ("addViewAt: View already has a parent").
   // This also covers a sign-out, or a refresh the API refuses, while a screen is open.
-  const redirect = appGuardRedirect({ isLoading, signedIn: session !== null, pathname });
+  // An invite link names its token in the query; it must survive the trip to sign-in.
+  const params = useGlobalSearchParams<{ token?: string }>();
+  const search =
+    pathname === '/invite' && typeof params.token === 'string'
+      ? `token=${encodeURIComponent(params.token)}`
+      : undefined;
+  const redirect = appGuardRedirect({
+    isLoading,
+    signedIn: session !== null,
+    pathname,
+    ...(search ? { search } : {}),
+  });
   useEffect(() => {
     if (redirect) router.replace(redirect as Href);
   }, [redirect, router]);

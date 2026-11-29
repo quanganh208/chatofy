@@ -1,5 +1,7 @@
 # Giai đoạn 7: Đăng nhập, lời mời qua liên kết và dọn dẹp
 
+> **Đã làm** (PR `feat/mobile-auth-polish`): đầu trang xác thực có hoa sen và câu khẩu hiệu của web; ô nhập có icon theo loại, nút hiện/ẩn mật khẩu, yêu cầu độ dài mật khẩu ở đăng ký và đặt lại; nút gửi có spinner; lời mời mở khi chưa đăng nhập được giữ qua đăng nhập và đăng ký (`next` mang theo `?token=`); dòng đang nói gõ từng ký tự bằng engine của web, đã chuyển `smooth-text-reveal` và `text-morph-diff` sang `@chatofy/realtime-client` (web import từ đó; fallback khi không có `Intl.Segmenter`); màn khởi động và `+not-found` theo token và ba ngôn ngữ; `LEGACY_STYLE_FILES` rỗng; README có bảng đối chiếu web ↔ mobile; design guidelines có mục Mobile cập nhật và bảng State inventory cho mobile. **Còn lại cho lần sau:** toast có Hoàn tác, tải Markdown / SRT, nghe lại bản ghi âm, mã QR trong phòng họp; rà lời văn ba ngôn ngữ chỉ làm cho chuỗi mới.
+
 **PR:** `feat/mobile-auth` · **Phụ thuộc:** giai đoạn 1–6
 
 ## Việc cần làm

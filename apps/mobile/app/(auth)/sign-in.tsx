@@ -100,7 +100,13 @@ export default function SignInScreen() {
         </Button>
         <View className="flex-row flex-wrap items-center justify-center">
           <Text variant="muted">{t('mobile.auth.noAccountPrompt')}</Text>
-          <Button variant="link" className="px-2" onPress={() => router.push('/sign-up')}>
+          <Button
+            variant="link"
+            className="px-2"
+            onPress={() =>
+              router.push((next ? `/sign-up?next=${encodeURIComponent(next)}` : '/sign-up') as Href)
+            }
+          >
             <Text>{t('web.auth.createAccount')}</Text>
           </Button>
         </View>

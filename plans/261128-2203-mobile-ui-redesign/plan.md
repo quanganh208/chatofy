@@ -1,6 +1,6 @@
 # Làm lại app mobile: giao diện mới, đủ tính năng như web
 
-**Trạng thái:** chờ duyệt kế hoạch · **Nhánh gốc:** `main` (`9a7afaf1`) · **Mỗi giai đoạn một PR**
+**Trạng thái:** đã làm đủ 7 giai đoạn, chờ review cuối và kiểm tra trên điện thoại · PR xếp chồng #414 → #420 → #422 → #423 → #424 → #425 → giai đoạn 7 · **Nhánh gốc:** `main` (`9a7afaf1`) · **Mỗi giai đoạn một PR**
 
 ## Kết quả mong muốn
 

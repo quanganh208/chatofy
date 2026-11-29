@@ -6,8 +6,9 @@
  */
 
 import { useState } from 'react';
+import { AUTH_LIMITS } from '@chatofy/types';
 import { View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
 import { validateRegistration } from '@/auth/register-form-state';
@@ -21,12 +22,15 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 
 import { useT } from '@/i18n/locale-provider';
-import { HOME_PATH } from '@/auth/route-guard';
+import { HOME_PATH, safeNextPath } from '@/auth/route-guard';
 // English for now, matching the conference screens; device-locale selection is a follow-up.
 
 export default function SignUpScreen() {
   const t = useT();
   const router = useRouter();
+  // Kept from sign-in, so an invite opened while signed out survives creating an account.
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const signInHref = (next ? `/sign-in?next=${encodeURIComponent(next)}` : '/sign-in') as Href;
   const { signUp } = useAuth();
 
   const [name, setName] = useState('');
@@ -63,7 +67,7 @@ export default function SignUpScreen() {
           <AuthStatus message={t('web.auth.checkYourEmail')} />
           <AuthNextStep
             label={t('web.auth.backToSignIn')}
-            onPress={() => router.replace('/sign-in')}
+            onPress={() => router.replace(signInHref)}
           />
         </AuthForm>
       </AuthScreen>
@@ -72,7 +76,10 @@ export default function SignUpScreen() {
 
   return (
     <AuthScreen title={t('web.auth.createAccountHeading')}>
-      <GoogleSignInButton onSignedIn={() => router.replace(HOME_PATH as Href)} onError={setError} />
+      <GoogleSignInButton
+        onSignedIn={() => router.replace(safeNextPath(next, HOME_PATH) as Href)}
+        onError={setError}
+      />
 
       <AuthForm>
         <AuthField
@@ -93,6 +100,7 @@ export default function SignUpScreen() {
         />
         <AuthField
           label={t('common.auth.password')}
+          hint={t('web.auth.passwordRequirement', { min: String(AUTH_LIMITS.minPassword) })}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -121,7 +129,7 @@ export default function SignUpScreen() {
       <AuthFooter>
         <View className="flex-row flex-wrap items-center justify-center">
           <Text variant="muted">{t('web.auth.haveAccountPrompt')}</Text>
-          <Button variant="link" className="px-2" onPress={() => router.replace('/sign-in')}>
+          <Button variant="link" className="px-2" onPress={() => router.replace(signInHref)}>
             <Text>{t('common.auth.signIn')}</Text>
           </Button>
         </View>

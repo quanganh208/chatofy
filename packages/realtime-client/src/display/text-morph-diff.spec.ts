@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyMorphSteps, graphemes, morphSegments, morphSteps } from './text-morph-diff';
+import { applyMorphSteps, graphemes, morphSegments, morphSteps } from './text-morph-diff.js';
 
 /** Every intermediate text from `from` to `to`, one step at a time. */
 function play(from: string, to: string): string[] {

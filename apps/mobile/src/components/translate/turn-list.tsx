@@ -20,6 +20,7 @@ import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { languageNameKey } from '@/translate/status-text';
 import { READING_CLASSES, type ReadingSize } from '@/translate/reading-size';
+import { useSmoothTextReveal } from '@/translate/use-smooth-text-reveal';
 import type { TurnRow } from '@/translate/turn-display';
 
 const AT_END_SLOP = 48;
@@ -77,18 +78,15 @@ export function TurnList({ rows, emptyText, size = 'regular' }: TurnListProps) {
                 </Text>
               </View>
             ) : null}
-            {item.translation ? (
-              <Text
-                className={cn(
-                  'font-medium',
-                  reading.translation,
-                  item.live ? 'text-prose' : 'text-foreground',
-                )}
-              >
-                {item.translation}
-              </Text>
-            ) : null}
-            <Text className={cn('text-prose', reading.source)}>{item.sourceText}</Text>
+            {item.live ? (
+              <LiveTexts
+                translation={item.translation}
+                source={item.sourceText}
+                reading={reading}
+              />
+            ) : (
+              <Texts translation={item.translation} source={item.sourceText} reading={reading} />
+            )}
             {item.unheard ? (
               <Text className="text-sm italic text-muted-foreground">
                 {t('mobile.translate.unheard')}
@@ -99,4 +97,59 @@ export function TurnList({ rows, emptyText, size = 'regular' }: TurnListProps) {
       }}
     />
   );
+}
+
+type Reading = (typeof READING_CLASSES)[ReadingSize];
+
+/** A turn's two lines: the translation larger, the words as spoken under it. */
+function Texts({
+  translation,
+  source,
+  reading,
+  live = false,
+}: {
+  translation: string;
+  source: string;
+  reading: Reading;
+  live?: boolean;
+}) {
+  return (
+    <>
+      {translation ? (
+        <Text
+          className={cn(
+            'font-medium',
+            reading.translation,
+            live ? 'text-prose' : 'text-foreground',
+          )}
+        >
+          {translation}
+        </Text>
+      ) : null}
+      <Text className={cn('text-prose', reading.source)}>{source}</Text>
+    </>
+  );
+}
+
+/**
+ * The turn being spoken, typed in as it arrives, with web's pacing: the words as
+ * spoken at the recogniser's rhythm, the translation holding its last guess while a
+ * new, shorter one streams in.
+ */
+function LiveTexts({
+  translation,
+  source,
+  reading,
+}: {
+  translation: string;
+  source: string;
+  reading: Reading;
+}) {
+  const shownSource = useSmoothTextReveal(source, { initialIntervalMs: 300 });
+  const shownTranslation = useSmoothTextReveal(translation, {
+    initialIntervalMs: 120,
+    holdWhileShorter: true,
+    maxGraphemesPerFrame: 4,
+  });
+  return <Texts translation={shownTranslation} source={shownSource} reading={reading} live />;
 }
