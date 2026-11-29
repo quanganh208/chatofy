@@ -22,6 +22,7 @@ import {
 import { meetingSiteOf, supportOf } from '../../src/supported-meeting-url';
 import { popupView, type PopupViewInput } from './popup-view';
 import { t } from '../../src/i18n';
+import { useLatestState } from '../../src/use-latest-state';
 
 /**
  * Everything the popup knows, gathered once when it opens.
@@ -36,7 +37,7 @@ import { t } from '../../src/i18n';
 const IDLE_OVERLAY: OverlayState = { capturing: false, lines: [], outbound: 'off', errors: {} };
 
 export function usePopup() {
-  const [settings, setSettings] = useState<CaptureSettings>();
+  const [settings, setSettings] = useLatestState<CaptureSettings>();
   const [progress, setProgress] = useState<SetupProgress>();
   /**
    * The API refused the stored token. Kept apart from `progress`, which is
@@ -65,7 +66,7 @@ export function usePopup() {
       applyTheme(await loadTheme());
 
       const stored = await loadSettings();
-      setSettings(stored);
+      setSettings(() => stored);
       // Painted from storage, corrected by the API on a definite refusal only:
       // awaiting the round trip would hold the popup blank on a slow network.
       void verifyAccessToken(stored.apiBaseUrl).then((valid) => {
@@ -85,7 +86,7 @@ export function usePopup() {
       setOverlay(state);
       setCaptureKnown(true);
     })();
-  }, []);
+  }, [setSettings]);
 
   // The setup marks, read now and again whenever the welcome page or the worker
   // changes one of them — a sign-in finishing while this popup is open moves it
@@ -164,7 +165,7 @@ export function usePopup() {
       void store.flush().finally(() => store.dispose());
       storeRef.current = null;
     };
-  }, [signedIn, captureKnown, apiBaseUrl, syncHold]);
+  }, [signedIn, captureKnown, apiBaseUrl, syncHold, setSettings]);
 
   useEffect(() => syncHold(capturing), [capturing, syncHold]);
 
@@ -173,19 +174,23 @@ export function usePopup() {
    * which reopens a running capture on it. The voice follows the new target
    * language's stored voice.
    */
-  const changePair = useCallback((languagePair: LanguagePair) => {
-    const store = storeRef.current;
-    if (store) {
-      const patch = patchFromSynced(store.getState().preferences, { languagePair });
-      if (patch) {
-        store.update(patch);
-        void store.flush();
+  const changePair = useCallback(
+    (languagePair: LanguagePair) => {
+      const store = storeRef.current;
+      if (store) {
+        const patch = patchFromSynced(store.getState().preferences, { languagePair });
+        if (patch) {
+          store.update(patch);
+          void store.flush();
+        }
       }
-    }
-    setSettings((current) => {
-      if (!current) return current;
-      const next = { ...current, languagePair };
-      if (store) next.voiceGender = syncedFieldsOf(store.getState().preferences).voiceGender;
+      const next = setSettings((current) => {
+        if (!current) return current;
+        const merged = { ...current, languagePair };
+        if (store) merged.voiceGender = syncedFieldsOf(store.getState().preferences).voiceGender;
+        return merged;
+      });
+      if (!next) return;
       void chrome.runtime
         .sendMessage({
           to: 'worker',
@@ -196,9 +201,9 @@ export function usePopup() {
           micProcessing: next.micProcessing,
         })
         .catch(() => undefined);
-      return next;
-    });
-  }, []);
+    },
+    [setSettings],
+  );
 
   const toggleCapture = useCallback(() => {
     void (async () => {
