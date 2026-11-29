@@ -1739,6 +1739,17 @@ try {
         }, meetTabId),
     },
     {
+      // The context menu item's own listener, dispatched the same way.
+      name: 'the context menu',
+      run: () =>
+        worker.evaluate(async (tabId) => {
+          chrome.contextMenus.onClicked.dispatch(
+            { menuItemId: 'chatofy-toggle-capture', editable: false, pageUrl: '' },
+            await chrome.tabs.get(tabId),
+          );
+        }, meetTabId),
+    },
+    {
       // The message the popup's Start sends, from an extension page.
       name: 'a start sent to the worker',
       run: async () => {
