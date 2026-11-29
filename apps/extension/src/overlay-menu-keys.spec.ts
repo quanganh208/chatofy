@@ -131,6 +131,34 @@ describe('the overlay voice menu', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
+  it('hands Tab back to the button, so the browser moves on from there', () => {
+    // The list sits in the layer ahead of the panel; a Tab left to run from
+    // the hidden option would land on the panel's first control instead.
+    const root = mount();
+    const { voice, list } = parts(root);
+    key(voice, 'ArrowDown');
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    list.dispatchEvent(tab);
+
+    expect(list.hidden).toBe(true);
+    expect(root.activeElement).toBe(voice);
+    // Not prevented: the browser's own Tab still runs, now from the button.
+    expect(tab.defaultPrevented).toBe(false);
+  });
+
+  it('closes on a press outside that the meeting page stops from bubbling', () => {
+    const root = mount();
+    const { voice, list } = parts(root);
+    key(voice, 'ArrowDown');
+    const pageButton = document.createElement('button');
+    pageButton.addEventListener('pointerdown', (event) => event.stopPropagation());
+    document.body.append(pageButton);
+
+    pageButton.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+
+    expect(list.hidden).toBe(true);
+  });
+
   it('does not let its keys reach the meeting page', () => {
     const root = mount();
     const { voice } = parts(root);

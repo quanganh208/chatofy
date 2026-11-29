@@ -123,7 +123,7 @@ export class OverlayMenu<V extends string> {
     if (!this.isOpen) return;
     this.list.hidden = true;
     this.button.setAttribute('aria-expanded', 'false');
-    window.removeEventListener('pointerdown', this.onPagePointer);
+    window.removeEventListener('pointerdown', this.onPagePointer, true);
     this.config.layer.removeEventListener('pointerdown', this.onOverlayPointer);
     window.removeEventListener('resize', this.onViewportChange);
     if (refocus) this.button.focus();
@@ -140,10 +140,12 @@ export class OverlayMenu<V extends string> {
     this.button.setAttribute('aria-expanded', 'true');
     this.place();
     this.focusOption(focusIndex ?? this.indexOf(this.current));
-    // Bubble phase on the window: a press inside the overlay never reaches it,
-    // because the overlay stops its own pointer events at the root. That press is
-    // judged by the listener on the layer instead, which sees inside the shadow.
-    window.addEventListener('pointerdown', this.onPagePointer);
+    // Capture phase on the window, which the meeting page cannot swallow: a page
+    // that stops `pointerdown` on its own elements would otherwise keep the menu
+    // open on a press outside it. A press inside the overlay reaches this too,
+    // and is passed over (see `onPagePointer`) for the listener on the layer,
+    // which sees inside the shadow.
+    window.addEventListener('pointerdown', this.onPagePointer, true);
     this.config.layer.addEventListener('pointerdown', this.onOverlayPointer);
     window.addEventListener('resize', this.onViewportChange);
   }
@@ -182,11 +184,14 @@ export class OverlayMenu<V extends string> {
   private onListKey(event: KeyboardEvent): void {
     const action = menuKeyAction(event.key, this.active, this.options.length);
     if (action.kind === 'none') return;
-    // Tab moves on as it would from any control; everything else is ours.
+    // Tab moves on as it would from the menu button; everything else is ours.
+    // Focus goes back to the button before the browser's own Tab runs, so the
+    // move starts there and not from the hidden option, which sits in the layer
+    // ahead of the whole panel.
     if (event.key !== 'Tab') event.preventDefault();
     if (action.kind === 'move') this.focusOption(action.index);
     else if (action.kind === 'choose') this.choose(action.index);
-    else this.close(event.key !== 'Tab');
+    else this.close(true);
   }
 
   private choose(index: number): void {
