@@ -1829,39 +1829,60 @@ export const en = {
   // so they survive. "chrome://extensions" stays as written: it is an address.
   'extension.update.pageTitle': 'Update Chatofy',
   'extension.update.pageIntro':
-    'Chatofy can put the new version into its own folder and restart. You stay signed in, and your settings are kept.',
+    'Chatofy puts the new version into its own folder and restarts. You stay signed in, and your settings are kept.',
   'extension.update.installedVersion': 'You have version {version}.',
-  'extension.update.folderHint':
-    'The first time, choose the folder you loaded on chrome://extensions. Chrome then asks to let Chatofy edit it.',
+  // The first run's guide: which folder, why, and what Chrome's prompt means.
+  // “Load unpacked”, “Details” and “Source” are Chrome's own labels, quoted as Chrome
+  // shows them in this language.
+  'extension.update.firstRunTitle': 'First time: choose Chatofy’s folder',
+  'extension.update.firstRunWhich':
+    'Choose the folder you added on chrome://extensions with “Load unpacked”. It’s usually called chatofy-extension and has a manifest.json file right inside.',
+  'extension.update.firstRunFind':
+    'Not sure where it is? On the Extensions page, click “Details” on Chatofy and look under “Source”.',
+  'extension.update.firstRunWhy':
+    'Chatofy can’t find that folder on its own, so you point to it once. Next time it’s just “Update now”.',
+  'extension.update.firstRunPrompt':
+    'Chrome then asks whether Chatofy may edit files in that folder. It’s safe to allow: Chatofy writes only the new version into it, and nothing changes if you picked the wrong one.',
+  // Opens chrome://extensions on Chatofy's own details, where the folder's path is.
+  'extension.update.openExtensions': 'Open Extensions page',
   'extension.update.chooseFolder': 'Choose folder',
   // {folder} is the folder's own name, as the person's file manager shows it.
   'extension.update.savedFolder': 'Chatofy will update the folder “{folder}”.',
+  // Shown when Chrome no longer holds the permission and will ask on the next click.
+  // “Allow on every visit” is Chrome's own option, where Chrome offers it.
+  'extension.update.savedFolderAsk':
+    'Chrome will ask again to let Chatofy edit this folder. If it offers “Allow on every visit”, pick it so it won’t ask next time.',
   'extension.update.installNow': 'Update now',
   'extension.update.chooseOtherFolder': 'Choose another folder',
+  // The progress line: "Step 2 of 3", then what that step is doing now.
+  'extension.update.progressLabel': 'Update progress',
+  'extension.update.progressStep': 'Step {step} of {total}',
   'extension.update.choosing': 'Choose the folder in the window that opened…',
+  'extension.update.checking': 'Checking the folder…',
   'extension.update.downloading': 'Downloading the new version…',
   'extension.update.installing': 'Installing version {version}…',
   'extension.update.restarting': 'Updated to {version}. Restarting Chatofy…',
-  // Every failure below except the last leaves the folder untouched.
-  'extension.update.errorUnsupported':
-    'This browser doesn’t let Chatofy edit its folder. Update by hand instead.',
-  'extension.update.errorPermission':
-    'Chrome didn’t let Chatofy edit that folder. Try again and allow it.',
+  // The release's own notes follow this heading, in the language they were written in.
+  'extension.update.notesTitle': 'What’s new in {version}',
+  // Each failure is one sentence saying what happened; the page adds one button for
+  // the next step (try again, choose the folder again, or update by hand).
+  'extension.update.errorUnsupported': 'This browser doesn’t let Chatofy edit its own folder.',
+  'extension.update.errorPermission': 'Chrome didn’t let Chatofy edit that folder.',
   'extension.update.errorWrongFolder':
-    'That isn’t Chatofy’s folder. Choose the folder you loaded on chrome://extensions.',
+    'That isn’t the folder Chrome runs Chatofy from, so nothing was changed.',
   // Same extension, but not the copy Chrome runs: an older or newer unzip beside it.
   'extension.update.errorOtherCopy':
-    'That folder has version {folderVersion}, but Chrome is running {version}. Choose the folder you loaded on chrome://extensions.',
-  'extension.update.errorNoRelease': 'There’s no newer version to install. Nothing changed.',
-  'extension.update.errorDownload':
-    'Couldn’t download the new version. Check your connection and try again.',
+    'That folder has version {folderVersion}, not the {version} Chrome is running.',
+  'extension.update.errorNoRelease': 'There’s no newer version to install yet, so nothing changed.',
+  'extension.update.errorDownload': 'Couldn’t download the new version, so nothing changed.',
   'extension.update.errorBadPackage':
-    'The download isn’t an update Chatofy can install. Nothing changed. Update by hand instead.',
+    'The download isn’t an update Chatofy can install, so nothing changed.',
   // Shown after the page's automatic second try also failed. Chrome reads the folder's
-  // files as it needs them, so the mix of old and new already affects the running
-  // extension: hence "try again now".
+  // files as it needs them, so the mix already affects the running extension.
   'extension.update.errorWrite':
-    'Couldn’t write all the new files, even after a second try. Chatofy’s folder now has a mix of old and new files, so it may not work properly. Try again now, or update by hand.',
+    'Couldn’t write all the new files, so the folder now has a mix of old and new ones.',
+  'extension.update.actionChooseAgain': 'Choose folder again',
+  'extension.update.actionManual': 'Update by hand',
   // The frame every extension tab page shares: its header names the page.
   'extension.page.welcome': 'Welcome',
   'extension.page.settings': 'Settings',
@@ -1869,14 +1890,11 @@ export const en = {
   'extension.page.microphone': 'Microphone',
   // {version} is the extension's own number, e.g. 0.5.0.
   'extension.page.version': 'Version {version}',
-  // The update page's three steps and the state beside each.
+  // The update page's eyebrow over the version heading.
   'extension.page.updateNew': 'New version',
   'extension.page.updateCurrent': 'Installed version',
   // Read out for the heading that shows the two numbers side by side.
   'extension.page.updateFromTo': 'From version {from} to {to}',
-  'extension.page.updateStepDownload': 'Download the new version',
-  'extension.page.updateStepCopy': 'Copy it into the folder',
-  'extension.page.updateStepRestart': 'Restart Chatofy',
   'extension.page.stepWaiting': 'Waiting',
   'extension.page.stepActive': 'In progress',
   // A step the run has not reached, before it starts or after it stopped.

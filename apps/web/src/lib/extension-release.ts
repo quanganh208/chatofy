@@ -59,6 +59,9 @@ const releaseListSchema = z.array(
     prerelease: z.boolean(),
     html_url: z.string().url(),
     published_at: z.string().nullable(),
+    // The release's notes. A body of any other shape reads as no notes rather than
+    // failing the whole list: the notes are a courtesy, the build is the point.
+    body: z.string().nullish().catch(null),
     assets: z.array(
       z.object({
         name: z.string(),
@@ -80,12 +83,54 @@ export interface ExtensionRelease {
   assetUrl: string;
   /** The zip's size in bytes. */
   size: number;
+  /**
+   * The release's notes as plain or markdown text, normalised and capped by
+   * `releaseNotesText`; absent when the release has none.
+   */
+  notes?: string;
 }
 
 export type ExtensionReleaseLookup =
   { status: 'found'; release: ExtensionRelease } | { status: 'none' } | { status: 'unavailable' };
 
 type ReleaseList = z.infer<typeof releaseListSchema>;
+
+/**
+ * The most of a release's notes `/extension/latest.json` hands out. The extension's
+ * update page shows them as "what's new"; a body longer than this is a changelog that
+ * belongs on the release page.
+ */
+export const RELEASE_NOTES_MAX_CHARS = 2_000;
+
+/**
+ * A release body as the extension may show it: line endings unified, HTML comments
+ * dropped, trailing spaces and runs of blank lines collapsed, cut to at most
+ * `RELEASE_NOTES_MAX_CHARS` code points with an ellipsis, and `undefined` when
+ * nothing is left. It stays text: the reader never renders it as HTML.
+ *
+ * The cut counts code points, so it cannot split a surrogate pair, and lands on the
+ * last line break or space in the budget's second half when there is one, so it does
+ * not end mid-word.
+ */
+export function releaseNotesText(body: string | null | undefined): string | undefined {
+  if (typeof body !== 'string') return undefined;
+  const text = body
+    .replace(/\r\n?/g, '\n')
+    // A release template's hints to the writer, never meant to be shown.
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (text === '') return undefined;
+  const points = [...text];
+  if (points.length <= RELEASE_NOTES_MAX_CHARS) return text;
+  const head = points.slice(0, RELEASE_NOTES_MAX_CHARS - 1).join('');
+  const breakAt = Math.max(head.lastIndexOf('\n'), head.lastIndexOf(' '));
+  const cut = breakAt > head.length / 2 ? head.slice(0, breakAt) : head;
+  return `${cut.trimEnd()}…`;
+}
 
 function parseVersion(tag: string): [number, number, number] | null {
   const match = TAG_PATTERN.exec(tag);
@@ -127,6 +172,7 @@ export function pickLatestExtensionRelease(releases: ReleaseList): ExtensionRele
     const asset = named(RELEASE_ASSET_NAME) ?? named(`chatofy-extension-${version}.zip`) ?? zips[0];
     if (!asset) continue;
     if (best && compareVersions(parts, best.parts) <= 0) continue;
+    const notes = releaseNotesText(release.body);
     best = {
       parts,
       release: {
@@ -135,6 +181,7 @@ export function pickLatestExtensionRelease(releases: ReleaseList): ExtensionRele
         releaseUrl: release.html_url,
         assetUrl: asset.browser_download_url,
         size: asset.size,
+        ...(notes === undefined ? {} : { notes }),
       },
     };
   }
