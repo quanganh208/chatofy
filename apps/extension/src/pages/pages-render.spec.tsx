@@ -102,7 +102,9 @@ describe('the settings page', () => {
     expect(document.body.textContent).toContain(t('extension.languagePair.source'));
     await unmountPage();
     await renderPage(settingsPage, '#audio');
-    expect(document.body.textContent).toContain(t('extension.settings.voiceFemale'));
+    // The voice the meeting is read in: its read-aloud switch and its sample.
+    expect(document.getElementById('meeting-speak')).not.toBeNull();
+    expect(document.getElementById('meeting-sample')).not.toBeNull();
   });
 
   /**

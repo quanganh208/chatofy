@@ -223,6 +223,8 @@ export function useAccountSettings(signedIn: boolean | undefined) {
   }, []);
 
   return {
+    /** Whether there is an account to write to; signed out the voice is not offered. */
+    signedIn: signedIn === true,
     theme,
     settings,
     contexts,

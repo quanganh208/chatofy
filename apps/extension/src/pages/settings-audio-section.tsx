@@ -1,10 +1,12 @@
-import { Alert, AlertDescription, Button, SegmentedControl, Switch } from '@chatofy/ui/react';
+import { Alert, AlertDescription, Button, Switch } from '@chatofy/ui/react';
 import { DEFAULT_MIC_PROCESSING, type MicProcessing } from '@chatofy/types';
 import { t } from '../i18n';
 import { openMicrophonePermissionPage } from '../microphone-permission';
-import { voiceOptions } from './capture-choice-labels';
+import { outboundPairOf } from '../outbound-language-pair';
 import { SettingsGroup, SettingsRow } from './settings-group';
+import { VoiceGroup } from './settings-voice-group';
 import type { AccountSettings } from './use-account-settings';
+import { useVoicePreview } from './use-voice-preview';
 
 /**
  * The three browser mic processing switches, in the order they are listed.
@@ -38,23 +40,30 @@ function micProcessingOptions(): ReadonlyArray<{
   ];
 }
 
-/** The reading voice, the outbound leg, and how both microphones are processed. */
+/**
+ * The voice the meeting is read in, the outbound leg, the voice the other
+ * people hear while it is on, and how both microphones are processed.
+ *
+ * One sample player for the whole section, so the two voice groups can never
+ * play over each other.
+ */
 export function AudioSection({ account }: { account: AccountSettings }) {
   const { settings } = account;
   const processing = settings?.micProcessing ?? DEFAULT_MIC_PROCESSING;
+  const preview = useVoicePreview(settings?.apiBaseUrl);
   return (
     <>
+      {settings ? (
+        <VoiceGroup
+          account={account}
+          kind="meeting"
+          language={settings.languagePair.target}
+          voice={settings.voice}
+          preview={preview}
+        />
+      ) : null}
+
       <SettingsGroup title={t('extension.settings.speech')}>
-        <SettingsRow label={t('extension.settings.voice')}>
-          <SegmentedControl
-            label={t('extension.settings.voice')}
-            labelHidden
-            value={settings?.voice.gender ?? 'female'}
-            disabled={!settings}
-            options={voiceOptions()}
-            onChange={(gender) => account.setVoice({ gender }, true)}
-          />
-        </SettingsRow>
         {/* A separate choice from translating the meeting: this one opens the
             microphone and translates the user's own speech. */}
         <SettingsRow label={t('extension.settings.outbound')} htmlFor="outbound">
@@ -83,6 +92,18 @@ export function AudioSection({ account }: { account: AccountSettings }) {
           </div>
         ) : null}
       </SettingsGroup>
+
+      {/* Only while the user's own speech is translated: the language the other
+          people hear has a voice of its own. */}
+      {settings?.outbound ? (
+        <VoiceGroup
+          account={account}
+          kind="outbound"
+          language={outboundPairOf(settings.languagePair).target}
+          voice={settings.outboundVoice}
+          preview={preview}
+        />
+      ) : null}
 
       {/* Both microphones a capture opens use these: the one that translates what
           the user says and the one that measures echo. A change reopens a running
