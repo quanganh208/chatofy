@@ -29,7 +29,9 @@ export const UPDATE_FAILURE_VIEW: Record<
   permission: { cause: 'extension.update.errorPermission', action: 'choose-folder' },
   'wrong-folder': { cause: 'extension.update.errorWrongFolder', action: 'choose-folder' },
   'other-copy': { cause: 'extension.update.errorOtherCopy', action: 'choose-folder' },
-  'no-release': { cause: 'extension.update.upToDate', action: 'up-to-date' },
+  // The download answered 404: a release without its package, or a broken deploy.
+  // Not news that this copy is current, so it is said as a stop, not as up to date.
+  'no-release': { cause: 'extension.update.errorNoPackage', action: 'manual' },
   'not-newer': { cause: 'extension.update.upToDate', action: 'up-to-date' },
   download: { cause: 'extension.update.errorDownload', action: 'retry' },
   'bad-package': { cause: 'extension.update.errorBadPackage', action: 'manual' },

@@ -1483,6 +1483,7 @@ export const zh: Messages = {
   'extension.update.errorWrongFolder': '这不是 Chrome 运行 Chatofy 的文件夹，没有改动任何文件。',
   'extension.update.errorOtherCopy':
     '这个文件夹里是 {folderVersion} 版，不是 Chrome 正在运行的 {version} 版。',
+  'extension.update.errorNoPackage': '暂时找不到新版本的安装包，请手动更新。',
   'extension.update.upToDate': '你用的已经是最新版本。',
   'extension.update.errorDownload': '没能下载新版本，文件夹没有改动。',
   'extension.update.errorBadPackage': '下载的文件不是可安装的 Chatofy 更新，文件夹没有改动。',

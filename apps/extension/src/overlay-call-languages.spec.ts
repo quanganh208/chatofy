@@ -172,6 +172,35 @@ describe('the directions row', () => {
   });
 });
 
+describe('the panel after a pushState navigation', () => {
+  it('finds the new room within a second, with no event to announce it', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    stored.set(ROOM_MEMORY_KEY, {
+      'meet:abc-defg-hij': { pair: { source: 'zh', target: 'vi' }, at: Date.now() },
+    });
+    let href = 'https://meet.google.com/landing';
+    const real = window.location;
+    vi.spyOn(window, 'location', 'get').mockImplementation(() => ({
+      ...real,
+      href,
+      host: 'meet.google.com',
+    }));
+    const { overlay, root } = mount();
+    await flush();
+    overlay.render(idle);
+    expect(directions(root)?.textContent).toContain('Them: EN → VI');
+
+    // Meet's pushState: the URL changes and no popstate fires.
+    href = 'https://meet.google.com/abc-defg-hij';
+    vi.advanceTimersByTime(1000);
+    await flush();
+    expect(directions(root)?.textContent).toContain('Them: ZH → VI');
+    overlay.destroy();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+});
+
 describe('transcript labels', () => {
   const line = (patch: Partial<TranscriptLine>): TranscriptLine => ({
     sessionId: 's1',

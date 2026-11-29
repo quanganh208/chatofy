@@ -19,6 +19,9 @@ import { toWorker } from './overlay-popover';
 import { OVERLAY_STYLE, panelBackground } from './overlay-styles';
 import { OverlayTranscript } from './overlay-transcript';
 
+/** How often the panel looks at the page's URL for a room change no event announced. */
+const ROOM_URL_POLL_MS = 1000;
+
 /**
  * The in-meeting control centre: a floating panel the reader can drag, resize
  * and collapse to a pill, carrying the transcript, the capture controls and the
@@ -258,11 +261,17 @@ export class Overlay {
       // Ahead of the menu opening, so the pick is offered over this room's pair.
       this.controls.directions.addEventListener('click', refresh, { capture: true });
       window.addEventListener('popstate', refresh);
+      // Meet enters a call with `history.pushState`, which fires no `popstate`;
+      // the Navigation API's `currententrychange` does. A one-second look at the
+      // URL backs both up where that API is missing: `refresh` only compares a
+      // string unless the room really changed.
       const navigation = (window as { navigation?: EventTarget }).navigation;
-      navigation?.addEventListener('navigatesuccess', refresh);
+      navigation?.addEventListener('currententrychange', refresh);
+      const poll = window.setInterval(refresh, ROOM_URL_POLL_MS);
       this.stopFollowingNavigation = () => {
         window.removeEventListener('popstate', refresh);
-        navigation?.removeEventListener('navigatesuccess', refresh);
+        navigation?.removeEventListener('currententrychange', refresh);
+        window.clearInterval(poll);
       };
     } else {
       this.stopFollowingDisplay = () => undefined;

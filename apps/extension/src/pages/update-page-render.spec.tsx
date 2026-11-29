@@ -227,10 +227,12 @@ describe('the update page with a saved folder', () => {
 
 describe('an update that stops', () => {
   const ACTIONS: Record<
-    Exclude<UpdateFailureReason, 'no-release' | 'not-newer'>,
+    Exclude<UpdateFailureReason, 'not-newer'>,
     'retry' | 'choose-folder' | 'manual'
   > = {
     unsupported: 'manual',
+    // A release without its package is a stop, not news that this copy is current.
+    'no-release': 'manual',
     permission: 'choose-folder',
     'wrong-folder': 'choose-folder',
     'other-copy': 'choose-folder',
@@ -241,7 +243,7 @@ describe('an update that stops', () => {
 
   // Retrying would ask the same server the same question, so nothing is
   // pressed on the reader: the news, and updating by hand, quietly.
-  it.each(['no-release', 'not-newer'] as const)(
+  it.each(['not-newer'] as const)(
     'stopped for %s says the version is the latest, with no filled step',
     async (reason) => {
       stub.saved = folder('chatofy-extension');

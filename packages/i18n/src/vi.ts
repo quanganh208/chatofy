@@ -1553,6 +1553,8 @@ export const vi: Messages = {
     'Đây không phải thư mục Chrome đang chạy Chatofy, nên chưa có gì thay đổi.',
   'extension.update.errorOtherCopy':
     'Thư mục này chứa bản {folderVersion}, không phải bản {version} mà Chrome đang chạy.',
+  'extension.update.errorNoPackage':
+    'Chưa tìm thấy gói cài của bản mới, bạn cập nhật thủ công nhé.',
   'extension.update.upToDate': 'Bạn đang dùng bản mới nhất.',
   'extension.update.errorDownload': 'Chưa tải được bản mới, thư mục vẫn giữ nguyên.',
   'extension.update.errorBadPackage':

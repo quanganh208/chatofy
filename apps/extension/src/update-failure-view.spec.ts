@@ -29,7 +29,7 @@ describe('what the update page says when an update stops', () => {
       permission: 'choose-folder',
       'wrong-folder': 'choose-folder',
       'other-copy': 'choose-folder',
-      'no-release': 'up-to-date',
+      'no-release': 'manual',
       'not-newer': 'up-to-date',
       download: 'retry',
       'bad-package': 'manual',

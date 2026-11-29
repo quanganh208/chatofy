@@ -1880,6 +1880,8 @@ export const en = {
   // Same extension, but not the copy Chrome runs: an older or newer unzip beside it.
   'extension.update.errorOtherCopy':
     'That folder has version {folderVersion}, not the {version} Chrome is running.',
+  'extension.update.errorNoPackage':
+    'The new version’s package isn’t available yet, so update it by hand.',
   'extension.update.upToDate': 'You’re on the latest version.',
   'extension.update.errorDownload': 'Couldn’t download the new version, so nothing changed.',
   'extension.update.errorBadPackage':
