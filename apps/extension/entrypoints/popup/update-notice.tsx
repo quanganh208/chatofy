@@ -3,7 +3,7 @@ import { Button } from '@chatofy/ui/react';
 import { t } from '../../src/i18n';
 import { WEB_BASE_URL } from '../../src/settings';
 import { checkForUpdate, type AvailableUpdate } from '../../src/update-check';
-import { openUpdatePage } from '../../src/update-page-tab';
+import { openUpdatePage } from '../../src/extension-page-tab';
 
 /**
  * A quiet line under the header when a newer release is on the web.
