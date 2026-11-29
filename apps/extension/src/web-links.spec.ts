@@ -8,14 +8,14 @@ import { openWebLink, webLinkUrl, type WebLinkName } from './web-links';
  * app routes, so a rename there has to be mirrored here on purpose.
  */
 const EXPECTED: Record<WebLinkName, string> = {
-  aiContext: '/translate?settings=ai-context',
+  aiContext: '/translate/one-way?settings=ai-context',
   glossary: '/glossary',
   history: '/history',
-  team: '/translate?settings=team',
-  billing: '/translate?settings=billing',
+  team: '/translate/one-way?settings=team',
+  billing: '/translate/one-way?settings=billing',
   pricing: '/pricing',
-  profile: '/translate?settings=account',
-  home: '/translate',
+  profile: '/translate/one-way?settings=account',
+  home: '/translate/one-way',
 };
 
 afterEach(() => vi.unstubAllGlobals());

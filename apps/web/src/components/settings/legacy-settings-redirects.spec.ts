@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEGACY_SETTINGS_REDIRECTS } from './legacy-settings-redirects';
+import { LEGACY_SETTINGS_REDIRECTS, TRANSLATE_ENTRY_REDIRECT } from './legacy-settings-redirects';
 import { readSettingsDialog } from './settings-dialog-url';
 import { SETTINGS_TAB_IDS } from './settings-tab-ids';
 
@@ -68,5 +68,20 @@ describe('legacy settings redirects', () => {
     expect(follow('/account?checkout=done&x=1')).toBe(
       '/translate/one-way?checkout=done&x=1&settings=billing',
     );
+  });
+});
+
+describe('the /translate entry redirect', () => {
+  it('forwards the bare address to one-way, temporarily, before anything renders', () => {
+    expect(TRANSLATE_ENTRY_REDIRECT).toEqual({
+      source: '/translate',
+      destination: '/translate/one-way',
+      permanent: false,
+    });
+  });
+
+  it('matches only the bare address, so one-way and two-way are never redirected', () => {
+    // Next matches a source without parameters as the exact path.
+    expect(TRANSLATE_ENTRY_REDIRECT.source).not.toMatch(/[:*(]/);
   });
 });

@@ -48,3 +48,21 @@ export const LEGACY_SETTINGS_REDIRECTS: readonly Redirect[] = LEGACY_TABS.map(([
   destination: settingsDialogHref(tab, { pathname: LEGACY_SETTINGS_LANDING }),
   permanent: false,
 }));
+
+/**
+ * `/translate` itself, which stopped being a page when one-way and two-way became its
+ * two children. Every link, bookmark and saved `next` written before the split still
+ * points at it, so it forwards to one-way, the mode that asks nothing of the other side.
+ *
+ * A config redirect for the same reason as the table above: as a page that called
+ * `redirect()`, the address rendered the app shell's loading screen, then one-way's own
+ * — two loads for one click, visible on every link the extension opens. Here it is one
+ * 307 before anything renders, and Next carries the query across, so
+ * `/translate?settings=account` arrives as `/translate/one-way?settings=account` with
+ * the dialog open on its tab.
+ */
+export const TRANSLATE_ENTRY_REDIRECT: Redirect = {
+  source: '/translate',
+  destination: LEGACY_SETTINGS_LANDING,
+  permanent: false,
+};
