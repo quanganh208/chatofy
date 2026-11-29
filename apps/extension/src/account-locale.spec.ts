@@ -244,6 +244,26 @@ describe('fetchAccountLocale', () => {
 
     expect(stored[LOCALE_KEY]).toBe('zh');
   });
+
+  it('keeps a read when the last change is stamped in the future', async () => {
+    // Written while the clock ran ahead, then corrected: honoured, the stamp
+    // would drop every read until the clock caught up with it.
+    installChrome({
+      'chatofy.accessToken': 'a-token',
+      [LOCALE_KEY]: 'en',
+      'chatofy.localeChangedAt': Date.now() + 60 * 60_000,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(url.endsWith('/auth/refresh') ? { status: 503, ok: false } : user('zh')),
+      ),
+    );
+    const mod = await load();
+
+    await expect(mod.fetchAccountLocale(API)).resolves.toBe('zh');
+    expect(stored[LOCALE_KEY]).toBe('zh');
+  });
 });
 
 describe('saveAccountLocale', () => {

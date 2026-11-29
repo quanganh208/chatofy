@@ -92,7 +92,11 @@ export async function cacheAccountLocale(value: unknown, readStartedAt?: number)
     const changedAt = (await chrome.storage.local.get(LOCALE_CHANGED_AT_KEY))[
       LOCALE_CHANGED_AT_KEY
     ];
-    if (typeof changedAt === 'number' && changedAt >= readStartedAt) return;
+    // A stamp in the future is a clock corrected backwards since it was written;
+    // honoured, it would drop every read until the clock caught up with it.
+    if (typeof changedAt === 'number' && changedAt >= readStartedAt && changedAt <= Date.now()) {
+      return;
+    }
   } else {
     await markLocaleChanged();
   }
