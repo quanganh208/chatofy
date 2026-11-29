@@ -147,11 +147,22 @@ jobs:
           # shows only this section (the web reads it between the two markers). It comes
           # from apps/extension/whats-new.txt, whose first line must name this version,
           # so notes written for an earlier release are never shown as this one's.
+          # Read with CRs stripped and the version line trimmed: a file saved with
+          # Windows line endings or a trailing space must not lose its notes. A file
+          # that is there but skipped says why in the run's annotations.
           whats_new=""
-          if [ -f apps/extension/whats-new.txt ] && [ "$(head -n 1 apps/extension/whats-new.txt)" = "$VERSION" ]; then
-            body="$(tail -n +2 apps/extension/whats-new.txt)"
-            if [ -n "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then
-              whats_new="$(printf '<!-- whats-new -->\n%s\n<!-- /whats-new -->' "$body")"
+          notes_src=apps/extension/whats-new.txt
+          if [ -f "$notes_src" ]; then
+            named="$(head -n 1 "$notes_src" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+            if [ "$named" != "$VERSION" ]; then
+              echo "::warning::$notes_src names version '$named', not $VERSION; the release goes out without its what's-new section"
+            else
+              body="$(tail -n +2 "$notes_src" | tr -d '\r')"
+              if [ -n "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then
+                whats_new="$(printf '<!-- whats-new -->\n%s\n<!-- /whats-new -->' "$body")"
+              else
+                echo "::warning::$notes_src names $VERSION but has no notes under it; the release goes out without its what's-new section"
+              fi
             fi
           fi
           { if [ -n "$whats_new" ]; then printf '%s\n\n' "$whats_new"; fi; cat <<NOTES
