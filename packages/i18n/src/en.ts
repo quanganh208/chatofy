@@ -1776,16 +1776,23 @@ export const en = {
 
   // The language pair picker's words; the language names are `common.languageName.*`.
   'extension.languagePair.label': 'Languages',
-  'extension.languagePair.source': 'Source',
-  'extension.languagePair.translation': 'Translation',
-  'extension.languagePair.swap': 'Swap languages: translate {from} into {to}',
+  'extension.languagePair.me': 'You speak',
+  'extension.languagePair.other': 'They speak',
+  'extension.languagePair.swapSpeakers': 'Swap: you speak {me}, they speak {other}',
+  'extension.languagePair.swapUnavailable': 'Swap: not available while theirs is Auto-detect',
+  'extension.languagePair.summary': 'You speak {me}, they speak {other}',
+  'extension.languagePair.directions': 'How the call is translated',
+  'extension.languagePair.inbound': 'They speak {from} → you read {to}',
+  'extension.languagePair.outboundOn': 'You speak {from} → they hear {to}',
+  'extension.languagePair.outboundOff': 'You speak {from} → not translated (off)',
+  'extension.languagePair.either': '{first} or {second}',
 
   'extension.settings.context': 'AI Context',
   'extension.settings.noContext': 'No context',
   'extension.settings.voice': 'Voice',
   'extension.settings.voiceFemale': 'Female',
   'extension.settings.voiceMale': 'Male',
-  'extension.settings.outbound': 'Also translate what I say',
+  'extension.settings.outbound': 'Translate what you say into the call',
   'extension.settings.microphoneNeeded':
     'Chrome hasn’t given Chatofy your microphone yet. Until it does, nothing you say gets translated.',
   'extension.settings.allowMicrophone': 'Allow microphone',
@@ -1902,6 +1909,8 @@ export const en = {
   'extension.welcome.microphoneAllowed': 'Microphone allowed. Chatofy can translate what you say.',
   'extension.welcome.microphoneLater': 'You can allow it later in Settings.',
   'extension.welcome.defaultsTitle': 'Choose your usual languages',
+  'extension.welcome.meQuestion': 'What language do you speak?',
+  'extension.welcome.otherQuestion': 'What language do the people you call speak?',
   'extension.welcome.defaultsBody':
     'Every call starts with these. You can change them during a call or in Settings.',
   'extension.welcome.finish': 'Finish',
@@ -1964,8 +1973,10 @@ export const en = {
   'extension.popup.settings': 'Settings',
   'extension.popup.zoomDesktop':
     'This page opens Zoom’s desktop app, which Chatofy can’t hear. Choose “Join from your browser” instead.',
-  'extension.popup.microphoneNeeded':
-    'Chrome hasn’t given Chatofy your microphone, so what you say isn’t translated.',
+  'extension.popup.roomPairRestored': 'Same languages as last time on this call.',
+  'extension.popup.roomPairRemembered': 'Remembered for this call on this computer.',
+  'extension.popup.allowMicrophone': 'Allow',
+  'extension.popup.microphoneNeeded': 'Chrome hasn’t allowed the microphone.',
 
   // Why the tab under the popup cannot be captured.
   'extension.support.noTab': 'Open a call tab first.',
@@ -2104,6 +2115,8 @@ export const en = {
   // the call hear your words in. It always speaks, so it has no read-aloud switch.
   // {language} is the mid-sentence name of the language they hear.
   'extension.settings.outboundVoice': 'Voice others hear',
+  'extension.settings.outboundVoiceOff':
+    'Turn on “Translate what you say into the call” under Translation to choose this voice.',
   'extension.settings.outboundVoiceNote':
     'Others hear what you say in {language}, in this voice. This one is always read aloud.',
   // ---- extension: how the panel shows the transcript, stored in this browser ----

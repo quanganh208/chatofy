@@ -8,6 +8,8 @@ import type { CaptureSettings } from './messages';
 import { readCachedPreferences } from './preferences-cache';
 import { captureVoicesOf, syncedFieldsOf } from './preferences-mapping';
 import { DEV_API_BASE_URL } from './api-host-permission';
+import { locale } from './i18n';
+import { firstRunPair } from './speaker-languages';
 import { DEV_WEB_BASE_URL } from './web-origin';
 
 /**
@@ -62,12 +64,9 @@ export const WEB_BASE_URL: string = (
 ).replace(/\/+$/, '');
 
 /**
- * The pair a fresh capture opens with: English into Vietnamese.
- *
- * This is a meeting-capture default, not the web app's own: a meeting is
- * usually a call with someone speaking English while the user speaks
- * Vietnamese, so what needs translating first is the OTHER side speaking
- * English, into Vietnamese for the user to read.
+ * English into Vietnamese: the other side speaking English, read by the user in
+ * Vietnamese. What the in-call menu lists first; a fresh capture opens on
+ * {@link firstRunPair} instead, which follows the interface language.
  */
 export const DEFAULT_CAPTURE_PAIR: LanguagePair = languagePairOf('en', 'vi');
 
@@ -113,17 +112,16 @@ export async function loadSettings(): Promise<CaptureSettings> {
   const value = stored[KEY] as Record<string, unknown> | undefined;
   const cached = await readCachedPreferences();
   // Signed out (or never synced) there is no account document, so a capture
-  // opens on the extension's own defaults. The pair and the voice are never read
-  // from the local value: values an older build kept there are not imported.
-  // The voices resolve over the same defaults a stored document's absent entry
-  // reads as, so signing in to an account that never chose a voice changes nothing.
+  // opens on the first-run guess: the user speaks the interface language. It is
+  // the pair the server gives a new account in that language, so the first sync
+  // does not change it. The pair and the voice are never read from the local
+  // value: values an older build kept there are not imported. The voices resolve
+  // over the same defaults a stored document's absent entry reads as, so signing
+  // in to an account that never chose a voice changes nothing.
+  const guess = firstRunPair(locale);
   const synced = cached
     ? syncedFieldsOf(cached)
-    : {
-        languagePair: DEFAULT_CAPTURE_PAIR,
-        ...captureVoicesOf(null, DEFAULT_CAPTURE_PAIR),
-        contextId: undefined,
-      };
+    : { languagePair: guess, ...captureVoicesOf(null, guess), contextId: undefined };
   return {
     ...synced,
     reportMetrics:

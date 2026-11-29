@@ -1475,16 +1475,24 @@ export const vi: Messages = {
   'web.extensionConnect.failed': 'Chưa kết nối được tiện ích. Bạn thử lại nhé.',
 
   'extension.languagePair.label': 'Ngôn ngữ',
-  'extension.languagePair.source': 'Tiếng gốc',
-  'extension.languagePair.translation': 'Dịch sang',
-  'extension.languagePair.swap': 'Đảo ngôn ngữ: dịch {from} sang {to}',
+  'extension.languagePair.me': 'Bạn nói',
+  'extension.languagePair.other': 'Người kia nói',
+  'extension.languagePair.swapSpeakers': 'Đổi lại: bạn nói {me}, người kia nói {other}',
+  'extension.languagePair.swapUnavailable':
+    'Đổi lại: không dùng được khi người kia là Tự nhận diện',
+  'extension.languagePair.summary': 'Bạn nói {me}, người kia nói {other}',
+  'extension.languagePair.directions': 'Chiều dịch',
+  'extension.languagePair.inbound': 'Họ nói {from} → bạn đọc {to}',
+  'extension.languagePair.outboundOn': 'Bạn nói {from} → họ nghe {to}',
+  'extension.languagePair.outboundOff': 'Bạn nói {from} → không dịch (đang tắt)',
+  'extension.languagePair.either': '{first} hoặc {second}',
 
   'extension.settings.context': 'Ngữ cảnh AI',
   'extension.settings.noContext': 'Không dùng ngữ cảnh',
   'extension.settings.voice': 'Giọng đọc',
   'extension.settings.voiceFemale': 'Nữ',
   'extension.settings.voiceMale': 'Nam',
-  'extension.settings.outbound': 'Dịch cả lời tôi nói',
+  'extension.settings.outbound': 'Dịch lời bạn vào cuộc gọi',
   'extension.settings.microphoneNeeded':
     'Chrome chưa cho Chatofy dùng micro. Khi chưa có micro, Chatofy không dịch được lời bạn nói.',
   'extension.settings.allowMicrophone': 'Cho dùng micro',
@@ -1572,6 +1580,8 @@ export const vi: Messages = {
   'extension.welcome.microphoneAllowed': 'Đã cho phép dùng micro. Chatofy dịch được lời bạn nói.',
   'extension.welcome.microphoneLater': 'Bạn có thể cho phép sau trong Cài đặt.',
   'extension.welcome.defaultsTitle': 'Chọn ngôn ngữ bạn hay dùng',
+  'extension.welcome.meQuestion': 'Bạn nói tiếng gì?',
+  'extension.welcome.otherQuestion': 'Người bạn hay gọi nói tiếng gì?',
   'extension.welcome.defaultsBody':
     'Cuộc gọi nào cũng bắt đầu với lựa chọn này. Bạn đổi được ngay trong cuộc gọi hoặc trong Cài đặt.',
   'extension.welcome.finish': 'Hoàn tất',
@@ -1625,8 +1635,10 @@ export const vi: Messages = {
   'extension.popup.settings': 'Cài đặt',
   'extension.popup.zoomDesktop':
     'Trang này mở ứng dụng Zoom trên máy tính, mà Chatofy không nghe được ứng dụng đó. Bạn chọn “Join from your browser”.',
-  'extension.popup.microphoneNeeded':
-    'Chrome chưa cho Chatofy dùng micro, nên lời bạn nói chưa được dịch.',
+  'extension.popup.roomPairRestored': 'Dùng lại ngôn ngữ đã chọn cho cuộc gọi này.',
+  'extension.popup.roomPairRemembered': 'Đã nhớ cho cuộc gọi này, chỉ trên máy này.',
+  'extension.popup.allowMicrophone': 'Cho phép',
+  'extension.popup.microphoneNeeded': 'Chrome chưa cho dùng micro.',
 
   'extension.support.noTab': 'Bạn mở thẻ cuộc gọi trước nhé.',
   'extension.support.notMeeting': 'Thẻ này không phải trang cuộc gọi.',
@@ -1732,6 +1744,8 @@ export const vi: Messages = {
   'extension.settings.voicePreviewFailed': 'Chưa phát được đoạn nghe thử. Bạn thử lại nhé.',
   'extension.settings.voicePreviewWait': 'Bạn nghe thử nhiều quá. Đợi một phút rồi thử lại nhé.',
   'extension.settings.outboundVoice': 'Giọng đọc người khác nghe',
+  'extension.settings.outboundVoiceOff':
+    'Bật “Dịch lời bạn vào cuộc gọi” ở mục Dịch để chọn giọng này.',
   'extension.settings.outboundVoiceNote':
     'Người khác nghe lời bạn bằng {language} qua giọng đọc này. Chatofy luôn đọc bản dịch này, không tắt được.',
   'extension.options.display': 'Hiển thị',

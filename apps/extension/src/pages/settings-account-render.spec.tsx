@@ -290,10 +290,7 @@ describe('in Vietnamese', () => {
   it('writes language names in lower case inside the swap button name', async () => {
     installChrome({ local: SIGNED_IN, languages: ['vi'] });
     await renderPage(settingsPage, '#translation');
-    const swapPrefix = tvi('extension.languagePair.swap').split('{')[0]!;
-    const swap = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label]')].find(
-      (button) => button.getAttribute('aria-label')!.startsWith(swapPrefix),
-    );
+    const swap = document.getElementById('swap-speakers');
     const name = swap?.getAttribute('aria-label') ?? '';
     expect(name).toMatch(/tiếng (Việt|Anh|Trung)/);
     expect(name).not.toMatch(/Tiếng/);

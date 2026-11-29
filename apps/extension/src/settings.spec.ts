@@ -2,6 +2,7 @@ import { DEFAULT_MIC_PROCESSING } from '@chatofy/types';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PREFERENCES_KEY } from './preferences-cache';
 import { defaultUserPreferences } from '@chatofy/types';
+import { applyLocale } from './i18n';
 import { dropLegacySyncedSettings, loadSettings, saveSettings } from './settings';
 
 /**
@@ -61,6 +62,7 @@ describe('loadSettings', () => {
   });
 
   it('fills every field when nothing has been stored', async () => {
+    applyLocale('vi');
     const settings = await loadSettings();
     expect(settings.languagePair).toEqual({ source: 'en', target: 'vi' });
     expect(settings.voice).toEqual({ speak: true, gender: 'female', speed: 1, volume: 1 });
@@ -80,10 +82,24 @@ describe('loadSettings', () => {
       contextId: 'old',
       direction: 'zh_to_en',
     });
+    applyLocale('vi');
     const settings = await loadSettings();
     expect(settings.languagePair).toEqual({ source: 'en', target: 'vi' });
     expect(settings.voice.gender).toBe('female');
     expect(settings.contextId).toBeUndefined();
+  });
+
+  /**
+   * An account that never chose a pair: the user is taken to speak the
+   * interface language, and the others the other identifiable one.
+   */
+  it.each([
+    ['vi', { source: 'en', target: 'vi' }],
+    ['en', { source: 'vi', target: 'en' }],
+    ['zh', { source: 'en', target: 'zh' }],
+  ] as const)('guesses the pair from the %s interface on a first run', async (locale, pair) => {
+    applyLocale(locale);
+    expect((await loadSettings()).languagePair).toEqual(pair);
   });
 
   it('reads the pair, voice and context from the cached account preferences', async () => {
