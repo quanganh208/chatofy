@@ -1,5 +1,13 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@chatofy/ui/react';
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@chatofy/ui/react';
 import { t } from '../i18n';
+import { openWebLinkFromClick } from '../web-links';
 import { SettingsRow } from './settings-group';
 import type { AccountSettings } from './use-account-settings';
 
@@ -22,7 +30,9 @@ export function ContextRow({ account, signedIn }: { account: AccountSettings; si
       htmlFor={contexts.length > 0 ? 'context' : undefined}
       note={
         contexts.length > 0 ? undefined : signedIn ? (
-          t('extension.options.noContexts')
+          <>
+            {t('extension.options.noContexts')} <CreateOnWebLink />
+          </>
         ) : (
           // The way in, not only the reason: Account holds the sign-in.
           <a
@@ -36,32 +46,54 @@ export function ContextRow({ account, signedIn }: { account: AccountSettings; si
       }
     >
       {contexts.length > 0 ? (
-        <Select
-          // Reconciled against the list: a context deleted on web leaves its id in
-          // storage, and a value no item carries renders a blank trigger.
-          value={
-            settings?.contextId && contexts.some((context) => context.id === settings.contextId)
-              ? settings.contextId
-              : NO_CONTEXT_VALUE
-          }
-          disabled={!settings}
-          onValueChange={(value) =>
-            account.setContext(value === NO_CONTEXT_VALUE ? undefined : value)
-          }
-        >
-          <SelectTrigger id="context" className="w-64">
-            <SelectValue placeholder={t('extension.settings.noContext')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_CONTEXT_VALUE}>{t('extension.settings.noContext')}</SelectItem>
-            {contexts.map((context) => (
-              <SelectItem key={context.id} value={context.id}>
-                {context.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col items-start gap-1 sm:items-end">
+          <Select
+            // Reconciled against the list: a context deleted on web leaves its id in
+            // storage, and a value no item carries renders a blank trigger.
+            value={
+              settings?.contextId && contexts.some((context) => context.id === settings.contextId)
+                ? settings.contextId
+                : NO_CONTEXT_VALUE
+            }
+            disabled={!settings}
+            onValueChange={(value) =>
+              account.setContext(value === NO_CONTEXT_VALUE ? undefined : value)
+            }
+          >
+            <SelectTrigger id="context" className="w-64">
+              <SelectValue placeholder={t('extension.settings.noContext')} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_CONTEXT_VALUE}>{t('extension.settings.noContext')}</SelectItem>
+              {contexts.map((context) => (
+                <SelectItem key={context.id} value={context.id}>
+                  {context.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <CreateOnWebLink />
+        </div>
       ) : null}
     </SettingsRow>
+  );
+}
+
+/**
+ * The way to the web's AI Context tab, where a context is created and edited.
+ * A link-styled button, not an accent one: it leads away from the page and the
+ * screen's one filled control is spent elsewhere.
+ */
+function CreateOnWebLink() {
+  return (
+    <Button
+      id="contexts-on-web"
+      variant="link"
+      size="sm"
+      className="h-auto p-0"
+      onClick={() => openWebLinkFromClick('aiContext')}
+    >
+      {t('extension.web.editContexts')}
+    </Button>
   );
 }
