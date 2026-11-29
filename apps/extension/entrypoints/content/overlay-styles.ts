@@ -238,6 +238,7 @@ export const OVERLAY_STYLE = `
     min-height: 0;
     overflow-y: auto;
     border-bottom: 1px solid ${overlay.border};
+    container: strip / inline-size;
   }
   .notice {
     display: flex;
@@ -267,6 +268,13 @@ export const OVERLAY_STYLE = `
     flex: none;
   }
   .notice-action:hover { background: ${color.accentHover}; }
+  /* A panel narrower than 340 px (the strip is 2 px inside it) leaves a notice's
+     text and its button about 10 px apart on one row, reading as one run. The
+     button drops under the text instead. */
+  @container strip (width < 338px) {
+    .notice:has(.notice-action) { flex-wrap: wrap; }
+    .notice:has(.notice-action) .notice-text { flex-basis: 100%; }
+  }
 
   .lines {
     margin: 0;
