@@ -139,7 +139,9 @@ describe('loadCredits', () => {
 
     expect(result.balance?.plan).toBe('free');
     expect(result.usage).toEqual([]);
-    expect(result.message).toBe(t('extension.credits.usageLoadFailed', { status: 503 }));
+    expect(result.message).toBe(t('extension.credits.usageLoadFailed'));
+    // The status code is a system word; the reader gets the next step instead.
+    expect(result.message).not.toMatch(/HTTP|503/);
   });
 
   it('reports an unreachable API and an unreadable balance without throwing', async () => {
@@ -154,7 +156,7 @@ describe('loadCredits', () => {
     const result = await loadCredits(API);
 
     expect(result.balance).toBeNull();
-    expect(result.message).toBe(t('extension.credits.unreadable'));
+    expect(result.message).toBe(t('extension.credits.loadFailed'));
   });
 
   it('asks for a sign-in, and calls nothing, without a token', async () => {

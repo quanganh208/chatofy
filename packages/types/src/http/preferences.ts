@@ -114,12 +114,19 @@ export type CallPreferencesDocument = z.infer<typeof callPreferencesSchema>;
  * situations: a meeting capture usually translates the OTHER side, a two-way
  * conversation cannot auto-detect, and so on — one shared pair would let a
  * choice on one surface open another in a state it cannot run.
+ *
+ * The extension's pair may auto-detect its source: a meeting capture is one-way,
+ * so each turn of the other side can be identified the way web's one-way page
+ * does. Builds that predate this read a stored `detect` through
+ * {@link parseUserPreferences}, which falls back for that one field only.
+ * Whether the target can be auto-detected into is a client rule
+ * (`representablePair`), as it is for `webOneWay`; the schema does not ask.
  */
 export const surfacePairsSchema = z.object({
   webOneWay: sessionLanguagePairSchema,
   webTwoWay: languagePairSchema,
   mobile: sessionLanguagePairSchema,
-  extension: languagePairSchema,
+  extension: sessionLanguagePairSchema,
 });
 export type SurfacePairs = z.infer<typeof surfacePairsSchema>;
 export type PreferenceSurface = keyof SurfacePairs;
@@ -219,7 +226,7 @@ export function defaultUserPreferences(locale?: string | null): UserPreferences 
       webOneWay: { ...pair } as SessionLanguagePair,
       webTwoWay: { ...pair },
       mobile: { ...pair } as SessionLanguagePair,
-      extension: { ...pair },
+      extension: { ...pair } as SessionLanguagePair,
     },
     reading: {},
   };

@@ -64,7 +64,7 @@ frame with them.
   glossary's name) and `TopbarActions` portals the page's actions into the bar's right side.
   Locale and theme moved to Settings › General. The Settings dialog
   (`src/components/settings/settings-dialog.tsx`) is mounted once here, in `app-chrome.tsx`
-- `app/(app)/translate/page.tsx` — The translator, under the app chrome. Reads the stored settings (`useTranslateSettings`; every consumer on the screen takes them as props — its other caller is the Translation tab of the Settings dialog, which hands one copy to its defaults and audio sections; the owners stay in step through a window event in `src/hooks/use-translate-settings.ts`) and mounts `CascadePanel`
+- `app/(app)/translate/one-way/page.tsx` and `two-way/page.tsx` — The translator, under the app chrome. Bare `/translate` is no page: a config redirect in `next.config.ts` (`TRANSLATE_ENTRY_REDIRECT`) sends it, query kept, to one-way before anything renders. Reads the stored settings (`useTranslateSettings`; every consumer on the screen takes them as props — its other caller is the Translation tab of the Settings dialog, which hands one copy to its defaults and audio sections; the owners stay in step through a window event in `src/hooks/use-translate-settings.ts`) and mounts `CascadePanel`
   - `src/hooks/use-streaming-translate.ts` — Binds the streaming conversation to React state and supplies the browser APIs; holds no lifetime of its own
   - `ConversationSession` (`packages/realtime-client/src/conversation/conversation-session.ts`) — Owns one hands-free conversation: microphone, worklet, socket, capture pump and playback, with its dependencies injected so a node test can drive a whole conversation without a browser
   - `packages/realtime-client/src/audio/` — `capture-pump` (the turn-taking policy), `speech-gate`, `ordered-playback`, `pcm-playback-queue`, `pcm-resampler`, `microphone-graph`
@@ -134,8 +134,37 @@ screen to say so. `src/translation-contexts.ts` never throws — a network failu
 an expired session or an unparseable response all read back as an empty list with
 a message — so a context can never prevent a meeting from starting. It reads the personal
 `GET /translation-contexts` only, so a team context selected on web resolves to none
-here. The popup has a picker and no editor: authoring 24 term
-pairs is the wrong shape for a window that dies on blur, so it happens on web.
+here. The extension's Settings page has a picker and no editor
+(`src/pages/settings-context-row.tsx`): authoring stays on web, where the editor
+already is, rather than becoming a second one to keep in step. The row links to it.
+
+**What the extension shares with the account, and what it keeps on the device.**
+
+- _Interface language_ is the account's `User.locale`. `GET /auth/me` (on token verify
+  and after web sign-in) and the Settings › Appearance picker (`PATCH /auth/me`) write it
+  to `chrome.storage.local['chatofy.locale']` (`src/account-locale.ts`); sign-out clears it
+  and the extension falls back to the browser's language. Every context loads it before its
+  first render — pages through `mountPage`, the popup in `main.tsx`, the content script
+  before mounting, the worker at start — and the offscreen document, which has no storage,
+  is handed it in `begin`. A change reloads open pages and remounts the overlay once it is
+  not capturing; the update page never reloads mid-run.
+- _Voice per language_ is `voices[language]` in the account's preferences, edited in
+  Settings › Audio (speak, named voice from `GET /translate/voices`, speed, volume, and a
+  sample from `POST /translate/voices/preview`) and in the overlay's quick settings panel.
+  A change patches only `voices[that language]`. Mid-call it reaches the offscreen document
+  as a `voice` message with no reopen: speak, voice and speed apply to the next turn through
+  `ConversationSession.reconfigure`; volume ramps a `GainNode` after the local playback
+  queue at once. With speak off nothing is synthesized and the meeting is never ducked.
+  The outbound leg speaks with `voices[outbound language]` (shown in Settings while
+  outbound is on, voice and speed only) and is always relayed at full volume.
+- _Display_ (text size, translation only, speaker labels, timestamps, order, background
+  opacity) lives only in `chrome.storage.local['chatofy.overlayDisplay']`
+  (`src/overlay-display.ts`), set in Settings › Display and by A−/A+ in the overlay; the
+  overlay follows `storage.onChanged`. Opacity floors at 0.82, where muted text still
+  holds 4.5:1.
+- _Web-only features_ (AI Context authoring, glossary, history, team, billing, profile)
+  are links, never copies: Settings › On the web, the context row, Top up, and the
+  popup's Web app link (`src/web-links.ts`, on `WEB_BASE_URL`).
 
 **The offscreen document reads no storage; the worker answers for it.** An offscreen
 document gets `chrome.runtime` and nothing else, so `chrome.storage` is `undefined`
@@ -146,8 +175,8 @@ so a content script on a meeting page is never handed the bearer token. A spec f
 if the offscreen entry, or anything it imports directly, reads storage again.
 
 **The manifest grants the API's own host.** The API answers CORS for the web origin
-only, and an extension's origin cannot be listed in advance, so the popup, worker and
-offscreen document reach it through a host permission instead. `wxt.config.ts` derives
+only, and an extension's origin cannot be listed in advance, so the popup, the extension
+pages, the worker and the offscreen document reach it through a host permission instead. `wxt.config.ts` derives
 it from `WXT_API_BASE_URL` (`src/api-host-permission.ts`) inside the function form of
 `manifest`, which WXT evaluates after loading its env files, so the grant always names
 the host the bundle was compiled against.
@@ -220,7 +249,8 @@ user, so the extension must play the original back — which means the original
 necessarily passes through an `AudioContext` the extension owns, and a `GainNode`
 there is the whole mechanism. It follows `OrderedPlayback.isBusy`, which counts turns
 still waiting, rather than "is a sample playing": with a growing backlog the latter is
-permanently true and the meeting would stay ducked for the whole call.
+permanently true and the meeting would stay ducked for the whole call. It engages only while the inbound voice speaks: with speak off a turn opens
+with nothing to hear, so ducking on it would lower the meeting for nothing.
 
 **Turn segmentation.** Nobody in a meeting leaves 500ms of silence for tens of
 seconds, so silence alone cannot end a turn. `SpeechGate` takes a length ceiling and
@@ -260,12 +290,23 @@ playing its own audio, and ducking depends on that audio passing through the
 extension's `AudioContext`.
 
 **Consent surface.** The overlay carries a capture indicator with no dismiss control,
-shown for as long as capture runs, and the popup shows a recording notice once. Other
-participants are not told by their own client, so the person running the extension is
-the only one who can know.
+shown for as long as capture runs: a chip with the elapsed time in the panel's title bar,
+which never scrolls, and the red pill when collapsed. The recording notice is the first
+step of the welcome page, which opens on install (`entrypoints/welcome/`), and the popup
+offers no Start until it is acknowledged and there is an account (`canStart`). Both
+read one record, `src/setup-progress.ts`, so finishing a step on the page is what
+unlocks Start in the popup. The popup withholding Start is not the gate: the worker's
+`startCapture` refuses every route — shortcut, context menu, the overlay's Start and a
+settings reopen — until the notice is read, failing closed on a storage error, and opens
+the welcome page at the notice instead (`src/recording-notice-refusal.ts`). Other participants are not
+told by their own client, so the person running the extension is the only one who can
+know.
 
-The overlay is a collapsed pill until capture starts, and `src/site-enablement.ts`
-lets the user switch Chatofy off globally or per platform. Off means the extension
+The overlay is a collapsed pill until capture starts; expanded, it is a floating panel
+the reader drags and resizes, remembered per site host and clamped back into the viewport
+before every draw (`src/overlay-position.ts`), so no saved position can carry the
+indicator off screen. `src/site-enablement.ts` lets the user switch Chatofy off
+globally or per platform. Off means the extension
 does not act there at all: the content script removes the overlay from the page
 rather than hiding it, `refreshMenuTitle` withholds the context-menu item by
 rebuilding `documentUrlPatterns`, and `startCapture` refuses.

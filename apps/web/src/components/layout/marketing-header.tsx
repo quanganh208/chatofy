@@ -39,6 +39,8 @@ import { isLiveSession } from '@/lib/session-guard';
  * their sections: an anchor to a missing `id` fails the way a dead nav item does, silently
  * and only for the person who clicked it.
  *
+ * After the anchors, one page link: `/extension`, which has its own route and guide.
+ *
  * Privacy and where it runs are not in this list: each is one scroll from an anchor that
  * is, and both are in the footer, which is where a reader looking for them goes.
  *
@@ -64,6 +66,9 @@ export async function MarketingHeader() {
     { href: '/#use-cases', label: t('web.landing.navUseCases') },
     { href: '/#pricing', label: t('web.landing.navPricing') },
     { href: '/#faq', label: t('web.landing.navFaq') },
+    // A page, not an anchor: the extension has its own guide, and the call apps it runs
+    // in are a reason people arrive here at all.
+    { href: '/extension', label: t('web.extensionPage.navShort') },
   ];
 
   return (

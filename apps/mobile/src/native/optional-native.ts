@@ -14,6 +14,7 @@
 
 type Haptics = typeof import('expo-haptics');
 type Localization = typeof import('expo-localization');
+type ScreenOrientation = typeof import('expo-screen-orientation');
 
 function optional<T>(load: () => T): T | null {
   try {
@@ -28,6 +29,8 @@ function optional<T>(load: () => T): T | null {
 const haptics = optional<Haptics>(() => require('expo-haptics'));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const localization = optional<Localization>(() => require('expo-localization'));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const orientation = optional<ScreenOrientation>(() => require('expo-screen-orientation'));
 
 /** A light tick for a selection change (a tab, a segment). Silent when unavailable. */
 export function selectionTick(): void {
@@ -49,12 +52,9 @@ export function deviceLanguageTags(): string[] {
 }
 
 type KeepAwake = typeof import('expo-keep-awake');
-type ScreenOrientation = typeof import('expo-screen-orientation');
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const keepAwake = optional<KeepAwake>(() => require('expo-keep-awake'));
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const orientation = optional<ScreenOrientation>(() => require('expo-screen-orientation'));
 
 const KEEP_AWAKE_TAG = 'chatofy';
 
@@ -65,14 +65,26 @@ export function setKeepAwake(on: boolean): void {
   else void keepAwake.deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined);
 }
 
+/**
+ * Holds the app upright. `app.json` leaves the orientation open (`default`) so one
+ * view can turn landscape later, and on iOS the orientation plugin's
+ * `initialOrientation` still starts portrait. That setting is iOS only: Android's
+ * manifest says `unspecified`, so without this lock every screen would rotate with
+ * the phone. A client built before the module was added keeps its portrait manifest,
+ * so there is nothing to lock there.
+ */
+export function lockPortrait(): void {
+  void orientation?.lockAsync(orientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
+}
+
 /** Whether the phone can be turned by the app: false on a client without the module. */
 export const canTurnScreen = orientation !== null;
 
 /** Lets the caption view follow the phone sideways, or puts the app back upright. */
 export function setLandscapeAllowed(allowed: boolean): void {
-  if (!orientation) return;
-  const lock = allowed
-    ? orientation.OrientationLock.DEFAULT
-    : orientation.OrientationLock.PORTRAIT_UP;
-  void orientation.lockAsync(lock).catch(() => undefined);
+  if (!allowed) {
+    lockPortrait();
+    return;
+  }
+  void orientation?.lockAsync(orientation.OrientationLock.DEFAULT).catch(() => undefined);
 }

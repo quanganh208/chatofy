@@ -19,6 +19,7 @@ let root: Root | undefined;
 let container: HTMLElement;
 
 beforeEach(() => {
+  localStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
   register.mockReset();
@@ -30,12 +31,12 @@ afterEach(() => {
   container.remove();
 });
 
-function render() {
+function render(next?: string) {
   act(() => {
     root = createRoot(container);
     root.render(
       <LocaleProvider>
-        <RegisterForm />
+        <RegisterForm next={next} />
       </LocaleProvider>,
     );
   });
@@ -163,5 +164,35 @@ describe('RegisterForm', () => {
     expect(error.textContent).toBe(en['web.auth.createFailed']);
     // The form survives a failed submit — nothing was created.
     expect(container.querySelector('#register-submit')).not.toBeNull();
+  });
+
+  describe('a return to the extension connect page', () => {
+    const CHALLENGE = 'D'.repeat(43);
+
+    it('is kept on this device once the verify mail is sent', async () => {
+      const { readPendingExtensionConnect } = await import('@/lib/pending-extension-connect');
+      render(`/extension/connect?challenge=${CHALLENGE}`);
+      register.mockResolvedValueOnce({ code: 'REGISTRATION_ACCEPTED', message: 'ignored' });
+      await submit();
+      expect(readPendingExtensionConnect()).toBe(CHALLENGE);
+    });
+
+    it('is not kept when registering fails', async () => {
+      const { readPendingExtensionConnect } = await import('@/lib/pending-extension-connect');
+      render(`/extension/connect?challenge=${CHALLENGE}`);
+      register.mockRejectedValueOnce(
+        new ApiClientError({ code: 'VALIDATION_FAILED', message: 'no' }, 400),
+      );
+      await submit();
+      expect(readPendingExtensionConnect()).toBeNull();
+    });
+
+    it('is not kept for any other next', async () => {
+      const { readPendingExtensionConnect } = await import('@/lib/pending-extension-connect');
+      render('/translate/one-way');
+      register.mockResolvedValueOnce({ code: 'REGISTRATION_ACCEPTED', message: 'ignored' });
+      await submit();
+      expect(readPendingExtensionConnect()).toBeNull();
+    });
   });
 });

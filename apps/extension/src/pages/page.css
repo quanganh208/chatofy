@@ -1,0 +1,42 @@
+/*
+ * The stylesheet every extension TAB page shares: welcome, settings, update and
+ * microphone.
+ *
+ * The tokens are the popup's own file, imported in place rather than copied or
+ * moved: `token-parity.spec.ts` (apps/web) reads `entrypoints/popup/theme.css` by
+ * path and holds it to web's globals, so one file is checked and every surface that
+ * imports it inherits the check. The Be Vietnam Pro faces it declares load from
+ * `/fonts/…`, which resolves to the same shipped woff2 for any page of this origin.
+ *
+ * `@source` names this directory and the entrypoints that render on it. Tailwind
+ * scans from the Vite root on its own, but a page that only rendered classes from
+ * a file outside that scan would arrive unstyled with no error, so the two roots
+ * that hold page markup are named rather than trusted.
+ */
+
+@import '../../entrypoints/popup/theme.css';
+
+@source './';
+@source '../../entrypoints/welcome';
+@source '../../entrypoints/options';
+@source '../../entrypoints/update';
+@source '../../entrypoints/microphone';
+
+/*
+ * Unlayered, on `body`, for the reason `entrypoints/popup/style.css` records:
+ * Chrome's own default sheet for extension pages is unlayered and invisible to
+ * `document.styleSheets`, and a layered rule loses to it.
+ */
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}

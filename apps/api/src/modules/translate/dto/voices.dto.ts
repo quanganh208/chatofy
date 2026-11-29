@@ -1,6 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { TtsVoice, TtsVoiceCatalog } from '@chatofy/ai-providers';
-import type { VoiceGender } from '@chatofy/types';
+import { createZodDto } from 'nestjs-zod';
+import {
+  voicePreviewRequestSchema,
+  voicePreviewResponseSchema,
+  type VoiceGender,
+} from '@chatofy/types';
 
 /**
  * One voice `GET /translate/voices` offers, as a caller sees it.
@@ -51,3 +56,16 @@ export class VoicesResponseDto implements TtsVoiceCatalog {
   })
   speedAdjustable?: boolean;
 }
+
+/**
+ * `POST /translate/voices/preview` request body (validated by the global
+ * ZodValidationPipe). Strict upstream, so a `text` field is a 400, not ignored.
+ */
+export class VoicePreviewRequestDto extends createZodDto(
+  voicePreviewRequestSchema,
+) {}
+
+/** `POST /translate/voices/preview` success payload, for the OpenAPI envelope. */
+export class VoicePreviewResponseDto extends createZodDto(
+  voicePreviewResponseSchema,
+) {}

@@ -1,10 +1,14 @@
-import Image from 'next/image';
 import Link from 'next/link';
-import type { Locale } from '@chatofy/i18n';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@chatofy/ui/react';
 import { getLocale, getT } from '@/i18n/server';
-import { popupLabels as popupLabelsOf } from '@/lib/extension-page-content';
-import { cn } from '@/lib/utils';
+import {
+  EXTENSION_INSTALL_STEPS,
+  EXTENSION_MANUAL_UPDATE_STEPS,
+  EXTENSION_USE_STEPS,
+  popupLabels as popupLabelsOf,
+} from '@/lib/extension-page-content';
 import { EXTENSION_LINK_CLASS } from './extension-hero';
+import { ExtensionScreenshot } from './extension-screenshot';
 import { Section } from './section';
 
 /**
@@ -20,27 +24,11 @@ export const EXTENSION_SECTIONS = [
 ] as const;
 
 /**
- * Real screenshots, captured from the built extension loaded into Chromium with the
- * browser's interface language set to each locale, so Chrome's own buttons read as the
- * steps name them. Not mockups: the page tells someone where to click in a UI we do not
- * draw, and a drawing of Chrome would be wrong the day Chrome moves a button.
- * Dimensions are the files' own (captured at 2x).
+ * Closed accordion panels stay in the markup (`forceMount`) but out of view, as in the
+ * landing FAQ: the server-rendered page still carries every answer for crawlers.
  */
-const SHOTS = {
-  // Beside the steps from `lg`, the full column below it.
-  extensions: {
-    file: 'chrome-extensions',
-    width: 1680,
-    height: 800,
-    sizes: '(min-width: 1024px) 50vw, 100vw',
-  },
-  // Never wider than the real popup.
-  popup: { file: 'popup-sign-in', width: 680, height: 720, sizes: '20rem' },
-} as const;
-
-function shotSrc(shot: keyof typeof SHOTS, locale: Locale): string {
-  return `/extension-guide/${SHOTS[shot].file}-${locale}.png`;
-}
+export const DISCLOSURE_ITEM_CLASS =
+  'border-hairline [&>[data-slot=accordion-content][data-state=closed]]:hidden';
 
 /**
  * A numbered sequence. The ordinal is the content — these are done in order — so it is
@@ -64,31 +52,6 @@ export function Steps({ steps }: { steps: React.ReactNode[] }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-/** A screenshot on the page ground: a hairline frame, no shadow, never a control. */
-function Shot({
-  shot,
-  locale,
-  alt,
-  className,
-}: {
-  shot: keyof typeof SHOTS;
-  locale: Locale;
-  alt: string;
-  className?: string;
-}) {
-  const { width, height, sizes } = SHOTS[shot];
-  return (
-    <Image
-      src={shotSrc(shot, locale)}
-      alt={alt}
-      width={width}
-      height={height}
-      sizes={sizes}
-      className={cn('border-hairline h-auto w-full rounded-xl border', className)}
-    />
   );
 }
 
@@ -121,14 +84,18 @@ export async function ExtensionPageNav() {
 }
 
 /**
- * Install, use and update: the three sequences, each beside the screenshot of the
- * screen it happens on. Install and update share the folder rule — unzip somewhere
- * kept, and update over the same place — because the folder IS the extension's
- * identity: a new path is a new extension, signed out.
+ * Install, use and update: the three sequences a reader follows in order.
+ *
+ * Install sits beside the real chrome://extensions screenshot, the one screen whose
+ * buttons the steps name. Use keeps its steps on the left and the side notes (Facebook,
+ * translating your own voice, credits) on the right, so the steps read as one short run.
+ * Update leads with the popup's button and folds the by-hand path away: it is only for
+ * versions older than the button, and for anyone who prefers it.
  */
 export async function ExtensionGuide() {
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const popupLabels = popupLabelsOf(t);
+  const [useFirst, ...useRest] = EXTENSION_USE_STEPS;
 
   return (
     <>
@@ -138,16 +105,8 @@ export async function ExtensionGuide() {
         description={t('web.extensionPage.installBody')}
       >
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16">
-          <Steps
-            steps={[
-              t('web.extensionPage.installStepOne'),
-              t('web.extensionPage.installStepTwo'),
-              t('web.extensionPage.installStepThree'),
-              t('web.extensionPage.installStepFour'),
-              t('web.extensionPage.installStepFive'),
-            ]}
-          />
-          <Shot
+          <Steps steps={EXTENSION_INSTALL_STEPS.map((key) => t(key))} />
+          <ExtensionScreenshot
             shot="extensions"
             locale={locale}
             alt={t('web.extensionPage.installShotAlt')}
@@ -157,27 +116,22 @@ export async function ExtensionGuide() {
       </Section>
 
       <Section id="use" title={t('web.extensionPage.useTitle')}>
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16">
-          <div className="flex flex-col gap-10">
-            <Steps
-              steps={[
-                <>
-                  <p>{t('web.extensionPage.useStepOne')}</p>
-                  <p>
-                    <Link href="/register" className={EXTENSION_LINK_CLASS}>
-                      {t('web.extensionPage.useNoAccount')}
-                    </Link>
-                  </p>
-                </>,
-                t('web.extensionPage.useStepTwo'),
-                t('web.extensionPage.useStepThree', popupLabels),
-                t('web.extensionPage.useStepFour'),
-              ]}
-            />
-            <p className="text-body text-foreground border-border max-w-prose border-l-2 pl-4">
-              {t('web.extensionPage.useFacebook')}
-            </p>
-            <div className="flex max-w-prose flex-col gap-3">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16">
+          <Steps
+            steps={[
+              <>
+                <p>{t(useFirst)}</p>
+                <p>
+                  <Link href="/register" className={EXTENSION_LINK_CLASS}>
+                    {t('web.extensionPage.useNoAccount')}
+                  </Link>
+                </p>
+              </>,
+              ...useRest.map((key) => t(key, popupLabels)),
+            ]}
+          />
+          <div className="border-hairline flex max-w-prose flex-col gap-6 border-t pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+            <div className="flex flex-col gap-2">
               <h3 className="text-heading font-display tracking-tight">
                 {t('web.extensionPage.useVoiceTitle')}
               </h3>
@@ -185,34 +139,38 @@ export async function ExtensionGuide() {
                 {t('web.extensionPage.useVoiceBody', popupLabels)}
               </p>
             </div>
-            <p className="text-prose text-body max-w-prose">
+            <p className="text-prose text-body">{t('web.extensionPage.useFacebook')}</p>
+            <p className="text-prose text-body">
               {t('web.extensionPage.useCredits')}{' '}
               <Link href="/pricing" className={EXTENSION_LINK_CLASS}>
                 {t('web.extensionPage.usePricing')}
               </Link>
             </p>
           </div>
-          <Shot
-            shot="popup"
-            locale={locale}
-            alt={t('web.extensionPage.useShotAlt')}
-            className="max-w-80 lg:self-start"
-          />
         </div>
       </Section>
 
       <Section id="update" title={t('web.extensionPage.updateTitle')}>
-        <div className="flex flex-col gap-8">
-          <Steps
-            steps={[
-              t('web.extensionPage.updateStepOne'),
-              t('web.extensionPage.updateStepTwo'),
-              t('web.extensionPage.updateStepThree'),
-            ]}
-          />
-          <p className="text-body text-foreground border-border max-w-prose border-l-2 pl-4">
-            {t('web.extensionPage.updateSameFolder')}
+        <div className="flex max-w-3xl flex-col gap-6">
+          <p className="text-heading font-display text-foreground tracking-tight text-pretty">
+            {t('web.extensionPage.updateLead')}
           </p>
+          <p className="text-prose text-body max-w-prose">
+            {t('web.extensionPage.updateFirstVersion')}
+          </p>
+          <Accordion type="single" collapsible className="border-hairline border-t">
+            <AccordionItem value="manual" className={DISCLOSURE_ITEM_CLASS}>
+              <AccordionTrigger className="text-body py-5 hover:no-underline">
+                {t('web.extensionPage.updateManualTitle')}
+              </AccordionTrigger>
+              <AccordionContent forceMount className="flex flex-col gap-6 pb-6">
+                <Steps steps={EXTENSION_MANUAL_UPDATE_STEPS.map((key) => t(key))} />
+                <p className="text-prose text-body max-w-prose">
+                  {t('web.extensionPage.updateSameFolder')}
+                </p>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         </div>
       </Section>
     </>

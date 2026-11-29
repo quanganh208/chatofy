@@ -34,7 +34,7 @@ export function ListRow({ title, subtitle, trailing, onPress, selected = false }
         onPress && 'active:bg-muted',
       )}
     >
-      {selected ? <View className="w-1 self-stretch rounded-full bg-accent-text" /> : null}
+      {selected ? <View className="w-1 self-stretch rounded-full bg-foreground" /> : null}
       <View className="flex-1 gap-1">
         <Text className={cn('text-base', selected && 'font-semibold')} numberOfLines={1}>
           {title}
