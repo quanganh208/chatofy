@@ -89,6 +89,7 @@ export function VoiceGroup({
         <>
           <SettingsRow
             label={t('extension.settings.voice')}
+            wide
             htmlFor={
               catalog.status === 'ready' && catalog.voices.length > 0 ? id('voice') : undefined
             }
@@ -137,7 +138,7 @@ export function VoiceGroup({
             </span>
           </SettingsRow>
           {speedApplies ? (
-            <SettingsRow label={t('extension.settings.speed')}>
+            <SettingsRow label={t('extension.settings.speed')} wide>
               <SegmentedControl
                 label={t('extension.settings.speed')}
                 labelHidden
