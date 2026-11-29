@@ -34,7 +34,8 @@ import {
   meetingSiteOf,
   supportOf,
 } from '../src/supported-meeting-url';
-import { fetchAccountLocale, followLocale, loadLocale } from '../src/account-locale';
+import { fetchAccountLocale } from '../src/account-locale';
+import { followLocale, loadLocale } from '../src/stored-locale';
 import { applyLocale, locale, t } from '../src/i18n';
 import { isSettingsSection } from '../src/pages/settings-sections';
 import { listVoiceCatalog } from '../src/voice-catalog';

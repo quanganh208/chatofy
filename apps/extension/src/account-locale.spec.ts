@@ -73,7 +73,7 @@ const user = (locale: string) => ({
  * The namespace itself, never a spread, so `locale` is read live.
  */
 async function load() {
-  return import('./account-locale');
+  return { ...(await import('./stored-locale')), ...(await import('./account-locale')) };
 }
 const i18n = () => import('./i18n');
 
@@ -219,6 +219,30 @@ describe('fetchAccountLocale', () => {
 
     await expect(mod.fetchAccountLocale(API)).resolves.toBeNull();
     expect(stored[LOCALE_KEY]).toBe('vi');
+  });
+  it('does not undo a language chosen while its read was in flight', async () => {
+    installChrome({ 'chatofy.accessToken': 'a-token', [LOCALE_KEY]: 'en' });
+    let answerRead: ((value: unknown) => void) | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.endsWith('/auth/refresh')) return Promise.resolve({ status: 503, ok: false });
+        if (init?.method === 'PATCH') return Promise.resolve(user('zh'));
+        return new Promise((resolve) => {
+          answerRead = resolve;
+        });
+      }),
+    );
+    const mod = await load();
+
+    const reading = mod.fetchAccountLocale(API);
+    await vi.waitFor(() => expect(answerRead).toBeDefined());
+    await expect(mod.saveAccountLocale(API, 'zh')).resolves.toBe(true);
+    // The read was sent before the choice, so it still carries the old language.
+    answerRead!(user('en'));
+    await reading;
+
+    expect(stored[LOCALE_KEY]).toBe('zh');
   });
 });
 

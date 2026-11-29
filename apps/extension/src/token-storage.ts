@@ -15,7 +15,7 @@
  * is named, which is what makes "both keys, always together" checkable.
  */
 
-import { LOCALE_KEY } from './account-locale';
+import { LOCALE_KEY, markLocaleChanged } from './stored-locale';
 import { PENDING_PREFERENCES_KEY, PREFERENCES_KEY } from './preferences-cache';
 
 const ACCESS_KEY = 'chatofy.accessToken';
@@ -102,7 +102,9 @@ export async function clearTokens(): Promise<void> {
   // The account's cached preferences go with the session they were fetched
   // under, so the next person to sign in on this profile never starts from
   // someone else's theme or languages. The interface language goes too, so
-  // signed out means the browser's language.
+  // signed out means the browser's language. Stamped first, so an `/auth/me`
+  // answer still in flight for this session cannot put it back.
+  await markLocaleChanged();
   await chrome.storage.local.remove([
     ACCESS_KEY,
     REFRESH_KEY,

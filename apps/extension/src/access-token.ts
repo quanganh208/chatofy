@@ -1,5 +1,5 @@
 import { userSchema, type AuthToken } from '@chatofy/types';
-import { cacheAccountLocale } from './account-locale';
+import { cacheAccountLocale } from './stored-locale';
 import { clearTokens, loadAccessToken, loadRefreshToken, saveTokens } from './token-storage';
 
 /**
@@ -53,6 +53,20 @@ type RefreshOutcome =
  * same reason — a question that could not be asked is not an answer of no.
  */
 async function refreshAccessToken(apiBaseUrl: string): Promise<RefreshOutcome> {
+  // One renewal per context at a time. The refresh token rotates on use, and a
+  // Settings page opening fires the contexts, credits and two voice catalogs at
+  // once: each spending the same stored token is a burst the server only
+  // tolerates inside its grace window, and every successor saved last-writer-wins.
+  // Callers that arrive while one is out share its answer.
+  inFlightRefresh ??= spendRefreshToken(apiBaseUrl).finally(() => {
+    inFlightRefresh = null;
+  });
+  return inFlightRefresh;
+}
+
+let inFlightRefresh: Promise<RefreshOutcome> | null = null;
+
+async function spendRefreshToken(apiBaseUrl: string): Promise<RefreshOutcome> {
   const refreshToken = await loadRefreshToken();
   if (refreshToken === null) return { status: 'absent' };
 
@@ -113,6 +127,7 @@ export async function verifyAccessToken(apiBaseUrl: string): Promise<boolean> {
   if (token === null) return false;
 
   let res: Response;
+  const readStartedAt = Date.now();
   try {
     res = await fetch(`${apiBaseUrl}/auth/me`, {
       headers: { authorization: `Bearer ${token}` },
@@ -121,7 +136,7 @@ export async function verifyAccessToken(apiBaseUrl: string): Promise<boolean> {
     return true;
   }
 
-  if (res.ok) await keepAccountLocale(res);
+  if (res.ok) await keepAccountLocale(res, readStartedAt);
   if (res.status !== 401) return true;
 
   const refreshed = await refreshAccessToken(apiBaseUrl);
@@ -142,11 +157,11 @@ export async function verifyAccessToken(apiBaseUrl: string): Promise<boolean> {
  * Never a reason to fail verification. A body that cannot be read, or a write
  * that cannot land, leaves the cached language as it was.
  */
-async function keepAccountLocale(res: Response): Promise<void> {
+async function keepAccountLocale(res: Response, readStartedAt: number): Promise<void> {
   try {
     const body = (await res.json()) as { data?: unknown } | null;
     const user = userSchema.safeParse(body?.data);
-    if (user.success) await cacheAccountLocale(user.data.locale);
+    if (user.success) await cacheAccountLocale(user.data.locale, readStartedAt);
   } catch {
     // Unreadable is not signed out; nothing to keep.
   }
@@ -174,6 +189,49 @@ export async function getFreshAccessToken(apiBaseUrl: string): Promise<string | 
   if (refreshed.status === 'renewed') return refreshed.accessToken;
   if (refreshed.status === 'ended') return null;
   return stored;
+}
+
+/**
+ * Below this much life left, a stored token is renewed before an API call.
+ * Generous against a slow request and a clock a little off the server's.
+ */
+const USABLE_FOR_MS = 60_000;
+
+/**
+ * When `token` expires, in epoch ms, from its `exp` claim; `null` when it is not
+ * a JWT this can read, which is treated as needing renewal.
+ *
+ * Read without verifying the signature. That is the API's job on every request;
+ * this only decides whether asking for a new one first is worth a round trip.
+ */
+export function accessTokenExpiry(token: string): number | null {
+  const payload = token.split('.')[1];
+  if (payload === undefined) return null;
+  try {
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const exp = (JSON.parse(json) as { exp?: unknown }).exp;
+    return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The token for one ordinary API call: the stored one while it has comfortably
+ * longer to live than the call takes, renewed otherwise.
+ *
+ * Kept apart from {@link getFreshAccessToken}, which a capture uses: its sockets
+ * reconnect on the token they started with for the whole meeting, so a capture
+ * wants all fifteen minutes. A list fetch or a voice sample does not, and
+ * renewing for each one rotated the refresh token several times a second when a
+ * Settings page opened.
+ */
+export async function getUsableAccessToken(apiBaseUrl: string): Promise<string | null> {
+  const stored = await loadAccessToken();
+  if (stored === null) return null;
+  const expiresAt = accessTokenExpiry(stored);
+  if (expiresAt !== null && expiresAt - Date.now() > USABLE_FOR_MS) return stored;
+  return getFreshAccessToken(apiBaseUrl);
 }
 
 /**

@@ -9,7 +9,7 @@ import {
 } from '@chatofy/types';
 import type { RealtimeErrorCause } from '@chatofy/realtime-client';
 import type { MessageKey } from '@chatofy/i18n';
-import { getFreshAccessToken } from './access-token';
+import { getUsableAccessToken } from './access-token';
 import { intlLocale, t } from './i18n';
 
 /**
@@ -72,7 +72,7 @@ async function readEnveloped<T>(
  * a usage kind a later API adds costs that row, not the list.
  */
 export async function loadCredits(apiBaseUrl: string): Promise<CreditsResult> {
-  const accessToken = await getFreshAccessToken(apiBaseUrl);
+  const accessToken = await getUsableAccessToken(apiBaseUrl);
   if (accessToken === null) {
     return { balance: null, usage: [], message: t('extension.credits.signInToSee') };
   }

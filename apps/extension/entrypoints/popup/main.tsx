@@ -6,7 +6,7 @@
  * (`popup-view.ts`).
  */
 import { createRoot } from 'react-dom/client';
-import { followLocale, loadLocale } from '../../src/account-locale';
+import { followLocale, loadLocale } from '../../src/stored-locale';
 import { intlLocale } from '../../src/i18n';
 import { Popup } from './popup';
 

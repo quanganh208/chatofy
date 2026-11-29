@@ -77,10 +77,23 @@ describe('clearTokens', () => {
   });
 
   it('removes both tokens, the cached preferences and the interface language', async () => {
-    const remove = vi.fn((_keys: string[]) => Promise.resolve());
-    vi.stubGlobal('chrome', { storage: { local: { remove } } });
+    const order: string[] = [];
+    const remove = vi.fn((_keys: string[]) => {
+      order.push('remove');
+      return Promise.resolve();
+    });
+    const set = vi.fn((_values: Record<string, unknown>) => {
+      order.push('set');
+      return Promise.resolve();
+    });
+    vi.stubGlobal('chrome', { storage: { local: { remove, set } } });
 
     await clearTokens();
+
+    // The change is stamped before the language goes, so an `/auth/me` answer
+    // checking in between cannot land the old account's language after it.
+    expect(order).toEqual(['set', 'remove']);
+    expect(set).toHaveBeenCalledWith({ 'chatofy.localeChangedAt': expect.any(Number) as unknown });
 
     expect(remove).toHaveBeenCalledWith([
       'chatofy.accessToken',

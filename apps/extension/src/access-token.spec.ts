@@ -22,6 +22,8 @@ const REFRESH_KEY = 'chatofy.refreshToken';
 const PREFERENCES_KEY = 'chatofy.preferences';
 const PENDING_KEY = 'chatofy.preferences.pending';
 const LOCALE_KEY = 'chatofy.locale';
+/** Stamped by every sign-out, so a language read before it is not kept after. */
+const SIGNED_OUT = { 'chatofy.localeChangedAt': expect.any(Number) as unknown };
 const API = 'http://localhost:3000';
 
 let stored: Record<string, unknown>;
@@ -152,6 +154,34 @@ describe('verifyAccessToken', () => {
     expect(stored[LOCALE_KEY]).toBe('vi');
   });
 
+  it('keeps no language from an answer that lands after a sign-out', async () => {
+    installChrome('a.stored.token');
+    let answerProbe: ((value: unknown) => void) | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            answerProbe = resolve;
+          }),
+      ),
+    );
+    const { clearTokens } = await import('./token-storage');
+
+    const verifying = verify();
+    await vi.waitFor(() => expect(answerProbe).toBeDefined());
+    await clearTokens();
+    answerProbe!(
+      answer(200, {
+        success: true,
+        data: { id: 'u1', email: 'a@b.c', name: null, createdAt: '2026-01-01', locale: 'vi' },
+      }),
+    );
+    await verifying;
+
+    expect(stored[LOCALE_KEY]).toBeUndefined();
+  });
+
   it('forgets the cached language when the account names one this build does not ship', async () => {
     installChrome('a.stored.token');
     stored[LOCALE_KEY] = 'zh';
@@ -219,7 +249,7 @@ describe('verifyAccessToken', () => {
 
     await expect(verify()).resolves.toBe(false);
     expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
-    expect(stored).toEqual({});
+    expect(stored).toEqual(SIGNED_OUT);
   });
 
   it('keeps both keys when the refresh faults', async () => {
@@ -318,6 +348,17 @@ describe('getFreshAccessToken', () => {
     expect(stored[REFRESH_KEY]).toBe('a-newer-refresh-token');
   });
 
+  it('spends the refresh token once for callers that ask at the same time', async () => {
+    installChrome('an.expired.token', 'a-refresh-token');
+    const fetchSpy = vi.fn().mockResolvedValue(renewed('a.new.token', 'a-newer-refresh-token'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const tokens = await Promise.all([fresh(), fresh(), fresh()]);
+
+    expect(tokens).toEqual(['a.new.token', 'a.new.token', 'a.new.token']);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('starts a capture on the stored token when the API cannot be reached', async () => {
     // It may well have minutes left, and the upgrade is the authority either way;
     // refusing to start here would turn a flaky network into a dead button.
@@ -357,6 +398,63 @@ describe('getFreshAccessToken', () => {
   });
 });
 
+/** A JWT-shaped token whose payload carries `exp`, in seconds, and nothing to verify. */
+function tokenExpiringIn(ms: number): string {
+  const payload = btoa(JSON.stringify({ exp: Math.floor((Date.now() + ms) / 1000) }))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `header.${payload}.signature`;
+}
+
+describe('getUsableAccessToken', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function usable() {
+    const { getUsableAccessToken } = await import('./access-token');
+    return getUsableAccessToken(API);
+  }
+
+  it('answers the stored token, asking nothing, while it has minutes left', async () => {
+    const token = tokenExpiringIn(10 * 60_000);
+    installChrome(token, 'a-refresh-token');
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(usable()).resolves.toBe(token);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('renews a token about to expire', async () => {
+    installChrome(tokenExpiringIn(20_000), 'a-refresh-token');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(renewed('a.new.token', 'r2')));
+
+    await expect(usable()).resolves.toBe('a.new.token');
+  });
+
+  it('renews a token whose expiry it cannot read', async () => {
+    installChrome('not-a-jwt', 'a-refresh-token');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(renewed('a.new.token', 'r2')));
+
+    await expect(usable()).resolves.toBe('a.new.token');
+  });
+
+  it('answers nothing signed out', async () => {
+    installChrome(null);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(usable()).resolves.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe('signOut', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -377,7 +475,7 @@ describe('signOut', () => {
     expect(requestAt(fetchSpy, 0)[0]).toBe(`${API}/auth/revoke`);
     expect(bodyOf(requestAt(fetchSpy, 0))).toEqual({ refreshToken: 'a-refresh-token' });
     expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
-    expect(stored).toEqual({});
+    expect(stored).toEqual(SIGNED_OUT);
   });
 
   it('still clears both keys when the revoke fails', async () => {
@@ -390,7 +488,7 @@ describe('signOut', () => {
     await signOut(API);
 
     expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
-    expect(stored).toEqual({});
+    expect(stored).toEqual(SIGNED_OUT);
   });
 
   it('clears without asking when there is no refresh token to revoke', async () => {

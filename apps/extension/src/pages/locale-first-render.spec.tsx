@@ -150,7 +150,7 @@ describe('the interface language picker', () => {
   it('follows the browser while signed out, with the picker disabled and saying why', async () => {
     installChrome({ local: { 'chatofy.recordingNoticeSeen': true }, languages: ['vi-VN'] });
     await renderPage(async () => {
-      const { loadLocale } = await import('../account-locale');
+      const { loadLocale } = await import('../stored-locale');
       await loadLocale();
       return settingsPage();
     }, '#appearance');

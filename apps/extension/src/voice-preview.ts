@@ -1,6 +1,6 @@
 import { ApiClientError, createApiClient, previewVoice } from '@chatofy/api-client';
 import type { VoicePreviewRequest, VoicePreviewResponse } from '@chatofy/types';
-import { getFreshAccessToken } from './access-token';
+import { getUsableAccessToken } from './access-token';
 
 /**
  * The server's fixed sample sentence for a language, spoken in a voice the
@@ -21,7 +21,7 @@ export async function fetchVoicePreview(
   request: VoicePreviewRequest,
 ): Promise<VoicePreviewResult> {
   try {
-    const accessToken = await getFreshAccessToken(apiBaseUrl);
+    const accessToken = await getUsableAccessToken(apiBaseUrl);
     if (accessToken === null) return { ok: false, reason: 'failed' };
     const client = createApiClient({
       baseUrl: apiBaseUrl,

@@ -1,5 +1,5 @@
 import type { Locale } from '@chatofy/i18n';
-import { followLocale, loadLocale } from '../../src/account-locale';
+import { followLocale, loadLocale } from '../../src/stored-locale';
 import { applyLocale, locale } from '../../src/i18n';
 import { forContext, type OverlayState } from '../../src/messages';
 import { asOutboundReport } from '../../src/outbound-channel';

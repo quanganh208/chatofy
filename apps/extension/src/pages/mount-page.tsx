@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { followLocale, loadLocale } from '../account-locale';
+import { followLocale, loadLocale } from '../stored-locale';
 import { localizeDocument } from '../i18n';
 import { applyTheme, loadTheme } from '../theme';
 import './page.css';

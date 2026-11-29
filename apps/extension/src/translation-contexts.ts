@@ -3,7 +3,7 @@ import {
   type TranslationContext,
   type TranslationHints,
 } from '@chatofy/types';
-import { getFreshAccessToken } from './access-token';
+import { getUsableAccessToken } from './access-token';
 import { t } from './i18n';
 
 /**
@@ -13,7 +13,7 @@ import { t } from './i18n';
  * pairs, and both the web editor and this popup read the same
  * `GET /translation-contexts` — authoring happens only on web.
  *
- * Authenticated with {@link getFreshAccessToken}, not a token the popup happened
+ * Authenticated with {@link getUsableAccessToken}, not a token the popup happened
  * to store earlier: an access token now lives fifteen minutes, and a capture
  * that reused a stale one would be refused at the point nothing on screen can
  * explain why.
@@ -36,7 +36,7 @@ export interface TranslationContextsResult {
 export async function listTranslationContexts(
   apiBaseUrl: string,
 ): Promise<TranslationContextsResult> {
-  const accessToken = await getFreshAccessToken(apiBaseUrl);
+  const accessToken = await getUsableAccessToken(apiBaseUrl);
   if (accessToken === null) {
     return { contexts: [], message: t('extension.error.contextsSignIn') };
   }
