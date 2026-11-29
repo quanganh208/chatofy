@@ -13,18 +13,21 @@ import {
 } from '@chatofy/i18n';
 
 /**
- * The extension's words, in the browser's language.
+ * The extension's words, in the account's language.
  *
- * Read from `navigator.languages`, not from the account. The account's preferences
- * document — the one thing the extension syncs — carries no interface language, and
- * the `locale` on `/auth/me` is the language its MAIL is written in, read only after
- * a network round trip. Every context here (popup, overlay, worker, offscreen page,
- * microphone page) has `navigator` synchronously and agrees on its answer, so a
- * failure produced in the worker and shown in the overlay is in one language, and
- * nothing renders English first and then flips.
+ * Signed in, that is `locale` on `/auth/me`, the value web's language switcher
+ * writes, so a reader who picks Vietnamese on either side gets it on both. Signed
+ * out there is no account to ask, and `navigator.languages` answers. Where the
+ * account's answer is kept, and how each context reads it before it renders, is
+ * `account-locale.ts`; this module only holds the language in force.
  *
- * Resolved once, at module load: an MV3 page lives seconds, and a browser language
- * change restarts the extension's pages anyway.
+ * Nothing here touches `chrome.storage`, because the offscreen document imports
+ * it and has none: the worker hands that document the language in `begin`
+ * instead, and {@link applyLocale} sets it.
+ *
+ * `t` is a stable function over a swappable translator, and `locale` and
+ * `intlLocale` are live bindings, so a module that imported them sees the language
+ * in force now rather than the one at its load.
  */
 
 /** `Messages`, not `typeof en`, so Vietnamese is not required to say "Start". */
@@ -48,12 +51,29 @@ function browserLanguages(): readonly string[] {
   return navigator.language ? [navigator.language] : [];
 }
 
-export const locale: Locale = negotiateLocale(browserLanguages());
+/** The browser's answer, which is the whole answer while signed out. */
+export function browserLocale(): Locale {
+  return negotiateLocale(browserLanguages());
+}
 
-export const t: Translate = createTranslator(DICTIONARIES[locale]);
+const initial = browserLocale();
+let translator: Translate = createTranslator(DICTIONARIES[initial]);
+
+/** The language in force in this context now. */
+export let locale: Locale = initial;
 
 /** The BCP-47 tag for `Intl.*` and a document's `lang`. */
-export const intlLocale: string = htmlLang(locale);
+export let intlLocale: string = htmlLang(initial);
+
+export const t: Translate = (key, vars) => translator(key, vars);
+
+/** Make `next` the language every later `t` call answers in. */
+export function applyLocale(next: Locale): void {
+  if (next === locale) return;
+  locale = next;
+  intlLocale = htmlLang(next);
+  translator = createTranslator(DICTIONARIES[next]);
+}
 
 /** Whether a string from markup names a key, so `data-i18n` cannot smuggle one in. */
 export function isMessageKey(value: string | undefined): value is MessageKey {
