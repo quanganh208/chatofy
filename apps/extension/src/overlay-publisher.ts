@@ -55,6 +55,12 @@ export class OverlayPublisher {
    * Cleared once nothing is capturing.
    */
   private startUnknown = false;
+  /**
+   * The start of a capture being reopened, handed to the reopened one's rising
+   * edge. Null when no reopen is under way. `since` may itself be undefined: a
+   * reopened capture whose start was not known stays not known.
+   */
+  private carriedStart: { since: number | undefined } | null = null;
   private resolveKnown: () => void = () => undefined;
 
   constructor(private readonly deps: OverlayPublisherDeps) {}
@@ -205,7 +211,25 @@ export class OverlayPublisher {
       return;
     }
     if (this.state.capturing || this.startUnknown) return;
+    if (this.carriedStart) {
+      this.startedAt = this.carriedStart.since;
+      this.carriedStart = null;
+      return;
+    }
     this.startedAt = (this.deps.now ?? Date.now)();
+  }
+
+  /**
+   * Keep the running capture's start for the capture that reopens it.
+   *
+   * The worker reopens a capture to hand it new settings, which is a stop and a
+   * start to this class. Without this the indicator would restart its timer on
+   * every settings change mid-call, understating how long the meeting has been
+   * recorded. The carry survives the stop and the `reset` of that reopen only;
+   * any other start resets it (see `reset`). A no-op when nothing is capturing.
+   */
+  keepStartAcrossReopen(): void {
+    if (this.state.capturing) this.carriedStart = { since: this.startedAt };
   }
 
   /** Reset to nothing captured, keeping the transcript on screen. */
@@ -246,10 +270,17 @@ export class OverlayPublisher {
     this.publish({ ...this.state, errors });
   }
 
-  /** Everything the previous meeting left behind, gone before this one renders. */
-  reset(): void {
+  /**
+   * Everything the previous meeting left behind, gone before this one renders.
+   *
+   * A reopen keeps the start `keepStartAcrossReopen` carried; every other start
+   * drops it, so a reopen that was refused cannot lend its start to a capture
+   * begun later.
+   */
+  reset({ reopening = false }: { reopening?: boolean } = {}): void {
     this.state = { capturing: false, lines: [], outbound: 'off', errors: {} };
     this.startedAt = undefined;
+    if (!reopening) this.carriedStart = null;
   }
 
   /** A blank slate for a tab that is being handed off. */

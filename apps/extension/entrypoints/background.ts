@@ -301,7 +301,14 @@ async function refreshSettingsHint(): Promise<void> {
   }
 }
 
-async function startCapture(tabId: number): Promise<void> {
+/**
+ * Start capturing a tab, unless one of the gates below refuses.
+ *
+ * `reopening` is the settings handler handing a running capture new settings:
+ * the reopened capture keeps the original start, so the indicator's timer does
+ * not restart mid-call.
+ */
+async function startCapture(tabId: number, { reopening = false } = {}): Promise<void> {
   // The gate that makes "off on this platform" mean something, and it is HERE
   // rather than only in `toggleCaptureFor` because this is the choke point every
   // route reaches. The popup's Start message calls this directly, and so does the
@@ -343,7 +350,7 @@ async function startCapture(tabId: number): Promise<void> {
   // The previous meeting's transcript must not appear in this one's overlay. Without
   // this, capturing meeting A, stopping, and capturing meeting B in another tab renders
   // A's lines in B's overlay — and `query` hands them to B's popup too.
-  publisher.reset();
+  publisher.reset({ reopening });
   relayFailures.resetRelay();
 
   // Tell the tab we are leaving that it is no longer being captured, before
@@ -750,8 +757,9 @@ export default defineBackground(() => {
           // could not have restarted anyway, and the prompt says why.
           if (publisher.capturing && activeTabId !== null) {
             const tabId = activeTabId;
+            publisher.keepStartAcrossReopen();
             await stopCapture();
-            await startCapture(tabId);
+            await startCapture(tabId, { reopening: true });
           } else {
             publisher.republish();
           }

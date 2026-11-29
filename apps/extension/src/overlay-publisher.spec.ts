@@ -557,6 +557,58 @@ describe('OverlayPublisher', () => {
       expect(h.last()?.capturingSince).toBe(2_000);
     });
 
+    it('keeps the original start across a settings reopen', () => {
+      // The worker reopens a running capture to hand it new settings: a stop,
+      // a reset and a fresh rising edge, none of which is a new meeting.
+      const h = clocked();
+      h.publisher.applyStatus(status(true));
+      h.advance(40 * 60_000);
+
+      h.publisher.keepStartAcrossReopen();
+      h.publisher.publishStopped();
+      h.publisher.reset({ reopening: true });
+      h.publisher.applyStatus(status(true));
+
+      expect(h.last()?.capturingSince).toBe(1_000);
+    });
+
+    it("does not lend a refused reopen's start to a capture begun later", () => {
+      const h = clocked();
+      h.publisher.applyStatus(status(true));
+      h.publisher.keepStartAcrossReopen();
+      h.publisher.publishStopped();
+      // The reopen was refused before it reset anything; the reader starts
+      // again a minute later, which is a real start.
+      h.advance(60_000);
+      h.publisher.reset();
+      h.publisher.applyStatus(status(true));
+
+      expect(h.last()?.capturingSince).toBe(61_000);
+    });
+
+    it('keeps an unknown start unknown across a reopen', () => {
+      const h = clocked();
+      h.publisher.markCaptureUnknown();
+      h.publisher.applyStatus(status(true));
+      h.publisher.keepStartAcrossReopen();
+      h.publisher.publishStopped();
+      h.publisher.reset({ reopening: true });
+      h.publisher.applyStatus(status(true));
+
+      expect(h.last()?.capturing).toBe(true);
+      expect(h.last()?.capturingSince).toBeUndefined();
+    });
+
+    it('carries nothing when nothing was capturing', () => {
+      const h = clocked();
+      h.publisher.keepStartAcrossReopen();
+      h.advance(5_000);
+      h.publisher.reset({ reopening: true });
+      h.publisher.applyStatus(status(true));
+
+      expect(h.last()?.capturingSince).toBe(6_000);
+    });
+
     it('starts known again when the restart found nothing running', () => {
       const h = clocked();
       h.publisher.markCaptureUnknown();
