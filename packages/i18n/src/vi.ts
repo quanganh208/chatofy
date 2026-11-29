@@ -1690,6 +1690,7 @@ export const vi: Messages = {
   'extension.settings.voicePreviewStop': 'Dừng nghe thử',
   'extension.settings.voicePreviewPlaying': 'Đang phát…',
   'extension.settings.voicePreviewFailed': 'Chưa phát được đoạn nghe thử. Bạn thử lại nhé.',
+  'extension.settings.voicePreviewWait': 'Bạn nghe thử nhiều quá. Đợi một phút rồi thử lại nhé.',
   'extension.settings.outboundVoice': 'Giọng đọc cho người bên kia',
   'extension.settings.outboundVoiceNote':
     'Người bên kia nghe lời bạn bằng {language}, qua giọng đọc này. Phần này luôn đọc thành tiếng.',

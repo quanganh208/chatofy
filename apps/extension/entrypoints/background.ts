@@ -872,7 +872,11 @@ export default defineBackground(() => {
       case 'voice':
         // Applied in place, never by a reopen: the turns in flight are kept, and
         // a volume drag is heard as it moves (`worker-voice-change.ts`).
-        voiceChange(forWorker).catch(reportToggleFailure);
+        // A failure here is the change not being recorded; the capture itself
+        // is fine, so the meeting tab is not told its capture failed.
+        voiceChange(forWorker).catch((err: unknown) => {
+          console.warn('[chatofy] voice change failed', err);
+        });
         return undefined;
 
       case 'voices': {

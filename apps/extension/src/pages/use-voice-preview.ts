@@ -68,7 +68,9 @@ export function useVoicePreview(apiBaseUrl: string | undefined) {
         return fail(
           result.reason === 'unavailable'
             ? t('common.realtime.languageUnavailable')
-            : t('extension.settings.voicePreviewFailed'),
+            : result.reason === 'rateLimited'
+              ? t('extension.settings.voicePreviewWait')
+              : t('extension.settings.voicePreviewFailed'),
         );
       }
 

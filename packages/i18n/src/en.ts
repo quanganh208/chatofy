@@ -2057,6 +2057,8 @@ export const en = {
   'extension.settings.voicePreviewStop': 'Stop sample',
   'extension.settings.voicePreviewPlaying': 'Playing sample…',
   'extension.settings.voicePreviewFailed': 'Couldn’t play the sample. Try again.',
+  'extension.settings.voicePreviewWait':
+    'That’s a lot of samples in a row. Wait a minute and try again.',
   // Shown while "Also translate what I say" is on: the voice the other people in
   // the call hear your words in. It always speaks, so it has no read-aloud switch.
   // {language} is the mid-sentence name of the language they hear.

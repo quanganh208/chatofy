@@ -393,7 +393,7 @@ describe('the voice sample', () => {
 
   it.each([
     [503, 'common.realtime.languageUnavailable'],
-    [429, 'extension.settings.voicePreviewFailed'],
+    [429, 'extension.settings.voicePreviewWait'],
     [500, 'extension.settings.voicePreviewFailed'],
   ] as const)('words a %s for the reader, beside the voice', async (status, key) => {
     install();

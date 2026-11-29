@@ -1611,6 +1611,7 @@ export const zh: Messages = {
   'extension.settings.voicePreviewStop': '停止试听',
   'extension.settings.voicePreviewPlaying': '正在试听…',
   'extension.settings.voicePreviewFailed': '没能播放试听，请重试。',
+  'extension.settings.voicePreviewWait': '试听次数太多了，请等一分钟再试。',
   'extension.settings.outboundVoice': '对方听到的音色',
   'extension.settings.outboundVoiceNote':
     '你说的话会译成{language}，用这个音色读给对方听。这部分始终朗读。',
