@@ -69,3 +69,37 @@ describe('openUpdatePage', () => {
     expect(fake.tabs.create).not.toHaveBeenCalled();
   });
 });
+
+describe('openExtensionPage', () => {
+  const WELCOME = 'chrome-extension://enpjmmejnkgfekgcbohgjcbbhckngham/welcome.html';
+
+  it('honours a later section asked for while the page is still opening', async () => {
+    const fake = fakeChrome([]);
+    fake.tabs.create.mockImplementation(() => Promise.resolve({ id: 11 }));
+
+    await Promise.all([
+      openExtensionPage('welcome.html', 'signIn', asApi(fake)),
+      openExtensionPage('welcome.html', 'notice', asApi(fake)),
+    ]);
+
+    expect(fake.tabs.create).toHaveBeenCalledTimes(1);
+    expect(fake.tabs.create).toHaveBeenCalledWith({ url: `${WELCOME}#signIn`, active: true });
+    expect(fake.tabs.update).toHaveBeenLastCalledWith(11, {
+      active: true,
+      url: `${WELCOME}#notice`,
+    });
+  });
+
+  it('joins the open under way when the later call names no section', async () => {
+    const fake = fakeChrome([]);
+    fake.tabs.create.mockImplementation(() => Promise.resolve({ id: 11 }));
+
+    await Promise.all([
+      openExtensionPage('welcome.html', 'notice', asApi(fake)),
+      openExtensionPage('welcome.html', undefined, asApi(fake)),
+    ]);
+
+    expect(fake.tabs.create).toHaveBeenCalledTimes(1);
+    expect(fake.tabs.update).not.toHaveBeenCalled();
+  });
+});

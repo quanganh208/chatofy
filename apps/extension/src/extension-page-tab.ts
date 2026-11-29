@@ -23,33 +23,83 @@ export interface ExtensionTabApi {
   windows: Pick<typeof chrome.windows, 'update'>;
 }
 
+/** An open in progress: the section it opens at, and the tab it settles on. */
+interface Opening {
+  hash: string | undefined;
+  tabId: Promise<number | undefined>;
+}
+
 /**
  * The open in progress per page, shared by every call that arrives before it
  * settles. Two clicks in the same tick would otherwise both look before either tab
  * exists, and both open one.
+ *
+ * A later call for another section is not dropped: it waits for that tab and
+ * moves it to its own section, so the last call says where the page ends up.
  */
-const inFlight = new Map<string, Promise<void>>();
+const inFlight = new Map<string, Opening>();
 
 export function openExtensionPage(
   page: string,
   hash?: string,
   api: ExtensionTabApi = chrome,
 ): Promise<void> {
-  let open = inFlight.get(page);
-  if (!open) {
-    open = openOrFocus(page, hash, api).finally(() => inFlight.delete(page));
-    inFlight.set(page, open);
+  const current = inFlight.get(page);
+  // No section asks only for the page, which the open under way already brings.
+  if (current && (hash === undefined || hash === current.hash)) {
+    return current.tabId.then(() => undefined);
   }
-  return open;
+  const tabId = current
+    ? current.tabId
+        .catch(() => undefined)
+        .then((opened) =>
+          opened === undefined ? openOrFocus(page, hash, api) : moveTo(opened, page, hash, api),
+        )
+    : openOrFocus(page, hash, api);
+  const entry: Opening = { hash, tabId };
+  inFlight.set(page, entry);
+  void tabId
+    .catch(() => undefined)
+    .then(() => {
+      if (inFlight.get(page) === entry) inFlight.delete(page);
+    });
+  return tabId.then(() => undefined);
 }
 
 export function openUpdatePage(api: ExtensionTabApi = chrome): Promise<void> {
   return openExtensionPage(UPDATE_PAGE, undefined, api);
 }
 
-async function openOrFocus(page: string, hash: string | undefined, api: ExtensionTabApi) {
+function pageUrl(page: string, hash: string | undefined, api: ExtensionTabApi): string {
   const base = api.runtime.getURL(page);
-  const url = hash ? `${base}#${hash}` : base;
+  return hash ? `${base}#${hash}` : base;
+}
+
+/** Move the tab an earlier call just opened to this call's section. */
+async function moveTo(
+  tabId: number,
+  page: string,
+  hash: string | undefined,
+  api: ExtensionTabApi,
+): Promise<number | undefined> {
+  try {
+    await api.tabs.update(tabId, { active: true, url: pageUrl(page, hash, api) });
+    return tabId;
+  } catch (error) {
+    // Closed in the meantime: open the page afresh.
+    console.warn(`[chatofy] could not move the open ${page}`, error);
+    return openOrFocus(page, hash, api);
+  }
+}
+
+/** Focus the page's open tab, or open one. Resolves to the tab it settled on. */
+async function openOrFocus(
+  page: string,
+  hash: string | undefined,
+  api: ExtensionTabApi,
+): Promise<number | undefined> {
+  const base = api.runtime.getURL(page);
+  const url = pageUrl(page, hash, api);
   try {
     const contexts = await api.runtime.getContexts({ contextTypes: ['TAB'] });
     const open = contexts.find(
@@ -58,12 +108,13 @@ async function openOrFocus(page: string, hash: string | undefined, api: Extensio
     if (open && open.tabId >= 0) {
       await api.tabs.update(open.tabId, hash ? { active: true, url } : { active: true });
       if (open.windowId >= 0) await api.windows.update(open.windowId, { focused: true });
-      return;
+      return open.tabId;
     }
   } catch (error) {
     // The tab closed between the lookup and the focus, or the lookup failed: a new
     // tab is the right answer either way.
     console.warn(`[chatofy] could not focus the open ${page}`, error);
   }
-  await api.tabs.create({ url, active: true });
+  const created = await api.tabs.create({ url, active: true });
+  return created.id;
 }
