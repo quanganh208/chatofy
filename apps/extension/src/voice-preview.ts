@@ -1,6 +1,6 @@
 import { ApiClientError, createApiClient, previewVoice } from '@chatofy/api-client';
 import type { VoicePreviewRequest, VoicePreviewResponse } from '@chatofy/types';
-import { getUsableAccessToken } from './access-token';
+import { withUsableAccessToken } from './access-token';
 
 /**
  * The server's fixed sample sentence for a language, spoken in a voice the
@@ -23,18 +23,36 @@ export async function fetchVoicePreview(
   request: VoicePreviewRequest,
 ): Promise<VoicePreviewResult> {
   try {
-    const accessToken = await getUsableAccessToken(apiBaseUrl);
-    if (accessToken === null) return { ok: false, reason: 'failed' };
-    const client = createApiClient({
-      baseUrl: apiBaseUrl,
-      getHeaders: () => ({ authorization: `Bearer ${accessToken}` }),
-    });
-    return { ok: true, audio: await previewVoice(client, request) };
-  } catch (err) {
-    const status = err instanceof ApiClientError ? err.status : undefined;
+    const attempt = await withUsableAccessToken(
+      apiBaseUrl,
+      (accessToken) => requestPreview(apiBaseUrl, accessToken, request),
+      (result) => !result.ok && result.status === 401,
+    );
+    if (attempt === null) return { ok: false, reason: 'failed' };
+    if (attempt.ok) return attempt;
+    const { status } = attempt;
     return {
       ok: false,
       reason: status === 503 ? 'unavailable' : status === 429 ? 'rateLimited' : 'failed',
     };
+  } catch {
+    return { ok: false, reason: 'failed' };
+  }
+}
+
+/** One request; a refusal comes back with its status, so a 401 can be retried. */
+async function requestPreview(
+  apiBaseUrl: string,
+  accessToken: string,
+  request: VoicePreviewRequest,
+): Promise<{ ok: true; audio: VoicePreviewResponse } | { ok: false; status?: number }> {
+  const client = createApiClient({
+    baseUrl: apiBaseUrl,
+    getHeaders: () => ({ authorization: `Bearer ${accessToken}` }),
+  });
+  try {
+    return { ok: true, audio: await previewVoice(client, request) };
+  } catch (err) {
+    return { ok: false, status: err instanceof ApiClientError ? err.status : undefined };
   }
 }

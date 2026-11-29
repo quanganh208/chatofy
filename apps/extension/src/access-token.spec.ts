@@ -455,6 +455,94 @@ describe('getUsableAccessToken', () => {
   });
 });
 
+describe('withUsableAccessToken', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A `/me` read that answers by the token it was sent with. */
+  function apiAccepting(accepted: string, refresh: ReturnType<typeof answer> | Error) {
+    return vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith('/auth/refresh')) {
+        return refresh instanceof Error ? Promise.reject(refresh) : Promise.resolve(refresh);
+      }
+      const auth = (init?.headers as Record<string, string> | undefined)?.authorization;
+      return Promise.resolve(answer(auth === `Bearer ${accepted}` ? 200 : 401));
+    });
+  }
+
+  async function read() {
+    const { isUnauthorizedResponse, withUsableAccessToken } = await import('./access-token');
+    return withUsableAccessToken(
+      API,
+      (token) => fetch(`${API}/me`, { headers: { authorization: `Bearer ${token}` } }),
+      isUnauthorizedResponse,
+    );
+  }
+
+  it('renews once and retries when an unexpired token is refused', async () => {
+    // Unexpired here, refused there: a clock behind the server's, or a session
+    // revoked by a password change elsewhere.
+    installChrome(tokenExpiringIn(10 * 60_000), 'a-refresh-token');
+    const fetchSpy = apiAccepting('a.new.token', renewed('a.new.token', 'r2'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toMatchObject({ status: 200 });
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(stored[KEY]).toBe('a.new.token');
+  });
+
+  it('answers signed out, and clears both keys, when the renewal is refused', async () => {
+    installChrome(tokenExpiringIn(10 * 60_000), 'a-refresh-token');
+    const fetchSpy = apiAccepting('never', answer(401));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toBeNull();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(stored[KEY]).toBeUndefined();
+    expect(stored[REFRESH_KEY]).toBeUndefined();
+  });
+
+  it('keeps the first answer, and the session, when the renewal cannot be asked', async () => {
+    installChrome(tokenExpiringIn(10 * 60_000), 'a-refresh-token');
+    const fetchSpy = apiAccepting('never', new TypeError('offline'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toMatchObject({ status: 401 });
+    // The read and the refresh; no retry on the same token.
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(stored[REFRESH_KEY]).toBe('a-refresh-token');
+  });
+
+  it('retries on a token renewed meanwhile without spending the refresh token', async () => {
+    const old = tokenExpiringIn(10 * 60_000);
+    installChrome(old, 'a-refresh-token');
+    const fetchSpy = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      const auth = (init?.headers as Record<string, string>).authorization;
+      // Another call in this context renewed while this one was out.
+      if (auth === `Bearer ${old}`) stored[KEY] = 'renewed.elsewhere';
+      return Promise.resolve(answer(auth === 'Bearer renewed.elsewhere' ? 200 : 401));
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toMatchObject({ status: 200 });
+    expect(fetchSpy.mock.calls.map(([url]) => url as string)).toEqual([`${API}/me`, `${API}/me`]);
+  });
+
+  it('asks nothing signed out', async () => {
+    installChrome(null);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe('signOut', () => {
   beforeEach(() => {
     vi.resetModules();

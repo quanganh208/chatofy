@@ -235,6 +235,41 @@ export async function getUsableAccessToken(apiBaseUrl: string): Promise<string |
 }
 
 /**
+ * One ordinary API call on {@link getUsableAccessToken}, renewed and retried
+ * once when the API answers 401 anyway: the expiry check trusts this machine's
+ * clock, and a session revoked elsewhere (a password change) is still unexpired
+ * here. Without the retry a clock a minute behind the server's failed every list
+ * at the end of each token's life, and a revoked session read as "couldn't load"
+ * for up to fifteen minutes instead of asking the reader to sign in.
+ *
+ * Answers `null` for signed out: nothing stored, or a renewal the server
+ * refused (which clears the keys). A renewal that could not be asked keeps the
+ * first answer, since retrying with the same token can only repeat it.
+ */
+export async function withUsableAccessToken<T>(
+  apiBaseUrl: string,
+  call: (accessToken: string) => Promise<T>,
+  isUnauthorized: (result: T) => boolean,
+): Promise<T | null> {
+  const token = await getUsableAccessToken(apiBaseUrl);
+  if (token === null) return null;
+  const first = await call(token);
+  if (!isUnauthorized(first)) return first;
+
+  // Another call in this context may have renewed since this one set out;
+  // spending the refresh token again would only rotate it for nothing.
+  const current = await loadAccessToken();
+  if (current === null) return null;
+  const renewed = current !== token ? current : await getFreshAccessToken(apiBaseUrl);
+  if (renewed === null) return null;
+  if (renewed === token) return first;
+  return call(renewed);
+}
+
+/** For {@link withUsableAccessToken} over a plain `fetch`. */
+export const isUnauthorizedResponse = (res: Response): boolean => res.status === 401;
+
+/**
  * End the session: server-side first, then locally.
  *
  * The revoke is what makes sign-out mean something. Without it, "sign out" left

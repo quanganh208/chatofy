@@ -1,5 +1,5 @@
 import { ttsVoiceCatalogSchema, type LanguageCode, type TtsVoice } from '@chatofy/types';
-import { getUsableAccessToken } from './access-token';
+import { isUnauthorizedResponse, withUsableAccessToken } from './access-token';
 
 /**
  * The voices one language can be spoken in, as the running speech backend
@@ -53,13 +53,15 @@ async function fetchVoiceCatalog(
   language: LanguageCode,
 ): Promise<VoiceCatalogResult> {
   try {
-    const accessToken = await getUsableAccessToken(apiBaseUrl);
-    if (accessToken === null) return FAILED;
-    const res = await fetch(
-      `${apiBaseUrl}/translate/voices?language=${encodeURIComponent(language)}`,
-      { headers: { authorization: `Bearer ${accessToken}` } },
+    const res = await withUsableAccessToken(
+      apiBaseUrl,
+      (accessToken) =>
+        fetch(`${apiBaseUrl}/translate/voices?language=${encodeURIComponent(language)}`, {
+          headers: { authorization: `Bearer ${accessToken}` },
+        }),
+      isUnauthorizedResponse,
     );
-    if (!res.ok) return FAILED;
+    if (res === null || !res.ok) return FAILED;
     const body = (await res.json().catch(() => null)) as { data?: unknown } | null;
     const parsed = ttsVoiceCatalogSchema.safeParse(body?.data);
     if (!parsed.success) return FAILED;

@@ -9,7 +9,7 @@ import {
 } from '@chatofy/types';
 import type { RealtimeErrorCause } from '@chatofy/realtime-client';
 import type { MessageKey } from '@chatofy/i18n';
-import { getUsableAccessToken } from './access-token';
+import { isUnauthorizedResponse, withUsableAccessToken } from './access-token';
 import { intlLocale, t } from './i18n';
 
 /**
@@ -31,7 +31,8 @@ export interface CreditsResult {
   message?: string;
 }
 
-type Read<T> = { ok: true; data: T } | { ok: false; message: string };
+/** `signedOut` when there is no session left to read with, even after a renewal. */
+type Read<T> = { ok: true; data: T } | { ok: false; message: string } | { ok: 'signedOut' };
 
 /**
  * What to say when one of the two reads fails, by which read it was. A refused
@@ -43,20 +44,25 @@ const USAGE_FAILED: MessageKey = 'extension.credits.usageLoadFailed';
 
 /** One enveloped GET, parsed. Never throws. */
 async function readEnveloped<T>(
+  apiBaseUrl: string,
   url: string,
-  accessToken: string,
   parse: (data: unknown) => { success: true; data: T } | { success: false },
   failed: MessageKey,
 ): Promise<Read<T>> {
-  let res: Response;
+  let res: Response | null;
   try {
-    res = await fetch(url, { headers: { authorization: `Bearer ${accessToken}` } });
+    res = await withUsableAccessToken(
+      apiBaseUrl,
+      (accessToken) => fetch(url, { headers: { authorization: `Bearer ${accessToken}` } }),
+      isUnauthorizedResponse,
+    );
   } catch {
     return {
       ok: false,
       message: t('extension.error.unreachable', { origin: new URL(url).origin }),
     };
   }
+  if (res === null) return { ok: 'signedOut' };
   if (!res.ok) return { ok: false, message: t(failed) };
   const body = (await res.json().catch(() => null)) as { data?: unknown } | null;
   const parsed = parse(body?.data);
@@ -72,26 +78,26 @@ async function readEnveloped<T>(
  * a usage kind a later API adds costs that row, not the list.
  */
 export async function loadCredits(apiBaseUrl: string): Promise<CreditsResult> {
-  const accessToken = await getUsableAccessToken(apiBaseUrl);
-  if (accessToken === null) {
-    return { balance: null, usage: [], message: t('extension.credits.signInToSee') };
-  }
-
+  // Both reads share one token, and one renewal when the API refuses it: the
+  // renewal is single-flight per context (`access-token.ts`).
   const [balance, usage] = await Promise.all([
     readEnveloped(
+      apiBaseUrl,
       `${apiBaseUrl}/billing/me`,
-      accessToken,
       (data) => creditBalanceSchema.safeParse(data),
       BALANCE_FAILED,
     ),
     readEnveloped(
+      apiBaseUrl,
       `${apiBaseUrl}/billing/usage`,
-      accessToken,
       (data) => creditUsageListReadSchema.safeParse(data),
       USAGE_FAILED,
     ),
   ]);
 
+  if (balance.ok === 'signedOut' || usage.ok === 'signedOut') {
+    return { balance: null, usage: [], message: t('extension.credits.signInToSee') };
+  }
   const result: CreditsResult = {
     balance: balance.ok ? balance.data : null,
     usage: usage.ok ? usage.data.entries.slice(0, POPUP_USAGE_ROWS) : [],

@@ -1,6 +1,6 @@
 import type { Locale } from '@chatofy/i18n';
 import { updateMeRequestSchema, userSchema } from '@chatofy/types';
-import { getUsableAccessToken } from './access-token';
+import { isUnauthorizedResponse, withUsableAccessToken } from './access-token';
 import { cacheAccountLocale } from './stored-locale';
 
 /**
@@ -26,7 +26,7 @@ import { cacheAccountLocale } from './stored-locale';
  * accepted: a popup opened after the language changed on web paints the cached
  * value, then reloads when its verify reads the new one.
  *
- * Requests are authenticated with {@link getUsableAccessToken}, like the AI Context
+ * Requests are authenticated with {@link withUsableAccessToken}, like the AI Context
  * list: an access token lives fifteen minutes, and the settings page is left open
  * longer. Bounded at five seconds, as the token refresh is, so a hung API leaves
  * the picker answering a failure rather than waiting forever.
@@ -47,15 +47,22 @@ async function userOf(res: Response) {
  * in which case the cached value is left as it was.
  */
 export async function fetchAccountLocale(apiBaseUrl: string): Promise<string | null> {
-  const token = await getUsableAccessToken(apiBaseUrl);
-  if (token === null) return null;
-  const readStartedAt = Date.now();
+  // When the request that answered went out: a read sent before the language
+  // last changed here is dropped (`cacheAccountLocale`).
+  let readStartedAt = Date.now();
   try {
-    const res = await fetch(`${apiBaseUrl}/auth/me`, {
-      headers: { authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!res.ok) return null;
+    const res = await withUsableAccessToken(
+      apiBaseUrl,
+      (token) => {
+        readStartedAt = Date.now();
+        return fetch(`${apiBaseUrl}/auth/me`, {
+          headers: { authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+      },
+      isUnauthorizedResponse,
+    );
+    if (res === null || !res.ok) return null;
     const user = await userOf(res);
     if (user === null) return null;
     await cacheAccountLocale(user.locale, readStartedAt);
@@ -76,16 +83,19 @@ export async function fetchAccountLocale(apiBaseUrl: string): Promise<string | n
 export async function saveAccountLocale(apiBaseUrl: string, locale: Locale): Promise<boolean> {
   const body = updateMeRequestSchema.safeParse({ locale });
   if (!body.success) return false;
-  const token = await getUsableAccessToken(apiBaseUrl);
-  if (token === null) return false;
   try {
-    const res = await fetch(`${apiBaseUrl}/auth/me`, {
-      method: 'PATCH',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body.data),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!res.ok) return false;
+    const res = await withUsableAccessToken(
+      apiBaseUrl,
+      (token) =>
+        fetch(`${apiBaseUrl}/auth/me`, {
+          method: 'PATCH',
+          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          body: JSON.stringify(body.data),
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        }),
+      isUnauthorizedResponse,
+    );
+    if (res === null || !res.ok) return false;
     // The answer is the row as written; a body that cannot be read still means
     // the write landed, and it wrote what was asked.
     await cacheAccountLocale((await userOf(res))?.locale ?? body.data.locale);
