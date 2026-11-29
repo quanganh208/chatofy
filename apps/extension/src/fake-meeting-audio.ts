@@ -157,6 +157,18 @@ class FakeSession implements LegRunner {
     return this.startError ? Promise.reject(this.startError) : Promise.resolve();
   }
 
+  /** Every `reconfigure` call, in order: a voice change must not restart the leg. */
+  readonly reconfigured: Parameters<LegRunner['reconfigure']>[0][] = [];
+  reconfigure(options: Parameters<LegRunner['reconfigure']>[0]): void {
+    this.reconfigured.push(options);
+  }
+
+  /** Every volume this leg was set to after it was built with `deps.volume`. */
+  readonly volumes: number[] = [];
+  setVolume(volume: number): void {
+    this.volumes.push(volume);
+  }
+
   stop(): void {
     this.stopped += 1;
     // Real sessions announce their own teardown, including the one they perform

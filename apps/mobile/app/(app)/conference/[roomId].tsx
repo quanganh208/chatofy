@@ -16,7 +16,6 @@ import { Text } from '@/components/ui/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-
 import { toLanguageCode } from '@chatofy/types/domain';
 import { useTheme } from '@/providers/theme-provider';
 import { useConferenceNative, type PeerState } from '@/conference/use-conference-native';
@@ -29,14 +28,13 @@ import { LanguagePicker, type SourceLanguage } from '@/components/conference/lan
 import { getConferenceToken } from '@/conference/conference-token';
 import { parseVoiceGenderParam } from '@/conference/conference-voice-param';
 import { useHoldAccountPreferences } from '@/preferences/use-hold-account-preferences';
+import { useImmersiveChrome } from '@/navigation/use-immersive-chrome';
 import { useTranslateSettings } from '@/translate/use-translate-settings';
 import {
   startMeetingForegroundService,
   stopMeetingForegroundService,
 } from '../../../modules/meeting-foreground-service';
-
 import { useT } from '@/i18n/locale-provider';
-// English for now; device-locale selection is a follow-up.
 
 /** Per-speaker accumulation state: the open entry and its turn, or null once it closes. */
 type OpenEntries = Map<string, { id: string; turnId: string | undefined } | null>;
@@ -91,6 +89,8 @@ function foldTranscript(
 
 export default function ConferenceCallScreen() {
   const t = useT();
+  // The tab bar would sit over the video and the call controls.
+  useImmersiveChrome(true);
   const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{

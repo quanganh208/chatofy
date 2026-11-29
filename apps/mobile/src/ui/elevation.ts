@@ -8,6 +8,7 @@
 
 import type { ViewStyle } from 'react-native';
 import { elevation, insetField, palettes, type Elevation } from '@chatofy/ui';
+import { useTheme } from '@/providers/theme-provider';
 
 /**
  * The scrim under a sheet: the dark ground at 40% in both themes, because a scrim
@@ -22,7 +23,6 @@ export const scrim: ViewStyle = { backgroundColor: palettes.dark.bg, opacity: 0.
  * `scrim`: a class follows the theme, and this must not.
  */
 export const scanGround: ViewStyle = { backgroundColor: palettes.light.surface };
-import { useTheme } from '@/providers/theme-provider';
 
 /** `{ boxShadow }` for an object lifted off the surface: a control at `sm`, a sheet at `lg`. */
 export function useElevation(step: Elevation): ViewStyle {

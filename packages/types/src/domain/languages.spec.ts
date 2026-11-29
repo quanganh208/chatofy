@@ -6,7 +6,9 @@ import {
   IDENTIFIABLE_LANGUAGES,
   LANGUAGE_CODES,
   allLanguagePairs,
+  canAutoDetectInto,
   canIdentify,
+  representablePair,
   detectConversationLanguages,
   isAutoDetectConversation,
   sessionLanguagePairSchema,
@@ -265,5 +267,31 @@ describe('auto-detected conversations', () => {
       expect(speakerRoleFor('en', languages)).toBe('speaker_b');
       expect(speakerRoleFor('zh', languages)).toBe('speaker_b');
     }
+  });
+});
+
+describe('auto-detect into a target', () => {
+  it('is offered exactly where a turn in the translation language can be recognised', () => {
+    expect(canAutoDetectInto('vi')).toBe(true);
+    expect(canAutoDetectInto('en')).toBe(true);
+    expect(canAutoDetectInto('zh')).toBe(false);
+  });
+
+  it('keeps a pair the build can offer untouched', () => {
+    const detect = { source: AUTO_DETECT, target: 'vi' } as const;
+    expect(representablePair(detect)).toBe(detect);
+    expect(representablePair({ source: 'en', target: 'zh' })).toEqual({
+      source: 'en',
+      target: 'zh',
+    });
+  });
+
+  it('drops detect for the first other registry language where the target refuses it', () => {
+    // Registry order is vi, en, zh, so a Chinese target falls back to Vietnamese.
+    expect(LANGUAGE_CODES[0]).toBe('vi');
+    expect(representablePair({ source: AUTO_DETECT, target: 'zh' })).toEqual({
+      source: 'vi',
+      target: 'zh',
+    });
   });
 });

@@ -181,6 +181,13 @@ describe('ConferenceLobbyPage — the landing', () => {
     expect(push).toHaveBeenCalledWith(`/conference/${ROOM}`);
   });
 
+  it('points a meeting held on Meet or Zoom to the extension, as a text link', () => {
+    render();
+    const link = container.querySelector<HTMLAnchorElement>('a[href="/extension"]');
+    expect(link).not.toBeNull();
+    expect(link!.className).not.toContain('bg-primary');
+  });
+
   it('draws no card', () => {
     render();
     expect(document.querySelector('[data-slot="card"]')).toBeNull();

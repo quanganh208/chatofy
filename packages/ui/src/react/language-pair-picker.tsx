@@ -104,13 +104,18 @@ export function pairAfterPick(
 /**
  * The "detect it" entry a source picker may lead with.
  *
- * Opt-in, and only where the caller's pair can hold an undeclared source: the
- * extension popup passes none, so its picker offers exactly the registry it
- * always did. Which surfaces offer it, and when, is the caller's call — this
- * component cannot know whether the session it configures can identify a turn.
+ * Opt-in, and only where the caller's pair can hold an undeclared source. Which
+ * surfaces offer it, and when, is the caller's call — this component cannot know
+ * whether the session it configures can identify a turn.
  */
 interface DetectOption {
   label: string;
+  /**
+   * What the closed trigger shows while detect is chosen, when `label` is too
+   * long for it. The list always shows `label`. For the 320 px extension popup,
+   * where a field holds about ten characters.
+   */
+  short?: string;
 }
 
 /**
@@ -166,7 +171,9 @@ export function LanguageSelect<V extends SourceChoice = LanguageCode>({
   return (
     <Select value={value} onValueChange={(code) => onPick(code as V)} disabled={disabled}>
       <SelectTrigger aria-label={label} size={size} className={cn('min-w-0', className)}>
-        <SelectValue />
+        <SelectValue>
+          {value === AUTO_DETECT && detectOption?.short ? detectOption.short : undefined}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {detectOption ? <SelectItem value={AUTO_DETECT}>{detectOption.label}</SelectItem> : null}
@@ -205,6 +212,12 @@ interface LanguagePairPickerProps<P extends SessionLanguagePair> {
   detectOption?: typeof AUTO_DETECT extends P['source'] ? DetectOption : never;
   /** Listed on both sides but not pickable — see {@link UnavailableLanguages}. */
   unavailable?: UnavailableLanguages;
+  /**
+   * Always one side above the other, whatever the width. For a narrow surface
+   * whose names do not fit two to a row: in the 320px popup, "Auto-detect" and
+   * "Tự nhận diện" beside a target were cut off at any split of 288px.
+   */
+  stacked?: boolean;
 }
 
 /**
@@ -232,6 +245,7 @@ export function LanguagePairPicker<P extends SessionLanguagePair = LanguagePair>
   languages = LANGUAGE_CODES,
   detectOption,
   unavailable,
+  stacked = false,
 }: LanguagePairPickerProps<P>) {
   const { source, target } = value;
   // The one cast here, and it is sound: a pick only yields `'detect'` from the
@@ -243,7 +257,7 @@ export function LanguagePairPicker<P extends SessionLanguagePair = LanguagePair>
   return (
     <div className="@container flex flex-col gap-2">
       <span className="text-foreground text-body font-medium">{labels.pair}</span>
-      <div className="flex flex-col gap-2 @2xs:flex-row @2xs:items-end">
+      <div className={cn('flex flex-col gap-2', !stacked && '@2xs:flex-row @2xs:items-end')}>
         <Side role={labels.source}>
           <LanguageSelect<SourceChoice>
             value={source}
@@ -269,10 +283,14 @@ export function LanguagePairPicker<P extends SessionLanguagePair = LanguagePair>
             'text-prose hover:text-foreground disabled:hover:text-inherit',
             // `size-auto` overrides the `icon` size deliberately: a round 34px swap,
             // centred on the 40px fields beside it — or between them, stacked.
-            'size-auto shrink-0 self-center rounded-full p-2 @2xs:mb-[3px] @2xs:self-auto',
+            'size-auto shrink-0 self-center rounded-full p-2',
+            !stacked && '@2xs:mb-[3px] @2xs:self-auto',
           )}
         >
-          <ArrowLeftRight aria-hidden className="size-3.5 @max-2xs:rotate-90" />
+          <ArrowLeftRight
+            aria-hidden
+            className={cn('size-3.5', stacked ? 'rotate-90' : '@max-2xs:rotate-90')}
+          />
         </Button>
         <Side role={labels.translation}>
           <LanguageSelect

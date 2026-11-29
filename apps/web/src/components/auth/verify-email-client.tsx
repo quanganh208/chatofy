@@ -8,7 +8,23 @@ import { authErrorMessage } from './auth-error-message';
 import { Button, Spinner } from '@chatofy/ui/react';
 import { verifyEmail } from '@/clients/api-client';
 import { useTranslate } from '@/i18n/provider';
+import { connectReturnPath } from '@/lib/extension-sign-in';
+import { readPendingExtensionConnect } from '@/lib/pending-extension-connect';
 import { hasInviteAwaitingSignIn } from '@/lib/pending-invite';
+
+/**
+ * Where the first sign-in after verifying goes. A pending invite first: it is what a
+ * new invitee registered for, and it lasts days. Then an extension connect waiting
+ * on this new account. Otherwise the default after sign-in.
+ */
+function signInAfterVerifying(): '/login?verified=1' | `/login?verified=1&next=${string}` {
+  if (hasInviteAwaitingSignIn()) return '/login?verified=1&next=%2Finvite';
+  const challenge = readPendingExtensionConnect();
+  if (challenge) {
+    return `/login?verified=1&next=${encodeURIComponent(connectReturnPath(challenge))}`;
+  }
+  return '/login?verified=1';
+}
 
 /**
  * Redeems a mailed verification link — on an explicit click, never on mount.
@@ -80,13 +96,9 @@ export function VerifyEmailClient() {
                 setSubmitting(false);
                 return;
               }
-              // A new invitee registered from `/invite`: after this first sign-in, the
-              // invitation they came for, not an empty app.
-              router.push(
-                hasInviteAwaitingSignIn()
-                  ? '/login?verified=1&next=%2Finvite'
-                  : '/login?verified=1',
-              );
+              // A new account registered from `/invite` or the extension: after this
+              // first sign-in, what they came for, not an empty app.
+              router.push(signInAfterVerifying());
             })
             .catch((err: unknown) => {
               setSubmitting(false);

@@ -7,7 +7,7 @@ name: Extension release
 # install a self-hosted CRX, so the zip is the artifact and the popup's "new
 # version" notice is the update path. The web app reads the newest
 # `extension-v*` release to serve `/extension/latest.json`, which is what that
-# notice asks.
+# notice asks, and `/extension/latest.zip`, which its Update button installs.
 #
 # Gated on CI the same way deploy.yml is, and for the same reasons: `workflow_run`
 # waits for CI where `on: push` would race it, and the job-level `if:` refuses any
@@ -128,14 +128,27 @@ jobs:
           set -euo pipefail
           built="apps/extension/.output/extension-${VERSION}-chrome.zip"
           test -f "$built" || { echo "::error::expected $built"; ls apps/extension/.output; exit 1; }
-          asset="chatofy-extension-${VERSION}.zip"
-          mv "$built" "$asset"
+          # One name and one folder for every version. `wxt zip` puts the files at the
+          # archive's root, so unzipping it makes whatever folder the unzipper names after
+          # the file — a new one per version, and Chrome keeps loading the old one.
+          # Repacked under a fixed `chatofy-extension/`, each release unzips over the
+          # last, and the extension's own updater (which reads this asset through
+          # /extension/latest.zip) strips exactly that folder. The web still accepts the
+          # old `chatofy-extension-X.Y.Z.zip` name, so earlier releases stay valid.
+          asset="chatofy-extension.zip"
+          stage="$(mktemp -d)"
+          unzip -q "$built" -d "$stage/chatofy-extension"
+          test -f "$stage/chatofy-extension/manifest.json" || { echo "::error::no manifest.json in $built"; exit 1; }
+          # The updater deletes only files the running build listed here; a release
+          # without the list would leave every later update unable to clean up.
+          test -f "$stage/chatofy-extension/build-files.json" || { echo "::error::no build-files.json in $built"; exit 1; }
+          (cd "$stage" && zip -q -r -X "$GITHUB_WORKSPACE/$asset" chatofy-extension)
           cat > notes.md <<NOTES
-          Chatofy browser extension ${VERSION} for Chrome, as a load-unpacked zip.
+          Chatofy browser extension ${VERSION} for Chrome, as a load-unpacked zip. It unzips into a folder named \`chatofy-extension\`.
 
-          **First install:** unzip it to a folder you will keep, open \`chrome://extensions\`, turn on Developer mode, choose **Load unpacked** and pick that folder.
+          **First install:** unzip it somewhere you will keep, open \`chrome://extensions\`, turn on Developer mode, choose **Load unpacked** and pick the \`chatofy-extension\` folder.
 
-          **Updating:** unzip over the same folder, replacing the old files, then press **Reload** in the extension's popup (or on \`chrome://extensions\`). Your sign-in and settings stay.
+          **Updating:** press **Update** in the extension's popup and, the first time, choose the folder Chrome loaded it from; the extension installs the new version and restarts. By hand: unzip this file somewhere other than the old folder, then on \`chrome://extensions\` choose **Load unpacked** and pick the new \`chatofy-extension\` folder. It replaces the old one, and the old folder can then be deleted. If you unzipped over the folder Chrome already uses, press the reload arrow on \`chrome://extensions\` instead. Your sign-in and settings stay either way; never press **Remove**, which erases them.
           NOTES
           gh release create "$TAG" "$asset" \
             --target "$SHA" \

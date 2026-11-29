@@ -111,6 +111,7 @@ export {
   PopoverTitle,
   PopoverTrigger,
 } from './popover.js';
+export { Progress } from './progress.js';
 export { RadioGroup, RadioGroupItem } from './radio-group.js';
 export { ScrollArea, ScrollBar } from './scroll-area.js';
 export {

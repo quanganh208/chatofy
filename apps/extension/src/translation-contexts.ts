@@ -3,7 +3,7 @@ import {
   type TranslationContext,
   type TranslationHints,
 } from '@chatofy/types';
-import { getFreshAccessToken } from './access-token';
+import { isUnauthorizedResponse, withUsableAccessToken } from './access-token';
 import { t } from './i18n';
 
 /**
@@ -13,7 +13,7 @@ import { t } from './i18n';
  * pairs, and both the web editor and this popup read the same
  * `GET /translation-contexts` — authoring happens only on web.
  *
- * Authenticated with {@link getFreshAccessToken}, not a token the popup happened
+ * Authenticated with {@link withUsableAccessToken}, not a token the popup happened
  * to store earlier: an access token now lives fifteen minutes, and a capture
  * that reused a stale one would be refused at the point nothing on screen can
  * explain why.
@@ -36,25 +36,25 @@ export interface TranslationContextsResult {
 export async function listTranslationContexts(
   apiBaseUrl: string,
 ): Promise<TranslationContextsResult> {
-  const accessToken = await getFreshAccessToken(apiBaseUrl);
-  if (accessToken === null) {
-    return { contexts: [], message: t('extension.error.contextsSignIn') };
-  }
-
-  let res: Response;
+  let res: Response | null;
   try {
-    res = await fetch(`${apiBaseUrl}/translation-contexts`, {
-      headers: { authorization: `Bearer ${accessToken}` },
-    });
+    res = await withUsableAccessToken(
+      apiBaseUrl,
+      (accessToken) =>
+        fetch(`${apiBaseUrl}/translation-contexts`, {
+          headers: { authorization: `Bearer ${accessToken}` },
+        }),
+      isUnauthorizedResponse,
+    );
   } catch {
     return { contexts: [], message: t('extension.error.unreachable', { origin: apiBaseUrl }) };
   }
+  if (res === null) {
+    return { contexts: [], message: t('extension.error.contextsSignIn') };
+  }
 
   if (!res.ok) {
-    return {
-      contexts: [],
-      message: t('extension.error.contextsLoadFailed', { status: res.status }),
-    };
+    return { contexts: [], message: t('extension.error.contextsLoadFailed') };
   }
 
   const body = (await res.json().catch(() => null)) as { data?: unknown } | null;
@@ -62,7 +62,7 @@ export async function listTranslationContexts(
   // key, not every saved context (see `readTranslationContextList`).
   const parsed = readableTranslationContextListSchema.safeParse(body?.data);
   if (!parsed.success) {
-    return { contexts: [], message: t('extension.error.contextsUnreadable') };
+    return { contexts: [], message: t('extension.error.contextsLoadFailed') };
   }
 
   return { contexts: parsed.data.contexts };

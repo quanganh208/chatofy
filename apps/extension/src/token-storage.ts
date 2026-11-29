@@ -11,10 +11,11 @@
  * dropdown, and a credential has no business riding along.
  *
  * Split from `access-token.ts` so the calls there read as what they ask the API
- * rather than as storage bookkeeping. These are the only four places either key
+ * rather than as storage bookkeeping. These are the only places either key
  * is named, which is what makes "both keys, always together" checkable.
  */
 
+import { LOCALE_KEY, markLocaleChanged } from './stored-locale';
 import { PENDING_PREFERENCES_KEY, PREFERENCES_KEY } from './preferences-cache';
 
 const ACCESS_KEY = 'chatofy.accessToken';
@@ -50,6 +51,47 @@ export async function saveTokens(accessToken: string, refreshToken?: string): Pr
 }
 
 /**
+ * Call `listener` when a session starts: an access token is written where none
+ * was stored. Returns the unsubscribe.
+ *
+ * The web sign-in finishes in the worker while the popup may still be open, and
+ * the popup has no other way to learn it is now signed in. Keyed on the
+ * previous value being absent, not on any write: a refresh replaces a token
+ * that is already there, so renewing a session is never read as starting one.
+ */
+export function onSessionStarted(listener: () => void): () => void {
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    const change = changes[ACCESS_KEY];
+    if (area !== 'local' || change === undefined) return;
+    const { oldValue, newValue } = change;
+    const had = typeof oldValue === 'string' && oldValue.length > 0;
+    if (!had && typeof newValue === 'string' && newValue.length > 0) listener();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
+}
+
+/**
+ * Call `listener` with whether a session is stored, each time that answer flips:
+ * a sign-in writing the first token, or a sign-out or failed refresh clearing it.
+ * Returns the unsubscribe.
+ *
+ * A refresh replacing one token with another is not a flip and is not reported,
+ * so the worker does not re-render every meeting tab each time a session renews.
+ */
+export function onSignedInChanged(listener: (signedIn: boolean) => void): () => void {
+  const present = (value: unknown) => typeof value === 'string' && value.length > 0;
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    const change = changes[ACCESS_KEY];
+    if (area !== 'local' || change === undefined) return;
+    const now = present(change.newValue);
+    if (now !== present(change.oldValue)) listener(now);
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
+}
+
+/**
  * Both, in one call.
  *
  * Never one without the other: an access token left behind without its refresh
@@ -59,11 +101,15 @@ export async function saveTokens(accessToken: string, refreshToken?: string): Pr
 export async function clearTokens(): Promise<void> {
   // The account's cached preferences go with the session they were fetched
   // under, so the next person to sign in on this profile never starts from
-  // someone else's theme or languages.
+  // someone else's theme or languages. The interface language goes too, so
+  // signed out means the browser's language. Stamped first, so an `/auth/me`
+  // answer still in flight for this session cannot put it back.
+  await markLocaleChanged();
   await chrome.storage.local.remove([
     ACCESS_KEY,
     REFRESH_KEY,
     PREFERENCES_KEY,
     PENDING_PREFERENCES_KEY,
+    LOCALE_KEY,
   ]);
 }

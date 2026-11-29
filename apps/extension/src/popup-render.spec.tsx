@@ -11,130 +11,126 @@ import {
 import { createTranslator, en, vi as viMessages } from '@chatofy/i18n';
 
 /**
- * Scoped to this file, because the cost it covers is this file's alone.
- *
- * The first `mount()` compiles the popup's whole module graph — Radix, React,
- * the entrypoint chain — and that compile lands inside the first test. On CI it
- * measured 3300ms, 3489ms, 4565ms and 4958ms across four passing runs, so the 5s
- * default was spent down to its last one percent and an ordinary slow draw
- * failed it at 5048ms. Only the first test pays: the transform cache is warm
- * after that and the other ten run in 40-200ms.
- *
- * So this budget is headroom for a compile, not slack for the assertions. That
- * is why it is set here rather than in `vitest.config.ts` — the other twenty
- * spec files in this package are cheap, and a package-wide bump would loosen
- * their budgets for no reason.
- *
- * Priming the import in `beforeAll` would move the cost, but not somewhere
- * safe. The module may only be imported once its stubs exist — `consent-gate`
- * reads storage and attaches a listener at load — so a priming import would
- * evaluate it against a DOM that no test asserts on.
+ * Headroom for the first mount's compile of the popup's whole module graph
+ * (Radix, React, the entrypoint chain), which measured up to ~5s on CI. Only the
+ * first test pays; the rest run in tens of milliseconds. Scoped to this file
+ * because the cost is this file's alone.
  */
 vi.setConfig({ testTimeout: 20_000 });
 
 /**
- * The popup, rendered.
+ * The popup, rendered: the wiring under the state choice in `popup-view.ts`.
  *
- * A fast loop under the e2e suite, not a replacement for it: this has no Chrome,
- * so it cannot say whether a real popup lays out inside 320px, whether the
- * settings pane scrolls sideways, or whether MV3's policy allows what the bundle
- * does. What it does cover is the wiring — that the tree mounts at all, that the
- * notice gates the primary action, and that changing a setting reaches the worker
- * rather than storage — none of which needs a browser and all of which used to
- * cost a full extension build to check.
+ * No Chrome here, so nothing about layout or MV3 policy — the e2e suite owns
+ * those. What this covers is that each state renders its one action and that
+ * the action reaches the right place: the worker, the welcome page, Settings.
  *
- * Everything is stubbed before the module is imported. `consent-gate` reads
- * storage and attaches a listener at module load, deliberately, so a static import
- * would run it against a bare happy-dom and leave the notice in whatever state
- * the first test produced.
+ * Everything is stubbed before the module is imported, and the module is
+ * re-imported per mount, so no test inherits another's storage.
  */
 
 interface Stubs {
   /** `navigator.languages`. Pinned to English unless a case says otherwise. */
   languages?: string[];
-  consentSeen?: boolean;
-  /** A stored access token. Defaulted on, so the capture UI is what renders. */
+  noticeSeen?: boolean;
+  /** A stored access token. */
   signedIn?: boolean;
+  /** The API refuses the stored token and there is no refresh token. */
+  tokenRejected?: boolean;
+  /** Storage never answers. */
+  storageHangs?: boolean;
   permission?: PermissionState;
   tabUrl?: string;
   overlay?: unknown;
-  /** What `GET /translation-contexts` answers with. Empty hides the picker. */
-  contexts?: unknown[];
-  /** Merged over the stored settings, for cases that turn on one of them. */
+  /** What the worker answers a second `query` with (the Show panel click). */
+  laterOverlay?: unknown;
+  /** The tab the worker records as captured, in `storage.session`. */
+  capturedTabId?: number;
   settings?: Record<string, unknown>;
-  /** Merged over the cached account preferences the popup opens from. */
-  account?: Record<string, unknown>;
-  /** What `GET /billing/me` answers with. Unset answers 503, which the pane reports. */
+  sites?: { enabled: boolean; disabledSites: string[] };
+  /** What `GET /billing/me` answers with. Unset answers 503. */
   balance?: unknown;
-  /** The entries `GET /billing/usage` answers with. */
-  usage?: unknown[];
-  /** What the web app's `/extension/latest.json` answers. Unset answers 404, no release. */
+  /** What the web app's `/extension/latest.json` answers. Unset answers 404. */
   latest?: unknown;
-  /** `chrome.runtime.getManifest().version`. */
   installedVersion?: string;
 }
 
 const sent: unknown[] = [];
-/** Tabs the popup opened, and how many times it asked Chrome to reload the extension. */
+/** Messages sent to a tab: `[tabId, message]`. */
+const tabMessages: [number, unknown][] = [];
+const tabUpdates: [number, unknown][] = [];
 const opened: string[] = [];
 let reloads = 0;
-/** Every request the popup made to `/me/preferences`. */
-const patches: { method: string; patch: unknown }[] = [];
 const written: Record<string, unknown> = {};
+const storageListeners = new Set<
+  (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void
+>();
 let root: Root | undefined;
 
-/**
- * The words the English popup says, read from the dictionary rather than pinned
- * here, so a copy edit changes the dictionary and not this file. The browser
- * language is pinned per mount because happy-dom's default is not a promise.
- */
 const t = createTranslator(en);
 
 function installChrome({
   languages = ['en-US'],
-  consentSeen = true,
+  noticeSeen = true,
   signedIn = true,
+  tokenRejected = false,
+  storageHangs = false,
   permission = 'granted',
   tabUrl = 'https://meet.google.com/abc-defg-hij',
   overlay = { capturing: false, lines: [], outbound: 'off', errors: {} },
-  contexts = [],
+  laterOverlay,
+  capturedTabId,
   settings = {},
-  account = {},
+  sites = { enabled: true, disabledSites: [] },
   balance,
-  usage = [],
   latest,
   installedVersion = '0.2.0',
 }: Stubs) {
+  storageListeners.clear();
   const store: Record<string, unknown> = {
-    'chatofy.settings': {
-      reportMetrics: true,
-      outbound: false,
-      ...settings,
-    },
-    'chatofy.sites': { enabled: true, disabledSites: [] },
+    'chatofy.settings': { reportMetrics: true, outbound: false, ...settings },
+    'chatofy.sites': sites,
   };
-  // The pair, voice and context are the account's, read from its cached document.
   const base = defaultUserPreferences('en');
   const accountDoc = {
     ...base,
     pairs: { ...base.pairs, extension: { source: 'en', target: 'vi' } },
-    ...account,
   };
   if (signedIn) store['chatofy.preferences'] = accountDoc;
-  if (consentSeen) store['chatofy.recordingNoticeSeen'] = true;
+  if (noticeSeen) store['chatofy.recordingNoticeSeen'] = true;
   if (signedIn) store['chatofy.accessToken'] = 'a-stored-access-token';
+  const session: Record<string, unknown> = {};
+  if (capturedTabId !== undefined) session['chatofy.activeTabId'] = capturedTabId;
+
+  let queries = 0;
+  const get = (bag: Record<string, unknown>) => (key: string) =>
+    storageHangs ? new Promise(() => undefined) : Promise.resolve({ [key]: bag[key] });
 
   (globalThis as Record<string, unknown>).chrome = {
     storage: {
       local: {
-        get: (key: string) => Promise.resolve({ [key]: store[key] }),
+        get: get(store),
         set: (values: Record<string, unknown>) => {
           Object.assign(written, values);
+          Object.assign(store, values);
           return Promise.resolve();
         },
         remove: () => Promise.resolve(),
       },
-      onChanged: { addListener: () => undefined, removeListener: () => undefined },
+      session: {
+        get: get(session),
+        set: (values: Record<string, unknown>) => {
+          Object.assign(session, values);
+          return Promise.resolve();
+        },
+        remove: () => Promise.resolve(),
+      },
+      onChanged: {
+        addListener: (listener: Parameters<(typeof storageListeners)['add']>[0]) =>
+          storageListeners.add(listener),
+        removeListener: (listener: Parameters<(typeof storageListeners)['add']>[0]) =>
+          storageListeners.delete(listener),
+      },
     },
     tabs: {
       query: () => Promise.resolve([{ id: 1, url: tabUrl, active: true }]),
@@ -142,15 +138,28 @@ function installChrome({
         opened.push(url);
         return Promise.resolve({ id: 2, url });
       },
+      update: (tabId: number, props: unknown) => {
+        tabUpdates.push([tabId, props]);
+        return Promise.resolve({ id: tabId, windowId: 7 });
+      },
+      sendMessage: (tabId: number, message: unknown) => {
+        tabMessages.push([tabId, message]);
+        return Promise.resolve();
+      },
     },
+    windows: { update: () => Promise.resolve() },
     runtime: {
       getManifest: () => ({ version: installedVersion }),
       reload: () => {
         reloads += 1;
       },
+      // No extension page is open, so every page opens in a new tab.
+      getContexts: () => Promise.resolve([]),
       sendMessage: (message: { type: string }) => {
         sent.push(message);
-        return Promise.resolve(message.type === 'query' ? overlay : undefined);
+        if (message.type !== 'query') return Promise.resolve(undefined);
+        queries += 1;
+        return Promise.resolve(queries > 1 && laterOverlay !== undefined ? laterOverlay : overlay);
       },
       getURL: (path: string) => `chrome-extension://test/${path}`,
     },
@@ -158,23 +167,13 @@ function installChrome({
 
   Object.defineProperty(navigator, 'languages', { configurable: true, value: languages });
   Object.defineProperty(navigator, 'language', { configurable: true, value: languages[0] });
-
   Object.defineProperty(navigator, 'permissions', {
     configurable: true,
     value: { query: () => Promise.resolve({ state: permission }) },
   });
 
-  // The popup revalidates its stored token against GET /auth/me on mount, and
-  // now also fetches GET /translation-contexts. Left unstubbed, both are REAL
-  // requests to whatever `apiBaseUrl` resolves to — localhost:3000 by default,
-  // which on a developer's machine is the api they have running. The auth check
-  // would answer 401 to this fake token, the popup signs itself out, and every
-  // assertion about the capture UI fails. CI has nothing on that port, so the
-  // suite passes there and fails on the machines that matter.
-  //
-  // Routed by path: `/auth/me` answers per `signedIn`, so the stub says the
-  // same thing storage does; `/translation-contexts` answers with `contexts`.
-  // `/billing/*` answer for the credits block the same way.
+  // Every request the popup makes is answered here: left unstubbed they are REAL
+  // requests to localhost:3000, which on a developer's machine is a running API.
   const enveloped = (data: unknown) =>
     Promise.resolve({
       status: 200,
@@ -182,67 +181,33 @@ function installChrome({
       json: () => Promise.resolve({ success: true, data }),
     } as Response);
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
-    if (typeof url === 'string' && url.endsWith('/me/preferences')) {
+    if (url.endsWith('/me/preferences')) {
       const patch = init?.body
         ? (JSON.parse(init.body as string) as { preferences: UserPreferencesPatch }).preferences
         : {};
-      patches.push({ method: init?.method ?? 'GET', patch });
       return enveloped({
         preferences: mergePreferences(accountDoc as UserPreferences, patch),
         updatedAt: null,
       });
     }
-    if (typeof url === 'string' && url.endsWith('/billing/me')) {
+    if (url.endsWith('/billing/me')) {
       return balance === undefined
         ? Promise.resolve({ status: 503, ok: false } as Response)
         : enveloped(balance);
     }
-    if (typeof url === 'string' && url.endsWith('/billing/usage')) {
-      return enveloped({ entries: usage, nextCursor: null });
-    }
-    if (typeof url === 'string' && url.endsWith('/extension/latest.json')) {
+    if (url.endsWith('/billing/usage')) return enveloped({ entries: [], nextCursor: null });
+    if (url.endsWith('/extension/latest.json')) {
       return Promise.resolve({
         status: latest === undefined ? 404 : 200,
         ok: latest !== undefined,
         json: () => Promise.resolve(latest ?? { version: null }),
       } as Response);
     }
-    if (typeof url === 'string' && url.endsWith('/translation-contexts')) {
-      return Promise.resolve({
-        status: 200,
-        ok: true,
-        json: () => Promise.resolve({ success: true, data: { contexts } }),
-      } as Response);
-    }
-    return Promise.resolve({ status: signedIn ? 200 : 401 } as Response);
+    return Promise.resolve({ status: signedIn && !tokenRejected ? 200 : 401 } as Response);
   });
 }
 
-/** The static half of the page, which `index.html` owns in the real build. */
-function markup() {
-  document.body.innerHTML = '';
-  const consent = document.createElement('div');
-  consent.id = 'consent';
-  consent.hidden = true;
-  consent.textContent = en['extension.consent.recordsAudio'];
-  const ok = document.createElement('button');
-  ok.id = 'consent-ok';
-  consent.append(ok);
-  const app = document.createElement('div');
-  app.id = 'app';
-  document.body.append(consent, app);
-  return app;
-}
-
-/**
- * Do something, then let the tree finish reacting to it.
- *
- * The popup's bootstrap is a chain of awaited storage and tab reads, and the
- * consent gate resolves on its own promise. Each `await` yields, so a single tick
- * leaves the tree half-assembled and assertions read whichever state they caught.
- * Draining the microtask queue is the honest way to wait for work that never
- * touches a timer.
- */
+/** Do something, then drain the microtask queue the popup's reads run on. */
 async function settle(work: () => void) {
   await act(async () => {
     work();
@@ -250,9 +215,20 @@ async function settle(work: () => void) {
   });
 }
 
+/** For work that leaves the microtask queue. */
+async function until(done: () => boolean) {
+  for (let attempt = 0; attempt < 50 && !done(); attempt += 1) {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  }
+  expect(done()).toBe(true);
+}
+
 async function mount(stubs: Stubs = {}) {
   installChrome(stubs);
-  const app = markup();
+  document.body.innerHTML = '';
+  const app = document.createElement('div');
+  app.id = 'app';
+  document.body.append(app);
   vi.resetModules();
   const { Popup } = await import('../entrypoints/popup/popup');
   await settle(() => {
@@ -262,95 +238,60 @@ async function mount(stubs: Stubs = {}) {
   return app;
 }
 
-const toggle = () => document.getElementById('toggle') as HTMLButtonElement | null;
+function remount() {
+  act(() => root?.unmount());
+  root = undefined;
+}
+
+const byId = (id: string) => document.getElementById(id);
+const toggle = () => byId('toggle') as HTMLButtonElement | null;
+const state = () => byId('state')?.dataset.state;
+
+/** The accent-budget rule's own count: exact `bg-primary` on a control. */
+const accentFilled = () =>
+  [...document.querySelectorAll('button, a, [role="button"]')].filter((el) =>
+    el.classList.contains('bg-primary'),
+  );
 
 beforeEach(() => {
   sent.length = 0;
+  tabMessages.length = 0;
+  tabUpdates.length = 0;
   opened.length = 0;
   reloads = 0;
-  patches.length = 0;
   for (const key of Object.keys(written)) delete written[key];
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-afterEach(() => {
-  act(() => root?.unmount());
-  root = undefined;
+afterEach(async () => {
+  remount();
+  // The account store flushes on unmount; let it reach the stubbed fetch rather
+  // than a real one after the stubs are gone.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   vi.unstubAllGlobals();
 });
 
-describe('the popup', () => {
-  it('renders its primary action', async () => {
+describe('ready on a meeting tab', () => {
+  it('shows the call, the pair and one Start', async () => {
     await mount();
-    expect(toggle()?.textContent).toBe(t('extension.capture.start'));
+    expect(state()).toBe('ready');
+    expect(byId('chrome')?.textContent).toContain(t('extension.popup.chipReady'));
+    expect(byId('state')?.textContent).toContain('Google Meet');
+    expect(byId('site-url')?.textContent).toBe('meet.google.com/abc-defg-hij');
+    expect(toggle()?.textContent).toBe(t('extension.popup.start'));
     expect(toggle()?.disabled).toBe(false);
-    expect(document.getElementById('status')?.textContent).toBe(t('extension.status.ready'));
+    expect(accentFilled().map((el) => el.id)).toEqual(['toggle']);
   });
 
-  /**
-   * The notice gates the button, as state rather than as visibility. A hidden but
-   * enabled control is one CSS change away from being live in front of someone who
-   * has not been told what it does.
-   */
-  it('will not start before the recording notice has been acknowledged', async () => {
-    await mount({ consentSeen: false });
-    expect(document.getElementById('consent')?.hidden).toBe(false);
-    expect(toggle()?.disabled).toBe(true);
-
-    await settle(() => document.getElementById('consent-ok')?.click());
-    expect(document.getElementById('consent')?.hidden).toBe(true);
-    expect(toggle()?.disabled).toBe(false);
+  it('starts on the active tab', async () => {
+    await mount();
+    await settle(() => toggle()?.click());
+    expect(sent).toContainEqual({ to: 'worker', type: 'start', tabId: 1 });
+    expect(state()).toBe('capturing');
   });
 
-  /**
-   * Without a token the extension cannot open `/ws/translate` at all — the API
-   * refuses the upgrade — so Start is not merely disabled, it is not the thing
-   * on screen. Offering it would produce a failure nobody can act on from here.
-   */
-  it('asks for a sign-in before offering to capture', async () => {
-    await mount({ signedIn: false });
-    expect(document.getElementById('sign-in')?.hidden).toBe(false);
-    expect(document.getElementById('settings')?.hidden).toBe(true);
-    // Disabled as well as hidden: a hidden but enabled control is one CSS
-    // change away from being live.
-    expect(toggle()?.disabled).toBe(true);
-  });
-
-  /**
-   * Consent outranks the token. The notice is about recording at all, which is a
-   * larger question than whose account does the translating.
-   */
-  it('shows the recording notice before the sign-in form, not beside it', async () => {
-    await mount({ consentSeen: false, signedIn: false });
-    expect(document.getElementById('consent')?.hidden).toBe(false);
-    expect(document.getElementById('sign-in')?.hidden).toBe(true);
-  });
-
-  /** A tab Chrome cannot capture: Start is refused, and the reason is next to it. */
-  it('refuses a tab that is not a meeting, and says why', async () => {
-    await mount({ tabUrl: 'https://example.com/' });
-    expect(toggle()?.disabled).toBe(true);
-    expect(document.getElementById('status')?.textContent).toBe(t('extension.status.unavailable'));
-  });
-
-  /** Stop stays available on a tab Start would be refused on. */
-  it('keeps a running capture stoppable from the wrong tab', async () => {
-    await mount({
-      tabUrl: 'https://example.com/',
-      overlay: { capturing: true, lines: [], outbound: 'off', errors: {} },
-    });
-    expect(toggle()?.textContent).toBe(t('extension.capture.stop'));
-    expect(toggle()?.disabled).toBe(false);
-  });
-
-  /**
-   * The language pair, voice and outbound go to the worker, not to storage: a running
-   * capture has to be reopened for a change to take effect, and only the worker can
-   * do that.
-   */
   it('sends a language pair change to the worker rather than writing it', async () => {
     await mount();
-    // The swap button's name starts with the dictionary's words for it.
     const swapPrefix = t('extension.languagePair.swap').split('{')[0]!;
     const swap = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label]')].find(
       (button) => button.getAttribute('aria-label')!.startsWith(swapPrefix),
@@ -360,38 +301,11 @@ describe('the popup', () => {
 
     const settings = sent.filter((m) => (m as { type: string }).type === 'settings');
     expect(settings).toHaveLength(1);
-    expect(settings[0]).toMatchObject({
-      languagePair: { source: 'vi', target: 'en' },
-      voiceGender: 'female',
-    });
+    expect(settings[0]).toMatchObject({ languagePair: { source: 'vi', target: 'en' } });
     expect(written['chatofy.settings']).toBeUndefined();
   });
 
-  /**
-   * The mic processing switches travel with the other worker-owned settings, so a
-   * running capture reopens with them.
-   */
-  it('sends a mic processing change to the worker rather than writing it', async () => {
-    await mount();
-    const echo = document.getElementById('mic-echo-cancellation');
-    expect(echo).not.toBeNull();
-    await settle(() => echo?.click());
-
-    const settings = sent.filter((m) => (m as { type: string }).type === 'settings');
-    expect(settings).toHaveLength(1);
-    expect(settings[0]).toMatchObject({
-      to: 'worker',
-      type: 'settings',
-      micProcessing: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
-    });
-    expect(written['chatofy.settings']).toBeUndefined();
-  });
-
-  /**
-   * `reportMetrics` has no control any more and must survive a save anyway — the
-   * worker and the realtime client still read it. `apiBaseUrl` must not be written
-   * back at all: the compile decides it.
-   */
+  /** `reportMetrics` has no control and must survive a save; `apiBaseUrl` is never written. */
   it('carries the settings it does not show across a save', async () => {
     await mount();
     await settle(() => toggle()?.click());
@@ -399,101 +313,222 @@ describe('the popup', () => {
     expect(written['chatofy.settings']).not.toHaveProperty('apiBaseUrl');
   });
 
-  /**
-   * Every event below carries `pointerType: 'mouse'`. Radix `Select` branches on
-   * it: a touch pointer defers opening to a trailing `click` the way a native
-   * `<select>` does, and without the tag here the trigger's `pointerdown` is
-   * read as that touch case and never opens the list.
-   */
-  const mouse = (type: string, target: EventTarget | null | undefined) =>
-    target?.dispatchEvent(
-      new PointerEvent(type, { bubbles: true, pointerType: 'mouse', button: 0 }),
+  it('says the microphone is missing when the outbound leg is on', async () => {
+    await mount({ settings: { outbound: true }, permission: 'prompt' });
+    expect(byId('mic-allow')).not.toBeNull();
+    expect(byId('state')?.textContent).toContain(t('extension.popup.microphoneNeeded'));
+    remount();
+
+    await mount({ settings: { outbound: false }, permission: 'prompt' });
+    expect(byId('mic-allow')).toBeNull();
+  });
+
+  it('shows a capture failure beside Start', async () => {
+    await mount({
+      overlay: { capturing: false, lines: [], outbound: 'off', errors: { capture: 'Tab closed.' } },
+    });
+    expect(byId('status')?.textContent).toBe('Tab closed.');
+    expect(toggle()?.textContent).toBe(t('extension.popup.start'));
+  });
+});
+
+describe('capturing', () => {
+  const running = { capturing: true, lines: [], outbound: 'sending', errors: {} };
+
+  it('says what is translated and offers Stop in live red, no accent', async () => {
+    await mount({ overlay: running });
+    expect(state()).toBe('capturing');
+    expect(byId('chrome')?.textContent).toContain(t('extension.popup.chipTranslating'));
+    expect(byId('state')?.textContent).toContain(t('extension.status.capturingIntoMeeting'));
+    expect(toggle()?.textContent).toBe(t('extension.popup.stop'));
+    expect(toggle()?.dataset.variant).toBe('live');
+    expect(accentFilled()).toEqual([]);
+  });
+
+  it('shows how long the capture has run when the worker knows its start', async () => {
+    await mount({ overlay: { ...running, capturingSince: Date.now() - 65_000 } });
+    expect(byId('chrome')?.textContent).toContain(
+      `${t('extension.popup.chipTranslating')} · 01:05`,
     );
+  });
 
-  describe('the AI Context picker', () => {
-    // No control to hide it, and no editor either — the picker only ever
-    // selects. Empty is also what a signed-out popup fetches
-    // (`use-popup.ts`), so this is the one assertion for both cases.
-    it('is hidden with no contexts', async () => {
-      await mount({ contexts: [] });
-      expect(document.getElementById('context')).toBeNull();
+  it('shows no time for a capture whose start is unknown', async () => {
+    await mount({ overlay: running });
+    expect(byId('chrome')?.textContent).not.toMatch(/\d\d:\d\d/);
+  });
+
+  it('keeps a running capture stoppable from the wrong tab', async () => {
+    await mount({ tabUrl: 'https://example.com/', overlay: running });
+    expect(toggle()?.textContent).toBe(t('extension.popup.stop'));
+    await settle(() => toggle()?.click());
+    expect(sent).toContainEqual({ to: 'worker', type: 'stop' });
+  });
+
+  it('does not call another tab’s capture "this call", and offers to go there', async () => {
+    await mount({ tabUrl: 'https://example.com/', overlay: running, capturedTabId: 42 });
+    expect(byId('capture-detail')?.textContent).toBe(t('extension.status.capturingElsewhere'));
+    expect(byId('site-url')).toBeNull();
+    expect(byId('show-panel')?.textContent).toBe(t('extension.popup.goToCall'));
+  });
+
+  it('says the reader’s own speech stays theirs when the call is elsewhere', async () => {
+    await mount({ overlay: { ...running, outbound: 'monitor' }, capturedTabId: 42 });
+    expect(byId('capture-detail')?.textContent).toBe(
+      t('extension.status.capturingElsewhereForYou'),
+    );
+  });
+
+  it('names the call over the captured tab, with no line the chip already says', async () => {
+    await mount({ overlay: { ...running, outbound: 'off' }, capturedTabId: 1 });
+    expect(byId('state')?.textContent).toContain('Google Meet');
+    expect(byId('capture-detail')).toBeNull();
+    expect(byId('show-panel')?.textContent).toBe(t('extension.popup.showPanel'));
+  });
+
+  it('keeps it stoppable while signed out', async () => {
+    await mount({ signedIn: false, overlay: running });
+    expect(toggle()?.textContent).toBe(t('extension.popup.stop'));
+  });
+
+  it('opens the panel on the captured tab without sending it any state', async () => {
+    await mount({ overlay: running, laterOverlay: running, capturedTabId: 42 });
+    await settle(() => byId('show-panel')?.click());
+    await until(() => tabUpdates.length > 0);
+    expect(tabMessages).toEqual([[42, { to: 'content', type: 'expand' }]]);
+    expect(tabUpdates).toEqual([[42, { active: true }]]);
+  });
+
+  it('sends nothing when the capture ended meanwhile', async () => {
+    await mount({
+      overlay: running,
+      laterOverlay: { capturing: false, lines: [], outbound: 'off', errors: {} },
+      capturedTabId: 42,
     });
+    await settle(() => byId('show-panel')?.click());
+    expect(tabMessages).toEqual([]);
+    expect(tabUpdates).toEqual([]);
+  });
+});
 
-    it('choosing one writes settings', async () => {
-      await mount({
-        contexts: [
-          {
-            id: 'a5f3e2b1-1234-4a5b-8c9d-000000000001',
-            name: 'Sprint planning',
-            topic: null,
-            hotwords: [],
-            glossary: [],
-            style: null,
-            glossaryId: null,
-            linkedGlossaryId: null,
-            linkedGlossaryName: null,
-            updatedAt: '2026-01-01T00:00:00.000Z',
-          },
-        ],
-      });
+describe('not on a call', () => {
+  it('lists the platforms with a way to open each, and no Start', async () => {
+    await mount({ tabUrl: 'https://example.com/' });
+    expect(state()).toBe('unavailable');
+    expect(toggle()).toBeNull();
+    expect(byId('state')?.textContent).toContain(t('extension.popup.openCallTitle'));
+    const rows = document.querySelectorAll('#platforms li');
+    expect(rows).toHaveLength(3);
+    await settle(() => rows[0]?.querySelector('button')?.click());
+    expect(opened).toEqual(['https://meet.google.com/']);
+    expect(accentFilled()).toEqual([]);
+  });
 
-      const trigger = document.getElementById('context');
-      expect(trigger).not.toBeNull();
-      await settle(() => mouse('pointerdown', trigger));
+  it('names the fix on a Zoom page outside the web client', async () => {
+    await mount({ tabUrl: 'https://us02web.zoom.us/j/123' });
+    expect(byId('state')?.textContent).toContain(t('extension.popup.zoomDesktop'));
+    expect(toggle()).toBeNull();
+  });
 
-      const option = [...document.querySelectorAll('[role="option"]')].find(
-        (el) => el.textContent === 'Sprint planning',
-      );
-      expect(option).toBeDefined();
+  it('sends a switched-off platform to the Sites settings', async () => {
+    await mount({ sites: { enabled: true, disabledSites: ['meet.google.com'] } });
+    expect(byId('chrome')?.textContent).toContain(t('extension.popup.chipOff'));
+    expect(byId('state')?.textContent).toContain(
+      t('extension.status.offOn', { site: 'Google Meet' }),
+    );
+    expect(toggle()).toBeNull();
+    await settle(() => byId('open-site-settings')?.click());
+    await until(() => opened.length > 0);
+    expect(opened).toEqual(['chrome-extension://test/options.html#sites']);
+    expect(accentFilled()).toHaveLength(1);
+  });
+});
 
-      // A native select fires its choice on mouseUP over the option, after the
-      // pointer has moved onto it; Radix mirrors that rather than reacting to
-      // pointerDown alone, so all three land here.
-      await settle(() => {
-        mouse('pointermove', option);
-        mouse('pointerdown', option);
-        mouse('pointerup', option);
-      });
+describe('setup incomplete', () => {
+  it('names the notice first and offers no way to start', async () => {
+    await mount({ noticeSeen: false, signedIn: false });
+    expect(state()).toBe('setup');
+    expect(toggle()).toBeNull();
+    expect(byId('setup-remaining')?.textContent).toBe(
+      t('extension.popup.setupRemaining', { step: t('extension.popup.setupStepNotice') }),
+    );
+    expect(accentFilled().map((el) => el.id)).toEqual(['continue-setup']);
+    await settle(() => byId('continue-setup')?.click());
+    await until(() => opened.length > 0);
+    expect(opened).toEqual(['chrome-extension://test/welcome.html#notice']);
+  });
 
-      // The context is the account's: written to its cached document and sent
-      // to the API, and never into this machine's settings.
-      expect(written['chatofy.preferences']).toMatchObject({
-        contextId: 'a5f3e2b1-1234-4a5b-8c9d-000000000001',
-      });
-      expect(patches).toContainEqual({
-        method: 'PATCH',
-        patch: { contextId: 'a5f3e2b1-1234-4a5b-8c9d-000000000001' },
-      });
-      expect(written['chatofy.settings']).toBeUndefined();
+  it('names the sign-in once the notice is read', async () => {
+    await mount({ signedIn: false });
+    expect(byId('setup-remaining')?.textContent).toContain(t('extension.popup.setupStepSignIn'));
+    expect(toggle()).toBeNull();
+  });
+
+  it('goes back to setup when the API refuses the stored token', async () => {
+    await mount({ tokenRejected: true });
+    await until(() => state() === 'setup');
+    expect(toggle()).toBeNull();
+  });
+
+  it('moves to ready by itself when the sign-in finishes', async () => {
+    await mount({ signedIn: false });
+    expect(state()).toBe('setup');
+    await settle(() => {
+      (
+        globalThis as { chrome: { storage: { local: { set: (v: unknown) => void } } } }
+      ).chrome.storage.local.set({ 'chatofy.accessToken': 'a.fresh.token' });
+      for (const listener of storageListeners) {
+        listener({ 'chatofy.accessToken': { newValue: 'a.fresh.token' } }, 'local');
+      }
     });
+    expect(state()).toBe('ready');
+  });
 
-    it('reads as no context when the stored id is not in the library', async () => {
-      // A context deleted on web leaves its id in extension storage. Handed to
-      // the picker unreconciled, the trigger shows neither a name nor the empty
-      // label — it renders blank, and the meeting runs unhinted while the popup
-      // looks like it has a selection.
-      await mount({
-        account: { contextId: 'a5f3e2b1-1234-4a5b-8c9d-00000000dead' },
-        contexts: [
-          {
-            id: 'a5f3e2b1-1234-4a5b-8c9d-000000000001',
-            name: 'Sprint planning',
-            topic: null,
-            hotwords: [],
-            glossary: [],
-            style: null,
-            glossaryId: null,
-            linkedGlossaryId: null,
-            linkedGlossaryName: null,
-            updatedAt: '2026-01-01T00:00:00.000Z',
-          },
-        ],
-      });
+  it('shows nothing while storage has not answered', async () => {
+    await mount({ storageHangs: true });
+    expect(state()).toBe('pending');
+    expect(toggle()).toBeNull();
+    expect(byId('continue-setup')).toBeNull();
+  });
+});
 
-      const trigger = document.getElementById('context');
-      expect(trigger).not.toBeNull();
-      expect(trigger?.textContent).toBe(t('extension.settings.noContext'));
-    });
+describe('the footer', () => {
+  const balance = {
+    totalCredits: 84,
+    planCredits: 84,
+    topupCredits: 0,
+    planResetsAt: null,
+    plan: 'free',
+    proSource: null,
+    checkoutAllowed: false,
+    rails: { polar: 'unavailable', sepay: 'unavailable' },
+  };
+
+  it('shows what is left and opens Settings', async () => {
+    await mount({ balance });
+    await until(() => (byId('credits')?.textContent ?? '') !== '');
+    expect(byId('credits')?.textContent).toBe(
+      t('extension.popup.creditsLeft', {
+        credits: t('common.billing.creditAmount', { credits: '84' }),
+      }),
+    );
+    await settle(() => byId('open-settings')?.click());
+    await until(() => opened.length > 0);
+    expect(opened).toEqual(['chrome-extension://test/options.html']);
+  });
+
+  it('says the balance did not load in a line short enough to fit, and the popup still works', async () => {
+    await mount();
+    await until(() => (byId('credits')?.textContent ?? '') !== '');
+    expect(byId('credits')?.textContent).toBe(t('extension.popup.creditsUnavailable'));
+    // The full sentence, with its next step, stays reachable on hover.
+    expect(byId('credits')?.title).toBe(t('extension.credits.loadFailed'));
+    expect(byId('credits')?.title).not.toMatch(/HTTP|503/);
+    expect(toggle()?.disabled).toBe(false);
+  });
+
+  it('is not part of the setup state', async () => {
+    await mount({ signedIn: false });
+    expect(byId('footer')).toBeNull();
   });
 });
 
@@ -506,134 +541,65 @@ describe('the update notice', () => {
     releaseUrl: 'https://github.com/o/r/releases/tag/extension-v0.3.0',
     size: 123456,
   };
-  const notice = () => document.getElementById('update');
+  const notice = () => byId('update');
 
-  it('says a newer version is out, and offers to download it, explain, and reload', async () => {
+  it('says a newer version is out, and offers to install it or explain, not to restart', async () => {
     await mount({ latest: release });
-    expect(notice()?.hidden).toBe(false);
     expect(notice()?.textContent).toContain(t('extension.update.available', { version: '0.3.0' }));
-
-    await settle(() => document.getElementById('update-download')?.click());
-    await settle(() => document.getElementById('update-how-to')?.click());
-    expect(opened).toEqual([release.downloadUrl, 'http://localhost:3001/extension#update']);
-
-    await settle(() => document.getElementById('update-reload')?.click());
-    expect(reloads).toBe(1);
+    await settle(() => byId('update-install')?.click());
+    await settle(() => byId('update-how-to')?.click());
+    await until(() => opened.length === 2);
+    expect(opened).toEqual([
+      'chrome-extension://test/update.html',
+      'http://localhost:3001/extension#update',
+    ]);
+    // Restarting after a by-hand update is offered in Settings › About only.
+    expect(byId('update-reload')).toBeNull();
+    expect(reloads).toBe(0);
   });
 
   it('spends no accent: Start stays the only filled control', async () => {
     await mount({ latest: release });
     const actions = [...(notice()?.querySelectorAll('button') ?? [])];
-    expect(actions).toHaveLength(3);
-    for (const action of actions) expect(action.className, action.id).not.toMatch(/\bbg-primary\b/);
+    expect(actions).toHaveLength(2);
+    expect(accentFilled().map((el) => el.id)).toEqual(['toggle']);
   });
 
-  it('shows signed out too, but not over the recording notice', async () => {
+  it('shows during setup too: an outdated build is worth knowing either way', async () => {
     await mount({ latest: release, signedIn: false });
-    expect(notice()?.hidden).toBe(false);
-    act(() => root?.unmount());
-    root = undefined;
-
-    await mount({ latest: release, consentSeen: false });
-    expect(notice()?.hidden).toBe(true);
+    expect(notice()).not.toBeNull();
   });
 
   it('stays away when the installed version is current', async () => {
     await mount({ latest: release, installedVersion: '0.3.0' });
     expect(notice()).toBeNull();
   });
-
-  it('stays away when there is no release yet', async () => {
-    await mount();
-    expect(notice()).toBeNull();
-    expect(toggle()?.textContent).toBe(t('extension.capture.start'));
-  });
 });
 
-describe('the credits block', () => {
-  const balance = {
-    totalCredits: 2.5,
-    planCredits: 0,
-    topupCredits: 2.5,
-    planResetsAt: null,
-    plan: 'pro',
-    proSource: 'polar',
-    checkoutAllowed: true,
-    rails: { polar: 'sandbox', sepay: 'unavailable' },
-  };
-
-  it('shows the balance split, the plan and the newest rows, and sends buying to the web', async () => {
-    await mount({
-      balance,
-      usage: Array.from({ length: 7 }, (_, index) => ({
-        id: `entry-${index}`,
-        at: '2026-11-09T10:00:00.000Z',
-        kind: index === 0 ? 'grant' : 'translate',
-        credits: index === 0 ? 250 : -1,
-        conversationId: null,
-        label: 'Translation',
-      })),
-    });
-    const credits = document.getElementById('credits');
-    const amount = (credits: string) => t('common.billing.creditAmount', { credits });
-    expect(credits?.textContent).toContain(t('common.billing.totalCredits'));
-    expect(credits?.textContent).toContain(amount('2.5'));
-    expect(credits?.textContent).toContain(
-      t('extension.credits.plan', { plan: t('common.billing.planPro') }),
-    );
-    expect(credits?.textContent).toContain(t('extension.credits.buyOnWeb'));
-    const rows = document.querySelectorAll('#credit-usage li');
-    expect(rows.length).toBe(5);
-    expect(rows[0]?.textContent).toContain(`+${amount('250')}`);
-    expect(rows[1]?.textContent).toContain(`\u2212${t('common.billing.creditAmountOne')}`);
-    // A readout: nothing in it is a control to press.
-    expect(credits?.querySelector('button, a, input')).toBeNull();
-  });
-
-  it('says why buying is closed for an account not let in to checkout', async () => {
-    await mount({ balance: { ...balance, checkoutAllowed: false } });
-    expect(document.getElementById('credits')?.textContent).toContain(
-      t('common.billing.checkoutClosed'),
-    );
-  });
-
-  it('reports a balance that failed to load and still renders the popup', async () => {
-    await mount();
-    expect(document.getElementById('credits')?.textContent).toContain(
-      t('extension.credits.loadFailed', { status: 503 }),
-    );
-    expect(toggle()?.textContent).toBe(t('extension.capture.start'));
-  });
-});
-
-/**
- * The popup in the reader's language. Vietnamese is the case worth proving: it is
- * the product's first audience, and every string here used to be English
- * whatever the browser said.
- */
 describe('in Vietnamese', () => {
   const tvi = createTranslator(viMessages);
 
-  it('renders the popup in the browser language', async () => {
+  it('renders every state in the browser language', async () => {
     await mount({ languages: ['vi-VN', 'en-US'] });
+    expect(toggle()?.textContent).toBe(tvi('extension.popup.start'));
+    expect(byId('chrome')?.textContent).toContain(tvi('extension.popup.chipReady'));
+    expect(byId('open-settings')?.textContent).toBe(tvi('extension.popup.settings'));
+    // The document's `lang` is set by the entry point once the stored language
+    // is read; `locale-first-render.spec.tsx` starts the popup through it.
+    remount();
 
-    expect(toggle()?.textContent).toBe(tvi('extension.capture.start'));
-    expect(document.getElementById('status')?.textContent).toBe(tvi('extension.status.ready'));
-    const settings = document.getElementById('settings')?.textContent ?? '';
-    expect(settings).toContain(tvi('common.audio.echoCancellation'));
-    expect(settings).toContain(tvi('extension.settings.outbound'));
-    expect(settings).toContain(tvi('extension.settings.runsOn'));
-    expect(settings).toContain(tvi('common.auth.signOut'));
-    // Nothing English left where Vietnamese was asked for.
-    expect(settings).not.toContain(en['common.audio.echoCancellation']);
-    expect(settings).not.toContain(en['extension.settings.outbound']);
-    expect(document.documentElement.lang).toBe('vi');
+    await mount({ languages: ['vi'], tabUrl: 'https://example.com/' });
+    expect(byId('state')?.textContent).toContain(tvi('extension.popup.openCallTitle'));
+    expect(byId('state')?.textContent).not.toContain(en['extension.popup.openCallTitle']);
+    remount();
+
+    await mount({ languages: ['vi'], signedIn: false });
+    expect(byId('setup-remaining')?.textContent).toBe(
+      tvi('extension.popup.setupRemaining', { step: tvi('extension.popup.setupStepSignIn') }),
+    );
   });
 
-  /**
-   * A language name is a capitalised label on its own ("Tiếng Việt") and lower case
-   * inside a sentence, so the swap button's name must carry the lower-case form.
-   */
+  /** Language names are lower case inside a sentence, so the swap button's name is too. */
   it('writes language names in lower case inside the swap button name', async () => {
     await mount({ languages: ['vi'] });
     const swapPrefix = tvi('extension.languagePair.swap').split('{')[0]!;
@@ -643,13 +609,5 @@ describe('in Vietnamese', () => {
     const name = swap?.getAttribute('aria-label') ?? '';
     expect(name).toMatch(/tiếng (Việt|Anh|Trung)/);
     expect(name).not.toMatch(/Tiếng/);
-  });
-
-  it('renders the sign-in form in the browser language', async () => {
-    await mount({ languages: ['vi'], signedIn: false });
-
-    const signIn = document.getElementById('sign-in')?.textContent ?? '';
-    expect(signIn).toContain(tvi('extension.signIn.intro'));
-    expect(signIn).toContain(tvi('common.auth.password'));
   });
 });

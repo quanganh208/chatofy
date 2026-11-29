@@ -25,7 +25,7 @@ export const PREFERENCES_KEY = 'chatofy.preferences';
  * Kept apart from the document so a context that dies mid-save (the service
  * worker, a dismissed popup) leaves its change where the next store's `start`
  * finds and sends it, instead of the refresh overwriting it. Like the document
- * it holds no user id and is cleared with it: `clearTokens` and `signIn` remove
+ * it holds no user id and is cleared with it: `clearTokens` and `completeWebSignIn` remove
  * both keys, so a pending change is never sent under another account.
  */
 export const PENDING_PREFERENCES_KEY = 'chatofy.preferences.pending';
