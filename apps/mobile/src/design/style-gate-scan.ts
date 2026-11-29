@@ -22,6 +22,13 @@ export interface StyleFindings {
    * "Couldn't find a LinkingContext context". Every branch keeps an `active:` class.
    */
   pressStateToggles: string[];
+  /**
+   * `line: <Tag>` for an `active:` class on an element that is not pressed itself (a
+   * `View`, `Text` or `Icon`). NativeWind gives that element press handlers of its
+   * own, which take the touch from the Pressable around it: the button goes dead.
+   * Tint a child from the Pressable's `pressed` render argument instead.
+   */
+  pressStateOnStatic: string[];
   /** `line: specifier` for vector-icon or Ionicons imports. */
   iconImports: string[];
   /**
@@ -61,6 +68,23 @@ function isClassContext(node: ts.Node): boolean {
 }
 
 const PRESS_STATE = /(?:^|\s)active:/;
+
+const STATIC_TAGS = new Set(['View', 'Text', 'Icon', 'Image', 'SafeAreaView']);
+
+/** The tag of the JSX element whose `className` holds `node`, if it is one. */
+function classOwnerTag(node: ts.Node): string | undefined {
+  for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
+    if (ts.isJsxAttribute(at)) {
+      if (!/^className$/.test(at.name.getText())) return undefined;
+      const element = at.parent.parent;
+      return ts.isJsxOpeningElement(element) || ts.isJsxSelfClosingElement(element)
+        ? element.tagName.getText()
+        : undefined;
+    }
+    if (ts.isFunctionLike(at) || ts.isSourceFile(at)) return undefined;
+  }
+  return undefined;
+}
 
 /** A class string with `active:` that a condition can leave out (see `pressStateToggles`). */
 function togglesPressState(node: ts.StringLiteralLike | ts.TemplateLiteralToken): boolean {
@@ -219,6 +243,7 @@ export function scanSource(fileName: string, source: string): StyleFindings {
     colourLiterals: [],
     classProblems: [],
     pressStateToggles: [],
+    pressStateOnStatic: [],
     iconImports: [],
     fixedTranslators: [],
     legacy: false,
@@ -239,6 +264,9 @@ export function scanSource(fileName: string, source: string): StyleFindings {
         for (const token of classProblemsIn(text))
           findings.classProblems.push(`${lineOf(node)}: ${token}`);
         if (togglesPressState(node)) findings.pressStateToggles.push(`${lineOf(node)}: ${text}`);
+        const tag = PRESS_STATE.test(text) ? classOwnerTag(node) : undefined;
+        if (tag && STATIC_TAGS.has(tag))
+          findings.pressStateOnStatic.push(`${lineOf(node)}: <${tag}>`);
       }
     }
     if (

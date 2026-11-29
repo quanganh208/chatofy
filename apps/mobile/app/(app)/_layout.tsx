@@ -66,7 +66,9 @@ function TabLabel({
 const TABS: { name: string; label: MessageKey; icon: LucideIcon; ownHeader?: boolean }[] = [
   { name: 'home', label: 'mobile.nav.home', icon: House, ownHeader: true },
   { name: 'translate', label: 'common.nav.translate', icon: Mic },
-  { name: 'conference', label: 'common.nav.meetings', icon: Video },
+  // The lobby draws its own title and the room its own top bar; a tab header above
+  // the room was the blank band over the call.
+  { name: 'conference', label: 'common.nav.meetings', icon: Video, ownHeader: true },
   // The history stack draws its own headers (list, then a conversation).
   { name: 'history', label: 'web.chrome.navGroupLibrary', icon: Library, ownHeader: true },
   // The More stack draws its own headers (the hub, then each settings page).

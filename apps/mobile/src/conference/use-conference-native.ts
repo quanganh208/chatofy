@@ -158,17 +158,23 @@ export function useConferenceNative(
      * open. The call's own audio track is not affected: the platform processes it.
      */
     micProcessing: () => MicProcessing;
+    /** Chosen in the lobby: join with the microphone off. Read once, at mount. */
+    startMuted?: boolean;
+    /** Chosen in the lobby: join with the camera off. Read once, at mount. */
+    startCameraOff?: boolean;
   },
 ): UseConferenceReturn {
   const { displayName, sourceLanguage, voiceGender, getToken, micProcessing } = options;
+  const startMuted = options.startMuted ?? false;
+  const startCameraOff = options.startCameraOff ?? false;
 
   const [status, setStatus] = useState<ConferenceStatus>('idle');
   const [errorReason, setErrorReason] = useState<ConferenceErrorReason | undefined>(undefined);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [peers, setPeers] = useState<PeerMap>(() => new Map());
   const [mySocketId, setMySocketId] = useState<string | null>(null);
-  const [localMuted, setLocalMuted] = useState(false);
-  const [localVideoEnabled, setLocalVideoEnabled] = useState(true);
+  const [localMuted, setLocalMuted] = useState(startMuted);
+  const [localVideoEnabled, setLocalVideoEnabled] = useState(!startCameraOff);
   const [localTranslating, setLocalTranslating] = useState(false);
   const [translationEnded, setTranslationEnded] = useState<ConferenceLegEndReason | null>(null);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
@@ -204,8 +210,9 @@ export function useConferenceNative(
   /** The receive connection and its subscribe chain; closed on teardown. */
   const subscriberRef = useRef<SfuSubscriber | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
-  const localMutedRef = useRef(false);
-  const localVideoEnabledRef = useRef(true);
+  // The join applies both to the new tracks and tells the room (see the join handler).
+  const localMutedRef = useRef(startMuted);
+  const localVideoEnabledRef = useRef(!startCameraOff);
   /** The camera was turned off because the app went to the background, not by the user. */
   const pausedForBackgroundRef = useRef(false);
   /** Set by leave()/unmount so nothing reconnects after an intentional leave. */

@@ -79,6 +79,11 @@ describe('mobile style gate', () => {
     assert.deepEqual(rows, [], `keep an active: class in every branch:${report(rows)}`);
   });
 
+  it('puts active: only on the element that is pressed', () => {
+    const rows = scans.flatMap((s) => s.pressStateOnStatic.map((hit) => `${s.path}:${hit}`));
+    assert.deepEqual(rows, [], `tint from Pressable's pressed instead:${report(rows)}`);
+  });
+
   it('imports no vector-icon font', () => {
     const rows = scans.flatMap((s) => s.iconImports.map((hit) => `${s.path}:${hit}`));
     assert.deepEqual(rows, [], `use lucide through @/components/ui/icon:${report(rows)}`);
@@ -150,6 +155,14 @@ describe('scanSource', () => {
       '1: active:bg-muted',
       '2: bg-card active:bg-muted',
     ]);
+  });
+
+  it('flags active: on a View, Text or Icon but not on a Pressable', () => {
+    const src = [
+      `<Pressable className="p-2 active:bg-muted"><View className={cn('p-2', 'active:bg-muted')} /></Pressable>;`,
+      '<Text className="active:opacity-50" />;',
+    ].join('\n');
+    assert.deepEqual(scanSource('a.tsx', src).pressStateOnStatic, ['1: <View>', '2: <Text>']);
   });
 
   it('tells legacy styling from a scheme read', () => {

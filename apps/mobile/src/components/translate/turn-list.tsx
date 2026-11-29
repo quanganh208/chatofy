@@ -61,7 +61,8 @@ export function TurnList({ rows, emptyText, size = 'regular' }: TurnListProps) {
       ListEmptyComponent={
         <View className="items-center gap-4 px-6">
           <BrandMark size={56} />
-          <Text className="text-center text-base text-prose">{emptyText}</Text>
+          {/* At the chosen size, so Text size shows its effect before anything is said. */}
+          <Text className={cn('text-center text-prose', reading.source)}>{emptyText}</Text>
         </View>
       }
       renderItem={({ item }) => {
