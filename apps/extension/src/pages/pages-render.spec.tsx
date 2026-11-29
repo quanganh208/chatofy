@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTranslator, en } from '@chatofy/i18n';
 import {
   filledControls,
+  grantMicrophone,
   SIGNED_IN,
   harness,
   installChrome,
@@ -127,6 +128,50 @@ describe('the settings page', () => {
     });
     // Through the worker, never written from here.
     expect(harness.local['chatofy.settings']).toEqual({ outbound: true, reportMetrics: true });
+  });
+
+  /**
+   * The grant is given on the grant page, in another tab, while this page stays
+   * open on the switch that needed it. The warning must go when it is answered,
+   * not when the page is next reloaded.
+   */
+  it('drops the microphone warning once the grant is given elsewhere', async () => {
+    const outboundOn = {
+      ...SIGNED_IN,
+      'chatofy.settings': { outbound: true, reportMetrics: true },
+    };
+    installChrome({ local: outboundOn, permission: 'prompt' });
+    await renderPage(settingsPage, '#audio');
+    await until(() => document.getElementById('mic-allow') !== null);
+
+    act(() => grantMicrophone('granted'));
+    await until(() => document.getElementById('mic-allow') === null);
+
+    // And on coming back to the tab, for a browser that fires no `change`.
+    grantMicrophone('denied', { fireChange: false });
+    expect(document.getElementById('mic-allow')).toBeNull();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await until(() => document.getElementById('mic-allow') !== null);
+  });
+
+  it('opens one grant page for two presses of Allow microphone', async () => {
+    const outboundOn = {
+      ...SIGNED_IN,
+      'chatofy.settings': { outbound: true, reportMetrics: true },
+    };
+    installChrome({ local: outboundOn, permission: 'prompt' });
+    await renderPage(settingsPage, '#audio');
+    await until(() => document.getElementById('mic-allow') !== null);
+
+    act(() => {
+      document.getElementById('mic-allow')!.click();
+      document.getElementById('mic-allow')!.click();
+    });
+    await settle();
+
+    expect(harness.opened.filter((url) => url.endsWith('/microphone.html'))).toHaveLength(1);
   });
 
   it('sends a language pair change to the worker rather than writing it', async () => {

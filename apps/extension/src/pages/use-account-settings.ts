@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PreferencesSync } from '@chatofy/api-client';
 import type { TranslationContext } from '@chatofy/types';
 import type { CaptureSettings } from '../messages';
-import { microphonePermission } from '../microphone-permission';
+import { followMicrophonePermission } from '../microphone-permission';
 import { patchFromSynced, syncedFieldsOf } from '../preferences-mapping';
 import { createExtensionPreferences } from '../preferences-store';
 import { dropLegacySyncedSettings, loadSettings } from '../settings';
 import { applyTheme, dropLegacyTheme, loadTheme, type ThemeChoice } from '../theme';
 import { listTranslationContexts } from '../translation-contexts';
+import { useLatestState } from '../use-latest-state';
 import { followCachedPreferences, followLocalSettings } from './storage-follow';
 
 /**
@@ -29,15 +30,19 @@ import { followCachedPreferences, followLocalSettings } from './storage-follow';
  */
 export function useAccountSettings(signedIn: boolean | undefined) {
   const [theme, setThemeState] = useState<ThemeChoice>();
-  const [settings, setSettings] = useState<CaptureSettings>();
+  const [settings, setSettings] = useLatestState<CaptureSettings>();
   const [contexts, setContexts] = useState<TranslationContext[]>([]);
   const [micGranted, setMicGranted] = useState(true);
   const storeRef = useRef<PreferencesSync>(null);
 
   useEffect(() => {
     void loadTheme().then(setThemeState);
-    void loadSettings().then(setSettings);
-    void microphonePermission().then((state) => setMicGranted(state === 'granted'));
+    void loadSettings().then((stored) => setSettings(() => stored));
+    // Followed, not read once: the grant is given on another tab, the grant page,
+    // while this page stays open on the switch that needed it.
+    const stopMicrophone = followMicrophonePermission((state) =>
+      setMicGranted(state === 'granted'),
+    );
     const stopLocal = followLocalSettings(() => {
       void loadSettings().then((stored) =>
         setSettings((current) =>
@@ -52,8 +57,11 @@ export function useAccountSettings(signedIn: boolean | undefined) {
         ),
       );
     });
-    return stopLocal;
-  }, []);
+    return () => {
+      stopLocal();
+      stopMicrophone();
+    };
+  }, [setSettings]);
 
   const apiBaseUrl = settings?.apiBaseUrl;
 
@@ -95,7 +103,7 @@ export function useAccountSettings(signedIn: boolean | undefined) {
       void store.flush().finally(() => store.dispose());
       storeRef.current = null;
     };
-  }, [signedIn, apiBaseUrl]);
+  }, [signedIn, apiBaseUrl, setSettings]);
 
   const change = useCallback(
     (
@@ -114,41 +122,42 @@ export function useAccountSettings(signedIn: boolean | undefined) {
           void store.flush();
         }
       }
-      setSettings((current) => {
+      const next = setSettings((current) => {
         if (!current) return current;
-        const next = { ...current, ...patch };
+        const merged = { ...current, ...patch };
         // The voice follows the language that is spoken.
         if (store && patch.languagePair && patch.voiceGender === undefined) {
-          next.voiceGender = syncedFieldsOf(store.getState().preferences).voiceGender;
+          merged.voiceGender = syncedFieldsOf(store.getState().preferences).voiceGender;
         }
-        void chrome.runtime
-          .sendMessage({
-            to: 'worker',
-            type: 'settings',
-            languagePair: next.languagePair,
-            voiceGender: next.voiceGender,
-            outbound: next.outbound,
-            micProcessing: next.micProcessing,
-          })
-          .catch(() => undefined);
-        return next;
+        return merged;
       });
-      if (patch.outbound !== undefined) {
-        void microphonePermission().then((state) => setMicGranted(state === 'granted'));
-      }
+      if (!next) return;
+      void chrome.runtime
+        .sendMessage({
+          to: 'worker',
+          type: 'settings',
+          languagePair: next.languagePair,
+          voiceGender: next.voiceGender,
+          outbound: next.outbound,
+          micProcessing: next.micProcessing,
+        })
+        .catch(() => undefined);
     },
-    [],
+    [setSettings],
   );
 
   /** Resolved at the START of a capture, so it goes to the account and not the worker. */
-  const setContext = useCallback((contextId: string | undefined) => {
-    const store = storeRef.current;
-    if (store) {
-      store.update({ contextId: contextId ?? null });
-      void store.flush();
-    }
-    setSettings((current) => (current ? { ...current, contextId } : current));
-  }, []);
+  const setContext = useCallback(
+    (contextId: string | undefined) => {
+      const store = storeRef.current;
+      if (store) {
+        store.update({ contextId: contextId ?? null });
+        void store.flush();
+      }
+      setSettings((current) => (current ? { ...current, contextId } : current));
+    },
+    [setSettings],
+  );
 
   /** Appearance is not a capture setting: it goes to the account, never the worker. */
   const setTheme = useCallback((choice: ThemeChoice) => {

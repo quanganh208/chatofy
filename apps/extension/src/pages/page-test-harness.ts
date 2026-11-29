@@ -43,7 +43,18 @@ export const harness = {
   sent: [] as Array<Record<string, unknown> & { type: string }>,
   opened: [] as string[],
   patches: [] as Array<{ method: string; patch: UserPreferencesPatch }>,
+  /**
+   * The microphone grant the pages read. Change it with `grantMicrophone`, which
+   * fires its `change` event the way Chrome does once the grant page is answered.
+   */
+  permission: { state: 'granted' as PermissionState, events: new EventTarget() },
 };
+
+/** Answer the microphone prompt elsewhere, as the grant page in another tab does. */
+export function grantMicrophone(state: PermissionState, { fireChange = true } = {}) {
+  harness.permission.state = state;
+  if (fireChange) harness.permission.events.dispatchEvent(new Event('change'));
+}
 
 /** A browser past setup: notice read, a session stored, this machine's own settings. */
 export const SIGNED_IN = {
@@ -135,9 +146,19 @@ export function installChrome(stubs: PageStubs = {}) {
   const languages = stubs.languages ?? ['en-US'];
   Object.defineProperty(navigator, 'languages', { configurable: true, value: languages });
   Object.defineProperty(navigator, 'language', { configurable: true, value: languages[0] });
+  harness.permission = { state: stubs.permission ?? 'granted', events: new EventTarget() };
+  const status = {
+    get state() {
+      return harness.permission.state;
+    },
+    addEventListener: (type: string, listener: EventListener) =>
+      harness.permission.events.addEventListener(type, listener),
+    removeEventListener: (type: string, listener: EventListener) =>
+      harness.permission.events.removeEventListener(type, listener),
+  };
   Object.defineProperty(navigator, 'permissions', {
     configurable: true,
-    value: { query: () => Promise.resolve({ state: stubs.permission ?? 'granted' }) },
+    value: { query: () => Promise.resolve(status) },
   });
 
   const enveloped = (data: unknown) =>
