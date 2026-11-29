@@ -345,6 +345,18 @@ describe('capturing', () => {
     expect(accentFilled()).toEqual([]);
   });
 
+  it('shows how long the capture has run when the worker knows its start', async () => {
+    await mount({ overlay: { ...running, captureStartedAt: Date.now() - 65_000 } });
+    expect(byId('chrome')?.textContent).toContain(
+      `${t('extension.popup.chipTranslating')} · 01:05`,
+    );
+  });
+
+  it('shows no time for a capture whose start is unknown', async () => {
+    await mount({ overlay: running });
+    expect(byId('chrome')?.textContent).not.toMatch(/\d\d:\d\d/);
+  });
+
   it('keeps a running capture stoppable from the wrong tab', async () => {
     await mount({ tabUrl: 'https://example.com/', overlay: running });
     expect(toggle()?.textContent).toBe(t('extension.popup.stop'));

@@ -4,6 +4,7 @@ import { CapturingState, ReadyState } from './popup-meeting-states';
 import { SetupState, UnavailableState } from './popup-guidance-states';
 import type { PopupView } from './popup-view';
 import { UpdateNotice } from './update-notice';
+import { useElapsed } from './use-elapsed';
 import { usePopup } from './use-popup';
 import { intlLocale, t } from '../../src/i18n';
 
@@ -26,7 +27,8 @@ document.documentElement.lang = intlLocale;
 export function Popup() {
   const popup = usePopup();
   const { view } = popup;
-  const chip = chipOf(view);
+  const elapsed = useElapsed(popup.overlay?.capturing ? popup.overlay.captureStartedAt : undefined);
+  const chip = chipOf(view, elapsed);
   const failure = popup.transient ?? ('failure' in view ? view.failure : undefined);
 
   return (
@@ -77,12 +79,20 @@ export function Popup() {
 }
 
 /** The header chip: what state this is, in a word. None while there is no state yet. */
-function chipOf(view: PopupView): { tone: StatusTone; label: string } | null {
+function chipOf(
+  view: PopupView,
+  elapsed: string | undefined,
+): { tone: StatusTone; label: string } | null {
   switch (view.kind) {
     case 'ready':
       return { tone: 'idle', label: t('extension.popup.chipReady') };
     case 'capturing':
-      return { tone: 'live', label: t('extension.popup.chipTranslating') };
+      return {
+        tone: 'live',
+        label: elapsed
+          ? `${t('extension.popup.chipTranslating')} · ${elapsed}`
+          : t('extension.popup.chipTranslating'),
+      };
     case 'unavailable':
       return {
         tone: 'idle',
