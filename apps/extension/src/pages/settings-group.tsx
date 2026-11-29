@@ -54,6 +54,7 @@ export function SettingsRow({
   note,
   htmlFor,
   wide = false,
+  inline = false,
   children,
 }: {
   label: ReactNode;
@@ -65,13 +66,20 @@ export function SettingsRow({
    * the label and may wrap, the way a row with a note already does.
    */
   wide?: boolean;
+  /**
+   * The control is a switch: it stays top-right beside the label and its note
+   * at every width. A switch put under its text on a phone sat left-aligned on
+   * a line of its own, unlike the switches without a note on the same page.
+   */
+  inline?: boolean;
   children?: ReactNode;
 }) {
-  const stacks = Boolean(note) || wide;
+  const stacks = (Boolean(note) && !inline) || wide;
   return (
     <div
       className={cn(
-        'grid items-center gap-x-6 gap-y-2 py-3.5',
+        'grid gap-x-6 gap-y-2 py-3.5',
+        inline && note ? 'items-start' : 'items-center',
         // A row with a note stacks on a narrow window; a bare label beside a
         // switch fits and stays inline everywhere.
         stacks ? 'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]',

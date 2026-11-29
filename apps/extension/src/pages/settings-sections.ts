@@ -12,8 +12,9 @@ export const SETTINGS_SECTIONS = [
   'display',
   'sites',
   'account',
-  'appearance',
+  // Above Appearance: what lives on the web is reached for more often than the theme.
   'web',
+  'appearance',
   'about',
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

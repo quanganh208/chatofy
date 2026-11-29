@@ -101,7 +101,9 @@ export function DisplaySection() {
     void saveOverlayDisplay(patch).catch(() => undefined);
   };
   const opacity = dragOpacity ?? shown.backgroundOpacity;
-  const percent = new Intl.NumberFormat(intlLocale, { style: 'percent' }).format(opacity);
+  const percentFormat = new Intl.NumberFormat(intlLocale, { style: 'percent' });
+  const percent = percentFormat.format(opacity);
+  const floorPercent = percentFormat.format(BACKGROUND_OPACITY_MIN);
 
   return (
     <SettingsGroup note={t('extension.display.localNote')}>
@@ -126,7 +128,8 @@ export function DisplaySection() {
           />
         </SettingsRow>
       ))}
-      <SettingsRow label={t('extension.display.order')}>
+      {/* Two worded segments do not fit beside the label on a phone. */}
+      <SettingsRow label={t('extension.display.order')} wide>
         <SegmentedControl
           label={t('extension.display.order')}
           labelHidden
@@ -136,11 +139,16 @@ export function DisplaySection() {
           onChange={(order) => change({ order })}
         />
       </SettingsRow>
-      <SettingsRow label={t('extension.display.backgroundOpacity')}>
+      {/* The floor is a contrast floor for text over video, so the range says
+          where it stops and why rather than looking like a broken slider. */}
+      <SettingsRow
+        label={t('extension.display.backgroundOpacity')}
+        note={t('extension.display.backgroundOpacityNote', { floor: floorPercent })}
+      >
         <Slider
           id="display-background-opacity"
           aria-label={t('extension.display.backgroundOpacity')}
-          className="w-40"
+          className="w-24 sm:w-40"
           stepped
           value={[opacity]}
           min={BACKGROUND_OPACITY_MIN}

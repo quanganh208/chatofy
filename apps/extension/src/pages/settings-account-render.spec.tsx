@@ -241,7 +241,8 @@ describe('the credits block', () => {
     expect(text).toContain(t('common.billing.totalCredits'));
     expect(text).toContain(amount('2.5'));
     expect(text).toContain(t('extension.credits.plan', { plan: t('common.billing.planPro') }));
-    expect(text).toContain(t('extension.credits.buyOnWeb'));
+    // The Top up row says where buying happens; the readout does not repeat it.
+    expect(text).not.toContain(t('common.billing.checkoutClosed'));
     const rows = document.querySelectorAll('#credit-usage li');
     expect(rows.length).toBe(5);
     expect(rows[0]?.textContent).toContain(`+${amount('250')}`);

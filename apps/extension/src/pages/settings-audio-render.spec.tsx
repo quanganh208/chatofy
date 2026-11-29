@@ -161,7 +161,8 @@ describe('the voice picker', () => {
     });
     await settle();
     const options = [...document.querySelectorAll('[role="option"]')].map((el) => el.textContent);
-    expect(options).toEqual(['Default · Female', 'Lan', 'Default · Male', 'Minh']);
+    // Inside the list the gender is the group heading's to say.
+    expect(options).toEqual(['Default', 'Lan', 'Default', 'Minh']);
   });
 
   it('shows the saved voice by its name', async () => {

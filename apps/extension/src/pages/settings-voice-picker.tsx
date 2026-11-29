@@ -39,6 +39,13 @@ const GENDERS: readonly VoiceGender[] = ['female', 'male'];
 export const genderLabel = (gender: VoiceGender) =>
   t(gender === 'female' ? 'extension.settings.voiceFemale' : 'extension.settings.voiceMale');
 
+/**
+ * The whole row under the label on a phone, beside the sample button, so the
+ * button does not drop to a line of its own; a fixed width beside the label
+ * from `sm` up.
+ */
+const TRIGGER_WIDTH = 'w-full min-w-0 flex-1 sm:w-56 sm:flex-none';
+
 /** The name a reader sees for the voice now chosen, for the sample button's label. */
 export function chosenVoiceLabel(
   catalog: VoiceCatalogState,
@@ -77,7 +84,7 @@ export function VoicePicker({
   }
   if (catalog.status === 'loading') {
     // The trigger's own height, so nothing below it moves when the list lands.
-    return <Skeleton aria-hidden className="h-9 w-56" />;
+    return <Skeleton aria-hidden className={`${TRIGGER_WIDTH} h-9`} />;
   }
   if (catalog.voices.length === 0) return null;
 
@@ -93,8 +100,15 @@ export function VoicePicker({
         onChange(undefined, next === DEFAULT_VOICE.male ? 'male' : 'female');
       }}
     >
-      <SelectTrigger id={id} className="w-56">
-        <SelectValue />
+      <SelectTrigger id={id} className={TRIGGER_WIDTH}>
+        {/* The closed face names the gender a default speaks in; inside the
+            list the group heading already says it, so the option says only
+            "Default". */}
+        <SelectValue>
+          {listed
+            ? catalog.voices.find((voice) => voice.token === value)?.label
+            : t('extension.settings.voiceDefaultGender', { gender: genderLabel(gender) })}
+        </SelectValue>
       </SelectTrigger>
       {/* Roughly eight rows: twenty voices are more than a list should be tall. */}
       <SelectContent className="max-h-[min(18rem,var(--radix-select-content-available-height))]">
@@ -102,7 +116,7 @@ export function VoicePicker({
           <SelectGroup key={group}>
             <SelectLabel>{genderLabel(group)}</SelectLabel>
             <SelectItem value={DEFAULT_VOICE[group]}>
-              {t('extension.settings.voiceDefaultGender', { gender: genderLabel(group) })}
+              {t('extension.settings.voiceDefault')}
             </SelectItem>
             {catalog.voices
               .filter((voice) => voice.gender === group)

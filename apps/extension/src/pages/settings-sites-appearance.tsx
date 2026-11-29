@@ -55,6 +55,7 @@ export function SitesSection({
           label={meeting.name}
           note={meeting.detail()}
           htmlFor={`run-${meeting.site}`}
+          inline
         >
           <Switch
             id={`run-${meeting.site}`}

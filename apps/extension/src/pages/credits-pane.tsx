@@ -16,7 +16,7 @@ import { SettingsGroup, SettingsRow } from './settings-group';
  * from, the plan, and the newest usage rows.
  *
  * A readout, not a control: nothing here is bought or changed. Buying happens on
- * the web, so an account let in to checkout is pointed there in words and every
+ * the web, so an account let in to checkout gets a Top up link there and every
  * other account reads why buying is closed. Read each time the section is shown
  * signed in, which is also how a reader refreshes it.
  */
@@ -24,8 +24,10 @@ import { SettingsGroup, SettingsRow } from './settings-group';
 function day(iso: string): string {
   const at = Date.parse(iso);
   // Built on use, not at load: the interface language can change while a page is open.
+  // The month in full: Vietnamese abbreviates it to "thg", which in a sentence
+  // reads as a typo.
   const format = new Intl.DateTimeFormat(intlLocale, {
-    month: 'short',
+    month: 'long',
     day: 'numeric',
     year: 'numeric',
   });
@@ -54,12 +56,10 @@ export function CreditsPane({ apiBaseUrl }: { apiBaseUrl?: string }) {
       <div id="credits" className="flex flex-col gap-6">
         <SettingsGroup
           title={t('common.billing.title')}
+          // An account let in to checkout gets the Top up row below, which says
+          // where buying happens; only the others need a sentence here.
           note={
-            balance
-              ? balance.checkoutAllowed
-                ? t('extension.credits.buyOnWeb')
-                : t('common.billing.checkoutClosed')
-              : undefined
+            balance && !balance.checkoutAllowed ? t('common.billing.checkoutClosed') : undefined
           }
         >
           {result === undefined ? <SettingsRow label={t('extension.credits.loading')} /> : null}

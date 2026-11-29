@@ -1,10 +1,12 @@
+import { languageNameForSentence } from '@chatofy/i18n';
 import { Alert, AlertDescription, Button, Switch } from '@chatofy/ui/react';
-import { DEFAULT_MIC_PROCESSING, type MicProcessing } from '@chatofy/types';
-import { t } from '../i18n';
+import { DEFAULT_MIC_PROCESSING, type LanguageCode, type MicProcessing } from '@chatofy/types';
+import { locale, t } from '../i18n';
 import { openMicrophonePermissionPage } from '../microphone-permission';
 import { outboundPairOf } from '../outbound-language-pair';
 import { SettingsGroup, SettingsRow } from './settings-group';
-import { VoiceGroup } from './settings-voice-group';
+import { PageLead } from './page-frame';
+import { VoiceRows } from './settings-voice-group';
 import type { AccountSettings } from './use-account-settings';
 import { useVoicePreview } from './use-voice-preview';
 
@@ -41,8 +43,14 @@ function micProcessingOptions(): ReadonlyArray<{
 }
 
 /**
- * The voice the meeting is read in, the outbound leg, the voice the other
- * people hear while it is on, and how both microphones are processed.
+ * Two groups, one per direction: the voice the meeting is read to you in, then
+ * "Also translate what I say" with the voice the others hear while it is on.
+ * The switch heads the group it controls rather than a group of its own, so the
+ * page reads as two directions and not three unrelated settings. Then how both
+ * microphones are processed.
+ *
+ * That the voices are kept with the account is said once, under the page title,
+ * because it is true of both groups.
  *
  * One sample player for the whole section, so the two voice groups can never
  * play over each other.
@@ -51,19 +59,39 @@ export function AudioSection({ account }: { account: AccountSettings }) {
   const { settings } = account;
   const processing = settings?.micProcessing ?? DEFAULT_MIC_PROCESSING;
   const preview = useVoicePreview(settings?.apiBaseUrl);
+  const name = (language: LanguageCode) => languageNameForSentence(t, locale, language);
+  const outboundLanguage = settings ? outboundPairOf(settings.languagePair).target : null;
   return (
     <>
+      <PageLead>
+        {account.signedIn
+          ? t('extension.settings.voiceSynced')
+          : t('extension.settings.voiceSignIn')}
+      </PageLead>
+
       {settings ? (
-        <VoiceGroup
-          account={account}
-          kind="meeting"
-          language={settings.languagePair.target}
-          voice={settings.voice}
-          preview={preview}
-        />
+        <SettingsGroup
+          title={t('extension.settings.voiceFor', { language: name(settings.languagePair.target) })}
+          note={t('extension.settings.voiceForNote')}
+        >
+          <VoiceRows
+            account={account}
+            kind="meeting"
+            language={settings.languagePair.target}
+            voice={settings.voice}
+            preview={preview}
+          />
+        </SettingsGroup>
       ) : null}
 
-      <SettingsGroup title={t('extension.settings.speech')}>
+      <SettingsGroup
+        title={t('extension.settings.outboundVoice')}
+        note={
+          settings?.outbound && outboundLanguage
+            ? t('extension.settings.outboundVoiceNote', { language: name(outboundLanguage) })
+            : undefined
+        }
+      >
         {/* A separate choice from translating the meeting: this one opens the
             microphone and translates the user's own speech. */}
         <SettingsRow label={t('extension.settings.outbound')} htmlFor="outbound">
@@ -91,19 +119,18 @@ export function AudioSection({ account }: { account: AccountSettings }) {
             </Alert>
           </div>
         ) : null}
+        {/* Only while the user's own speech is translated: the language the
+            other people hear has a voice of its own. */}
+        {settings?.outbound && outboundLanguage ? (
+          <VoiceRows
+            account={account}
+            kind="outbound"
+            language={outboundLanguage}
+            voice={settings.outboundVoice}
+            preview={preview}
+          />
+        ) : null}
       </SettingsGroup>
-
-      {/* Only while the user's own speech is translated: the language the other
-          people hear has a voice of its own. */}
-      {settings?.outbound ? (
-        <VoiceGroup
-          account={account}
-          kind="outbound"
-          language={outboundPairOf(settings.languagePair).target}
-          voice={settings.outboundVoice}
-          preview={preview}
-        />
-      ) : null}
 
       {/* Both microphones a capture opens use these: the one that translates what
           the user says and the one that measures echo. A change reopens a running
@@ -118,6 +145,7 @@ export function AudioSection({ account }: { account: AccountSettings }) {
             label={option.label}
             note={option.detail}
             htmlFor={option.id}
+            inline
           >
             <Switch
               id={option.id}

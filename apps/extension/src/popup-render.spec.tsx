@@ -584,7 +584,8 @@ describe('in Vietnamese', () => {
     expect(toggle()?.textContent).toBe(tvi('extension.popup.start'));
     expect(byId('chrome')?.textContent).toContain(tvi('extension.popup.chipReady'));
     expect(byId('open-settings')?.textContent).toBe(tvi('extension.popup.settings'));
-    expect(document.documentElement.lang).toBe('vi');
+    // The document's `lang` is set by the entry point once the stored language
+    // is read; `locale-first-render.spec.tsx` starts the popup through it.
     remount();
 
     await mount({ languages: ['vi'], tabUrl: 'https://example.com/' });

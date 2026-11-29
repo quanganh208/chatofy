@@ -1,17 +1,17 @@
-import { languageNameForSentence } from '@chatofy/i18n';
 import { Button, SegmentedControl, Slider, Switch } from '@chatofy/ui/react';
 import type { LanguageCode, VoicePreviewRequest } from '@chatofy/types';
-import { intlLocale, locale, t } from '../i18n';
+import { intlLocale, t } from '../i18n';
 import type { CaptureVoice } from '../messages';
 import { nearestPreset, SPEED_PRESETS } from '../voice-speed-presets';
-import { SettingsGroup, SettingsRow } from './settings-group';
+import { SettingsRow } from './settings-group';
 import { chosenVoiceLabel, VoicePicker } from './settings-voice-picker';
 import type { AccountSettings } from './use-account-settings';
 import { useVoiceCatalog } from './use-voice-catalog';
 import type { VoicePreview } from './use-voice-preview';
 
 /**
- * How one language is spoken: the meeting's translation (`kind: 'meeting'`,
+ * The rows for how one language is spoken, inside a group the Audio section
+ * titles: the meeting's translation (`kind: 'meeting'`,
  * with its read-aloud switch and volume) or the user's own, which the other
  * people hear (`kind: 'outbound'`: always spoken, so no switch; no volume,
  * because the stored one is the reader's listening level for that language and
@@ -22,7 +22,7 @@ import type { VoicePreview } from './use-voice-preview';
  * Nothing here is filled with the accent: the switch, the segments and the
  * slider are readouts of a state, and the sample button is outline.
  */
-export function VoiceGroup({
+export function VoiceRows({
   account,
   kind,
   language,
@@ -44,7 +44,6 @@ export function VoiceGroup({
   // The outbound sample plays at full level, as that leg does.
   const volume = voice.volume ?? 1;
   const id = (name: string) => `${kind}-${name}`;
-  const languageName = languageNameForSentence(t, locale, language);
 
   const playing = preview.state.language === language && preview.state.phase !== 'idle';
   const failure = preview.state.failure?.language === language ? preview.state.failure : null;
@@ -61,20 +60,7 @@ export function VoiceGroup({
   const speedApplies = catalog.speedAdjustable !== false;
 
   return (
-    <SettingsGroup
-      title={
-        kind === 'meeting'
-          ? t('extension.settings.voiceFor', { language: languageName })
-          : t('extension.settings.outboundVoice')
-      }
-      note={
-        !signedIn
-          ? t('extension.settings.voiceSignIn')
-          : kind === 'outbound'
-            ? `${t('extension.settings.outboundVoiceNote', { language: languageName })} ${t('extension.settings.voiceSynced')}`
-            : t('extension.settings.voiceSynced')
-      }
-    >
+    <>
       {kind === 'meeting' ? (
         <SettingsRow label={t('extension.settings.speak')} htmlFor={id('speak')}>
           <Switch
@@ -144,6 +130,7 @@ export function VoiceGroup({
                 labelHidden
                 density="compact"
                 equalWidth
+                className="w-full sm:w-auto"
                 value={String(nearestPreset(voice.speed))}
                 disabled={disabled}
                 options={SPEED_PRESETS.map((preset) => ({
@@ -186,6 +173,6 @@ export function VoiceGroup({
           ) : null}
         </>
       ) : null}
-    </SettingsGroup>
+    </>
   );
 }

@@ -1739,7 +1739,6 @@ export const en = {
 
   'extension.settings.context': 'AI Context',
   'extension.settings.noContext': 'No context',
-  'extension.settings.speech': 'Speech',
   'extension.settings.voice': 'Voice',
   'extension.settings.voiceFemale': 'Female',
   'extension.settings.voiceMale': 'Male',
@@ -1755,7 +1754,7 @@ export const en = {
   'extension.settings.appearance': 'Appearance',
   'extension.settings.runsOn': 'Runs on',
   'extension.settings.enableOnMeetings': 'Enable Chatofy on call pages',
-  'extension.settings.zoomDetail': 'web client only, not the desktop app',
+  'extension.settings.zoomDetail': 'Web client only, not the desktop app',
   'extension.settings.facebookDetail': 'Messenger and group calls',
   'extension.settings.signedIn': 'Signed in',
 
@@ -1763,7 +1762,6 @@ export const en = {
   'extension.credits.loading': 'Loading…',
   // {plan} is `common.billing.planFree` or `common.billing.planPro`.
   'extension.credits.plan': '{plan} plan',
-  'extension.credits.buyOnWeb': 'Buy credits on the Chatofy website, under Account.',
   'extension.credits.signInToSee': 'Sign in to see your credits',
   'extension.credits.loadFailed': 'Couldn’t load your credits. Try again.',
   'extension.credits.usageLoadFailed': 'Couldn’t load your usage. Try again.',
@@ -1878,8 +1876,7 @@ export const en = {
   'extension.options.sites': 'Sites',
   'extension.options.account': 'Account and credits',
   'extension.options.about': 'About and updates',
-  'extension.options.noContexts':
-    'You don’t have an AI Context yet. Create one on the Chatofy website, then choose it here.',
+  'extension.options.noContexts': 'You don’t have an AI Context yet.',
   'extension.options.contextsSignIn': 'Sign in to choose an AI Context.',
   'extension.options.checking': 'Checking for a new version…',
   'extension.options.noUpdate': 'No newer version found.',
@@ -2031,12 +2028,13 @@ export const en = {
   // option and `detectShort` its compact face beside the target code.
   'extension.languagePair.autoDetect': 'Auto-detect',
   'extension.overlay.pairOptionDetect': 'Auto-detect into {target}',
-  'extension.overlay.detectShort': 'Auto',
+  'extension.overlay.detectShort': 'Auto-detect',
   // ---- extension: the reading voice, per language, shared with the account ----
   // `voiceFor` titles the group; {language} is the mid-sentence language name.
   // `voiceDefaultGender` names the default voice of one gender in a voice list;
   // {gender} is `voiceFemale` or `voiceMale`.
   'extension.settings.voiceFor': 'Voice for {language}',
+  'extension.settings.voiceForNote': 'What you hear in the call.',
   'extension.settings.speak': 'Read aloud',
   'extension.settings.voiceDefault': 'Default',
   'extension.settings.voiceDefaultGender': 'Default · {gender}',
@@ -2046,7 +2044,7 @@ export const en = {
   // One speed preset, e.g. "1.25×". {speed} arrives already formatted for the locale.
   'extension.settings.speedValue': '{speed}×',
   'extension.settings.volume': 'Volume',
-  'extension.settings.voiceSynced': 'Saved to your account, so the web uses it too.',
+  'extension.settings.voiceSynced': 'Kept with your account, so the web uses it too.',
   'extension.settings.voiceSignIn': 'Sign in to choose a voice.',
   // The sample is a fixed sentence the server speaks; nothing the reader typed.
   // `voicePreviewLabel` is the button's accessible name; {voice} is the voice's
@@ -2062,9 +2060,9 @@ export const en = {
   // Shown while "Also translate what I say" is on: the voice the other people in
   // the call hear your words in. It always speaks, so it has no read-aloud switch.
   // {language} is the mid-sentence name of the language they hear.
-  'extension.settings.outboundVoice': 'Voice the other people hear',
+  'extension.settings.outboundVoice': 'Voice others hear',
   'extension.settings.outboundVoiceNote':
-    'They hear what you say in {language}, read in this voice. It’s always read aloud.',
+    'Others hear what you say in {language}, in this voice. This one is always read aloud.',
   // ---- extension: how the panel shows the transcript, stored in this browser ----
   'extension.options.display': 'Display',
   'extension.display.textSize': 'Text size',
@@ -2083,7 +2081,9 @@ export const en = {
   'extension.display.order': 'Newest line',
   'extension.display.orderBottom': 'At the bottom',
   'extension.display.orderTop': 'At the top',
-  'extension.display.backgroundOpacity': 'Panel background',
+  'extension.display.backgroundOpacity': 'Background opacity',
+  'extension.display.backgroundOpacityNote':
+    'Stops at {floor} so the text stays readable over video.',
   'extension.display.localNote': 'Saved in this browser only.',
   // ---- extension: what lives on the web, each opening in a new tab ----
   'extension.options.web': 'On the web',
@@ -2096,7 +2096,7 @@ export const en = {
   'extension.web.historyDetail': 'Conversations you translated on the web.',
   'extension.web.team': 'Team and shared libraries',
   'extension.web.teamDetail': 'Invite people and share contexts.',
-  'extension.web.billing': 'Credits and plans',
+  'extension.web.billing': 'Credits & plan',
   'extension.web.billingDetail': 'Top up or change your plan.',
   'extension.web.profile': 'Profile and password',
   'extension.web.profileDetail': 'Your name, photo and password.',
@@ -2107,7 +2107,7 @@ export const en = {
   'extension.web.topUp': 'Top up',
   // Short on purpose: it shares the popup's 320 px footer with the credits
   // readout and Settings, and a longer label cut the balance to an ellipsis.
-  'extension.popup.openWeb': 'Web app',
+  'extension.popup.openWeb': 'Website',
   // ---- extension: the overlay's quick settings ----
   'extension.overlay.quickSettings': 'Quick settings',
   'extension.overlay.speak': 'Read aloud',
