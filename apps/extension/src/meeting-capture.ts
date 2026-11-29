@@ -213,8 +213,11 @@ export class MeetingCapture {
 
   /**
    * How each leg is spoken right now: the capture's settings at `begin`, then
-   * whatever {@link setVoice} last brought. Read by the duck, which must not
-   * lower the meeting for a translation that will not be spoken.
+   * whatever {@link setVoice} last brought. The one source both legs are
+   * started from, because a start waits seconds on the tab, the server and the
+   * microphone, and a voice chosen inside that wait must not be lost to the
+   * snapshot `begin` was handed. Also read by the duck, which must not lower
+   * the meeting for a translation that will not be spoken.
    */
   private voices: Pick<CaptureSettings, 'voice' | 'outboundVoice'> | null = null;
 
@@ -330,6 +333,10 @@ export class MeetingCapture {
     // an await before this line reopens exactly that window.
     const run = ++this.generation;
     const stale = () => this.generation !== run;
+    // Also before the first await, for the same reason: a voice change that
+    // lands while this start is waiting replaces it, and must not be overwritten
+    // by the older snapshot afterwards.
+    this.voices = { voice: settings.voice, outboundVoice: settings.outboundVoice };
 
     // Before anything is torn down or opened. /ws/translate refuses an
     // unauthenticated upgrade, and discovering that after the meeting has been
@@ -356,8 +363,6 @@ export class MeetingCapture {
     this.sending = patched && settings.outbound && this.deps.createPageSink !== undefined;
     // Not yet heard from the page. Until it says otherwise, assume muted.
     this.transmitting = false;
-
-    this.voices = { voice: settings.voice, outboundVoice: settings.outboundVoice };
 
     const context = this.deps.createContext();
 
@@ -410,7 +415,7 @@ export class MeetingCapture {
         languagePair: settings.languagePair,
         // Speak off sends `voiceOutput: false`: the server synthesizes nothing
         // and charges the turn as text only.
-        ...legVoiceOptions(settings.voice, settings.voice.speak),
+        ...legVoiceOptions(this.currentVoices().voice, this.currentVoices().voice.speak),
         hints,
       };
       this.legStarts.inbound = inboundStart;
@@ -532,7 +537,7 @@ export class MeetingCapture {
       const outboundStart: LegStartOptions = {
         languagePair: outboundPairOf(settings.languagePair),
         // Always spoken: this leg exists to be heard by the meeting.
-        ...legVoiceOptions(settings.outboundVoice, true),
+        ...legVoiceOptions(this.currentVoices().outboundVoice, true),
         // The SAME object `inbound.start` above was given, not a re-fetch and
         // not a re-keyed copy: the glossary's entries are keyed by language, so
         // the one dictionary is already correct read from either leg.
@@ -572,7 +577,7 @@ export class MeetingCapture {
       // Only the meeting's translation follows the reader's listening volume.
       // The user's own plays at full level, into the meeting or on these
       // speakers: the people in the meeting set how loud they hear it.
-      volume: inbound ? settings.voice.volume : 1,
+      volume: inbound ? this.currentVoices().voice.volume : 1,
       onServerEvent: (event) => {
         this.transcript.apply(leg, event);
         this.publishTranscript();
@@ -707,6 +712,12 @@ export class MeetingCapture {
     this.reportStatus();
   }
 
+  /** The voices a leg starts with. Set by `begin` before anything is built. */
+  private currentVoices(): Pick<CaptureSettings, 'voice' | 'outboundVoice'> {
+    if (!this.voices) throw new Error('voices read before the capture began');
+    return this.voices;
+  }
+
   /** Whether the meeting's translation is spoken in this capture right now. */
   private inboundSpeaks(): boolean {
     return this.voices?.voice.speak ?? true;
@@ -725,9 +736,11 @@ export class MeetingCapture {
    * turn that will never be spoken; turning it on ducks a turn already queued.
    */
   setVoice(voice: CaptureVoice, outboundVoice: CaptureSettings['outboundVoice']): void {
-    if (!this.shared) return;
     const spoke = this.inboundSpeaks();
+    // Recorded whatever the state: a start in flight builds its legs from this,
+    // and an idle capture's next `begin` replaces it with its own settings.
     this.voices = { voice, outboundVoice };
+    if (!this.shared) return;
     this.legs.inbound?.setVolume(voice.volume);
     this.applyLegVoice('inbound', legVoiceOptions(voice, voice.speak));
     this.applyLegVoice('outbound', legVoiceOptions(outboundVoice, true));

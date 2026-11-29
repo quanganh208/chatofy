@@ -540,6 +540,40 @@ describe('MeetingCapture', () => {
       expect(h.sessions.outbound!.deps.volume).toBe(1);
     });
 
+    it('starts both legs with a voice chosen while the capture was still starting', async () => {
+      const h = harness();
+      const capture = new MeetingCapture(h.deps);
+      let releaseHints: (value: undefined) => void = () => undefined;
+      h.deps.loadContextHints = () =>
+        new Promise<undefined>((resolve) => {
+          releaseHints = resolve;
+        });
+      const current = settings({ outbound: true });
+      const starting = capture.begin('stream-1', current);
+      await Promise.resolve();
+
+      capture.setVoice(
+        { speak: true, gender: 'male', voice: 'vi-9', speed: 1.25, volume: 0.5 },
+        { gender: 'male', voice: 'en-9', speed: 0.75 },
+      );
+      releaseHints(undefined);
+      await starting;
+
+      const { inbound, outbound } = h.sessions;
+      expect(inbound!.startOptions).toMatchObject({
+        voiceGender: 'male',
+        voice: 'vi-9',
+        speed: 1.25,
+      });
+      expect(inbound!.deps.volume).toBe(0.5);
+      expect(outbound!.startOptions).toMatchObject({
+        voiceGender: 'male',
+        voice: 'en-9',
+        speed: 0.75,
+      });
+      expect(inbound!.reconfigured).toHaveLength(0);
+    });
+
     it('is a no-op when nothing is capturing', () => {
       const h = harness();
       const current = settings();
