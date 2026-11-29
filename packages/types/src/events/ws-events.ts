@@ -5,6 +5,7 @@ import { speakerRoleSchema } from '../domain/session.js';
 import {
   LANGUAGE_CODES,
   languageCodeSchema,
+  languagePairSchema,
   sessionLanguagePairSchema,
   translationMapSchema,
 } from '../domain/languages.js';
@@ -455,6 +456,23 @@ export const sessionOptionsSchema = z.object({
    * Absent means no, which is what every turn was before this field existed.
    */
   continuesCut: z.boolean().optional(),
+
+  /**
+   * Ask to be told when the audio seems to be in the OTHER language of the
+   * declared pair (`server.language.mismatch`).
+   *
+   * For a client that captures someone else's speech on a pair its user picked
+   * in advance — the extension, on a meeting tab — where a wrong pick shows up
+   * only as translations that make no sense. Honoured only on a declared
+   * one-way pair whose two languages are both identifiable; a detect or
+   * two-way session already identifies every turn, and a pair with Chinese
+   * cannot be told apart reliably. Never changes the pair: the client decides
+   * what to do with the hint.
+   *
+   * Opt-in for the version-coupling reason given on {@link embedSpeaker}.
+   * Absent means no, which keeps web and mobile untouched.
+   */
+  languageMismatchHint: z.boolean().optional(),
 });
 export type SessionOptions = z.infer<typeof sessionOptionsSchema>;
 
@@ -1131,6 +1149,24 @@ const serverErrorSchema = z.object({
   remainingCreditSeconds: z.number().int().nonnegative().optional(),
 });
 
+/**
+ * The other side seems to be speaking the pair's TARGET language, not its
+ * source: the declared pair is probably the wrong way round.
+ *
+ * A hint, not a change: the server keeps translating the pair it was given.
+ * Sent only to a client that asked (`SessionOptions.languageMismatchHint`), at
+ * most once per connection and declared pair, and only after several
+ * consecutive long turns were confidently identified as `detected`.
+ * Connection-level: it names no turn.
+ */
+const serverLanguageMismatchSchema = z.object({
+  type: z.literal('server.language.mismatch'),
+  /** The language the recent turns were identified in: the pair's target. */
+  detected: languageCodeSchema,
+  /** The pair the client declared, which the server is still translating. */
+  languagePair: languagePairSchema,
+});
+
 export const serverEventSchema = z.discriminatedUnion('type', [
   serverSessionReadySchema,
   serverTranscriptPartialSchema,
@@ -1145,6 +1181,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   serverAudioFrameSchema,
   serverSessionEndedSchema,
   serverErrorSchema,
+  serverLanguageMismatchSchema,
 ]);
 
 export type ServerEvent = z.infer<typeof serverEventSchema>;

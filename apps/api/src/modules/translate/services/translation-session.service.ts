@@ -88,6 +88,11 @@ import {
 } from '../session/conversation-context';
 import { LidAdmission } from '../session/lid-admission';
 import {
+  LanguageMismatchWatch,
+  MISMATCH_MIN_SPEECH_MS,
+  watchedPair,
+} from '../session/language-mismatch-watch';
+import {
   SourcePrior,
   TurnLanguageDecision,
   type HeardLanguage,
@@ -264,6 +269,10 @@ export class TranslationSessionService implements OnModuleDestroy {
   private readonly closings = new HeldClosingVoices();
   /** Which sockets may identify languages; see {@link LidAdmission}. */
   private readonly lidAdmission = new LidAdmission<StreamSocket>();
+  /** The declared-pair turns that asked for a mismatch hint; see `watchMismatch`. */
+  private readonly mismatchWatch: LanguageMismatchWatch<StreamSocket>;
+  /** The pair each watched turn is checked against; absent for every other turn. */
+  private readonly watchedPairs = new WeakMap<TurnSession, LanguagePair>();
   /** Each identifying connection's lean towards its declared source, if it declared one. */
   private readonly priors = new WeakMap<
     StreamSocket,
@@ -316,6 +325,25 @@ export class TranslationSessionService implements OnModuleDestroy {
     // `target: ES2022` field initializers run before the parameter properties
     // are assigned, so `this.pipeline` would still be undefined up there.
     this.preview = new LivePreview(this.pipeline, this.logger);
+    this.mismatchWatch = new LanguageMismatchWatch<StreamSocket>({
+      identify: (audio, pair) => this.identifyForMismatch(audio, pair),
+      identifiable: () => this.languageSupport.identifiable(),
+      notify: (socket, pair, detected) => {
+        this.logger.log(
+          `lid mismatch hint pair=${languagePairLabel(pair)} detected=${detected}`,
+        );
+        this.channelFor(socket).emit({
+          type: 'server.language.mismatch',
+          detected,
+          languagePair: pair,
+        });
+      },
+      isGone: (socket) => this.gone.has(socket),
+      onError: (err) =>
+        this.logger.warn(
+          `lid mismatch check failed: ${err instanceof Error ? err.message : String(err)}`,
+        ),
+    });
     this.polisher = new TurnPolisher(
       this.pipeline.makeTranslationPolisher(),
       this.logger,
@@ -554,6 +582,8 @@ export class TranslationSessionService implements OnModuleDestroy {
     });
     this.registry.open(socket, session);
     this.latestOpened.set(socket, session);
+    const watched = watchedPair(options, mode);
+    if (watched !== null) this.watchedPairs.set(session, watched);
     const sessionId = session.sessionId;
     // Every accepted turn is noted, so the predecessor is always the turn
     // opened immediately before this one.
@@ -966,6 +996,48 @@ export class TranslationSessionService implements OnModuleDestroy {
     return adopted;
   }
 
+  /** Hand a finished, watched turn to the mismatch watch; a no-op for any other turn. */
+  private watchMismatch(
+    socket: StreamSocket,
+    session: TurnSession,
+    audio: TurnAudio,
+  ): void {
+    const pair = this.watchedPairs.get(session);
+    if (pair === undefined) return;
+    this.mismatchWatch.check(
+      socket,
+      pair,
+      audio.secondsAt(audio.byteLength),
+      () => audio.toWav(),
+    );
+  }
+
+  /**
+   * Which of the pair's two languages a finished turn was spoken in, by its own
+   * recognition with both as candidates. The sidecar gates it on Silero speech
+   * first, so a turn under the floor is answered without identifying or
+   * decoding. Hotwords are left out: identification never reads them, and the
+   * text this decode produces is thrown away.
+   */
+  private async identifyForMismatch(
+    audio: Buffer,
+    pair: LanguagePair,
+  ): Promise<HeardLanguage | null> {
+    const { heard } = await this.pipeline.transcribe({
+      audio,
+      mimeType: 'audio/wav',
+      language: pair.source,
+      candidates: [pair.source, pair.target],
+      minSpeechMs: MISMATCH_MIN_SPEECH_MS,
+      onIdentifyUnavailable: this.identifyUnavailable,
+    });
+    this.logger.log(
+      `lid mismatch check pair=${languagePairLabel(pair)} heard=${heard?.language ?? 'n/a'} ` +
+        `conf=${heard?.confidence?.toFixed(3) ?? 'n/a'} speechMs=${heard?.speechMs ?? 'n/a'}`,
+    );
+    return heard ?? null;
+  }
+
   /** Told by the provider when the engine refused `candidates`: ask it again now. */
   private readonly identifyUnavailable = (): void => {
     void this.languageSupport.refreshNow().catch(() => undefined);
@@ -1341,6 +1413,9 @@ export class TranslationSessionService implements OnModuleDestroy {
       } finally {
         lineOut();
       }
+      // After the line is out and never awaited, so the turn's own decode,
+      // translation and speech are exactly what they were without it.
+      this.watchMismatch(socket, session, audio);
 
       const delivery = await (speaking ??
         this.speak(socket, session, translated, timeline));
@@ -2337,6 +2412,7 @@ export class TranslationSessionService implements OnModuleDestroy {
     // socket is gone and never consults it again, so nothing can diverge.
     const prior = this.priors.get(from);
     if (prior && !this.priors.has(to)) this.priors.set(to, { ...prior });
+    this.mismatchWatch.adopt(from, to);
   }
 
   /**

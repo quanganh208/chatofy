@@ -1,0 +1,318 @@
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  AudioFrame,
+  LanguageCode,
+  ServerEvent,
+  SessionOptions,
+} from '@chatofy/types';
+import {
+  TranslationSessionService,
+  type StreamSocket,
+} from './translation-session.service';
+import type {
+  PipelineTranslatorService,
+  TranslateTurnInput,
+  TranscribedAudio,
+} from './pipeline-translator.service';
+import type { TurnMetricsRecorder } from './turn-metrics.recorder';
+import { encodePcm16Wav } from '../audio/wav-codec';
+import type { SpeechLanguageSupport } from '../providers/speech-language-support';
+import { DeclaredLanguageIdentifier } from '../session/language-identifier';
+import { MISMATCH_MIN_SPEECH_MS } from '../session/language-mismatch-watch';
+import { TranslationMeter } from '../../credits/translation-meter';
+import { InMemoryCreditLedger } from '../../../../test/utils/in-memory-credit-ledger';
+
+/**
+ * The "other side speaks the other language" hint, end to end through the
+ * session service: which starts are watched, what reaches the client, and that
+ * the turn itself is translated exactly as it would be without it.
+ */
+
+const SAMPLE_RATE = 16000;
+
+class FakeSocket implements StreamSocket {
+  readonly events: ServerEvent[] = [];
+
+  send(data: string): void {
+    this.events.push(JSON.parse(data) as ServerEvent);
+  }
+
+  ofType<T extends ServerEvent['type']>(
+    type: T,
+  ): Extract<ServerEvent, { type: T }>[] {
+    return this.events.filter((e) => e.type === type) as Extract<
+      ServerEvent,
+      { type: T }
+    >[];
+  }
+}
+
+const frame = (sessionId: string, seconds: number): AudioFrame => ({
+  sessionId,
+  encoding: 'pcm16',
+  sampleRate: SAMPLE_RATE,
+  sequence: 0,
+  timestamp: 0,
+  payload: Buffer.alloc(Math.round(SAMPLE_RATE * 2 * seconds)).toString(
+    'base64',
+  ),
+});
+
+const ttsWav = (): Uint8Array =>
+  new Uint8Array(
+    encodePcm16Wav({
+      samples: Buffer.alloc(2400 * 2),
+      sampleRate: 24000,
+      channels: 1,
+    }),
+  );
+
+type TranscribeInput = TranslateTurnInput & { language: LanguageCode };
+
+function makeService({
+  identified = { language: 'vi', confidence: 0.97, speechMs: 3_000 },
+  identifiable = ['vi', 'en'],
+  identifyGate,
+}: {
+  /** What every mismatch recognition hears, or what the n-th one does. */
+  identified?:
+    TranscribedAudio['heard'] | ((call: number) => TranscribedAudio['heard']);
+  identifiable?: readonly LanguageCode[] | null;
+  /** Held until this settles, to model a slow sidecar. */
+  identifyGate?: Promise<void>;
+} = {}) {
+  const finals: TranslateTurnInput[] = [];
+  const lidCalls: TranscribeInput[] = [];
+  const pipeline = {
+    transcribeAndTranslate: vi.fn((input: TranslateTurnInput) => {
+      finals.push(input);
+      return Promise.resolve({
+        sourceText: 'hello there',
+        translations: { vi: 'xin chào' },
+      });
+    }),
+    transcribe: vi.fn(async (input: TranscribeInput) => {
+      // The live preview reads too, with candidates on an identifying turn;
+      // only the hint's recognition asks for the hint's speech floor.
+      if (
+        (input.candidates?.length ?? 0) < 2 ||
+        input.minSpeechMs !== MISMATCH_MIN_SPEECH_MS
+      ) {
+        return { text: '' };
+      }
+      const call = lidCalls.push(input) - 1;
+      await identifyGate;
+      return {
+        text: 'xin chào',
+        heard: typeof identified === 'function' ? identified(call) : identified,
+      };
+    }),
+    translate: vi.fn().mockResolvedValue(''),
+    translateAll: vi.fn().mockResolvedValue({ vi: 'xin chào' }),
+    retryAdopted: vi.fn(
+      async (translated: { translations: Record<string, string> }) =>
+        translated.translations,
+    ),
+    restoreDisplay: vi.fn().mockResolvedValue(undefined),
+    canRespellLoanwords: vi.fn(() => false),
+    makeTranslationPolisher: () => null,
+    respellLoanwords: vi.fn().mockResolvedValue({}),
+    synthesize: vi
+      .fn()
+      .mockResolvedValue({ bytes: ttsWav(), mimeType: 'audio/wav' }),
+    synthesizeStream: vi.fn().mockResolvedValue(null),
+    embedSpeaker: vi.fn().mockResolvedValue(null),
+  } as unknown as PipelineTranslatorService;
+
+  const metrics = {
+    record: () => {},
+    recordClient: () => {},
+  } as unknown as TurnMetricsRecorder;
+
+  const languageSupport = {
+    refusal: () => null,
+    identifiable: () => identifiable,
+    refreshNow: () => Promise.resolve(),
+  } as unknown as SpeechLanguageSupport;
+
+  return {
+    service: new TranslationSessionService(
+      pipeline,
+      metrics,
+      languageSupport,
+      new DeclaredLanguageIdentifier(),
+      new TranslationMeter(new InMemoryCreditLedger()),
+    ),
+    finals,
+    lidCalls,
+  };
+}
+
+const HINTED: SessionOptions = {
+  languagePair: { source: 'en', target: 'vi' },
+  voiceGender: 'female',
+  languageMismatchHint: true,
+};
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+async function runTurn(
+  service: TranslationSessionService,
+  socket: FakeSocket,
+  options: SessionOptions = HINTED,
+  seconds = 3,
+): Promise<void> {
+  service.start(socket, options);
+  const sessionId = socket.ofType('server.session.ready').at(-1)!.sessionId;
+  service.pushFrame(socket, frame(sessionId, seconds));
+  await service.end(socket, sessionId);
+  await flush();
+}
+
+async function runTurns(
+  service: TranslationSessionService,
+  socket: FakeSocket,
+  count: number,
+  options: SessionOptions = HINTED,
+  seconds = 3,
+): Promise<void> {
+  for (let i = 0; i < count; i += 1)
+    await runTurn(service, socket, options, seconds);
+}
+
+describe('the language mismatch hint', () => {
+  it('sends one hint after three long turns confidently in the target', async () => {
+    const { service, lidCalls } = makeService();
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 2);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
+    await runTurns(service, socket, 4);
+
+    expect(socket.ofType('server.language.mismatch')).toEqual([
+      {
+        type: 'server.language.mismatch',
+        detected: 'vi',
+        languagePair: { source: 'en', target: 'vi' },
+      },
+    ]);
+    // Nothing more is identified once the hint is out.
+    expect(lidCalls).toHaveLength(3);
+    expect(lidCalls[0]).toMatchObject({
+      language: 'en',
+      candidates: ['en', 'vi'],
+      minSpeechMs: MISMATCH_MIN_SPEECH_MS,
+    });
+  });
+
+  it('a turn heard in the source in between resets the run', async () => {
+    const heard = [
+      'vi',
+      'vi',
+      'en',
+      'vi',
+      'vi',
+    ] as const satisfies readonly LanguageCode[];
+    const { service } = makeService({
+      identified: (call) => ({
+        language: heard[call] ?? 'vi',
+        confidence: 0.97,
+        speechMs: 3_000,
+      }),
+    });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 5);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
+    await runTurn(service, socket);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(1);
+  });
+
+  it('never identifies short turns', async () => {
+    const { service, lidCalls } = makeService();
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 4, HINTED, 1.5);
+    expect(lidCalls).toHaveLength(0);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
+  });
+
+  it('ignores turns the identifier measured under the floor', async () => {
+    const { service, lidCalls } = makeService({
+      identified: { language: 'vi', confidence: 0.99, speechMs: 1_200 },
+    });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 4);
+    expect(lidCalls).toHaveLength(4);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
+  });
+
+  it.each<[string, SessionOptions]>([
+    ['the flag is off', { ...HINTED, languageMismatchHint: undefined }],
+    [
+      'the pair has a Chinese side',
+      { ...HINTED, languagePair: { source: 'en', target: 'zh' } },
+    ],
+    [
+      'the source is auto-detected',
+      { ...HINTED, languagePair: { source: 'detect', target: 'vi' } },
+    ],
+    ['the session is two-way', { ...HINTED, twoWay: true }],
+  ])('identifies nothing and sends nothing when %s', async (_, options) => {
+    const { service, lidCalls } = makeService();
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 4, options);
+    expect(lidCalls).toHaveLength(0);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
+  });
+
+  it('identifies nothing while the engine cannot identify', async () => {
+    const { service, lidCalls } = makeService({ identifiable: null });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 4);
+    expect(lidCalls).toHaveLength(0);
+  });
+
+  it('leaves the turn translated exactly as it is without the flag', async () => {
+    const watched = makeService();
+    const plain = makeService();
+    const a = new FakeSocket();
+    const b = new FakeSocket();
+    await runTurns(watched.service, a, 3);
+    await runTurns(plain.service, b, 3, {
+      ...HINTED,
+      languageMismatchHint: undefined,
+    });
+
+    const strip = (input: TranslateTurnInput) => {
+      // Everything but the callbacks, the audio bytes and the turn's own id.
+      const {
+        audio: _audio,
+        onStage: _s,
+        onCorrectionsLate: _l,
+        onIdentifyUnavailable: _u,
+        scriptRetry,
+        ...rest
+      } = input;
+      return { ...rest, scriptRetry: scriptRetry !== undefined };
+    };
+    expect(watched.finals.map(strip)).toEqual(plain.finals.map(strip));
+    expect(
+      watched.finals.every((input) => input.candidates === undefined),
+    ).toBe(true);
+    const finalsOf = (socket: FakeSocket) =>
+      socket.ofType('server.transcript.final').map((e) => e.segment.sourceText);
+    expect(finalsOf(a)).toEqual(finalsOf(b));
+  });
+
+  it('never holds the turn: a slow identification finishes after it', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { service, lidCalls } = makeService({ identifyGate: gate });
+    const socket = new FakeSocket();
+    await runTurn(service, socket);
+
+    expect(lidCalls).toHaveLength(1);
+    expect(socket.ofType('server.session.ended')).toHaveLength(1);
+    expect(socket.ofType('server.transcript.final')).toHaveLength(1);
+    release();
+    await flush();
+  });
+});
