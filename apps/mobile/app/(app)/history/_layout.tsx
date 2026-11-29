@@ -1,14 +1,13 @@
 import { Stack } from 'expo-router';
-import { createTranslator, en } from '@chatofy/i18n';
 import { useTheme } from '@/providers/theme-provider';
-
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 /**
  * The list and a conversation opened from it, in one stack under the History tab,
  * so opening one pushes over the list and back returns to it with its search kept.
  */
 export default function HistoryLayout() {
+  const t = useT();
   const { colors } = useTheme();
   return (
     <Stack

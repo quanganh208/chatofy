@@ -7,13 +7,11 @@
 import { useRef } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
-import { createTranslator, en } from '@chatofy/i18n';
 import { space, fontSize, fontWeight } from '@chatofy/ui';
 import { useTheme } from '@/providers/theme-provider';
 import { languageNameKey } from '@/translate/status-text';
 import type { TurnRow } from '@/translate/turn-display';
-
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 /** How near the end still counts as at it, in points. */
 const AT_END_SLOP = 48;
@@ -24,6 +22,7 @@ interface TurnListProps {
 }
 
 export function TurnList({ rows, emptyText }: TurnListProps) {
+  const t = useT();
   const { colors } = useTheme();
   const listRef = useRef<FlatList<TurnRow>>(null);
   // Only a drag unpins: the list's own scroll to the end lags new content, and must not.

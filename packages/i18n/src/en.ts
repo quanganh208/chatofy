@@ -1618,6 +1618,19 @@ export const en = {
   'mobile.settings.sync.resetFailed':
     'Couldn’t reset your settings. Check your connection and try again.',
 
+  // ---- mobile.home: the first tab ----
+  'mobile.nav.home': 'Home',
+  'mobile.home.greetingMorning': 'Good morning',
+  'mobile.home.greetingAfternoon': 'Good afternoon',
+  'mobile.home.greetingEvening': 'Good evening',
+  'mobile.home.startTitle': 'Start',
+  'mobile.home.translateHint': 'Speak and hear the translation, face to face.',
+  'mobile.home.meetingHint': 'Video calls where everyone hears their own language.',
+  'mobile.home.libraryHint': 'Read past conversations and their minutes.',
+  'mobile.home.recentTitle': 'Recent',
+  'mobile.home.seeAll': 'See all',
+  'mobile.home.recentEmpty': 'Your conversations will appear here once you finish one.',
+
   // ---- web.glossary ----
   'web.glossary.title': 'Glossaries',
   'web.glossary.new': 'New glossary',

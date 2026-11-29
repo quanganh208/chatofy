@@ -1,19 +1,25 @@
-import { StyleSheet, TouchableOpacity } from 'react-native';
+/**
+ * Every action that is not the screen's one accent: an outlined quiet button, or a
+ * link. Same props as before the move to `className`, so callers did not change.
+ *
+ * The link is underlined at rest, because the accent is the colour of text and
+ * colour alone cannot mark it (design guidelines, "Accent"). Destructive actions
+ * take the `live` colour on the label, never a red fill — that is for a confirm.
+ */
+
+import { Pressable } from 'react-native';
 import { Text } from '@/components/ui/text';
-import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
+import { cn } from '@/lib/utils';
+import { useElevation } from '@/ui/elevation';
 
 interface GhostButtonProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  /** `outline` draws an edge; `link` is bare text for a quiet secondary action. */
   variant?: 'outline' | 'link';
-  /** Destructive actions read as the live colour, never as the accent fill. */
   destructive?: boolean;
 }
 
-/** A secondary action: outline or bare text, never an accent fill. */
 export function GhostButton({
   label,
   onPress,
@@ -21,33 +27,30 @@ export function GhostButton({
   variant = 'outline',
   destructive = false,
 }: GhostButtonProps) {
-  const { colors } = useTheme();
-  const tone = destructive ? colors.destructive : colors.text;
+  const lift = useElevation('sm');
+  const outline = variant === 'outline';
   return (
-    <TouchableOpacity
-      style={[
-        styles.button,
-        variant === 'outline' && { borderWidth: 1, borderColor: colors.border },
-      ]}
+    <Pressable
       onPress={onPress}
       disabled={disabled}
-      activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
+      style={outline && !disabled ? lift : undefined}
+      className={cn(
+        'min-h-12 items-center justify-center rounded-md px-4',
+        outline ? 'border border-border bg-secondary active:bg-accent-subtle' : 'active:bg-muted',
+      )}
     >
-      <Text style={[styles.text, { color: tone }]}>{label}</Text>
-    </TouchableOpacity>
+      <Text
+        className={cn(
+          'text-base font-medium',
+          destructive ? 'text-live' : 'text-foreground',
+          !outline && 'underline',
+          disabled && 'text-muted-foreground',
+        )}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  button: {
-    borderRadius: radius.sm,
-    paddingVertical: space.md,
-    paddingHorizontal: space.md,
-    alignItems: 'center',
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  text: { fontSize: fontSize.base, fontWeight: fontWeight.medium },
-});

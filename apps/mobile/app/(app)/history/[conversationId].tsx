@@ -9,7 +9,6 @@ import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-nati
 import { Text } from '@/components/ui/text';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createTranslator, en } from '@chatofy/i18n';
 import { fontSize, fontWeight, space } from '@chatofy/ui';
 import { deleteConversation, getConversation } from '@/clients/api-client';
 import { detailTurns, titleOf } from '@/history/history-format';
@@ -17,10 +16,10 @@ import { useTheme } from '@/providers/theme-provider';
 import { languageNameKey } from '@/translate/status-text';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
-
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 export default function ConversationDetailScreen() {
+  const t = useT();
   const { colors } = useTheme();
   const router = useRouter();
   const queryClient = useQueryClient();

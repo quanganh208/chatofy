@@ -7,7 +7,6 @@
 import { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '@/components/ui/text';
-import { createTranslator, en } from '@chatofy/i18n';
 import { ArrowLeftRight } from 'lucide-react-native';
 import {
   AUTO_DETECT,
@@ -27,8 +26,8 @@ import {
 } from '@/translate/translate-mode';
 import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { ListRow } from '@/ui/components/list-row';
-
-const t = createTranslator(en);
+import type { Translate } from '@chatofy/i18n';
+import { useLocale, useT } from '@/i18n/locale-provider';
 
 interface LanguageBarProps {
   pair: SessionLanguagePair;
@@ -38,11 +37,13 @@ interface LanguageBarProps {
 
 type OpenSheet = 'source' | 'target' | null;
 
-function sourceLabel(choice: SourceChoice): string {
+function sourceLabel(t: Translate, choice: SourceChoice): string {
   return choice === AUTO_DETECT ? t('web.translate.autoDetect') : t(languageNameKey(choice));
 }
 
 export function LanguageBar({ pair, locked, onChange }: LanguageBarProps) {
+  const t = useT();
+  const { locale } = useLocale();
   const { colors } = useTheme();
   const [open, setOpen] = useState<OpenSheet>(null);
   const swapped = swapPair(pair);
@@ -65,7 +66,7 @@ export function LanguageBar({ pair, locked, onChange }: LanguageBarProps) {
 
   return (
     <View style={styles.row}>
-      {side('source', sourceLabel(pair.source), t('web.translate.languagePairSource'))}
+      {side('source', sourceLabel(t, pair.source), t('web.translate.languagePairSource'))}
       <TouchableOpacity
         style={styles.swap}
         disabled={locked || swapped === null}
@@ -74,8 +75,8 @@ export function LanguageBar({ pair, locked, onChange }: LanguageBarProps) {
         accessibilityLabel={
           swapped
             ? t('web.translate.languagePairSwap', {
-                from: sentenceLanguageName(t(languageNameKey(pair.target))),
-                to: sentenceLanguageName(sourceLabel(pair.source)),
+                from: sentenceLanguageName(locale, t(languageNameKey(pair.target))),
+                to: sentenceLanguageName(locale, sourceLabel(t, pair.source)),
               })
             : t('web.translate.languagePairSwapDetect')
         }
@@ -94,7 +95,7 @@ export function LanguageBar({ pair, locked, onChange }: LanguageBarProps) {
         {sourceChoices(pair.target).map((choice) => (
           <ListRow
             key={choice}
-            title={sourceLabel(choice)}
+            title={sourceLabel(t, choice)}
             selected={choice === pair.source}
             onPress={() => {
               onChange(withSource(pair, choice));

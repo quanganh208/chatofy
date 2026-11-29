@@ -1,0 +1,141 @@
+/**
+ * Home: where the app opens once signed in.
+ *
+ * It answers the two questions someone opening a translator has — "how do I start?"
+ * and "where was I?" — without a scroll on a phone: a greeting with who is signed in,
+ * the ways in (translate, meet, read past conversations), and the latest three
+ * conversations with a way to all of them.
+ *
+ * It spends no accent and no elevated surface: everything here leads somewhere, and
+ * the one filled action belongs to the screen it leads to.
+ */
+
+import { useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter, type Href } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { Library, Mic, Video } from 'lucide-react-native';
+import { listConversations } from '@/clients/api-client';
+import { EntryList } from '@/components/home/entry-list';
+import { HomeSection } from '@/components/home/home-section';
+import { Text } from '@/components/ui/text';
+import { describeConversation } from '@/history/describe-conversation';
+import { titleOf } from '@/history/history-format';
+import { greetingKey } from '@/home/greeting';
+import { useT } from '@/i18n/locale-provider';
+import { useAuth } from '@/providers/auth-provider';
+import { InlineNotice } from '@/ui/components/inline-notice';
+import { ListRow } from '@/ui/components/list-row';
+
+const RECENT = 3;
+const FILL = { flex: 1 } as const;
+
+export default function HomeScreen() {
+  const t = useT();
+  const router = useRouter();
+  const { session } = useAuth();
+  // Read once per visit: a greeting that changed under the reader would be noise.
+  const [hour] = useState(() => new Date().getHours());
+
+  const recent = useQuery({
+    // Under `conversations`, so saving or deleting one refreshes this list too.
+    queryKey: ['conversations', 'recent'],
+    queryFn: () => listConversations({ limit: RECENT }),
+  });
+  const conversations = recent.data?.conversations ?? [];
+
+  const name = session?.user.name?.trim() || session?.user.email;
+  const initial = (name ?? '?').trim().charAt(0).toUpperCase();
+  const go = (href: string) => router.push(href as Href);
+
+  return (
+    <View className="flex-1 bg-background">
+      <SafeAreaView edges={['top', 'left', 'right']} style={FILL}>
+        <ScrollView
+          contentContainerClassName="gap-8 px-4 pb-8 pt-4"
+          refreshControl={
+            <RefreshControl
+              refreshing={recent.isRefetching}
+              onRefresh={() => void recent.refetch()}
+            />
+          }
+        >
+          <View className="flex-row items-center gap-4">
+            <View className="flex-1 gap-1">
+              <Text className="text-xl font-semibold" accessibilityRole="header">
+                {t(greetingKey(hour))}
+              </Text>
+              {name ? (
+                <Text className="text-base text-prose" numberOfLines={1}>
+                  {name}
+                </Text>
+              ) : null}
+            </View>
+            <Pressable
+              onPress={() => go('/settings')}
+              accessibilityRole="button"
+              accessibilityLabel={t('web.chrome.navAccount')}
+              className="h-12 w-12 items-center justify-center rounded-full border border-border bg-muted active:bg-accent-subtle"
+            >
+              <Text className="text-md font-semibold">{initial}</Text>
+            </Pressable>
+          </View>
+
+          <HomeSection title={t('mobile.home.startTitle')}>
+            <EntryList
+              entries={[
+                {
+                  icon: Mic,
+                  title: t('common.nav.translate'),
+                  hint: t('mobile.home.translateHint'),
+                  onPress: () => go('/translate'),
+                },
+                {
+                  icon: Video,
+                  title: t('common.nav.meetings'),
+                  hint: t('mobile.home.meetingHint'),
+                  onPress: () => go('/conference'),
+                },
+                {
+                  icon: Library,
+                  title: t('web.chrome.navGroupLibrary'),
+                  hint: t('mobile.home.libraryHint'),
+                  onPress: () => go('/history'),
+                },
+              ]}
+            />
+          </HomeSection>
+
+          <HomeSection
+            title={t('mobile.home.recentTitle')}
+            action={
+              conversations.length > 0
+                ? { label: t('mobile.home.seeAll'), onPress: () => go('/history') }
+                : undefined
+            }
+          >
+            {recent.isError ? (
+              <InlineNotice tone="error" message={t('web.history.loadFailed')} />
+            ) : recent.isSuccess && conversations.length === 0 ? (
+              <Text className="text-sm text-prose">{t('mobile.home.recentEmpty')}</Text>
+            ) : (
+              <View>
+                {conversations.map((conversation) => (
+                  <ListRow
+                    key={conversation.conversationId}
+                    title={titleOf(conversation) ?? t('web.history.untitled')}
+                    subtitle={describeConversation(t, conversation)}
+                    onPress={() =>
+                      go(`/history/${encodeURIComponent(conversation.conversationId)}`)
+                    }
+                  />
+                ))}
+              </View>
+            )}
+          </HomeSection>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
+  );
+}

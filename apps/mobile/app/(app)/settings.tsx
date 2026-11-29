@@ -19,7 +19,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-import { createTranslator, en } from '@chatofy/i18n';
 import type { ThemeChoice } from '@chatofy/types';
 import { CreditsSummary } from '@/billing/credits-summary';
 import { Text } from '@/components/ui/text';
@@ -32,9 +31,7 @@ import {
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { useTranslateSettings } from '@/translate/use-translate-settings';
-
-// English for now, matching the conference screens; device-locale selection is a follow-up.
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 const THEME_CHOICES = ['light', 'dark', 'system'] as const satisfies readonly ThemeChoice[];
 
@@ -43,6 +40,7 @@ function isThemeChoice(value: string | undefined): value is ThemeChoice {
 }
 
 export default function SettingsScreen() {
+  const t = useT();
   const { colors } = useTheme();
   const router = useRouter();
   const { session, signOut } = useAuth();

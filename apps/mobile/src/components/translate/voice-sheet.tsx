@@ -8,7 +8,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { useQuery } from '@tanstack/react-query';
-import { createTranslator, en } from '@chatofy/i18n';
 import type { LanguageCode, VoiceGender } from '@chatofy/types';
 import { space, fontSize, fontWeight } from '@chatofy/ui';
 import { listVoices } from '@/clients/api-client';
@@ -18,8 +17,7 @@ import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
-
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 interface VoiceSheetProps {
   visible: boolean;
@@ -41,6 +39,7 @@ export function VoiceSheet({
   onGender,
   onVoice,
 }: VoiceSheetProps) {
+  const t = useT();
   const { colors } = useTheme();
   return (
     <BottomSheet
@@ -93,6 +92,7 @@ function LanguageVoices({
   selected: string | undefined;
   onPick: (token: string | undefined) => void;
 }) {
+  const t = useT();
   const { colors } = useTheme();
   const query = useQuery({
     queryKey: ['voices', language],

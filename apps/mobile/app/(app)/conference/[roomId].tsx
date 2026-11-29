@@ -16,7 +16,6 @@ import { Text } from '@/components/ui/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-import { createTranslator, en } from '@chatofy/i18n';
 import { toLanguageCode } from '@chatofy/types/domain';
 import { useTheme } from '@/providers/theme-provider';
 import { useConferenceNative, type PeerState } from '@/conference/use-conference-native';
@@ -29,14 +28,13 @@ import { LanguagePicker, type SourceLanguage } from '@/components/conference/lan
 import { getConferenceToken } from '@/conference/conference-token';
 import { parseVoiceGenderParam } from '@/conference/conference-voice-param';
 import { useHoldAccountPreferences } from '@/preferences/use-hold-account-preferences';
+import { useImmersiveChrome } from '@/navigation/use-immersive-chrome';
 import { useTranslateSettings } from '@/translate/use-translate-settings';
 import {
   startMeetingForegroundService,
   stopMeetingForegroundService,
 } from '../../../modules/meeting-foreground-service';
-
-// English for now; device-locale selection is a follow-up.
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 /** Per-speaker accumulation state: the open entry and its turn, or null once it closes. */
 type OpenEntries = Map<string, { id: string; turnId: string | undefined } | null>;
@@ -90,6 +88,9 @@ function foldTranscript(
 }
 
 export default function ConferenceCallScreen() {
+  const t = useT();
+  // The tab bar would sit over the video and the call controls.
+  useImmersiveChrome(true);
   const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -201,7 +202,8 @@ export default function ConferenceCallScreen() {
       t('mobile.conference.ongoingBody'),
     );
     return stopMeetingForegroundService;
-  }, [callLive]);
+    // `t` because the notification is worded in the interface language.
+  }, [callLive, t]);
 
   // A dead end (refused, not found, disconnected) goes back to the lobby.
   const onBackToLobby = useCallback(() => {
@@ -237,7 +239,7 @@ export default function ConferenceCallScreen() {
     if (status === 'in-call' && peers.size === 0) return t('common.conference.waiting');
     if (errorReason === 'audio-only') return t('common.conference.permissionDeniedAudioOnly');
     return undefined;
-  }, [status, reconnectAttempt, reconnectCap, peers.size, errorReason]);
+  }, [status, reconnectAttempt, reconnectCap, peers.size, errorReason, t]);
 
   // ─── Error / disconnected dead-ends ───────────────────────────────────────────
   if (status === 'error' || status === 'disconnected') {

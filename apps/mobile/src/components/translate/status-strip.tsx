@@ -6,7 +6,6 @@
 
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
-import { createTranslator, en } from '@chatofy/i18n';
 import type { ConversationStatus } from '@chatofy/realtime-client';
 import { space, fontSize } from '@chatofy/ui';
 import { useTheme } from '@/providers/theme-provider';
@@ -24,11 +23,11 @@ import type {
 } from '@/translate/use-translate-conversation';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
-
-const t = createTranslator(en);
+import type { Translate } from '@chatofy/i18n';
+import { useLocale, useT } from '@/i18n/locale-provider';
 
 /** The error's words; a credit amount is translated first, then filled into its sentence. */
-function errorText(error: TranslateError): string {
+function errorText(t: Translate, error: TranslateError): string {
   if (!error.amount) return t(error.key);
   return t(error.key, { credits: t(error.amount.key, error.amount.vars) });
 }
@@ -53,6 +52,8 @@ export function StatusStrip({
   save,
   onRetrySave,
 }: StatusStripProps) {
+  const t = useT();
+  const { locale } = useLocale();
   const { colors } = useTheme();
   const notice = identity
     ? oneWayNotice(identity.pair, identity.askedTwoWay, languageMode?.mode ?? null)
@@ -87,8 +88,8 @@ export function StatusStrip({
       {notice ? (
         <InlineNotice
           message={t(notice.key, {
-            from: sentenceLanguageName(t(languageNameKey(notice.from))),
-            to: sentenceLanguageName(t(languageNameKey(notice.to))),
+            from: sentenceLanguageName(locale, t(languageNameKey(notice.from))),
+            to: sentenceLanguageName(locale, t(languageNameKey(notice.to))),
           })}
         />
       ) : null}
@@ -96,7 +97,7 @@ export function StatusStrip({
       {/* A notice (a low credit balance) informs while the run goes on; only a
           failure takes the error tone and is announced as an alert. */}
       {error ? (
-        <InlineNotice tone={error.notice ? 'info' : 'error'} message={errorText(error)} />
+        <InlineNotice tone={error.notice ? 'info' : 'error'} message={errorText(t, error)} />
       ) : null}
 
       {save.phase === 'saving' ? <InlineNotice message={t('web.translate.saving')} /> : null}

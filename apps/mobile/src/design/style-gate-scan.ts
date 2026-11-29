@@ -16,6 +16,12 @@ export interface StyleFindings {
   /** `line: specifier` for vector-icon or Ionicons imports. */
   iconImports: string[];
   /**
+   * `line` for every `createTranslator(...)` call. A screen that builds its own
+   * translator reads one fixed language; the interface language comes from
+   * `useT()` (`src/i18n/locale-provider.tsx`), the one place allowed to build one.
+   */
+  fixedTranslators: number[];
+  /**
    * Imports `StyleSheet` from react-native, reads the colours `useTheme()` returns
    * (destructured, or through any name bound to the call), or imports palette
    * values from @chatofy/ui to style with directly.
@@ -184,6 +190,7 @@ export function scanSource(fileName: string, source: string): StyleFindings {
     colourLiterals: [],
     classProblems: [],
     iconImports: [],
+    fixedTranslators: [],
     legacy: false,
     accentGroups: [],
   };
@@ -202,6 +209,13 @@ export function scanSource(fileName: string, source: string): StyleFindings {
         for (const token of classProblemsIn(text))
           findings.classProblems.push(`${lineOf(node)}: ${token}`);
       }
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'createTranslator'
+    ) {
+      findings.fixedTranslators.push(lineOf(node));
     }
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const from = node.moduleSpecifier.text;

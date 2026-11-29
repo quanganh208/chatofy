@@ -68,13 +68,6 @@ const LEGACY_STYLE_FILES = new Set([
   'src/components/translate/translate-controls.tsx',
   'src/components/translate/turn-list.tsx',
   'src/components/translate/voice-sheet.tsx',
-  'src/ui/components/bottom-sheet.tsx',
-  'src/ui/components/ghost-button.tsx',
-  'src/ui/components/inline-notice.tsx',
-  'src/ui/components/list-row.tsx',
-  'src/ui/components/primary-button.tsx',
-  'src/ui/components/screen.tsx',
-  'src/ui/components/text-field.tsx',
 ]);
 
 const files = gatedFiles(APP_ROOT);
@@ -106,6 +99,13 @@ describe('mobile style gate', () => {
   it('imports no vector-icon font', () => {
     const rows = scans.flatMap((s) => s.iconImports.map((hit) => `${s.path}:${hit}`));
     assert.deepEqual(rows, [], `use lucide through @/components/ui/icon:${report(rows)}`);
+  });
+
+  it('builds no translator outside the locale provider', () => {
+    const rows = scans
+      .filter((s) => !s.path.startsWith('src/i18n/'))
+      .flatMap((s) => s.fixedTranslators.map((line) => `${s.path}:${line}`));
+    assert.deepEqual(rows, [], `read the interface language with useT():${report(rows)}`);
   });
 
   it('keeps legacy styling to the files listed in LEGACY_STYLE_FILES', () => {
@@ -233,6 +233,15 @@ describe('scanSource', () => {
     // `accent` in the legacy theme is the speaking hue, a readout, not an action.
     const readout = '<View style={{ backgroundColor: colors.accent }} />';
     assert.deepEqual(scanSource('a.tsx', readout).accentGroups, []);
+  });
+
+  it('finds createTranslator calls in code but not in comments', () => {
+    const src = [
+      '// once: createTranslator(en)',
+      'const t = createTranslator(en);',
+      'const u = useT();',
+    ].join('\n');
+    assert.deepEqual(scanSource('a.tsx', src).fixedTranslators, [2]);
   });
 
   it('flags vector-icon imports', () => {

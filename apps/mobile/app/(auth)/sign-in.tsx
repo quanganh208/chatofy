@@ -7,8 +7,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { createTranslator, en, type MessageKey } from '@chatofy/i18n';
-import { safeNextPath } from '@/auth/route-guard';
+import { type MessageKey } from '@chatofy/i18n';
+import { HOME_PATH, safeNextPath } from '@/auth/route-guard';
 import { AuthRequestError } from '@/clients/http-auth-client';
 import { useAuth } from '@/providers/auth-provider';
 import { AuthField } from '@/components/auth/auth-field';
@@ -17,9 +17,7 @@ import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-
-// English for now, matching the conference screens; device-locale selection is a follow-up.
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 /** Where a refused sign-in is explained; only these statuses mean something to the user. */
 function failureMessage(err: unknown): MessageKey {
@@ -31,6 +29,7 @@ function failureMessage(err: unknown): MessageKey {
 }
 
 export default function SignInScreen() {
+  const t = useT();
   const router = useRouter();
   const { signIn } = useAuth();
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -50,7 +49,7 @@ export default function SignInScreen() {
     setSubmitting(true);
     try {
       await signIn(email.trim(), password);
-      router.replace(safeNextPath(next, '/translate') as Href);
+      router.replace(safeNextPath(next, HOME_PATH) as Href);
     } catch (err) {
       setError(failureMessage(err));
       setSubmitting(false);
@@ -60,7 +59,7 @@ export default function SignInScreen() {
   return (
     <AuthScreen title={t('mobile.auth.signInTitle')} description={t('web.auth.accountRequired')}>
       <GoogleSignInButton
-        onSignedIn={() => router.replace(safeNextPath(next, '/translate') as Href)}
+        onSignedIn={() => router.replace(safeNextPath(next, HOME_PATH) as Href)}
         onError={setError}
       />
 

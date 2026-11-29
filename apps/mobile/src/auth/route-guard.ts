@@ -8,6 +8,9 @@
  * link such as `chatofy://sign-in?next=//evil` or `next=https://evil` must not
  * send the user elsewhere, so protocol-relative and absolute URLs fall back.
  */
+/** Where a signed-in reader lands: the Home tab, which starts every task in one tap. */
+export const HOME_PATH = '/home';
+
 export function safeNextPath(next: unknown, fallback: string): string {
   if (typeof next !== 'string') return fallback;
   if (!next.startsWith('/') || next.startsWith('//')) return fallback;
@@ -31,11 +34,11 @@ export interface AppGuardInput {
  */
 export function appGuardRedirect({ isLoading, signedIn, pathname }: AppGuardInput): string | null {
   if (isLoading || signedIn) return null;
-  const next = safeNextPath(pathname, '/translate');
+  const next = safeNextPath(pathname, HOME_PATH);
   return `/sign-in?next=${encodeURIComponent(next)}`;
 }
 
 /** The first screen of a cold start: the app for a session, sign-in without one. */
 export function entryRedirect(signedIn: boolean): string {
-  return signedIn ? '/translate' : '/sign-in';
+  return signedIn ? HOME_PATH : '/sign-in';
 }

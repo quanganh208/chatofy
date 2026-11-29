@@ -11,10 +11,10 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { createTranslator, en } from '@chatofy/i18n';
 import { AUTO_DETECT, type LanguageCode } from '@chatofy/types';
 import { space } from '@chatofy/ui';
 import { useHoldAccountPreferences } from '@/preferences/use-hold-account-preferences';
+import { useImmersiveChrome } from '@/navigation/use-immersive-chrome';
 import { LanguageBar } from '@/components/translate/language-bar';
 import { StatusStrip } from '@/components/translate/status-strip';
 import { TranslateControls } from '@/components/translate/translate-controls';
@@ -28,10 +28,10 @@ import { useSaveConversation } from '@/translate/use-save-conversation';
 import { useTranslateConversation } from '@/translate/use-translate-conversation';
 import { useTranslateSettings } from '@/translate/use-translate-settings';
 import { Screen } from '@/ui/components/screen';
-
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 export default function TranslateScreen() {
+  const t = useT();
   const { settings, update } = useTranslateSettings();
   const conversation = useTranslateConversation();
   const { status, stop } = conversation;
@@ -54,6 +54,8 @@ export default function TranslateScreen() {
   const running = isRunning(status);
   // A voice changed on another device waits for the next start, not the middle of a sentence.
   useHoldAccountPreferences(running);
+  // The bar would sit under the microphone button while a conversation runs.
+  useImmersiveChrome(running);
   const pair = settings.pair;
   // The pair the transcript is read against is the one it STARTED with, not the picker's.
   const outputLanguage = conversation.identity?.pair.target ?? pair.target;

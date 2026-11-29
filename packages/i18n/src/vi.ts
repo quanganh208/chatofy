@@ -1332,6 +1332,19 @@ export const vi: Messages = {
   'mobile.settings.sync.resetFailed':
     'Chưa đặt lại được cài đặt. Bạn kiểm tra kết nối rồi thử lại nhé.',
 
+  // ---- mobile.home ----
+  'mobile.nav.home': 'Trang chủ',
+  'mobile.home.greetingMorning': 'Chào buổi sáng',
+  'mobile.home.greetingAfternoon': 'Chào buổi chiều',
+  'mobile.home.greetingEvening': 'Chào buổi tối',
+  'mobile.home.startTitle': 'Bắt đầu',
+  'mobile.home.translateHint': 'Nói và nghe bản dịch khi trò chuyện trực tiếp.',
+  'mobile.home.meetingHint': 'Gọi video, mỗi người nghe bằng ngôn ngữ của mình.',
+  'mobile.home.libraryHint': 'Đọc lại các hội thoại và biên bản đã lưu.',
+  'mobile.home.recentTitle': 'Gần đây',
+  'mobile.home.seeAll': 'Xem tất cả',
+  'mobile.home.recentEmpty': 'Hội thoại sẽ hiện ở đây sau khi bạn kết thúc một cuộc.',
+
   // ---- web.glossary ----
   'web.glossary.title': 'Bảng thuật ngữ',
   'web.glossary.new': 'Bảng thuật ngữ mới',

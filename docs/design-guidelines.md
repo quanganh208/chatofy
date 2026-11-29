@@ -699,6 +699,33 @@ Chrome's 600px cap (recorded in `entrypoints/popup/style.css`).
   `ThemeProvider`. expo-router vendors React Navigation, so one imported from
   `@react-navigation/native` reaches no navigator.
 
+**The interface language** is the account's `User.locale`, the field web writes, read
+from `/auth/me` by `src/i18n/locale-provider.tsx` so a choice made on web is followed here;
+before it answers, the language this phone last showed, then the phone's own, then English.
+Every string goes through `useT()`; the style gate refuses a `createTranslator()` call
+anywhere else, because a screen that builds its own translator reads one fixed language.
+
+**Where the phone differs from web, and why.** The brand, the tokens and both budgets are
+web's. What changes is the shape of the frame, because a thumb is not a pointer:
+
+- **Five tabs instead of a sidebar** — Home, Translate, Meetings, Library, More. Library
+  is web's sidebar group; More is web's own phone tab. The selected tab is weight and
+  ink, never the accent. A running conversation or a meeting room hides the bar
+  (`useImmersiveChrome`), as web does.
+- **A Home tab**, which web has no need of: it answers "how do I start?" and "where was
+  I?" in one screen — the ways in as one hairline group of large rows, then the latest
+  conversations. It spends no accent: Home is where a task is chosen, and the accent
+  belongs to the one action inside the screen a row opens.
+- **Sheets instead of dialogs and popovers.** `BottomSheet` is the elevated surface (`lg`)
+  for a short task or a choice, over a scrim that dims in both themes (`scrim` in
+  `src/ui/elevation.ts`, the one colour a class cannot hold because it must not follow
+  the theme).
+- **Haptics** mark a selection change and the start or end of something; they live in
+  `src/native/optional-native.ts`, which loads them so a development client built
+  without the module still starts.
+- **Greetings use the whole name.** A first word is a family name in Vietnamese and
+  Chinese, so Home never greets with one.
+
 **Adding a component.** Generate it — `npx @react-native-reusables/cli@0.7.1 add <name>`
 from `apps/mobile`, declining any overwrite of an existing `components/ui` file — then
 re-skin it in place: tokens only, no `dark:`, no colour opacity modifier (the

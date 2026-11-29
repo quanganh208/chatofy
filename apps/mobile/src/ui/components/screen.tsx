@@ -1,48 +1,42 @@
+/**
+ * The page a screen sits on: the `background` ground, safe areas, and a keyboard
+ * that pushes the content up rather than covering the field being typed in.
+ *
+ * Content is padded by the page gutter (16) and spaced by `md`. `scroll` gives a
+ * ScrollView whose taps reach a button while the keyboard is open.
+ */
+
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { space } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
+import { cn } from '@/lib/utils';
 
 interface ScreenProps {
   children: ReactNode;
-  /** Scrolls the content; a screen that owns its own list passes false. */
   scroll?: boolean;
-  /** Centres the content vertically, for short forms. */
   centered?: boolean;
-  /** Tab screens already sit under a header or above a tab bar. */
   edges?: Edge[];
 }
 
-/** The ground every screen sits on: theme background, safe area, keyboard avoidance. */
-export function Screen({ children, scroll = true, centered = false, edges }: ScreenProps) {
-  const { colors } = useTheme();
+const FILL = { flex: 1 } as const;
 
+export function Screen({ children, scroll = true, centered = false, edges }: ScreenProps) {
+  const content = cn('grow gap-4 px-4 py-4', centered && 'justify-center');
   const body = scroll ? (
-    <ScrollView
-      contentContainerStyle={[styles.content, centered && styles.centered]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <ScrollView contentContainerClassName={content} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.content, styles.fill, centered && styles.centered]}>{children}</View>
+    <View className={cn('flex-1', content)}>{children}</View>
   );
 
   return (
-    <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: colors.background }]}>
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        {body}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <View className="flex-1 bg-background">
+      <SafeAreaView edges={edges} style={FILL}>
+        <KeyboardAvoidingView style={FILL} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {body}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: space.lg, paddingVertical: space.lg, gap: space.md },
-  centered: { justifyContent: 'center' },
-});
