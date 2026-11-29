@@ -46,6 +46,7 @@ import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
 import { useWorkspace } from '@/teams/workspace-provider';
 import { contextKey, glossaryKey } from '@/teams/library-keys';
+import { canEditRow } from '@/teams/team-permissions';
 
 const STYLES: ContextStyle[] = ['neutral', 'formal', 'casual'];
 const STYLE_LABEL = {
@@ -87,7 +88,7 @@ export default function AiContextEditorScreen() {
       key={stored?.id ?? 'new'}
       initial={stored ? draftOf(stored) : null}
       existing={stored !== null}
-      readOnly={stored?.canEdit === false}
+      readOnly={stored ? !canEditRow(stored) : false}
     />
   );
 }

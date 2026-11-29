@@ -42,12 +42,18 @@ const REFUSAL: Record<Exclude<InvitePreviewStatus, 'pending'>, MessageKey> = {
 };
 
 export default function InviteScreen() {
+  const params = useLocalSearchParams<{ token?: string }>();
+  const token = inviteTokenFrom(params.token);
+  // A hidden tab stays mounted between visits: keyed by token, a second invite starts
+  // fresh instead of inheriting the first one's "joined" or refusal state.
+  return <Invite key={token ?? ''} token={token} />;
+}
+
+function Invite({ token }: { token: string | null }) {
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { select } = useWorkspace();
-  const params = useLocalSearchParams<{ token?: string }>();
-  const token = inviteTokenFrom(params.token);
 
   const preview = useQuery({
     queryKey: ['team-invite', token],

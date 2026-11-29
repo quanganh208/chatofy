@@ -20,6 +20,7 @@ import {
 } from '@/clients/api-client';
 import { useWorkspace } from '@/teams/workspace-provider';
 import { glossaryKey } from '@/teams/library-keys';
+import { canEditRow } from '@/teams/team-permissions';
 import { TermSheet, termsQueryKey } from '@/components/library/term-sheet';
 import { HeaderAction } from '@/components/ui/header-action';
 import { Icon } from '@/components/ui/icon';
@@ -60,7 +61,7 @@ export default function GlossaryDetailScreen() {
     queryFn: () => listGlossaries(teamId),
   });
   const glossary = glossaries.data?.glossaries.find((g) => g.id === glossaryId);
-  const canEdit = glossary?.canEdit !== false;
+  const canEdit = glossary ? canEditRow(glossary) : true;
 
   const items = useQuery({
     queryKey: termsQueryKey(glossaryId),
