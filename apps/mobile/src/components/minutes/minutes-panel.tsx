@@ -5,15 +5,18 @@
  * screen; only the words for "nothing yet" and "working" differ between them.
  *
  * Generate is the accent while there are no minutes — it is what the reader came for.
- * Once minutes exist, Regenerate drops to an outline: the minutes are now the point.
+ * Once minutes exist, Regenerate drops to an outline: the minutes are now the point,
+ * and Copy and Share hand them on as plain text.
  */
 
-import type { ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Share, View } from 'react-native';
 import type { MessageKey } from '@chatofy/i18n';
 import type { MinutesContent } from '@chatofy/types';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
+import { minutesText } from '@/minutes/minutes-text';
+import { copyText } from '@/native/optional-native';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
@@ -27,6 +30,8 @@ interface MinutesPanelProps {
   onGenerate: () => void;
   emptyText: string;
   generatingText: string;
+  /** The first line of the copied or shared text: the conversation or meeting. */
+  title: string;
 }
 
 export function MinutesPanel({
@@ -37,9 +42,11 @@ export function MinutesPanel({
   onGenerate,
   emptyText,
   generatingText,
+  title,
 }: MinutesPanelProps) {
   const t = useT();
   const ready = minutes?.status === 'ready' ? minutes : null;
+  const [copied, setCopied] = useState<boolean | null>(null);
 
   if (!canGenerate) {
     return <Text className="text-base text-prose">{t('common.minutes.nothingSaid')}</Text>;
@@ -61,11 +68,44 @@ export function MinutesPanel({
       ) : null}
 
       {ready ? (
-        <GhostButton
-          label={t('common.minutes.regenerate')}
-          onPress={onGenerate}
-          disabled={generating}
-        />
+        <View className="gap-2">
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <GhostButton
+                label={t('web.translate.minutesCopy')}
+                disabled={generating}
+                onPress={() => {
+                  void copyText(minutesText(title, ready, t)).then(setCopied);
+                }}
+              />
+            </View>
+            <View className="flex-1">
+              <GhostButton
+                label={t('mobile.minutes.share')}
+                disabled={generating}
+                onPress={() => {
+                  void Share.share({ title, message: minutesText(title, ready, t) }).catch(
+                    () => undefined,
+                  );
+                }}
+              />
+            </View>
+          </View>
+          {copied === null ? null : (
+            <InlineNotice
+              tone={copied ? 'info' : 'error'}
+              message={t(
+                copied ? 'web.translate.minutesCopiedToast' : 'web.translate.minutesCopyFailed',
+              )}
+            />
+          )}
+          <GhostButton
+            variant="link"
+            label={t('common.minutes.regenerate')}
+            onPress={onGenerate}
+            disabled={generating}
+          />
+        </View>
       ) : (
         <PrimaryButton
           label={t('common.minutes.generate')}

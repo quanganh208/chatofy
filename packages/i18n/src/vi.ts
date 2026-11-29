@@ -1360,6 +1360,14 @@ export const vi: Messages = {
   'mobile.team.pasteInviteHint':
     'Nhận được lời mời qua email? Dán liên kết vào đây để mở trong app.',
   'mobile.team.openInvite': 'Mở lời mời',
+  'mobile.conference.scanQr': 'Quét mã QR',
+  'mobile.conference.scanHint': 'Hướng camera vào mã QR của cuộc họp trên màn hình khác.',
+  'mobile.conference.scanDenied': 'Hãy cho phép dùng camera để quét mã, hoặc nhập mã cuộc họp.',
+  'mobile.conference.scanUnavailable':
+    'Cần bản app mới nhất để quét mã. Bạn có thể nhập mã cuộc họp.',
+  'mobile.conference.shareInvite': 'Chia sẻ liên kết mời',
+  'mobile.minutes.share': 'Chia sẻ',
+  'mobile.conference.tapToFocus': 'chạm để phóng to',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Bảng thuật ngữ',

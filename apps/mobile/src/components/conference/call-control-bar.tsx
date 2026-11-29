@@ -1,14 +1,30 @@
 /**
- * The in-call control bar: mic toggle, camera toggle, participants button, and the
- * single accent action — Leave. Per the design budget, Leave is the only filled
- * control on this screen; mic/cam/participants are ghost/outline toggles and readouts.
+ * The call's controls, in thumb reach: microphone, camera, chat, transcript and
+ * people as round buttons, then Leave in the live colour. A toggle that is off reads
+ * as off at a glance — the icon crosses out and the button fills with ink — because
+ * "am I muted?" must never need a second look.
+ *
+ * Leave is filled with `live`, not the accent: ending a call is not what the call
+ * screen exists for, and the style gate counts `primary`.
  */
 
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import { Text } from '@/components/ui/text';
-import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
+import { Pressable, View } from 'react-native';
+import {
+  FileText,
+  MessageSquare,
+  Mic,
+  MicOff,
+  PhoneOff,
+  Users,
+  Video,
+  VideoOff,
+  type LucideIcon,
+} from 'lucide-react-native';
 import type { Translate } from '@chatofy/i18n';
-import { useTheme } from '@/providers/theme-provider';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
+import { impactTick } from '@/native/optional-native';
 
 interface CallControlBarProps {
   t: Translate;
@@ -17,6 +33,8 @@ interface CallControlBarProps {
   participantCount: number;
   onToggleMute: () => void;
   onToggleVideo: () => void;
+  onShowChat: () => void;
+  onShowTranscript: () => void;
   onShowParticipants: () => void;
   onLeave: () => void;
 }
@@ -28,102 +46,87 @@ export function CallControlBar({
   participantCount,
   onToggleMute,
   onToggleVideo,
+  onShowChat,
+  onShowTranscript,
   onShowParticipants,
   onLeave,
 }: CallControlBarProps) {
-  const { colors } = useTheme();
-
   return (
-    <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <GhostToggle
+    <View className="flex-row items-center justify-between gap-2 border-t border-border bg-background px-4 py-2">
+      <RoundButton
+        icon={muted ? MicOff : Mic}
         label={muted ? t('common.conference.unmuteMic') : t('common.conference.muteMic')}
-        active={!muted}
-        onPress={onToggleMute}
+        off={muted}
+        onPress={() => {
+          impactTick();
+          onToggleMute();
+        }}
       />
-      <GhostToggle
+      <RoundButton
+        icon={videoEnabled ? Video : VideoOff}
         label={
           videoEnabled ? t('common.conference.disableCamera') : t('common.conference.enableCamera')
         }
-        active={videoEnabled}
+        off={!videoEnabled}
         onPress={onToggleVideo}
       />
-      <GhostToggle
+      <RoundButton
+        icon={MessageSquare}
+        label={t('mobile.conference.showChat')}
+        onPress={onShowChat}
+      />
+      <RoundButton
+        icon={FileText}
+        label={t('mobile.conference.showTranscript')}
+        onPress={onShowTranscript}
+      />
+      <RoundButton
+        icon={Users}
         label={`${t('common.conference.participants')} (${participantCount})`}
-        active={false}
+        badge={participantCount}
         onPress={onShowParticipants}
       />
-      <TouchableOpacity
-        style={[styles.leave, { backgroundColor: colors.destructive }]}
+      <Pressable
         onPress={onLeave}
-        activeOpacity={0.8}
         accessibilityRole="button"
+        accessibilityLabel={t('common.conference.leave')}
+        className="h-12 min-w-16 flex-row items-center justify-center rounded-full bg-live-fill px-4 active:opacity-90"
       >
-        <Text style={[styles.leaveText, { color: colors.primaryForeground }]}>
-          {t('common.conference.leave')}
-        </Text>
-      </TouchableOpacity>
+        <Icon as={PhoneOff} size={20} className="text-on-live-fill" />
+      </Pressable>
     </View>
   );
 }
 
-/** A ghost (outline) toggle — no fill. `active` only shifts the border/text weight. */
-function GhostToggle({
+function RoundButton({
+  icon,
   label,
-  active,
   onPress,
+  off = false,
+  badge,
 }: {
+  icon: LucideIcon;
   label: string;
-  active: boolean;
   onPress: () => void;
+  off?: boolean;
+  badge?: number;
 }) {
-  const { colors } = useTheme();
   return (
-    <TouchableOpacity
-      style={[styles.ghost, { borderColor: active ? colors.text : colors.border }]}
+    <Pressable
       onPress={onPress}
-      activeOpacity={0.7}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      className={cn(
+        'h-12 w-12 items-center justify-center rounded-full border',
+        off ? 'border-foreground bg-foreground' : 'border-border bg-card active:bg-muted',
+      )}
     >
-      <Text
-        style={[styles.ghostText, { color: active ? colors.text : colors.textSecondary }]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-    </TouchableOpacity>
+      <Icon as={icon} size={20} className={off ? 'text-background' : 'text-foreground'} />
+      {badge !== undefined && badge > 1 ? (
+        <View className="absolute -right-1 -top-1 h-5 min-w-5 items-center justify-center rounded-full border border-border bg-background px-1">
+          <Text className="text-xs font-semibold">{badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: space.sm,
-    padding: space.md,
-    borderTopWidth: 1,
-  },
-  ghost: {
-    flexGrow: 1,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.md,
-    alignItems: 'center',
-  },
-  ghostText: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.medium,
-  },
-  leave: {
-    flexGrow: 1,
-    borderRadius: radius.sm,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.lg,
-    alignItems: 'center',
-  },
-  leaveText: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.semibold,
-  },
-});

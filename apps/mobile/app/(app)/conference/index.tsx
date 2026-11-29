@@ -1,59 +1,62 @@
 /**
- * Conference lobby: display name, language, a local camera preview, and two ways
- * into a call. "Create a room" asks `POST /conference` for a new room and opens
- * it; "Join a room" opens the id the user entered. Both navigate to `[roomId]`,
- * which runs the call. The one accent control here is Create; Join is outlined.
+ * The meetings lobby: who you are, how you see yourself, and three ways into a call —
+ * start a new meeting (the screen's one accent), type or paste a code or link, or scan
+ * the QR code web shows. Each opens `[roomId]`, which runs the call.
+ *
+ * The language spoken and the translated voice are chosen here, because the call reads
+ * them once, at join. The camera preview is released before the call opens its own.
  */
 
-import { useState, useCallback, useEffect, useRef } from 'react';
-import {
-  SafeAreaView,
-  View,
-  TextInput,
-  TouchableOpacity,
-  PermissionsAndroid,
-  Platform,
-  StyleSheet,
-} from 'react-native';
-import { Text } from '@/components/ui/text';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PermissionsAndroid, Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { mediaDevices, RTCView, MediaStream } from 'react-native-webrtc';
-import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-
-import { conferenceRoomIdSchema } from '@chatofy/types/events';
-import { useAuth } from '@/providers/auth-provider';
-import { useTheme } from '@/providers/theme-provider';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { mediaDevices, RTCView, type MediaStream } from 'react-native-webrtc';
+import { QrCode, VideoOff } from 'lucide-react-native';
 import { DEFAULT_VOICE_GENDER, type VoiceGender } from '@chatofy/types/domain';
 import { LanguagePicker, type SourceLanguage } from '@/components/conference/language-picker';
+import { QrScanner } from '@/components/conference/qr-scanner';
 import { VoiceGenderPicker } from '@/components/conference/voice-gender-picker';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
 import { CreateConferenceRoomError, createConferenceRoom } from '@/conference/conference-rooms-api';
+import { parseRoomInput } from '@/conference/parse-room-input';
+import { useLocale, useT } from '@/i18n/locale-provider';
+import { useAuth } from '@/providers/auth-provider';
+import { GhostButton } from '@/ui/components/ghost-button';
+import { InlineNotice } from '@/ui/components/inline-notice';
+import { PrimaryButton } from '@/ui/components/primary-button';
+import { TextField } from '@/ui/components/text-field';
 
-import { useT } from '@/i18n/locale-provider';
-// English for now; device-locale selection is a follow-up.
+const FILL = { flex: 1 } as const;
+const PREVIEW = { width: '100%', aspectRatio: 4 / 3 } as const;
+
+/** The interface language when it is one a meeting can be spoken in, else Vietnamese. */
+function defaultSpoken(locale: string): SourceLanguage {
+  return locale === 'en' || locale === 'zh' ? locale : 'vi';
+}
 
 export default function ConferenceLobbyScreen() {
   const t = useT();
-  const { colors } = useTheme();
+  const { locale } = useLocale();
   const router = useRouter();
-
-  const [roomId, setRoomId] = useState('');
   const { session } = useAuth();
-  // Prefilled from the account; the field stays editable for this one call.
+
+  // Prefilled from the account; editable for this one call.
   const [displayName, setDisplayName] = useState(session?.user.name ?? '');
-  // The call screen reads `sourceLanguage` only at join, so it is chosen here in
-  // the lobby and passed through as `lang`. Defaults to Vietnamese.
-  const [sourceLanguage, setSourceLanguage] = useState<SourceLanguage>('vi');
-  // What others hear this speaker's translation in; passed through as `voice`.
+  const [code, setCode] = useState('');
+  const [sourceLanguage, setSourceLanguage] = useState<SourceLanguage>(() => defaultSpoken(locale));
   const [voiceGender, setVoiceGender] = useState<VoiceGender>(DEFAULT_VOICE_GENDER);
   const [preview, setPreview] = useState<MediaStream | null>(null);
   const [creating, setCreating] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [lobbyError, setLobbyError] = useState<string | undefined>(undefined);
   const previewRef = useRef<MediaStream | null>(null);
 
-  // Open a local camera preview so the user sees themselves before joining.
+  // A local camera preview, so the reader sees themselves before joining.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    void (async () => {
       if (Platform.OS === 'android') {
         await PermissionsAndroid.requestMultiple([
           PermissionsAndroid.PERMISSIONS.CAMERA,
@@ -72,7 +75,7 @@ export default function ConferenceLobbyScreen() {
         previewRef.current = stream;
         setPreview(stream);
       } catch {
-        // Preview is optional; the call screen requests media again and handles denial.
+        // The preview is optional; the call asks for media again and handles a refusal.
       }
     })();
     return () => {
@@ -84,7 +87,6 @@ export default function ConferenceLobbyScreen() {
 
   const openRoom = useCallback(
     (room: string) => {
-      // Release the preview camera before the call screen opens its own.
       previewRef.current?.getTracks().forEach((track) => track.stop());
       previewRef.current = null;
       setPreview(null);
@@ -106,12 +108,10 @@ export default function ConferenceLobbyScreen() {
     setCreating(true);
     setLobbyError(undefined);
     try {
-      const id = await createConferenceRoom();
-      openRoom(id);
+      openRoom(await createConferenceRoom());
     } catch (err) {
       const notAuthenticated =
         err instanceof CreateConferenceRoomError && err.kind === 'not-authenticated';
-      console.warn('[conference] create room failed', err);
       setLobbyError(
         notAuthenticated
           ? t('mobile.conference.notAuthenticated')
@@ -123,161 +123,109 @@ export default function ConferenceLobbyScreen() {
   }, [displayName, creating, openRoom, t]);
 
   const onJoin = useCallback(() => {
-    const room = roomId.trim();
-    if (!room || !displayName.trim()) return;
-    // Only an id `POST /conference` minted can name a room.
-    if (!conferenceRoomIdSchema.safeParse(room).success) {
-      setLobbyError(t('common.conference.roomNotFound'));
+    const room = parseRoomInput(code);
+    if (!room) {
+      setLobbyError(t('web.conference.codeInvalid'));
       return;
     }
     setLobbyError(undefined);
     openRoom(room);
-  }, [roomId, displayName, openRoom, t]);
+  }, [code, openRoom, t]);
 
   const hasName = displayName.trim().length > 0;
-  const canCreate = hasName && !creating;
-  const canJoin = hasName && roomId.trim().length > 0 && !creating;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <Text style={[styles.title, { color: colors.text }]}>
-        {t('common.conference.lobbyTitle')}
-      </Text>
+    <View className="flex-1 bg-background">
+      <SafeAreaView edges={['left', 'right']} style={FILL}>
+        <ScrollView
+          contentContainerClassName="gap-6 px-4 pb-8 pt-4"
+          keyboardShouldPersistTaps="handled"
+        >
+          <View className="gap-1">
+            <Text accessibilityRole="header" className="text-xl font-semibold">
+              {t('web.conference.lobbyHeading')}
+            </Text>
+            <Text className="text-base text-prose">{t('web.conference.landingLead')}</Text>
+          </View>
 
-      {preview ? (
-        <RTCView streamURL={preview.toURL()} style={styles.preview} objectFit="cover" mirror />
-      ) : (
-        <View style={[styles.preview, styles.previewOff, { backgroundColor: colors.surface }]}>
-          <Text style={{ color: colors.textSecondary, fontSize: fontSize.sm }}>
-            {t('common.conference.cameraOff')}
-          </Text>
-        </View>
-      )}
+          <View className="overflow-hidden rounded-lg border border-border bg-muted">
+            {preview ? (
+              <RTCView streamURL={preview.toURL()} style={PREVIEW} objectFit="cover" mirror />
+            ) : (
+              <View style={PREVIEW} className="items-center justify-center gap-2">
+                <Icon as={VideoOff} className="text-muted-foreground" />
+                <Text className="text-sm text-muted-foreground">
+                  {t('web.conference.noCameraPreview')}
+                </Text>
+              </View>
+            )}
+          </View>
 
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>
-          {t('common.conference.yourName')}
-        </Text>
-        <TextInput
-          className="font-sans"
-          style={[
-            styles.input,
-            { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface },
-          ]}
-          value={displayName}
-          onChangeText={setDisplayName}
-          placeholder={t('common.conference.yourNamePlaceholder')}
-          placeholderTextColor={colors.muted}
-          autoCapitalize="none"
-        />
-      </View>
+          <TextField
+            label={t('common.conference.yourName')}
+            value={displayName}
+            onChangeText={setDisplayName}
+            placeholder={t('common.conference.yourNamePlaceholder')}
+            autoComplete="name"
+          />
+          <LanguagePicker
+            t={t}
+            value={sourceLanguage}
+            onChange={setSourceLanguage}
+            locked={false}
+          />
+          <VoiceGenderPicker t={t} value={voiceGender} onChange={setVoiceGender} />
 
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>
-          {t('common.conference.roomId')}
-        </Text>
-        <TextInput
-          className="font-sans"
-          style={[
-            styles.input,
-            { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface },
-          ]}
-          value={roomId}
-          onChangeText={(text) => {
-            setRoomId(text);
-            setLobbyError(undefined);
-          }}
-          placeholder={t('common.conference.roomIdPlaceholder')}
-          placeholderTextColor={colors.muted}
-          autoCapitalize="none"
-        />
-      </View>
+          {lobbyError ? <InlineNotice tone="error" message={lobbyError} /> : null}
 
-      <LanguagePicker t={t} value={sourceLanguage} onChange={setSourceLanguage} locked={false} />
-      <VoiceGenderPicker t={t} value={voiceGender} onChange={setVoiceGender} />
+          <PrimaryButton
+            label={creating ? t('common.conference.creating') : t('web.conference.newMeeting')}
+            busy={creating}
+            disabled={!hasName}
+            onPress={() => void onCreate()}
+          />
 
-      {lobbyError ? (
-        <Text style={[styles.label, { color: colors.textSecondary }]} accessibilityRole="alert">
-          {lobbyError}
-        </Text>
-      ) : null}
+          <View className="gap-4 border-t border-border pt-6">
+            <Text className="text-md font-semibold">{t('web.conference.joinWithCode')}</Text>
+            <TextField
+              label={t('web.conference.codeOrLink')}
+              value={code}
+              onChangeText={(text) => {
+                setCode(text);
+                setLobbyError(undefined);
+              }}
+              placeholder={t('web.conference.codeOrLinkPlaceholder')}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="go"
+              onSubmitEditing={() => hasName && code.trim() && onJoin()}
+            />
+            <GhostButton
+              label={t('web.conference.joinAction')}
+              disabled={!hasName || code.trim().length === 0 || creating}
+              onPress={onJoin}
+            />
+            <View className="flex-row items-center justify-center gap-2">
+              <Icon as={QrCode} size={18} className="text-muted-foreground" />
+              <GhostButton
+                variant="link"
+                label={t('mobile.conference.scanQr')}
+                disabled={!hasName}
+                onPress={() => setScanning(true)}
+              />
+            </View>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
 
-      <TouchableOpacity
-        style={[styles.start, { backgroundColor: canCreate ? colors.primary : colors.border }]}
-        onPress={() => void onCreate()}
-        disabled={!canCreate}
-        activeOpacity={0.8}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canCreate, busy: creating }}
-      >
-        <Text style={[styles.startText, { color: colors.primaryForeground }]}>
-          {creating ? t('common.conference.creating') : t('common.conference.create')}
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.start, styles.join, { borderColor: colors.border }]}
-        onPress={onJoin}
-        disabled={!canJoin}
-        activeOpacity={0.7}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canJoin }}
-      >
-        <Text style={[styles.startText, { color: canJoin ? colors.text : colors.muted }]}>
-          {t('common.conference.join')}
-        </Text>
-      </TouchableOpacity>
-    </SafeAreaView>
+      <QrScanner
+        visible={scanning}
+        onClose={() => setScanning(false)}
+        onRoom={(room) => {
+          setScanning(false);
+          openRoom(room);
+        }}
+      />
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: space.lg,
-    paddingTop: space.xl,
-    gap: space.md,
-  },
-  title: {
-    fontSize: fontSize.xl,
-    fontWeight: fontWeight.semibold,
-    marginBottom: space.sm,
-  },
-  preview: {
-    width: '100%',
-    height: 220,
-    borderRadius: radius.md,
-    marginBottom: space.sm,
-  },
-  previewOff: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  field: {
-    gap: space.xs,
-  },
-  label: {
-    fontSize: fontSize.sm,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    fontSize: fontSize.base,
-  },
-  start: {
-    borderRadius: radius.sm,
-    paddingVertical: space.md,
-    alignItems: 'center',
-    marginTop: space.sm,
-  },
-  join: {
-    borderWidth: 1,
-    marginTop: 0,
-  },
-  startText: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.semibold,
-  },
-});

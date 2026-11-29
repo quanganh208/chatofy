@@ -9,7 +9,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
@@ -22,11 +22,20 @@ interface BottomSheetProps {
   closeLabel: string;
   onClose: () => void;
   children: ReactNode;
+  /** Kept below the scrolling body, above the keyboard: a composer, say. */
+  footer?: ReactNode;
 }
 
 const FILL = { flex: 1 } as const;
 
-export function BottomSheet({ visible, title, closeLabel, onClose, children }: BottomSheetProps) {
+export function BottomSheet({
+  visible,
+  title,
+  closeLabel,
+  onClose,
+  children,
+  footer,
+}: BottomSheetProps) {
   const lift = useElevation('lg');
   return (
     <Modal
@@ -36,28 +45,37 @@ export function BottomSheet({ visible, title, closeLabel, onClose, children }: B
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <Pressable style={[FILL, scrim]} onPress={onClose} accessibilityLabel={closeLabel} />
-      <View style={lift} className="max-h-[80%] rounded-t-lg bg-card">
-        <SafeAreaView edges={['bottom']}>
-          <View className="items-center pt-2">
-            <View className="h-1 w-10 rounded-full bg-border-strong" />
-          </View>
-          <View className="flex-row items-center justify-between gap-2 pl-6 pr-2 pt-2">
-            <Text variant="h3" className="flex-1" accessibilityRole="header">
-              {title}
-            </Text>
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel={closeLabel}
-              className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
+      {/* iOS lifts the sheet over the keyboard; Android resizes the window itself. */}
+      <KeyboardAvoidingView style={FILL} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable style={[FILL, scrim]} onPress={onClose} accessibilityLabel={closeLabel} />
+        <View style={lift} className="max-h-[80%] rounded-t-lg bg-card">
+          <SafeAreaView edges={['bottom']}>
+            <View className="items-center pt-2">
+              <View className="h-1 w-10 rounded-full bg-border-strong" />
+            </View>
+            <View className="flex-row items-center justify-between gap-2 pl-6 pr-2 pt-2">
+              <Text variant="h3" className="flex-1" accessibilityRole="header">
+                {title}
+              </Text>
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={closeLabel}
+                className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
+              >
+                <Icon as={X} className="text-muted-foreground" />
+              </Pressable>
+            </View>
+            <ScrollView
+              contentContainerClassName="gap-2 px-6 pb-6 pt-2"
+              keyboardShouldPersistTaps="handled"
             >
-              <Icon as={X} className="text-muted-foreground" />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerClassName="gap-2 px-6 pb-6 pt-2">{children}</ScrollView>
-        </SafeAreaView>
-      </View>
+              {children}
+            </ScrollView>
+            {footer ? <View className="px-6 pb-4 pt-2">{footer}</View> : null}
+          </SafeAreaView>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

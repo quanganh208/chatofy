@@ -1646,6 +1646,15 @@ export const en = {
   'mobile.team.pasteInviteHint':
     'Got an invite by email? Paste its link here to open it in the app.',
   'mobile.team.openInvite': 'Open invite',
+  'mobile.conference.scanQr': 'Scan QR code',
+  'mobile.conference.scanHint': 'Point the camera at the meeting’s QR code on another screen.',
+  'mobile.conference.scanDenied':
+    'Allow the camera to scan a code, or type the meeting code instead.',
+  'mobile.conference.scanUnavailable':
+    'Scanning needs the latest version of the app. Type the meeting code instead.',
+  'mobile.conference.shareInvite': 'Share invite link',
+  'mobile.minutes.share': 'Share',
+  'mobile.conference.tapToFocus': 'tap to enlarge',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Glossaries',

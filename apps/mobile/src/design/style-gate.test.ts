@@ -43,21 +43,7 @@ const APP_ROOT = join(import.meta.dirname, '..', '..');
  * does a row whose file has moved to `className` or no longer exists. Moving a
  * screen to `className` means deleting its row in the same change. Never add one.
  */
-const LEGACY_STYLE_FILES = new Set([
-  'app/(app)/conference/[roomId].tsx',
-  'app/(app)/conference/ended.tsx',
-  'app/(app)/conference/index.tsx',
-  'app/index.tsx',
-  'src/components/conference/call-control-bar.tsx',
-  'src/components/conference/chat-panel.tsx',
-  'src/components/conference/language-picker.tsx',
-  'src/components/conference/participant-sheet.tsx',
-  'src/components/conference/participant-tile.tsx',
-  'src/components/conference/subtitle-overlay.tsx',
-  'src/components/conference/transcript-sheet.tsx',
-  'src/components/conference/video-grid.tsx',
-  'src/components/conference/voice-gender-picker.tsx',
-]);
+const LEGACY_STYLE_FILES = new Set(['app/index.tsx']);
 
 const files = gatedFiles(APP_ROOT);
 const scans = files.map((path) => ({
