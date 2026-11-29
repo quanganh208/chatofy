@@ -27,8 +27,10 @@ function nearestPreset(speed: number): number {
 
 /**
  * How one language is spoken: the meeting's translation (`kind: 'meeting'`,
- * with its read-aloud switch) or the user's own, which the other people hear
- * (`kind: 'outbound'`: always spoken, so no switch). Each edits
+ * with its read-aloud switch and volume) or the user's own, which the other
+ * people hear (`kind: 'outbound'`: always spoken, so no switch; no volume,
+ * because the stored one is the reader's listening level for that language and
+ * the people in the meeting set how loud they hear it). Each edits
  * `voices[language]` and nothing else in the account, through the worker so a
  * running capture follows: volume at once, the rest from the next turn.
  *
@@ -45,8 +47,8 @@ export function VoiceGroup({
   account: AccountSettings;
   kind: 'meeting' | 'outbound';
   language: LanguageCode;
-  /** Resolved; `speak` is absent for the outbound voice, which always speaks. */
-  voice: Omit<CaptureVoice, 'speak'> & { speak?: boolean };
+  /** Resolved; `speak` and `volume` are absent for the outbound voice. */
+  voice: Omit<CaptureVoice, 'speak' | 'volume'> & { speak?: boolean; volume?: number };
   preview: VoicePreview;
 }) {
   const { signedIn } = account;
@@ -54,6 +56,8 @@ export function VoiceGroup({
   const catalog = useVoiceCatalog(apiBaseUrl, language, signedIn);
   const disabled = !signedIn || !account.settings;
   const speaks = voice.speak ?? true;
+  // The outbound sample plays at full level, as that leg does.
+  const volume = voice.volume ?? 1;
   const id = (name: string) => `${kind}-${name}`;
   const languageName = languageNameForSentence(t, locale, language);
 
@@ -67,7 +71,7 @@ export function VoiceGroup({
   };
 
   const number = new Intl.NumberFormat(intlLocale);
-  const percent = new Intl.NumberFormat(intlLocale, { style: 'percent' }).format(voice.volume);
+  const percent = new Intl.NumberFormat(intlLocale, { style: 'percent' }).format(volume);
   // Hidden only on an explicit "no": an API that does not say keeps the control.
   const speedApplies = catalog.speedAdjustable !== false;
 
@@ -134,7 +138,7 @@ export function VoiceGroup({
               }
               aria-describedby={failure ? id('sample-failed') : undefined}
               onClick={() =>
-                playing ? preview.stop() : void preview.play(sampleRequest(), voice.volume)
+                playing ? preview.stop() : void preview.play(sampleRequest(), volume)
               }
             >
               {playing
@@ -164,34 +168,36 @@ export function VoiceGroup({
               />
             </SettingsRow>
           ) : null}
-          <SettingsRow label={t('extension.settings.volume')}>
-            <Slider
-              id={id('volume')}
-              aria-label={t('extension.settings.volume')}
-              className="w-40"
-              value={[voice.volume]}
-              min={0}
-              max={1}
-              // Every reachable position is its own whole percent in the readout.
-              step={0.01}
-              disabled={disabled}
-              onValueChange={([next]) => {
-                // Radix types the payload as a possibly-empty array; a single-thumb
-                // slider always reports one value.
-                if (next === undefined) return;
-                // Live only while dragging: heard in a running capture and in a
-                // sample playing here, written to the account once, on release.
-                preview.setVolume(language, next);
-                account.setVoice({ volume: next }, false, language);
-              }}
-              onValueCommit={([next]) => {
-                if (next !== undefined) account.setVoice({ volume: next }, true, language);
-              }}
-            />
-            <span className="text-muted-foreground text-hint w-10 text-right tabular-nums">
-              {percent}
-            </span>
-          </SettingsRow>
+          {kind === 'meeting' ? (
+            <SettingsRow label={t('extension.settings.volume')}>
+              <Slider
+                id={id('volume')}
+                aria-label={t('extension.settings.volume')}
+                className="w-40"
+                value={[volume]}
+                min={0}
+                max={1}
+                // Every reachable position is its own whole percent in the readout.
+                step={0.01}
+                disabled={disabled}
+                onValueChange={([next]) => {
+                  // Radix types the payload as a possibly-empty array; a single-thumb
+                  // slider always reports one value.
+                  if (next === undefined) return;
+                  // Live only while dragging: heard in a running capture and in a
+                  // sample playing here, written to the account once, on release.
+                  preview.setVolume(language, next);
+                  account.setVoice({ volume: next }, false, language);
+                }}
+                onValueCommit={([next]) => {
+                  if (next !== undefined) account.setVoice({ volume: next }, true, language);
+                }}
+              />
+              <span className="text-muted-foreground text-hint w-10 text-right tabular-nums">
+                {percent}
+              </span>
+            </SettingsRow>
+          ) : null}
         </>
       ) : null}
     </SettingsGroup>

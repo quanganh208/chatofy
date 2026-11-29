@@ -63,11 +63,12 @@ export interface CaptureSettings {
   /**
    * How the user's own translation is spoken: the stored voice of the language
    * the other people hear. No `speak`, because that leg exists to be heard — a
-   * silent outbound translation reaches nobody. `volume` is how loud the other
-   * people hear it: applied to the samples handed to the meeting page, or to
-   * this machine's speakers while the leg only monitors.
+   * silent outbound translation reaches nobody. No `volume` either: the stored
+   * volume is the reader's own listening level for that language, shared with
+   * web, and the people in the meeting set how loud they hear anyone with their
+   * own controls. The leg plays at full level wherever it plays.
    */
-  outboundVoice: Omit<CaptureVoice, 'speak'>;
+  outboundVoice: Omit<CaptureVoice, 'speak' | 'volume'>;
   /** `http(s)://host` of the API. The socket URL is derived from it. */
   apiBaseUrl: string;
   /** Report per-turn timings to the server. Off unless someone is collecting. */
@@ -204,7 +205,8 @@ export type ExtensionMessage =
   /**
    * Worker → offscreen: the running capture's voices changed. Both legs, so the
    * receiver never has to merge a partial: inbound applies speak, voice, gender
-   * and speed from its next turn and volume at once; outbound takes its voice.
+   * and speed from its next turn and volume at once; outbound takes its voice
+   * and speed.
    */
   | {
       to: 'offscreen';

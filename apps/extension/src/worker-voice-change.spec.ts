@@ -12,7 +12,7 @@ import {
 const settings: CaptureSettings = {
   languagePair: { source: 'en', target: 'vi' },
   voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
-  outboundVoice: { gender: 'male', voice: 'en-1', speed: 1, volume: 1 },
+  outboundVoice: { gender: 'male', voice: 'en-1', speed: 1 },
   apiBaseUrl: 'http://api.test',
   reportMetrics: false,
   outbound: true,
@@ -45,7 +45,13 @@ describe('liveVoicesOf', () => {
   it("applies a change to the user's own voice when the outbound target is named", () => {
     const live = liveVoicesOf(settings, { voice: null, speed: 1.5 }, 'en');
     expect(live.voice).toEqual(settings.voice);
-    expect(live.outboundVoice).toEqual({ gender: 'male', speed: 1.5, volume: 1 });
+    expect(live.outboundVoice).toEqual({ gender: 'male', speed: 1.5 });
+  });
+
+  it("never gives the user's own voice a volume", () => {
+    expect(liveVoicesOf(settings, { volume: 0.3 }, 'en').outboundVoice).toEqual(
+      settings.outboundVoice,
+    );
   });
 
   it('changes neither leg for a language neither speaks', () => {

@@ -56,26 +56,29 @@ export function resolvedVoiceOf(stored: LanguageVoicePreference | undefined): Ca
   return voice;
 }
 
-/** `voice` without `speak`, which the outbound leg has no use for. */
+/**
+ * `voice` without `speak` and `volume`, which the outbound leg has no use for:
+ * it always speaks, and its stored volume is the reader's listening level, not
+ * how loud the meeting hears them.
+ */
 export function outboundVoiceOf(voice: CaptureVoice): CaptureSettings['outboundVoice'] {
-  const { speak: _speak, ...rest } = voice;
+  const { speak: _speak, volume: _volume, ...rest } = voice;
   return rest;
 }
 
 /**
  * `current` with `patch` applied, for a surface showing the change before the
  * account answers. `voice: null` drops the token; fields `current` does not
- * carry (an outbound voice has no `speak`) stay absent.
+ * carry (an outbound voice has no `speak` and no `volume`) stay absent.
  */
-export function withVoicePatch<V extends Omit<CaptureVoice, 'speak'> & { speak?: boolean }>(
-  current: V,
-  patch: CaptureVoicePatch,
-): V {
+export function withVoicePatch<
+  V extends Omit<CaptureVoice, 'speak' | 'volume'> & { speak?: boolean; volume?: number },
+>(current: V, patch: CaptureVoicePatch): V {
   const next: V = { ...current };
   if (patch.speak !== undefined && 'speak' in current) next.speak = patch.speak;
   if (patch.gender !== undefined) next.gender = patch.gender;
   if (patch.speed !== undefined) next.speed = patch.speed;
-  if (patch.volume !== undefined) next.volume = patch.volume;
+  if (patch.volume !== undefined && 'volume' in current) next.volume = patch.volume;
   if (patch.voice === null) delete next.voice;
   else if (patch.voice !== undefined) next.voice = patch.voice;
   return next;

@@ -12,7 +12,6 @@ import { sessionFailureMessage } from './reader-facing-error';
 import type { LegRunner } from './meeting-capture';
 import type { CaptureSettings } from './messages';
 import { SoundingSink } from './sounding-sink';
-import { VolumeScaledSink } from './volume-scaled-sink';
 
 /**
  * One leg of the conversation: an input stream, a socket, and a place to
@@ -130,13 +129,9 @@ export function createLanguagePairSession(deps: LanguagePairSessionDeps): LegRun
           // sink itself has to drive the ordering layer, because nothing else on
           // this path ever will.
           //
-          // No gain node on this path: the samples leave this document. The
-          // level the meeting hears is set on the samples themselves, from this
-          // leg's own volume (`volume-scaled-sink.ts`).
-          return new SoundingSink(
-            new VolumeScaledSink(deps.createSink(onTurnDrained), () => volume),
-            deps.onSounding,
-          );
+          // No gain node on this path: the samples leave this document, and how
+          // loud they are heard is each listener's own control in the meeting.
+          return new SoundingSink(deps.createSink(onTurnDrained), deps.onSounding);
         }
         // Between the queue and the speakers, never inside the queue: the queue
         // is the playback layer, and the level is the listener's alone.

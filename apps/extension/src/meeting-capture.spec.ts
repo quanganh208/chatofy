@@ -21,7 +21,7 @@ import type { CaptureSettings } from './messages';
 const settings = (overrides: Partial<CaptureSettings> = {}): CaptureSettings => ({
   languagePair: { source: 'en', target: 'vi' },
   voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
-  outboundVoice: { gender: 'male', speed: 1, volume: 1 },
+  outboundVoice: { gender: 'male', speed: 1 },
   apiBaseUrl: 'http://localhost:3000',
   reportMetrics: false,
   outbound: false,
@@ -74,7 +74,7 @@ describe('MeetingCapture', () => {
         settings({
           outbound: true,
           voice: { speak: false, gender: 'female', voice: 'vi-1', speed: 1.25, volume: 0.5 },
-          outboundVoice: { gender: 'male', speed: 0.75, volume: 1 },
+          outboundVoice: { gender: 'male', speed: 0.75 },
         }),
       );
 
@@ -479,7 +479,7 @@ describe('MeetingCapture', () => {
 
       capture.setVoice(
         { speak: true, gender: 'male', speed: 1.5, volume: 1 },
-        { gender: 'female', voice: 'en-2', speed: 0.75, volume: 1 },
+        { gender: 'female', voice: 'en-2', speed: 0.75 },
       );
 
       expect(inbound!.started).toBe(1);
@@ -507,36 +507,37 @@ describe('MeetingCapture', () => {
       ]);
     });
 
-    it('moves only the volume of the leg it belongs to, and reconfigures nothing', async () => {
+    it("moves only the meeting translation's volume, and reconfigures nothing", async () => {
       const h = harness();
       const capture = new MeetingCapture(h.deps);
       const current = settings({ outbound: true });
       await capture.begin('stream-1', current);
       const { inbound, outbound } = h.sessions;
-      // Built at each leg's own volume.
       expect(inbound!.deps.volume).toBe(1);
       expect(outbound!.deps.volume).toBe(1);
 
       capture.setVoice({ ...current.voice, volume: 0.3 }, current.outboundVoice);
 
       expect(inbound!.volumes).toEqual([0.3]);
-      expect(outbound!.volumes).toEqual([1]);
+      // The user's own leg is never turned down: the people hearing it in the
+      // meeting set their own level.
+      expect(outbound!.volumes).toEqual([]);
       expect(inbound!.reconfigured).toHaveLength(0);
       expect(outbound!.reconfigured).toHaveLength(0);
     });
 
-    it('builds each leg at its stored volume', async () => {
+    it("builds the meeting translation at its stored volume and the user's own at full", async () => {
       const h = harness();
       await new MeetingCapture(h.deps).begin(
         'stream-1',
         settings({
           outbound: true,
           voice: { speak: true, gender: 'female', speed: 1, volume: 0.4 },
-          outboundVoice: { gender: 'male', speed: 1, volume: 0.8 },
+          outboundVoice: { gender: 'male', speed: 1 },
         }),
       );
       expect(h.sessions.inbound!.deps.volume).toBe(0.4);
-      expect(h.sessions.outbound!.deps.volume).toBe(0.8);
+      expect(h.sessions.outbound!.deps.volume).toBe(1);
     });
 
     it('is a no-op when nothing is capturing', () => {

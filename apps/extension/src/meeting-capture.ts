@@ -65,7 +65,7 @@ export type LegVoiceOptions = Pick<
  * empty token.
  */
 export function legVoiceOptions(
-  voice: Omit<CaptureVoice, 'speak'>,
+  voice: Omit<CaptureVoice, 'speak' | 'volume'>,
   speak: boolean,
 ): LegVoiceOptions {
   const options: LegVoiceOptions = {
@@ -569,9 +569,10 @@ export class MeetingCapture {
       languagePair: inbound ? settings.languagePair : outboundPairOf(settings.languagePair),
       input,
       maxInFlight: inbound ? MAX_IN_FLIGHT_INBOUND : MAX_IN_FLIGHT_OUTBOUND,
-      // Each leg plays at its own language's volume: the meeting's on this
-      // machine, the user's own where the meeting hears it.
-      volume: inbound ? settings.voice.volume : settings.outboundVoice.volume,
+      // Only the meeting's translation follows the reader's listening volume.
+      // The user's own plays at full level, into the meeting or on these
+      // speakers: the people in the meeting set how loud they hear it.
+      volume: inbound ? settings.voice.volume : 1,
       onServerEvent: (event) => {
         this.transcript.apply(leg, event);
         this.publishTranscript();
@@ -714,8 +715,9 @@ export class MeetingCapture {
   /**
    * The running capture's voices changed: apply them without reopening.
    *
-   * Volume moves at once, through each leg's own gain. Speak, the voice, its
-   * gender and speed reach the server from each leg's NEXT turn (`reconfigure`):
+   * Volume moves the meeting translation's gain at once; the user's own leg
+   * always plays at full level. Speak, the voice, its gender and speed reach
+   * the server from each leg's NEXT turn (`reconfigure`):
    * a turn already open was started with its voice and keeps it. A leg whose
    * turn options did not change — a volume drag — is not reconfigured at all.
    *
@@ -726,16 +728,16 @@ export class MeetingCapture {
     if (!this.shared) return;
     const spoke = this.inboundSpeaks();
     this.voices = { voice, outboundVoice };
-    this.applyLegVoice('inbound', legVoiceOptions(voice, voice.speak), voice.volume);
-    this.applyLegVoice('outbound', legVoiceOptions(outboundVoice, true), outboundVoice.volume);
+    this.legs.inbound?.setVolume(voice.volume);
+    this.applyLegVoice('inbound', legVoiceOptions(voice, voice.speak));
+    this.applyLegVoice('outbound', legVoiceOptions(outboundVoice, true));
     if (voice.speak !== spoke) this.shared.duck.setBusy(voice.speak && this.busy.inbound);
   }
 
-  private applyLegVoice(leg: MeetingLeg, options: LegVoiceOptions, volume: number): void {
+  private applyLegVoice(leg: MeetingLeg, options: LegVoiceOptions): void {
     const session = this.legs[leg];
     const started = this.legStarts[leg];
     if (!session || !started) return;
-    session.setVolume(volume);
     const { languagePair, hints } = started;
     // Rebuilt rather than spread over the old options, so a token cleared back
     // to the gender's default is dropped instead of surviving from the start.

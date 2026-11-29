@@ -5,9 +5,8 @@ import type { LanguagePairSessionDeps } from './language-pair-session';
 
 /**
  * Where one leg's volume is applied: a gain between the local queue and the
- * speakers, and on the samples themselves when the leg's audio goes to the
- * meeting page. Never a gain node on the page path, whose samples leave this
- * document, and never one shared between the legs.
+ * speakers, never one shared between the legs. Audio relayed into the meeting
+ * page leaves untouched: how loud it is heard is each listener's own control.
  */
 
 interface CapturedSessionDeps {
@@ -75,7 +74,7 @@ function deps(
     settings: {
       languagePair: { source: 'en', target: 'vi' },
       voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
-      outboundVoice: { gender: 'male', speed: 1, volume: 1 },
+      outboundVoice: { gender: 'male', speed: 1 },
       apiBaseUrl: 'http://api.test',
       reportMetrics: false,
       outbound: false,
@@ -150,7 +149,7 @@ describe('a leg played on this machine', () => {
 });
 
 describe('a leg sent into the meeting', () => {
-  it('builds no gain node and scales the samples it relays', async () => {
+  it('builds no gain node and relays the samples as they came', async () => {
     const { createLanguagePairSession } = await import('./language-pair-session');
     const { context, gains } = fakeContext();
     const relayed: Int16Array[] = [];
@@ -170,8 +169,8 @@ describe('a leg sent into the meeting', () => {
 
     expect(gains).toHaveLength(0);
     expect(relayed.map((chunk) => [...chunk])).toEqual([
-      [500, -500],
-      [250, -250],
+      [1000, -1000],
+      [1000, -1000],
     ]);
   });
 });

@@ -299,8 +299,10 @@ describe('the voice the other people hear', () => {
     await renderPage(settingsPage, '#audio');
     await until(() => byId('outbound-voice')?.tagName === 'BUTTON');
     expect(document.body.textContent).toContain(t('extension.settings.outboundVoice'));
-    // Always read aloud: no switch of its own.
+    // Always read aloud: no switch of its own. No volume: the stored one is how
+    // loud the reader listens to English, and the meeting sets its own level.
     expect(byId('outbound-speak')).toBeNull();
+    expect(byId('outbound-volume')).toBeNull();
     // They hear English: the user speaks the meeting's target, Vietnamese.
     expect(api.voiceAsks).toContain('en');
   });

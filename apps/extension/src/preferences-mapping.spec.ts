@@ -33,7 +33,7 @@ describe('syncedFieldsOf', () => {
       languagePair: { source: 'en', target: 'vi' },
       voice: { speak: false, gender: 'male', voice: 'vi-2', speed: 1.25, volume: 0.5 },
       // The user speaks Vietnamese and is heard in English.
-      outboundVoice: { gender: 'female', speed: 0.75, volume: 1 },
+      outboundVoice: { gender: 'female', speed: 0.75 },
       contextId: 'ctx-1',
     });
   });
@@ -41,7 +41,7 @@ describe('syncedFieldsOf', () => {
   it('falls back to the default voice and no context', () => {
     const fields = syncedFieldsOf(base());
     expect(fields.voice).toEqual(RESOLVED_DEFAULT);
-    expect(fields.outboundVoice).toEqual({ gender: 'female', speed: 1, volume: 1 });
+    expect(fields.outboundVoice).toEqual({ gender: 'female', speed: 1 });
     expect(fields.contextId).toBeUndefined();
   });
 

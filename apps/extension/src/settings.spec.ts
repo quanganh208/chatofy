@@ -64,7 +64,7 @@ describe('loadSettings', () => {
     const settings = await loadSettings();
     expect(settings.languagePair).toEqual({ source: 'en', target: 'vi' });
     expect(settings.voice).toEqual({ speak: true, gender: 'female', speed: 1, volume: 1 });
-    expect(settings.outboundVoice).toEqual({ gender: 'female', speed: 1, volume: 1 });
+    expect(settings.outboundVoice).toEqual({ gender: 'female', speed: 1 });
     expect(settings.apiBaseUrl).toMatch(/^https?:\/\//);
     expect(settings.outbound).toBe(false);
     expect(settings.contextId).toBeUndefined();
@@ -98,13 +98,9 @@ describe('loadSettings', () => {
     expect(settings.languagePair).toEqual(VI_TO_EN);
     expect(settings.voice).toEqual({ speak: true, gender: 'male', speed: 1.5, volume: 1 });
     // The user speaks Vietnamese to a meeting read in English: their leg is
-    // spoken with the Vietnamese voice.
-    expect(settings.outboundVoice).toEqual({
-      gender: 'female',
-      voice: 'vi-1',
-      speed: 1,
-      volume: 0.4,
-    });
+    // spoken with the Vietnamese voice, but not at its volume: that is how loud
+    // the reader listens to Vietnamese, not how loud the meeting hears them.
+    expect(settings.outboundVoice).toEqual({ gender: 'female', voice: 'vi-1', speed: 1 });
     expect(settings.contextId).toBe('ctx-1');
   });
 
