@@ -23,7 +23,7 @@ import { openUpdatePage } from '../../src/extension-page-tab';
  *
  * Renders nothing until the check answers, and nothing when it fails.
  */
-export function UpdateNotice({ hidden }: { hidden: boolean }) {
+export function UpdateNotice() {
   const [update, setUpdate] = useState<AvailableUpdate | null>(null);
 
   useEffect(() => {
@@ -45,7 +45,6 @@ export function UpdateNotice({ hidden }: { hidden: boolean }) {
   return (
     <section
       id="update"
-      hidden={hidden}
       aria-labelledby="update-title"
       className="border-hairline flex flex-none flex-col gap-1 border-b px-4 py-2"
     >
