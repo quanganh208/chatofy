@@ -7,10 +7,16 @@ import {
   SegmentedControl,
   StatusIndicator,
 } from '@chatofy/ui/react';
+import { representablePair, type SessionLanguagePair } from '@chatofy/types';
 import { OPTIONS_PAGE, openExtensionPage } from '../../src/extension-page-tab';
 import { t } from '../../src/i18n';
 import { microphonePermission } from '../../src/microphone-permission';
-import { languageName, pairLabels, voiceOptions } from '../../src/pages/capture-choice-labels';
+import {
+  detectOption,
+  languageName,
+  pairLabels,
+  voiceOptions,
+} from '../../src/pages/capture-choice-labels';
 import { MicrophoneRecover } from '../../src/pages/microphone-recover';
 import { Eyebrow, PageHeading, PageLead } from '../../src/pages/page-frame';
 import { requestMicrophone, type MicrophoneOutcome } from '../../src/pages/request-microphone';
@@ -148,12 +154,15 @@ export function DefaultsStep({
       }
     >
       <div className="flex flex-col gap-6">
-        <LanguagePairPicker
+        <LanguagePairPicker<SessionLanguagePair>
           value={settings?.languagePair ?? DEFAULT_CAPTURE_PAIR}
           disabled={!settings}
           labels={pairLabels()}
           nameLanguage={languageName}
-          onChange={(languagePair) => account.change({ languagePair })}
+          detectOption={detectOption((settings?.languagePair ?? DEFAULT_CAPTURE_PAIR).target)}
+          onChange={(languagePair) =>
+            account.change({ languagePair: representablePair(languagePair) })
+          }
         />
         <SegmentedControl
           label={t('extension.settings.voice')}

@@ -1,5 +1,5 @@
 import type { LanguagePairLabels, SegmentedOption } from '@chatofy/ui/react';
-import type { LanguageCode, VoiceGender } from '@chatofy/types';
+import { canAutoDetectInto, type LanguageCode, type VoiceGender } from '@chatofy/types';
 import { languageNameInSentence } from '@chatofy/i18n';
 import { locale, t } from '../i18n';
 
@@ -32,6 +32,14 @@ export function pairLabels(): LanguagePairLabels {
       }),
   };
 }
+
+/**
+ * The picker's "Auto-detect" source entry, offered only where the server can
+ * identify the spoken language into the chosen target (the same rule web's
+ * one-way pickers use), so the three surfaces never disagree on when it shows.
+ */
+export const detectOption = (target: LanguageCode): { label: string } | undefined =>
+  canAutoDetectInto(target) ? { label: t('extension.languagePair.autoDetect') } : undefined;
 
 /** A language in the reader's interface language, as web names it. */
 export const languageName = (code: LanguageCode): string => t(`common.languageName.${code}`);

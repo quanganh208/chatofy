@@ -1,7 +1,7 @@
 import { Alert, AlertDescription, Button, LanguagePairPicker } from '@chatofy/ui/react';
-import type { SessionLanguagePair } from '@chatofy/types';
+import { representablePair, type SessionLanguagePair } from '@chatofy/types';
 import { t } from '../../src/i18n';
-import { languageName, pairLabels } from '../../src/pages/capture-choice-labels';
+import { detectOption, languageName, pairLabels } from '../../src/pages/capture-choice-labels';
 import { DEFAULT_CAPTURE_PAIR } from '../../src/settings';
 import { meetingSiteName, meetingSiteOf, type MeetingSite } from '../../src/supported-meeting-url';
 import { capturingDetail } from './popup-status';
@@ -55,7 +55,9 @@ export function ReadyState({ popup, site }: { popup: PopupModel; site: MeetingSi
         disabled={!settings}
         labels={pairLabels()}
         nameLanguage={languageName}
-        onChange={actions.changePair}
+        detectOption={detectOption((settings?.languagePair ?? DEFAULT_CAPTURE_PAIR).target)}
+        // A pick the server cannot honour becomes a declared pair, as on web.
+        onChange={(pair) => actions.changePair(representablePair(pair))}
       />
 
       <MicrophoneNotice popup={popup} />
