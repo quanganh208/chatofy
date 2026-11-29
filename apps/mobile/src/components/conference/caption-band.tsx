@@ -5,7 +5,8 @@
  * it, a final frame or a timeout clears it — so this is a pure readout and a caption
  * that never gets its final frame cannot stick.
  *
- * At most the two most recent speakers, so the band never pushes the video away.
+ * At most two speakers, the latest to join the call, so the band never pushes the
+ * video away.
  * Nothing is drawn when nobody is speaking.
  */
 

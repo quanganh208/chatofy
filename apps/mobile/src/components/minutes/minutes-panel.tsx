@@ -5,8 +5,8 @@
  * screen; only the words for "nothing yet" and "working" differ between them.
  *
  * Generate is the accent while there are no minutes — it is what the reader came for.
- * Once minutes exist, Regenerate drops to an outline: the minutes are now the point,
- * and Copy and Share hand them on as plain text.
+ * Once minutes exist, Copy and Share hand them on as plain text and Regenerate drops
+ * to a link: the minutes are now the point.
  */
 
 import { useState, type ReactNode } from 'react';
