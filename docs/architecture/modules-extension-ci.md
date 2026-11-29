@@ -154,10 +154,15 @@ already is, rather than becoming a second one to keep in step. The row links to 
   Each call room's own pair is per device, in `chrome.storage.local['chatofy.roomLanguages']`
   (`src/room-language-memory.ts`: keyed by meeting code or call id, never sent to the server,
   entries dropped after 90 days and past 200 rooms). The room's pair wins in that room only:
-  a pick in the popup or the panel (`callPair`) is remembered for the room and reopens a
-  running capture on it, and the account is written only when the page names no room. A
-  capture carries its pair with the start (`src/call-language-pair.ts`, `startPairOf`), and
-  the worker remembers the started pair for the room. Only the meeting leg asks for the
+  a pick in the popup (`roomPair`), the panel or the mismatch hint's Switch (`callPair`) is
+  remembered for the room and the panel's reopens a running capture on it, and the account is
+  written only when the page names no room. Only a pick is remembered, never a start: a room
+  nobody picked for keeps following the account's pair, so a Settings change reaches it. Every
+  write goes through the worker's one queue (`rememberRoomPair`), so two rooms picked at once
+  both survive. A capture carries its pair with the start (`src/call-language-pair.ts`,
+  `startPairOf`); the popup sends one only when it is a pick or the room's memory it has read,
+  and otherwise leaves the worker to read the room. The panel reads its room off the page's
+  current URL, not the one it mounted on (`followRoomPair`). Only the meeting leg asks for the
   server's `server.language.mismatch` hint (`languageMismatchHint`, `src/meeting-capture.ts:434`);
   the panel offers it as Switch or Dismiss and never acts on it alone.
 - _Voice per language_ is `voices[language]` in the account's preferences, edited in

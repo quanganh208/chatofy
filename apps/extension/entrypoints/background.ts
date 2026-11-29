@@ -8,7 +8,8 @@ import { changeCallPair, parseCallPair, startPairOf } from '../src/call-language
 import { OPTIONS_PAGE, openExtensionPage } from '../src/extension-page-tab';
 import { forContext, type OverlayState } from '../src/messages';
 import { MicrophonePatchRegistry, type PatchScript } from '../src/microphone-patch-registry';
-import { OffscreenHost } from '../src/offscreen-host';
+import { OFFSCREEN_PATH, OffscreenHost } from '../src/offscreen-host';
+import { isExtensionPageSender } from '../src/extension-page-sender';
 import { answerOffscreenRequest } from '../src/offscreen-request-handler';
 import { OverlayPublisher } from '../src/overlay-publisher';
 import { recordSyncedFields, sendPendingPreferences } from '../src/preferences-store';
@@ -512,9 +513,10 @@ async function startCapture(
     return;
   }
 
-  // The pair this call runs on: the one the popup sent, a reopen's own, or the
-  // room's remembered one — and the account's default when there is none. The
-  // account is not written: a room's pair is that room's (`call-language-pair.ts`).
+  // The pair this call runs on: the one the popup sent (a pick, or the room's
+  // memory it already read), a reopen's own, or the room's remembered one — and
+  // the account's default when there is none. Neither the account nor the room
+  // is written by a start (`call-language-pair.ts`).
   const tabUrl = (await chrome.tabs.get(tabId).catch(() => undefined))?.url;
   const startPair = await startPairOf(languagePair, () => readRoomPair(tabUrl));
 
@@ -557,13 +559,10 @@ async function startCapture(
       // its voice changes and what its panel shows.
       setCapturePair(settings.languagePair);
       void refreshSettingsHint().catch(() => undefined);
-      // Kept fresh for the room's next call, whichever route started this one.
-      // A reopen is the same call on a pair already remembered or chosen.
-      if (!reopening) {
-        void rememberRoomPair(tabUrl, settings.languagePair).catch((error: unknown) =>
-          console.warn('[chatofy] could not remember the languages for this call', error),
-        );
-      }
+      // Nothing is remembered for the room here. A room keeps only a pair
+      // someone picked on it (popup, panel, the mismatch hint's Switch), so a
+      // room started on the account's default follows that default when
+      // Settings changes it later.
       await chrome.runtime.sendMessage({
         to: 'offscreen',
         type: 'begin',
@@ -1013,9 +1012,39 @@ export default defineBackground(() => {
         return undefined;
       }
 
+      case 'roomPair': {
+        // Only from the popup: the one page that picks a pair for a room
+        // without being on it, and it names the room by its tab's URL.
+        if (
+          !isExtensionPageSender(sender, chrome.runtime.id, chrome.runtime.getURL('popup.html'))
+        ) {
+          return undefined;
+        }
+        const pair = parseCallPair(forWorker.languagePair);
+        const url = typeof forWorker.url === 'string' ? forWorker.url : undefined;
+        if (!pair || url === undefined) {
+          sendResponse({ remembered: false });
+          return undefined;
+        }
+        rememberRoomPair(url, pair).then(
+          (remembered) => sendResponse({ remembered }),
+          (error: unknown) => {
+            console.warn('[chatofy] could not remember the languages for this call', error);
+            sendResponse(null);
+          },
+        );
+        // `true` keeps the message channel open for the response above.
+        return true;
+      }
+
       case 'languageMismatch': {
-        // Only from the offscreen document, which has no tab.
-        if (sender.id !== chrome.runtime.id || sender.tab !== undefined) return undefined;
+        // Only from the offscreen document: the popup and the other extension
+        // pages share its id and its lack of a tab, so the URL is what says it.
+        if (
+          !isExtensionPageSender(sender, chrome.runtime.id, chrome.runtime.getURL(OFFSCREEN_PATH))
+        ) {
+          return undefined;
+        }
         const hint = forWorker.hint as { detected?: unknown; languagePair?: unknown } | undefined;
         const detected = languageCodeSchema.safeParse(hint?.detected);
         const pair = languagePairSchema.safeParse(hint?.languagePair);

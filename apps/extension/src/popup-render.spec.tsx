@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   defaultUserPreferences,
   mergePreferences,
+  type SessionLanguagePair,
   type UserPreferences,
   type UserPreferencesPatch,
 } from '@chatofy/types';
 import { createTranslator, en, vi as viMessages } from '@chatofy/i18n';
+import { rememberRoomPair } from './room-language-memory';
 
 /**
  * Headroom for the first mount's compile of the popup's whole module graph
@@ -55,6 +57,8 @@ interface Stubs {
   installedVersion?: string;
   /** The room memory, as stored under `chatofy.roomLanguages`. */
   rooms?: unknown;
+  /** The room memory's read does not answer until this is resolved. */
+  roomsRead?: Promise<void>;
 }
 
 const sent: unknown[] = [];
@@ -90,6 +94,7 @@ function installChrome({
   latest,
   installedVersion = '0.2.0',
   rooms,
+  roomsRead,
 }: Stubs) {
   storageListeners.clear();
   const store: Record<string, unknown> = {
@@ -110,7 +115,11 @@ function installChrome({
 
   let queries = 0;
   const get = (bag: Record<string, unknown>) => (key: string) =>
-    storageHangs ? new Promise(() => undefined) : Promise.resolve({ [key]: bag[key] });
+    storageHangs
+      ? new Promise(() => undefined)
+      : key === 'chatofy.roomLanguages' && roomsRead
+        ? roomsRead.then(() => ({ [key]: bag[key] }))
+        : Promise.resolve({ [key]: bag[key] });
 
   (globalThis as Record<string, unknown>).chrome = {
     storage: {
@@ -163,6 +172,14 @@ function installChrome({
       getContexts: () => Promise.resolve([]),
       sendMessage: (message: { type: string }) => {
         sent.push(message);
+        // The worker's answer to a pick, from the same module it writes with.
+        if (message.type === 'roomPair') {
+          const { url, languagePair } = message as unknown as {
+            url: string;
+            languagePair: SessionLanguagePair;
+          };
+          return rememberRoomPair(url, languagePair).then((remembered) => ({ remembered }));
+        }
         if (message.type !== 'query') return Promise.resolve(undefined);
         queries += 1;
         return Promise.resolve(queries > 1 && laterOverlay !== undefined ? laterOverlay : overlay);
@@ -291,15 +308,11 @@ describe('ready on a meeting tab', () => {
     expect(accentFilled().map((el) => el.id)).toEqual(['toggle']);
   });
 
-  it('starts on the active tab, with the pair it shows', async () => {
+  it('starts on the active tab, leaving a room with no memory to the worker', async () => {
     await mount();
     await settle(() => toggle()?.click());
-    expect(sent).toContainEqual({
-      to: 'worker',
-      type: 'start',
-      tabId: 1,
-      languagePair: { source: 'en', target: 'vi' },
-    });
+    // No pair: the account's sent explicitly would read as a pick for the room.
+    expect(sent).toContainEqual({ to: 'worker', type: 'start', tabId: 1 });
     expect(state()).toBe('capturing');
   });
 
@@ -328,6 +341,11 @@ describe('ready on a meeting tab', () => {
       languagePair: { source: 'vi', target: 'en' },
     });
     expect(written['chatofy.roomLanguages']).toBeUndefined();
+    // With no room to keep it, the pair shown goes with the Start.
+    await settle(() => toggle()?.click());
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: 'start', languagePair: { source: 'vi', target: 'en' } }),
+    );
   });
 
   /** `reportMetrics` has no control and must survive a save; `apiBaseUrl` is never written. */
@@ -450,13 +468,38 @@ describe('who speaks what', () => {
     });
   });
 
-  it('leaves remembering a started pair to the worker, which every start route reaches', async () => {
+  it('remembers a pick through the worker, never by writing the memory itself', async () => {
+    await mount();
+    await settle(() => (byId('swap-speakers') as HTMLButtonElement).click());
+    expect(sent).toContainEqual({
+      to: 'worker',
+      type: 'roomPair',
+      url: 'https://meet.google.com/abc-defg-hij',
+      languagePair: { source: 'vi', target: 'en' },
+    });
+  });
+
+  it('remembers nothing for a plain Start', async () => {
     await mount();
     await settle(() => toggle()?.click());
     expect(written['chatofy.roomLanguages']).toBeUndefined();
-    expect(sent).toContainEqual(
-      expect.objectContaining({ type: 'start', languagePair: { source: 'en', target: 'vi' } }),
-    );
+    expect(sent.some((m) => (m as { type: string }).type === 'roomPair')).toBe(false);
+  });
+
+  it('does not run a Start clicked before the room’s memory arrives on the account’s pair', async () => {
+    let answer: () => void = () => undefined;
+    const roomsRead = new Promise<void>((resolve) => (answer = resolve));
+    await mount({
+      rooms: { [MEET_ROOM]: { pair: { source: 'zh', target: 'vi' }, at: Date.now() } },
+      roomsRead,
+    });
+    expect(state()).toBe('ready');
+    await settle(() => toggle()?.click());
+    // The account's pair is on screen, but it is not sent: the worker reads the
+    // room's memory itself and starts on it.
+    const start = sent.find((m) => (m as { type: string }).type === 'start');
+    expect(start).toEqual({ to: 'worker', type: 'start', tabId: 1 });
+    answer();
   });
 });
 

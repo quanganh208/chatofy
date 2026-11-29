@@ -1,18 +1,21 @@
 import { sessionLanguagePairSchema, type SessionLanguagePair } from '@chatofy/types';
 
 /**
- * The language pair each call room was last translated with, on THIS machine.
+ * The language pair last picked for each call room, on THIS machine.
  *
  * A weekly call with the same people is usually in the same languages, and the
  * account holds one pair for every call. So the extension remembers, per room,
- * the pair used there, and the popup opens a remembered room on it.
+ * the pair picked there, and the popup and the panel open that room on it.
  *
  * How it sits beside the account's pair: the room's memory wins in its own room
  * and nowhere else. A capture there runs on the room's pair, carried with the
  * start (`call-language-pair.ts`), and the account's pair is not written — it
  * stays the default a room with no memory opens on, edited from Settings and
- * Welcome. Nothing here is sent to the server: room keys are meeting codes and
- * call ids, and they stay in `chrome.storage.local`.
+ * Welcome. Only a pick made on the room's page is remembered: in the popup, in
+ * the panel, or by the mismatch hint's Switch. Starting is not a pick, so a
+ * room started on the account's pair keeps following it, and a later change in
+ * Settings reaches it. Nothing here is sent to the server: room keys are
+ * meeting codes and call ids, and they stay in `chrome.storage.local`.
  *
  * Bounded twice: an entry older than {@link ROOM_MEMORY_MAX_AGE_MS} is ignored
  * and dropped on the next write, and past {@link ROOM_MEMORY_MAX_ROOMS} the rooms
@@ -179,48 +182,95 @@ export async function readRoomPair(
 }
 
 /**
- * Remember `pair` for the room `url` is in. Answers whether anything was
- * written: false for a URL that names no room. Throws when storage refuses the
- * write, so a caller that cares can say so.
+ * Writes, one at a time. `rememberRoomPair` reads the whole memory and writes it
+ * back, so two writes that overlap — two rooms picked in two tabs at once —
+ * would each store a memory without the other's room. Chained here, each reads
+ * what the one before it wrote. A chain covers one context only, which is why
+ * the worker is the only context that writes: the popup asks it to
+ * (`roomPair`), and the panel's picks already go through it (`callPair`).
  */
-export async function rememberRoomPair(
+let writes: Promise<unknown> = Promise.resolve();
+
+/**
+ * Remember `pair` for the room `url` is in. Answers whether anything was
+ * written: false for a URL that names no room. Rejects when storage refuses the
+ * write, so a caller that cares can say so. Called from the worker only.
+ */
+export function rememberRoomPair(
   url: string | undefined,
   pair: SessionLanguagePair,
   now: number = Date.now(),
 ): Promise<boolean> {
   const key = roomKeyOf(url);
-  if (key === undefined) return false;
+  if (key === undefined) return Promise.resolve(false);
   const parsed = sessionLanguagePairSchema.safeParse(pair);
-  if (!parsed.success) return false;
-  const next = withRememberedPair(await readMemory(), key, parsed.data, now);
-  await chrome.storage.local.set({ [ROOM_MEMORY_KEY]: next });
-  return true;
+  if (!parsed.success) return Promise.resolve(false);
+  const write = writes.then(async () => {
+    const next = withRememberedPair(await readMemory(), key, parsed.data, now);
+    await chrome.storage.local.set({ [ROOM_MEMORY_KEY]: next });
+    return true;
+  });
+  // A failed write is its caller's to report; the next one still runs.
+  writes = write.catch(() => undefined);
+  return write;
+}
+
+/** Following the room of a page whose URL can change under it. */
+export interface RoomPairFollower {
+  /**
+   * Look at the page's URL again. A move into another room — a single-page app
+   * navigating without a reload — drops the old room's pair at once and reads
+   * the new one's; still in the same room, nothing is read.
+   */
+  refresh: () => void;
+  stop: () => void;
 }
 
 /**
- * Calls back with the pair remembered for the room `url` is in — now, and again
- * whenever any context writes the memory: the popup, the worker for the panel,
- * another tab of the same room. Undefined is "no memory". The in-call panel
- * shows the pair the room's next capture will run on with this. Returns the
- * unsubscribe; nothing is read or followed for a URL that names no room.
+ * Calls back with the pair remembered for the room the page is in — now, again
+ * whenever any context writes the memory, and whenever `refresh` finds the page
+ * in another room. Undefined is "no memory", or a page that names no room. The
+ * room is read off `currentUrl()` every time, never kept from the first look:
+ * Meet moves from its landing page into a call without reloading, and a panel
+ * mounted on the landing page must show that call's pair, not the account's.
  */
 export function followRoomPair(
-  url: string | undefined,
+  currentUrl: () => string | undefined,
   listener: (pair: SessionLanguagePair | undefined) => void,
-): () => void {
-  if (roomKeyOf(url) === undefined) return () => undefined;
+): RoomPairFollower {
   let stopped = false;
-  const read = () =>
+  let key = roomKeyOf(currentUrl());
+  /** Bumped per read, so a slow read for a room already left is not heard. */
+  let generation = 0;
+  const read = () => {
+    const url = currentUrl();
+    const asked = ++generation;
+    if (roomKeyOf(url) === undefined) {
+      listener(undefined);
+      return;
+    }
     void readRoomPair(url).then((pair) => {
-      if (!stopped) listener(pair);
+      if (!stopped && asked === generation) listener(pair);
     });
+  };
   const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (area === 'local' && ROOM_MEMORY_KEY in changes) read();
+    if (!stopped && area === 'local' && ROOM_MEMORY_KEY in changes) read();
   };
   chrome.storage.onChanged.addListener(onChanged);
   read();
-  return () => {
-    stopped = true;
-    chrome.storage.onChanged.removeListener(onChanged);
+  return {
+    refresh: () => {
+      if (stopped) return;
+      const next = roomKeyOf(currentUrl());
+      if (next === key) return;
+      key = next;
+      // The room left behind's pair is not this one's, even while the read runs.
+      if (next !== undefined) listener(undefined);
+      read();
+    },
+    stop: () => {
+      stopped = true;
+      chrome.storage.onChanged.removeListener(onChanged);
+    },
   };
 }

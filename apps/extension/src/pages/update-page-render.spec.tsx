@@ -226,17 +226,39 @@ describe('the update page with a saved folder', () => {
 });
 
 describe('an update that stops', () => {
-  const ACTIONS: Record<UpdateFailureReason, 'retry' | 'choose-folder' | 'manual'> = {
+  const ACTIONS: Record<
+    Exclude<UpdateFailureReason, 'no-release' | 'not-newer'>,
+    'retry' | 'choose-folder' | 'manual'
+  > = {
     unsupported: 'manual',
     permission: 'choose-folder',
     'wrong-folder': 'choose-folder',
     'other-copy': 'choose-folder',
-    'no-release': 'retry',
-    'not-newer': 'retry',
     download: 'retry',
     'bad-package': 'manual',
     write: 'retry',
   };
+
+  // Retrying would ask the same server the same question, so nothing is
+  // pressed on the reader: the news, and updating by hand, quietly.
+  it.each(['no-release', 'not-newer'] as const)(
+    'stopped for %s says the version is the latest, with no filled step',
+    async (reason) => {
+      stub.saved = folder('chatofy-extension');
+      stub.install.mockImplementation(failingWith(reason));
+      await open();
+      click('primary');
+      await until(() => byId('failure') !== null);
+      expect(byId('failure')!.getAttribute('data-reason')).toBe(reason);
+      expect(byId('problem-text')!.textContent).toBe(t('extension.update.upToDate'));
+      expect(byId('problem-text')!.getAttribute('role')).toBe('status');
+      expect(byId('problem')).toBeNull();
+      expect(filledControls()).toHaveLength(0);
+      expect(byId('primary')).toBeNull();
+      click('manual');
+      expect(harness.opened.at(-1)).toMatch(/\/extension#update$/);
+    },
+  );
 
   it.each(Object.entries(ACTIONS))(
     'stopped for %s offers exactly one next step: %s',

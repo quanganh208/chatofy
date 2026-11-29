@@ -1880,7 +1880,7 @@ export const en = {
   // Same extension, but not the copy Chrome runs: an older or newer unzip beside it.
   'extension.update.errorOtherCopy':
     'That folder has version {folderVersion}, not the {version} Chrome is running.',
-  'extension.update.errorNoRelease': 'There’s no newer version to install yet, so nothing changed.',
+  'extension.update.upToDate': 'You’re on the latest version.',
   'extension.update.errorDownload': 'Couldn’t download the new version, so nothing changed.',
   'extension.update.errorBadPackage':
     'The download isn’t an update Chatofy can install, so nothing changed.',
@@ -1985,7 +1985,7 @@ export const en = {
   'extension.popup.settings': 'Settings',
   'extension.popup.zoomDesktop':
     'This page opens Zoom’s desktop app, which Chatofy can’t hear. Choose “Join from your browser” instead.',
-  'extension.popup.roomPairRestored': 'Same languages as last time on this call.',
+  'extension.popup.roomPairRestored': 'Using the languages you chose for this call.',
   'extension.popup.roomPairRemembered': 'Remembered for this call on this computer.',
   'extension.popup.allowMicrophone': 'Allow',
   'extension.popup.microphoneNeeded': 'Chrome hasn’t allowed the microphone.',

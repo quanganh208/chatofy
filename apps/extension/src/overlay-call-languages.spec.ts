@@ -138,6 +138,38 @@ describe('the directions row', () => {
     expect(directions(root)?.textContent).toContain('Them: EN → VI');
     vi.restoreAllMocks();
   });
+
+  it('follows the page into a call it reached without a reload', async () => {
+    stored.set(ROOM_MEMORY_KEY, {
+      'meet:abc-defg-hij': { pair: { source: 'zh', target: 'vi' }, at: Date.now() },
+    });
+    let href = 'https://meet.google.com/landing';
+    const real = window.location;
+    vi.spyOn(window, 'location', 'get').mockImplementation(() => ({
+      ...real,
+      href,
+      host: 'meet.google.com',
+    }));
+    // Mounted on Meet's landing page: no room, so the account's pair.
+    const { overlay, root } = mount();
+    await flush();
+    overlay.render(idle);
+    expect(directions(root)?.textContent).toContain('Them: EN → VI');
+
+    // Meet moves into the call in-page; the next look is at this room.
+    href = 'https://meet.google.com/abc-defg-hij';
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await flush();
+    expect(directions(root)?.textContent).toContain('Them: ZH → VI');
+
+    // And back out, by a render rather than an event: the room's pair goes.
+    href = 'https://meet.google.com/landing';
+    overlay.render(idle);
+    await flush();
+    expect(directions(root)?.textContent).toContain('Them: EN → VI');
+    overlay.destroy();
+    vi.restoreAllMocks();
+  });
 });
 
 describe('transcript labels', () => {

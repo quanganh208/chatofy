@@ -20,7 +20,8 @@ import {
   type SetupProgress,
 } from '../../src/setup-progress';
 import { meetingSiteOf, supportOf } from '../../src/supported-meeting-url';
-import { readRoomPair, rememberRoomPair } from '../../src/room-language-memory';
+import { readRoomPair } from '../../src/room-language-memory';
+import { rememberRoomPairThroughWorker, startPairToSend } from './popup-room-pair';
 import { popupView, type PopupViewInput } from './popup-view';
 import { readCapturedTabId } from './show-translation-panel';
 import { t } from '../../src/i18n';
@@ -247,7 +248,7 @@ export function usePopup() {
   const changePair = useCallback(
     (languagePair: SessionLanguagePair) => {
       setCallPair(languagePair);
-      void rememberRoomPair(url, languagePair)
+      void rememberRoomPairThroughWorker(url, languagePair)
         .then((remembered) => {
           setRoomHint(remembered ? 'remembered' : undefined);
           if (!remembered) {
@@ -290,10 +291,7 @@ export function usePopup() {
         setTransient(t('extension.status.noTab'));
         return;
       }
-      // The pair shown here is the pair the call runs on, carried with the
-      // Start rather than written to the account first. The worker keeps the
-      // room's memory fresh with it once the capture is under way.
-      const languagePair = callPair ?? settings?.languagePair;
+      const languagePair = startPairToSend(url, callPair, settings?.languagePair);
       await chrome.runtime
         .sendMessage({
           to: 'worker',
@@ -312,7 +310,7 @@ export function usePopup() {
         errors: {},
       });
     })();
-  }, [capturing, settings, callPair]);
+  }, [capturing, settings, callPair, url]);
 
   const view = popupView({
     progress: effectiveProgress,

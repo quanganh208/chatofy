@@ -139,28 +139,41 @@ export function RunFailure({
   onChooseFolder: () => void;
 }) {
   const view = UPDATE_FAILURE_VIEW[failure.reason];
+  const sentence = t(view.cause, { ...failure.detail, version: runningVersion });
+  const manual = (
+    <Button id="manual" variant="ghost" onClick={() => openTab(MANUAL_URL)}>
+      {t('extension.update.actionManual')}
+    </Button>
+  );
+  // Nothing newer to install is news, not a problem: said as a status on the
+  // page ground, with no filled step — Retry would only ask the same question.
+  if (view.action === 'up-to-date') {
+    return (
+      <div className="flex flex-col gap-4" data-reason={failure.reason} id="failure">
+        <p id="problem-text" role="status" className="text-body text-foreground m-0">
+          {sentence}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">{manual}</div>
+      </div>
+    );
+  }
+  const action = view.action;
   const act =
-    view.action === 'retry'
+    action === 'retry'
       ? onRetry
-      : view.action === 'choose-folder'
+      : action === 'choose-folder'
         ? onChooseFolder
         : () => openTab(MANUAL_URL);
   return (
     <div className="flex flex-col gap-4" data-reason={failure.reason} id="failure">
       <Alert id="problem" variant="warning" role="alert">
-        <AlertDescription id="problem-text">
-          {t(view.cause, { ...failure.detail, version: runningVersion })}
-        </AlertDescription>
+        <AlertDescription id="problem-text">{sentence}</AlertDescription>
       </Alert>
       <div className="flex flex-wrap items-center gap-2">
-        <Button id="primary" data-action={view.action} onClick={act}>
-          {t(UPDATE_ACTION_LABEL[view.action])}
+        <Button id="primary" data-action={action} onClick={act}>
+          {t(UPDATE_ACTION_LABEL[action])}
         </Button>
-        {view.action === 'manual' ? null : (
-          <Button id="manual" variant="ghost" onClick={() => openTab(MANUAL_URL)}>
-            {t('extension.update.actionManual')}
-          </Button>
-        )}
+        {action === 'manual' ? null : manual}
       </div>
     </div>
   );

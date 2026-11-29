@@ -8,7 +8,7 @@ import {
   type OverlayDisplay,
 } from '../../src/overlay-display';
 import { formatElapsed } from '../../src/overlay-elapsed';
-import { followRoomPair } from '../../src/room-language-memory';
+import { followRoomPair, type RoomPairFollower } from '../../src/room-language-memory';
 import { visibleOverlayPart } from '../../src/site-enablement';
 import { OverlayControls } from './overlay-controls';
 import { lotusMark } from './overlay-lotus-mark';
@@ -98,7 +98,8 @@ export class Overlay {
   private readonly frame: PanelFrame;
   private ticker: ReturnType<typeof setInterval> | undefined;
   private readonly stopFollowingDisplay: () => void;
-  private readonly stopFollowingRoom: () => void;
+  private readonly room: RoomPairFollower;
+  private readonly stopFollowingNavigation: () => void;
 
   /**
    * Collapsed until asked otherwise.
@@ -245,13 +246,28 @@ export class Overlay {
         () => undefined,
       );
       // The pair this room's next capture would run on, which the panel shows
-      // while nothing is captured here (`OverlayControls.shownPair`).
-      this.stopFollowingRoom = followRoomPair(window.location.href, (pair) =>
-        this.controls.setRoomPair(pair),
+      // while nothing is captured here (`OverlayControls.shownPair`). The room
+      // is the page's URL NOW, looked at again on every render, on opening the
+      // panel and on every in-page navigation: Meet goes from its landing page
+      // into a call without reloading, and this script was mounted on the first.
+      this.room = followRoomPair(
+        () => window.location.href,
+        (pair) => this.controls.setRoomPair(pair),
       );
+      const refresh = () => this.room.refresh();
+      // Ahead of the menu opening, so the pick is offered over this room's pair.
+      this.controls.directions.addEventListener('click', refresh, { capture: true });
+      window.addEventListener('popstate', refresh);
+      const navigation = (window as { navigation?: EventTarget }).navigation;
+      navigation?.addEventListener('navigatesuccess', refresh);
+      this.stopFollowingNavigation = () => {
+        window.removeEventListener('popstate', refresh);
+        navigation?.removeEventListener('navigatesuccess', refresh);
+      };
     } else {
       this.stopFollowingDisplay = () => undefined;
-      this.stopFollowingRoom = () => undefined;
+      this.room = { refresh: () => undefined, stop: () => undefined };
+      this.stopFollowingNavigation = () => undefined;
     }
 
     this.render(this.state);
@@ -284,7 +300,8 @@ export class Overlay {
   destroy(): void {
     this.stopTicker();
     this.stopFollowingDisplay();
-    this.stopFollowingRoom();
+    this.room.stop();
+    this.stopFollowingNavigation();
     this.frame.destroy();
     this.controls.destroy();
     this.host.remove();
@@ -297,6 +314,8 @@ export class Overlay {
 
   private setExpanded(expanded: boolean): void {
     this.expanded = expanded;
+    // Opened is when the pair is read: it must be this page's room's.
+    if (expanded) this.room.refresh();
     if (!expanded) this.controls.closeMenus();
     this.applyVisibility();
   }
@@ -322,6 +341,9 @@ export class Overlay {
     // so the sign-in it is asking for is on screen rather than behind the pill.
     if (state.expand) this.expanded = true;
     this.state = state;
+    // Before the controls paint, so a page that moved rooms since the last
+    // render does not show the room it left (`followRoomPair`).
+    this.room.refresh();
 
     this.indicator.hidden = !state.capturing;
     this.notices.render(state);

@@ -180,6 +180,17 @@ export type ExtensionMessage =
    */
   | { to: 'worker'; type: 'callPair'; languagePair: SessionLanguagePair }
   /**
+   * Popup → worker: the reader picked this pair for the call at `url`; remember
+   * it for that room. Answered with `{ remembered: boolean }` — false for a URL
+   * that names no room — or `null` when storage refused the write.
+   *
+   * The popup does not write the memory itself: every write goes through the
+   * worker's one queue, so two rooms picked at once both stay remembered
+   * (`rememberRoomPair`). Nothing is reopened: the popup offers no pick while
+   * its tab is being captured.
+   */
+  | { to: 'worker'; type: 'roomPair'; url: string; languagePair: SessionLanguagePair }
+  /**
    * Overlay → worker: the reader dismissed the language-mismatch hint. It is
    * not shown again for the same pair while this capture lasts.
    */

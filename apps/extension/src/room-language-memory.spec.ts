@@ -192,24 +192,90 @@ describe('reading and remembering for a URL', () => {
     expect(await readRoomPair(MEET, NOW)).toBeUndefined();
   });
 
+  it('keeps both rooms when two are remembered at once', async () => {
+    const OTHER = 'https://meet.google.com/xyz-abcd-efg';
+    await Promise.all([
+      rememberRoomPair(MEET, ZH_TO_VI, NOW),
+      rememberRoomPair(OTHER, EN_TO_VI, NOW),
+    ]);
+    expect(await readRoomPair(MEET, NOW)).toEqual(ZH_TO_VI);
+    expect(await readRoomPair(OTHER, NOW)).toEqual(EN_TO_VI);
+  });
+
+  it('runs the next write after one storage refused', async () => {
+    failReads = true;
+    const refused = rememberRoomPair(MEET, ZH_TO_VI, NOW);
+    await expect(refused).rejects.toThrow('storage is gone');
+    failReads = false;
+    expect(await rememberRoomPair(MEET, EN_TO_VI, NOW)).toBe(true);
+    expect(await readRoomPair(MEET, NOW)).toEqual(EN_TO_VI);
+  });
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
   it('follows the room’s memory as other contexts write it, and stops when asked', async () => {
     const heard: (SessionLanguagePair | undefined)[] = [];
-    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-    const stop = followRoomPair(MEET, (pair) => heard.push(pair));
+    const follower = followRoomPair(
+      () => MEET,
+      (pair) => heard.push(pair),
+    );
     await flush();
     await rememberRoomPair(MEET, ZH_TO_VI);
     await flush();
     expect(heard).toEqual([undefined, ZH_TO_VI]);
 
-    stop();
+    follower.stop();
     await rememberRoomPair(MEET, EN_TO_VI);
     await flush();
     expect(heard).toHaveLength(2);
     expect(listeners.size).toBe(0);
   });
 
-  it('follows nothing for a URL that names no room', () => {
-    followRoomPair('https://example.com/', () => undefined);
-    expect(listeners.size).toBe(0);
+  it('follows the page into a room it moved to without a reload', async () => {
+    await rememberRoomPair(MEET, ZH_TO_VI);
+    let href = 'https://meet.google.com/landing';
+    const heard: (SessionLanguagePair | undefined)[] = [];
+    const follower = followRoomPair(
+      () => href,
+      (pair) => heard.push(pair),
+    );
+    await flush();
+    expect(heard).toEqual([undefined]);
+
+    href = `${MEET}?authuser=0`;
+    follower.refresh();
+    await flush();
+    expect(heard.at(-1)).toEqual(ZH_TO_VI);
+
+    // The same room again reads nothing.
+    const before = heard.length;
+    href = MEET;
+    follower.refresh();
+    await flush();
+    expect(heard).toHaveLength(before);
+
+    // Into a room with no memory, the last room's pair is dropped at once.
+    href = 'https://meet.google.com/xyz-abcd-efg';
+    follower.refresh();
+    expect(heard.at(-1)).toBeUndefined();
+    await flush();
+    expect(heard.at(-1)).toBeUndefined();
+    follower.stop();
+  });
+
+  it('does not hear a slow read for a room the page already left', async () => {
+    await rememberRoomPair(MEET, ZH_TO_VI);
+    let href = MEET;
+    const heard: (SessionLanguagePair | undefined)[] = [];
+    const follower = followRoomPair(
+      () => href,
+      (pair) => heard.push(pair),
+    );
+    // Left before the first read answered.
+    href = 'https://meet.google.com/landing';
+    follower.refresh();
+    await flush();
+    expect(heard).toEqual([undefined]);
+    follower.stop();
   });
 });
