@@ -238,8 +238,12 @@ export class Overlay {
 
   private applyVisibility(): void {
     const part = visibleOverlayPart({ capturing: this.state.capturing, expanded: this.expanded });
+    const revealed = this.panel.hidden && part === 'panel';
     this.pill.hidden = part !== 'pill';
     this.panel.hidden = part !== 'panel';
+    // A hidden list cannot scroll, so lines that arrived behind the pill left it
+    // wherever it was. Re-pinned once it is on screen again.
+    if (revealed) this.transcript.repin();
     this.paintElapsed();
   }
 

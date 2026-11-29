@@ -77,6 +77,28 @@ describe('overlay transcript', () => {
     expect(root.querySelector('.lines img')).toBeNull();
   });
 
+  it('re-pins to the newest line when the panel comes back from the pill', () => {
+    const { overlay, root } = mount();
+    overlay.render({ ...live, lines: [turn({})] });
+    const list = root.querySelector<HTMLElement>('.lines')!;
+    // happy-dom has no box model: a list taller than its viewport, by hand.
+    let height = 200;
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => height });
+    Object.defineProperty(list, 'clientHeight', { configurable: true, get: () => 100 });
+    root.querySelector<HTMLButtonElement>('.collapse')!.click();
+    expect(root.querySelector<HTMLElement>('.panel')?.hidden).toBe(true);
+
+    // Lines arrive behind the pill, where a hidden list cannot scroll: a real
+    // browser leaves it where it was, which is what is set here.
+    height = 900;
+    overlay.render({ ...live, lines: [turn({}), turn({ targetText: 'newest' })] });
+    list.scrollTop = 0;
+    root.querySelector<HTMLElement>('.pill')!.click();
+
+    expect(root.querySelector<HTMLElement>('.panel')?.hidden).toBe(false);
+    expect(list.scrollTop).toBe(900);
+  });
+
   it('says whether it is listening or idle when there are no turns', () => {
     const { overlay, root } = mount();
     overlay.render(live);

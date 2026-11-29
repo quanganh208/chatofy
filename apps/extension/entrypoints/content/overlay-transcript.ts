@@ -79,4 +79,9 @@ export class OverlayTranscript {
 
     list.scrollTop = this.follow ? list.scrollHeight : keptScroll;
   }
+
+  /** Back to the newest line, unless the reader had scrolled up to reread. */
+  repin(): void {
+    if (this.follow) this.element.scrollTop = this.element.scrollHeight;
+  }
 }
