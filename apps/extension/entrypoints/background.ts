@@ -1,4 +1,10 @@
-import { languagePairSchema, micProcessingSchema, voiceGenderSchema } from '@chatofy/types';
+import {
+  languageCodeSchema,
+  micProcessingSchema,
+  representablePair,
+  sessionLanguagePairSchema,
+} from '@chatofy/types';
+import { OPTIONS_PAGE, openExtensionPage } from '../src/extension-page-tab';
 import { forContext, type OverlayState } from '../src/messages';
 import { MicrophonePatchRegistry, type PatchScript } from '../src/microphone-patch-registry';
 import { OffscreenHost } from '../src/offscreen-host';
@@ -28,7 +34,9 @@ import {
   meetingSiteOf,
   supportOf,
 } from '../src/supported-meeting-url';
-import { t } from '../src/i18n';
+import { locale, t } from '../src/i18n';
+import { isSettingsSection } from '../src/pages/settings-sections';
+import { parseVoicePatch } from '../src/preferences-mapping';
 import { loadSetupProgress, missingRequiredStep, openWelcome } from '../src/setup-progress';
 import { noticeAdmitsStart, unreadNoticeMessage } from '../src/recording-notice-refusal';
 import { startFailureTarget } from '../src/start-failure-target';
@@ -282,12 +290,47 @@ async function meetingTabIds(): Promise<number[]> {
   return tabs.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]));
 }
 
+/**
+ * After a change was recorded locally (cache and pending slot, no network):
+ * save it to the account alongside, and put it into effect.
+ *
+ * Recorded first so the capture below reopens on the new values at once; the
+ * account save runs alongside and is awaited only after the reopen.
+ */
+async function applyRecordedChange(recorded: boolean, apiBaseUrl: string): Promise<void> {
+  const accountSave = recorded
+    ? sendPendingPreferences(apiBaseUrl).catch((error: unknown) => {
+        console.warn('Could not save preferences to your account.', error);
+      })
+    : Promise.resolve();
+  await refreshSettingsHint();
+
+  // Reopened rather than patched in place: the offscreen document is handed
+  // its settings once, when capture opens, and this keeps a single path that
+  // opens one. The activeTab grant survives a stop, so re-minting the stream
+  // id needs no new invocation.
+  // Signed out by now (a refresh that failed mid-call), the reopen ends
+  // at the stop: `startCapture` refuses, and the overlay offers sign-in
+  // in place of the capture. No error line goes with it: the capture
+  // could not have restarted anyway, and the prompt says why.
+  if (publisher.capturing && activeTabId !== null) {
+    const tabId = activeTabId;
+    publisher.keepStartAcrossReopen();
+    await stopCapture();
+    await startCapture(tabId, { reopening: true });
+  } else {
+    publisher.republish();
+  }
+  // Keeps the worker alive until the save settles; it never blocks the reopen.
+  await accountSave;
+}
+
 async function refreshSettingsHint(): Promise<void> {
   // Taken first: runs overlap and settle out of order, and the reporter applies
   // only the newest run's outcome.
   const run = relayFailures.beginSettingsRun();
-  const { languagePair, voiceGender, outbound } = await loadSettings();
-  settingsHint = { languagePair, voiceGender, outbound };
+  const { languagePair, voice, outbound } = await loadSettings();
+  settingsHint = { languagePair, voice, outbound };
   publisher.setSettings(settingsHint);
   try {
     await patch.sync(outbound);
@@ -387,6 +430,7 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
         tabId: target,
         settings,
         patched: patch.has(target),
+        locale,
       });
     },
     stop: stopCapture,
@@ -745,10 +789,10 @@ export default defineBackground(() => {
           const current = await loadSettings();
           // Parsed, not trusted: the sender may be a content script, whose
           // message `sendMessage` types as `any`. A pair that fails the registry
-          // keeps the stored one rather than writing a start the server refuses.
-          const languagePair = languagePairSchema.safeParse(forWorker.languagePair);
+          // keeps the stored one rather than writing a start the server refuses,
+          // and a detect pair this build cannot offer is turned into one it can.
+          const languagePair = sessionLanguagePairSchema.safeParse(forWorker.languagePair);
           const micProcessing = micProcessingSchema.safeParse(forWorker.micProcessing);
-          const voiceGender = voiceGenderSchema.safeParse(forWorker.voiceGender);
           await saveSettings({
             ...current,
             outbound: forWorker.outbound,
@@ -756,42 +800,46 @@ export default defineBackground(() => {
             // and it has no control for the mic processing switches.
             micProcessing: micProcessing.success ? micProcessing.data : current.micProcessing,
           });
-          // The pair and the voice are the account's, so they go to its store
-          // (and its cache, which `refreshSettingsHint` and the next capture
-          // read) rather than to this machine's settings.
-          // Recorded locally first (cache and pending slot, no network), so the
-          // capture below reopens on the new values at once. The account save
-          // runs alongside and is awaited only after the reopen.
+          // The pair is the account's, so it goes to its store (and its cache,
+          // which `refreshSettingsHint` and the next capture read) rather than to
+          // this machine's settings.
           const recorded = await recordSyncedFields({
-            languagePair: languagePair.success ? languagePair.data : undefined,
-            voiceGender: voiceGender.success ? voiceGender.data : undefined,
+            languagePair: languagePair.success ? representablePair(languagePair.data) : undefined,
           });
-          const accountSave = recorded
-            ? sendPendingPreferences(current.apiBaseUrl).catch((error: unknown) => {
-                console.warn('Could not save preferences to your account.', error);
-              })
-            : Promise.resolve();
-          await refreshSettingsHint();
-
-          // Reopened rather than patched in place: the offscreen document is handed
-          // its settings once, when capture opens, and this keeps a single path that
-          // opens one. The activeTab grant survives a stop, so re-minting the stream
-          // id needs no new invocation.
-          // Signed out by now (a refresh that failed mid-call), the reopen ends
-          // at the stop: `startCapture` refuses, and the overlay offers sign-in
-          // in place of the capture. No error line goes with it: the capture
-          // could not have restarted anyway, and the prompt says why.
-          if (publisher.capturing && activeTabId !== null) {
-            const tabId = activeTabId;
-            publisher.keepStartAcrossReopen();
-            await stopCapture();
-            await startCapture(tabId, { reopening: true });
-          } else {
-            publisher.republish();
-          }
-          // Keeps the worker alive until the save settles; it never blocks the reopen.
-          await accountSave;
+          await applyRecordedChange(recorded, current.apiBaseUrl);
         })().catch(reportToggleFailure);
+        return undefined;
+
+      case 'voice':
+        void (async () => {
+          // Field by field: one unreadable field from a content script drops that
+          // field, not the whole change.
+          const voicePatch = parseVoicePatch(forWorker.patch);
+          const language = languageCodeSchema.safeParse(forWorker.language);
+          // Nothing to apply yet for a change that is not kept: the running
+          // capture reads its voice from the account cache when it opens, so a
+          // value still being dragged would be reopened onto and then lost.
+          if (voicePatch === null || forWorker.persist !== true) return;
+          const current = await loadSettings();
+          const recorded = await recordSyncedFields({
+            voice: voicePatch,
+            voiceLanguage: language.success ? language.data : undefined,
+          });
+          // Unchanged, or signed out: the capture would reopen on what it has.
+          if (!recorded) return;
+          await applyRecordedChange(recorded, current.apiBaseUrl);
+        })().catch(reportToggleFailure);
+        return undefined;
+
+      case 'openSettings':
+        // A section the page does not have opens the page at its first one,
+        // rather than at a hash that selects nothing.
+        void openExtensionPage(
+          OPTIONS_PAGE,
+          isSettingsSection(forWorker.section) ? forWorker.section : undefined,
+        ).catch((err: unknown) => {
+          console.warn('[chatofy] could not open the settings page', err);
+        });
         return undefined;
 
       case 'signIn':

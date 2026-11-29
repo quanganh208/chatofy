@@ -10,7 +10,7 @@ import {
 import { OPTIONS_PAGE, openExtensionPage } from '../../src/extension-page-tab';
 import { t } from '../../src/i18n';
 import { microphonePermission } from '../../src/microphone-permission';
-import { PAIR_LABELS, VOICE_OPTIONS, languageName } from '../../src/pages/capture-choice-labels';
+import { languageName, pairLabels, voiceOptions } from '../../src/pages/capture-choice-labels';
 import { MicrophoneRecover } from '../../src/pages/microphone-recover';
 import { Eyebrow, PageHeading, PageLead } from '../../src/pages/page-frame';
 import { requestMicrophone, type MicrophoneOutcome } from '../../src/pages/request-microphone';
@@ -151,16 +151,16 @@ export function DefaultsStep({
         <LanguagePairPicker
           value={settings?.languagePair ?? DEFAULT_CAPTURE_PAIR}
           disabled={!settings}
-          labels={PAIR_LABELS}
+          labels={pairLabels()}
           nameLanguage={languageName}
           onChange={(languagePair) => account.change({ languagePair })}
         />
         <SegmentedControl
           label={t('extension.settings.voice')}
-          value={settings?.voiceGender ?? 'female'}
+          value={settings?.voice.gender ?? 'female'}
           disabled={!settings}
-          options={VOICE_OPTIONS}
-          onChange={(voiceGender) => account.change({ voiceGender })}
+          options={voiceOptions()}
+          onChange={(gender) => account.setVoice({ gender }, true)}
           className="w-fit"
         />
       </div>

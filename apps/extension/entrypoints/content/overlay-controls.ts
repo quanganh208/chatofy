@@ -1,9 +1,9 @@
 import {
   LANGUAGE_CODES,
   allLanguagePairs,
-  languagePairSchema,
   samePair,
-  type LanguagePair,
+  sessionLanguagePairSchema,
+  type SessionLanguagePair,
   type VoiceGender,
 } from '@chatofy/types';
 import { languageNameForSentence } from '@chatofy/i18n';
@@ -19,14 +19,18 @@ import { OverlayMenu } from './overlay-menu';
  * Private to this overlay and never sent anywhere: the message to the worker
  * carries the decoded pair, so this encoding is not a second wire format.
  */
-function encodePairOption(pair: LanguagePair): string {
+function encodePairOption(pair: SessionLanguagePair): string {
   return `${pair.source}:${pair.target}`;
 }
 
-/** The inverse of {@link encodePairOption}, checked against the registry. */
-function decodePairOption(value: string): LanguagePair | null {
+/**
+ * The inverse of {@link encodePairOption}, checked against the registry. A
+ * detect pair decodes too, so a stored one survives a change made beside it
+ * (the outbound switch) rather than blocking it.
+ */
+function decodePairOption(value: string): SessionLanguagePair | null {
   const [source, target] = value.split(':');
-  const parsed = languagePairSchema.safeParse({ source, target });
+  const parsed = sessionLanguagePairSchema.safeParse({ source, target });
   return parsed.success ? parsed.data : null;
 }
 
@@ -43,8 +47,9 @@ function toWorker(message: Record<string, unknown>): void {
  * opened from some other tab in some other window. Without these, the only thing
  * reachable mid-call would be start and stop.
  *
- * Every change is sent to the worker rather than written here — the same
- * `settings`, `toggle` and `signIn` messages the overlay has always sent. The
+ * Every change is sent to the worker rather than written here: `settings` for
+ * the pair and the outbound switch, `voice` for the voice, `toggle` and `signIn`
+ * for the button. The
  * worker owns the store and is the only context that can reopen a running capture
  * so the change takes effect mid-call.
  */
@@ -95,7 +100,9 @@ export class OverlayControls {
         { value: 'female', label: t('extension.overlay.voiceFemale') },
         { value: 'male', label: t('extension.overlay.voiceMale') },
       ],
-      onChoose: () => this.sendSettings(),
+      // Its own message, and only the gender: the pair beside it is not changed
+      // by choosing a voice, and resending it would reopen a capture for nothing.
+      onChoose: (gender) => toWorker({ type: 'voice', patch: { gender }, persist: true }),
     });
 
     // Translating the user's own speech is a separate choice from translating the
@@ -155,7 +162,7 @@ export class OverlayControls {
     // overlay or the popup.
     if (state.settings) {
       this.pair.setValue(encodePairOption(state.settings.languagePair));
-      this.voice.setValue(state.settings.voiceGender);
+      this.voice.setValue(state.settings.voice.gender);
       this.setOutbound(state.settings.outbound);
     }
 
@@ -198,7 +205,6 @@ export class OverlayControls {
     toWorker({
       type: 'settings',
       languagePair,
-      voiceGender: this.voice.value,
       outbound: this.outboundOn,
     });
   }

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  USAGE_KIND_LABEL,
   formatCredits,
   formatSignedCredits,
   loadCredits,
+  usageKindLabel,
   type CreditsResult,
 } from '../credits';
 import { intlLocale, t } from '../i18n';
@@ -19,15 +19,15 @@ import { SettingsGroup, SettingsRow } from './settings-group';
  * signed in, which is also how a reader refreshes it.
  */
 
-const DAY = new Intl.DateTimeFormat(intlLocale, {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
-
 function day(iso: string): string {
   const at = Date.parse(iso);
-  return Number.isNaN(at) ? iso : DAY.format(at);
+  // Built on use, not at load: the interface language can change while a page is open.
+  const format = new Intl.DateTimeFormat(intlLocale, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  return Number.isNaN(at) ? iso : format.format(at);
 }
 
 export function CreditsPane({ apiBaseUrl }: { apiBaseUrl?: string }) {
@@ -109,7 +109,7 @@ export function CreditsPane({ apiBaseUrl }: { apiBaseUrl?: string }) {
               {result.usage.map((entry) => (
                 <li key={entry.id} className="flex items-baseline justify-between gap-4 py-3">
                   <span className="flex min-w-0 flex-col">
-                    <span className="text-body truncate">{USAGE_KIND_LABEL[entry.kind]}</span>
+                    <span className="text-body truncate">{usageKindLabel(entry.kind)}</span>
                     <span className="text-muted-foreground text-hint">{day(entry.at)}</span>
                   </span>
                   <span className="text-body shrink-0 tabular-nums">

@@ -100,14 +100,15 @@ export async function loadCredits(apiBaseUrl: string): Promise<CreditsResult> {
   return message === undefined ? result : { ...result, message };
 }
 
-const NUMBER = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 2 });
+// Built on use, not at load: the interface language can change while a page is open.
+const numberFormat = () => new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 2 });
 
 /** "1 credit", "2.5 credits"; the sign is dropped, a caller that shows one adds it. */
 export function formatCredits(credits: number): string {
   const magnitude = Math.abs(credits);
   return magnitude === 1
     ? t('common.billing.creditAmountOne')
-    : t('common.billing.creditAmount', { credits: NUMBER.format(magnitude) });
+    : t('common.billing.creditAmount', { credits: numberFormat().format(magnitude) });
 }
 
 /** A usage row's amount with its direction: "−1.5 credits", "+600 credits". */
@@ -116,14 +117,9 @@ export function formatSignedCredits(credits: number): string {
   return `${sign}${formatCredits(credits)}`;
 }
 
-export const USAGE_KIND_LABEL: Record<CreditUsageKind, string> = {
-  translate: t('common.billing.usageKind.translate'),
-  minutes: t('common.billing.usageKind.minutes'),
-  grant: t('common.billing.usageKind.grant'),
-  refund: t('common.billing.usageKind.refund'),
-  expire: t('common.billing.usageKind.expire'),
-  void: t('common.billing.usageKind.void'),
-};
+export function usageKindLabel(kind: CreditUsageKind): string {
+  return t(`common.billing.usageKind.${kind}`);
+}
 
 /**
  * What a capture's leg has seen of its turns, read when a credit code arrives.

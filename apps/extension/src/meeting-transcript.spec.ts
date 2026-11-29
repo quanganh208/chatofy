@@ -148,4 +148,32 @@ describe('MeetingTranscript', () => {
 
     expect(transcript.lines()[0]?.targetText).toBe('hello');
   });
+
+  // A timestamp shown beside a line must not move as the line grows.
+  it('stamps each line with when it was first seen, and keeps that stamp', () => {
+    let now = 1_000;
+    const transcript = new MeetingTranscript(() => now);
+    transcript.clear(MEETING_PAIR);
+    said(transcript, 'inbound', 'they-1');
+    expect(transcript.lines()[0]?.at).toBe(1_000);
+
+    now = 5_000;
+    said(transcript, 'outbound', 'me-1');
+    finished(transcript, 'inbound', 'they-1', 'hello', { vi: 'xin chào' });
+    const lines = transcript.lines();
+    expect(lines.find((line) => line.sessionId === 'they-1')?.at).toBe(1_000);
+    expect(lines.find((line) => line.sessionId === 'me-1')?.at).toBe(5_000);
+    expect(transcript.lines().map((line) => line.at)).toEqual(lines.map((line) => line.at));
+  });
+
+  it('reads the target of an auto-detected meeting', () => {
+    const transcript = new MeetingTranscript();
+    transcript.clear({ source: 'detect', target: 'vi' });
+    finished(transcript, 'inbound', 'they-1', 'hello', { en: 'hello', vi: 'xin chào' });
+    finished(transcript, 'outbound', 'me-1', 'xin chào', { en: 'hello there', vi: 'xin chào' });
+
+    const lines = transcript.lines();
+    expect(lines.find((line) => line.sessionId === 'they-1')?.targetText).toBe('xin chào');
+    expect(lines.find((line) => line.sessionId === 'me-1')?.targetText).toBe('hello there');
+  });
 });

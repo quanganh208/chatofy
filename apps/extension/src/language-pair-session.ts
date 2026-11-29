@@ -6,7 +6,7 @@ import {
   type PlaybackSink,
   type TurnKeyedAction,
 } from '@chatofy/realtime-client';
-import type { LanguagePair } from '@chatofy/types';
+import type { SessionLanguagePair } from '@chatofy/types';
 import { CreditContext } from './credits';
 import { sessionFailureMessage } from './reader-facing-error';
 import type { LegRunner } from './meeting-capture';
@@ -43,7 +43,7 @@ export interface LanguagePairSessionDeps {
    */
   accessToken: string;
   /** The languages this leg translates from and into. */
-  languagePair: LanguagePair;
+  languagePair: SessionLanguagePair;
   /** What this leg listens to: the captured tab, or the gated microphone. */
   input: MediaStream;
   /** Turns this leg keeps open at the server. */

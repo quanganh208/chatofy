@@ -7,12 +7,15 @@ import { SettingsGroup, SettingsRow } from './settings-group';
 
 // Built from the theme names rather than spelled out: a literal `dark:` key here
 // reads as a Tailwind `dark:` utility to the skin guard, which bans those here.
-const THEME_LABELS = {
-  ...(Object.fromEntries(
-    (['light', 'dark', 'system'] as const).map((theme) => [theme, t(`common.theme.${theme}`)]),
-  ) as Record<ThemeChoice, string>),
-  group: t('common.theme.label'),
-};
+// Built on render, so the words follow the current interface language.
+function themeLabels() {
+  return {
+    ...(Object.fromEntries(
+      (['light', 'dark', 'system'] as const).map((theme) => [theme, t(`common.theme.${theme}`)]),
+    ) as Record<ThemeChoice, string>),
+    group: t('common.theme.label'),
+  };
+}
 
 /**
  * Where Chatofy is allowed to act: a master switch, then each platform.
@@ -76,7 +79,7 @@ export function AppearanceSection({
   return (
     <SettingsGroup>
       <SettingsRow label={t('common.theme.label')}>
-        <ThemeToggle value={theme} onChange={onChange} labels={THEME_LABELS} className="w-fit" />
+        <ThemeToggle value={theme} onChange={onChange} labels={themeLabels()} className="w-fit" />
       </SettingsRow>
     </SettingsGroup>
   );

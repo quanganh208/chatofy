@@ -7,6 +7,7 @@ import {
 } from '@chatofy/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PENDING_PREFERENCES_KEY, PREFERENCES_KEY } from './preferences-cache';
+import { parseVoicePatch } from './preferences-mapping';
 import {
   createExtensionPreferences,
   recordSyncedFields,
@@ -71,7 +72,7 @@ describe('recording and sending synced fields', () => {
 
   it('patches the account and leaves the new value in the cache a capture reads', async () => {
     store.set('chatofy.accessToken', 'token');
-    await save({ languagePair: languagePairOf('en', 'zh'), voiceGender: 'male' });
+    await save({ languagePair: languagePairOf('en', 'zh'), voice: { gender: 'male' } });
     const patch = requests.find((r) => r.method === 'PATCH');
     expect(patch?.body).toEqual({
       preferences: {
@@ -84,6 +85,19 @@ describe('recording and sending synced fields', () => {
       voices: { zh: { gender: 'male' } },
     });
     expect(store.has(PENDING_PREFERENCES_KEY)).toBe(false);
+  });
+
+  // What the worker's `voice` handler records from a kept change.
+  it('patches only voices[target] for a voice change', async () => {
+    store.set('chatofy.accessToken', 'token');
+    store.set(PREFERENCES_KEY, defaultUserPreferences('en'));
+    const voice = parseVoicePatch({ gender: 'male', volume: 0.4, speed: 7 });
+    expect(await save({ voice: voice! })).toBe(true);
+    const patch = requests.find((r) => r.method === 'PATCH');
+    expect(patch?.body).toEqual({
+      // An English account reads vi→en, so the meeting is spoken in English.
+      preferences: { voices: { en: { gender: 'male', volume: 0.4 } } },
+    });
   });
 
   it('sends nothing when the account already holds the value', async () => {

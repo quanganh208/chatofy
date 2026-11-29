@@ -30,6 +30,7 @@ const turn = (patch: Partial<TranscriptLine>): TranscriptLine => ({
   targetText: 'target',
   final: true,
   origin: 'them',
+  at: 0,
   ...patch,
 });
 

@@ -55,7 +55,7 @@ function mount(): ShadowRoot {
     errors: {},
     settings: {
       languagePair: { source: 'en', target: 'vi' },
-      voiceGender: 'female',
+      voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
       outbound: false,
     },
   };
@@ -101,7 +101,7 @@ describe('the overlay voice menu', () => {
     expect(options[0]?.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('chooses with ArrowDown then Enter, and sends the same settings message', () => {
+  it('chooses with ArrowDown then Enter, and sends the voice message', () => {
     const root = mount();
     const { voice, list } = parts(root);
     key(voice, 'Enter');
@@ -111,13 +111,15 @@ describe('the overlay voice menu', () => {
     expect(list.hidden).toBe(true);
     expect(root.activeElement).toBe(voice);
     expect(voice.textContent).toContain('Male voice');
+    // Its own message: choosing a voice does not resend the pair, which would
+    // reopen a running capture for nothing.
     expect(sendMessage).toHaveBeenCalledWith({
       to: 'worker',
-      type: 'settings',
-      languagePair: { source: 'en', target: 'vi' },
-      voiceGender: 'male',
-      outbound: false,
+      type: 'voice',
+      patch: { gender: 'male' },
+      persist: true,
     });
+    expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'settings' }));
   });
 
   it('closes on Escape without choosing, and gives focus back', () => {
@@ -184,7 +186,11 @@ describe('the overlay voice menu', () => {
     toggle?.click();
     expect(toggle?.getAttribute('aria-checked')).toBe('true');
     expect(sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'settings', outbound: true, voiceGender: 'female' }),
+      expect.objectContaining({
+        type: 'settings',
+        languagePair: { source: 'en', target: 'vi' },
+        outbound: true,
+      }),
     );
   });
 });

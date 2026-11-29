@@ -2,7 +2,7 @@ import { DEFAULT_MIC_PROCESSING } from '@chatofy/types';
 import { describe, expect, it, vi } from 'vitest';
 import { harness } from './fake-meeting-audio';
 import { t } from './i18n';
-import { MICROPHONE_BLOCKED } from './microphone-permission';
+import { microphoneBlockedMessage } from './microphone-permission';
 import { ReaderFacingError } from './reader-facing-error';
 import { MeetingCapture } from './meeting-capture';
 import type { CaptureSettings } from './messages';
@@ -20,7 +20,8 @@ import type { CaptureSettings } from './messages';
 
 const settings = (overrides: Partial<CaptureSettings> = {}): CaptureSettings => ({
   languagePair: { source: 'en', target: 'vi' },
-  voiceGender: 'female',
+  voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
+  outboundVoice: { gender: 'male', speed: 1, volume: 1 },
   apiBaseUrl: 'http://localhost:3000',
   reportMetrics: false,
   outbound: false,
@@ -46,6 +47,50 @@ describe('MeetingCapture', () => {
 
       expect(h.sessions.inbound!.deps.languagePair).toEqual({ source: 'en', target: 'vi' });
       expect(h.sessions.outbound!.deps.languagePair).toEqual({ source: 'vi', target: 'en' });
+    });
+
+    it('starts the meeting leg on a detect pair as chosen, and the user leg declared', async () => {
+      const h = harness();
+      await new MeetingCapture(h.deps).begin(
+        'stream-1',
+        settings({ outbound: true, languagePair: { source: 'detect', target: 'vi' } }),
+      );
+
+      expect(h.sessions.inbound!.startOptions?.languagePair).toEqual({
+        source: 'detect',
+        target: 'vi',
+      });
+      expect(h.sessions.outbound!.startOptions?.languagePair).toEqual({
+        source: 'vi',
+        target: 'en',
+      });
+      expect(h.sessions.outbound!.deps.languagePair).toEqual({ source: 'vi', target: 'en' });
+    });
+
+    it("starts each leg with its own language's voice", async () => {
+      const h = harness();
+      await new MeetingCapture(h.deps).begin(
+        'stream-1',
+        settings({
+          outbound: true,
+          voice: { speak: false, gender: 'female', voice: 'vi-1', speed: 1.25, volume: 0.5 },
+          outboundVoice: { gender: 'male', speed: 0.75, volume: 1 },
+        }),
+      );
+
+      expect(h.sessions.inbound!.startOptions).toMatchObject({
+        voiceGender: 'female',
+        voiceOutput: false,
+        voice: 'vi-1',
+        speed: 1.25,
+      });
+      // Always spoken, and with no token chosen none is sent.
+      expect(h.sessions.outbound!.startOptions).toMatchObject({
+        voiceGender: 'male',
+        voiceOutput: true,
+        speed: 0.75,
+      });
+      expect(h.sessions.outbound!.startOptions).not.toHaveProperty('voice');
     });
 
     it('opens no microphone and no second session when outbound is off', async () => {
@@ -106,12 +151,12 @@ describe('MeetingCapture', () => {
 
     it('shows the blocked-microphone sentence the extension wrote, as written', async () => {
       const h = harness();
-      h.microphoneError.current = new ReaderFacingError(MICROPHONE_BLOCKED);
+      h.microphoneError.current = new ReaderFacingError(microphoneBlockedMessage());
       const capture = new MeetingCapture(h.deps);
 
       await capture.begin('stream-1', settings({ outbound: true }));
 
-      expect(h.statuses.at(-1)!.errors.outbound).toBe(MICROPHONE_BLOCKED);
+      expect(h.statuses.at(-1)!.errors.outbound).toBe(microphoneBlockedMessage());
     });
   });
 

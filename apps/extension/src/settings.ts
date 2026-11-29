@@ -1,13 +1,12 @@
 import {
   DEFAULT_MIC_PROCESSING,
-  DEFAULT_VOICE_GENDER,
   languagePairOf,
   type LanguagePair,
   type MicProcessing,
 } from '@chatofy/types';
 import type { CaptureSettings } from './messages';
 import { readCachedPreferences } from './preferences-cache';
-import { syncedFieldsOf } from './preferences-mapping';
+import { captureVoicesOf, syncedFieldsOf } from './preferences-mapping';
 import { DEV_API_BASE_URL } from './api-host-permission';
 import { DEV_WEB_BASE_URL } from './web-origin';
 
@@ -116,11 +115,13 @@ export async function loadSettings(): Promise<CaptureSettings> {
   // Signed out (or never synced) there is no account document, so a capture
   // opens on the extension's own defaults. The pair and the voice are never read
   // from the local value: values an older build kept there are not imported.
+  // The voices resolve over the same defaults a stored document's absent entry
+  // reads as, so signing in to an account that never chose a voice changes nothing.
   const synced = cached
     ? syncedFieldsOf(cached)
     : {
         languagePair: DEFAULT_CAPTURE_PAIR,
-        voiceGender: DEFAULT_VOICE_GENDER,
+        ...captureVoicesOf(null, DEFAULT_CAPTURE_PAIR),
         contextId: undefined,
       };
   return {

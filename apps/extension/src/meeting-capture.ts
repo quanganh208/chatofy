@@ -1,19 +1,25 @@
-import {
-  reversePair,
-  type LanguagePair,
-  type MicProcessing,
-  type TranslationHints,
-  type VoiceGender,
+import type {
+  MicProcessing,
+  SessionLanguagePair,
+  SessionOptions,
+  TranslationHints,
 } from '@chatofy/types';
 import type { PlaybackSink } from '@chatofy/realtime-client';
 import type { LanguagePairSessionDeps } from './language-pair-session';
 import { DuckController } from './duck-controller';
 import type { EchoMonitorDeps } from './echo-monitor';
 import { MeetingTranscript } from './meeting-transcript';
+import { outboundPairOf } from './outbound-language-pair';
 import type { GatedMicrophone } from './outbound-mic';
 import type { VoiceHold } from './outbound-voice-lease';
 import type { TabAudioSource } from './tab-audio-source';
-import type { CaptureSettings, CaptureStatus, OutboundState, TranscriptLine } from './messages';
+import type {
+  CaptureSettings,
+  CaptureStatus,
+  CaptureVoice,
+  OutboundState,
+  TranscriptLine,
+} from './messages';
 import { t } from './i18n';
 import { ReaderFacingError, readerMessage } from './reader-facing-error';
 
@@ -47,17 +53,42 @@ import { ReaderFacingError, readerMessage } from './reader-facing-error';
 const MAX_IN_FLIGHT_INBOUND = 3;
 const MAX_IN_FLIGHT_OUTBOUND = 2;
 
+/** How one leg's translation is spoken, in the session's own option names. */
+export type LegVoiceOptions = Pick<
+  SessionOptions,
+  'voiceGender' | 'voiceOutput' | 'speed' | 'voice'
+>;
+
+/**
+ * A resolved voice as start options. `voice` is left out when no token is
+ * chosen, so the server picks the gender's default rather than reading an
+ * empty token.
+ */
+export function legVoiceOptions(
+  voice: Omit<CaptureVoice, 'speak'>,
+  speak: boolean,
+): LegVoiceOptions {
+  const options: LegVoiceOptions = {
+    voiceGender: voice.gender,
+    voiceOutput: speak,
+    speed: voice.speed,
+  };
+  if (voice.voice !== undefined) options.voice = voice.voice;
+  return options;
+}
+
 /** All this class needs from a running conversation. */
 export interface LegRunner {
-  start(options: {
-    languagePair: LanguagePair;
-    voiceGender: VoiceGender;
-    /**
-     * The chosen AI Context, resolved once per capture and handed to both
-     * legs unchanged. Optional: a capture with no context chosen sends none.
-     */
-    hints?: TranslationHints;
-  }): Promise<void>;
+  start(
+    options: LegVoiceOptions & {
+      languagePair: SessionLanguagePair;
+      /**
+       * The chosen AI Context, resolved once per capture and handed to both
+       * legs unchanged. Optional: a capture with no context chosen sends none.
+       */
+      hints?: TranslationHints;
+    },
+  ): Promise<void>;
   stop(): void;
   noteEchoHeard(): void;
 }
@@ -348,8 +379,10 @@ export class MeetingCapture {
       inboundRef.current = inbound;
       this.legs.inbound = inbound;
       await inbound.start({
+        // As chosen, detect included: the meeting's turns are identified one by
+        // one at the server.
         languagePair: settings.languagePair,
-        voiceGender: settings.voiceGender,
+        ...legVoiceOptions(settings.voice, settings.voice.speak),
         hints,
       });
       if (stale()) throw new Error('capture was stopped while starting');
@@ -467,8 +500,9 @@ export class MeetingCapture {
       );
       this.legs.outbound = outbound;
       await outbound.start({
-        languagePair: reversePair(settings.languagePair),
-        voiceGender: settings.voiceGender,
+        languagePair: outboundPairOf(settings.languagePair),
+        // Always spoken: this leg exists to be heard by the meeting.
+        ...legVoiceOptions(settings.outboundVoice, true),
         // The SAME object `inbound.start` above was given, not a re-fetch and
         // not a re-keyed copy: the glossary's entries are keyed by language, so
         // the one dictionary is already correct read from either leg.
@@ -500,7 +534,7 @@ export class MeetingCapture {
       settings,
       accessToken,
       // The user speaks the language the meeting is being translated INTO.
-      languagePair: inbound ? settings.languagePair : reversePair(settings.languagePair),
+      languagePair: inbound ? settings.languagePair : outboundPairOf(settings.languagePair),
       input,
       maxInFlight: inbound ? MAX_IN_FLIGHT_INBOUND : MAX_IN_FLIGHT_OUTBOUND,
       onServerEvent: (event) => {

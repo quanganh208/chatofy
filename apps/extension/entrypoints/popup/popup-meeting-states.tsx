@@ -1,13 +1,7 @@
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  LanguagePairPicker,
-  type LanguagePairLabels,
-} from '@chatofy/ui/react';
-import type { LanguageCode } from '@chatofy/types';
-import { languageNameInSentence } from '@chatofy/i18n';
-import { locale, t } from '../../src/i18n';
+import { Alert, AlertDescription, Button, LanguagePairPicker } from '@chatofy/ui/react';
+import type { SessionLanguagePair } from '@chatofy/types';
+import { t } from '../../src/i18n';
+import { languageName, pairLabels } from '../../src/pages/capture-choice-labels';
 import { DEFAULT_CAPTURE_PAIR } from '../../src/settings';
 import { meetingSiteName, meetingSiteOf, type MeetingSite } from '../../src/supported-meeting-url';
 import { capturingDetail } from './popup-status';
@@ -21,21 +15,6 @@ import type { PopupModel } from './use-popup';
  * in live red (which is not the accent, but is the only filled control on that
  * screen either way). Everything else here is a readout or an outline.
  */
-
-/** The shared picker's words, which default to English without these. */
-const PAIR_LABELS: LanguagePairLabels = {
-  pair: t('extension.languagePair.label'),
-  source: t('extension.languagePair.source'),
-  translation: t('extension.languagePair.translation'),
-  // The picker hands over standalone names; mid-sentence Vietnamese lower-cases them.
-  swap: (from, to) =>
-    t('extension.languagePair.swap', {
-      from: languageNameInSentence(locale, from),
-      to: languageNameInSentence(locale, to),
-    }),
-};
-
-const languageName = (code: LanguageCode): string => t(`common.languageName.${code}`);
 
 /** "meet.google.com/abc-defg-hij": the call's address without the scheme or query. */
 function displayUrl(url: string): string {
@@ -70,10 +49,11 @@ export function ReadyState({ popup, site }: { popup: PopupModel; site: MeetingSi
     <>
       <CallLine url={popup.url} site={site} />
 
-      <LanguagePairPicker
+      {/* The shared picker's words, which default to English without these. */}
+      <LanguagePairPicker<SessionLanguagePair>
         value={settings?.languagePair ?? DEFAULT_CAPTURE_PAIR}
         disabled={!settings}
-        labels={PAIR_LABELS}
+        labels={pairLabels()}
         nameLanguage={languageName}
         onChange={actions.changePair}
       />
