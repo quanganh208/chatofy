@@ -5,38 +5,44 @@
  * in a meeting room; this is the same rule on the phone, where the bar would
  * otherwise sit under the microphone button or over the video.
  *
- * A tab's options belong to the screen that sits directly in the tab navigator. That
- * is the calling screen for a tab itself (Translate), and the stack that holds it
- * for a screen deeper down (a meeting room), so it walks up until the state it reads
- * is the tab navigator's. `useNavigation` comes from expo-router, which vendors React
- * Navigation: one imported from `@react-navigation/*` reaches no navigator here.
+ * The screen only says which tab it hides the bar on; the tab layout draws the bar
+ * from that and from the current theme. A screen writing the bar's style itself
+ * would leave a theme-coloured override behind on its tab after it unmounts, and the
+ * bar would keep that theme's colours when the reader switched theme later.
  */
 
-import { useEffect } from 'react';
-import { useNavigation } from 'expo-router';
-import type { NavigationProp, ParamListBase } from 'expo-router/react-navigation';
-import { useTheme } from '@/providers/theme-provider';
-import { tabBarAppearance } from '@/ui/navigation-colors';
+import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 
-type Navigation = NavigationProp<ParamListBase>;
-
-function tabScreenOf(navigation: Navigation): Navigation | null {
-  let current: Navigation | undefined = navigation;
-  while (current) {
-    if (current.getState()?.type === 'tab') return current;
-    current = current.getParent();
-  }
-  return null;
+interface ImmersiveChrome {
+  /** Tab route names whose bar is hidden while one of their screens asks. */
+  hidden: ReadonlySet<string>;
+  setHidden: (tab: string, hide: boolean) => void;
 }
 
-export function useImmersiveChrome(active: boolean): void {
-  const navigation = useNavigation<Navigation>();
-  const { scheme } = useTheme();
+export const ImmersiveChromeContext = createContext<ImmersiveChrome | null>(null);
 
+/** The tab layout's side: which tabs hide their bar, and the setter screens call. */
+export function useImmersiveChromeState(): ImmersiveChrome {
+  const [hiddenTabs, setHiddenTabs] = useState<ReadonlySet<string>>(() => new Set());
+  const setHidden = useCallback((tab: string, hide: boolean) => {
+    setHiddenTabs((current) => {
+      if (current.has(tab) === hide) return current;
+      const next = new Set(current);
+      if (hide) next.add(tab);
+      else next.delete(tab);
+      return next;
+    });
+  }, []);
+  return useMemo(() => ({ hidden: hiddenTabs, setHidden }), [hiddenTabs, setHidden]);
+}
+
+/** Hides the bar on `tab` (its route name in the tab layout) while `active`. */
+export function useImmersiveChrome(tab: string, active: boolean): void {
+  const chrome = use(ImmersiveChromeContext);
+  const setHidden = chrome?.setHidden;
   useEffect(() => {
-    const tabScreen = tabScreenOf(navigation);
-    if (!tabScreen) return;
-    tabScreen.setOptions({ tabBarStyle: tabBarAppearance(scheme, active).style });
-    return () => tabScreen.setOptions({ tabBarStyle: tabBarAppearance(scheme, false).style });
-  }, [navigation, scheme, active]);
+    if (!active || !setHidden) return;
+    setHidden(tab, true);
+    return () => setHidden(tab, false);
+  }, [tab, active, setHidden]);
 }

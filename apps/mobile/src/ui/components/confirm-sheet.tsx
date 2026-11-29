@@ -32,6 +32,8 @@ interface ConfirmSheetProps {
   disabled?: boolean;
   /** Drawn between the message and the buttons, such as a field to type into. */
   children?: ReactNode;
+  /** iOS: called once the sheet has finished sliding away (see `useSheetHandoff`). */
+  onDismiss?: () => void;
 }
 
 export function ConfirmSheet({
@@ -47,9 +49,16 @@ export function ConfirmSheet({
   error = null,
   disabled = false,
   children,
+  onDismiss,
 }: ConfirmSheetProps) {
   return (
-    <BottomSheet visible={visible} title={title} closeLabel={cancelLabel} onClose={onCancel}>
+    <BottomSheet
+      visible={visible}
+      title={title}
+      closeLabel={cancelLabel}
+      onClose={onCancel}
+      onDismiss={onDismiss}
+    >
       <Text className="text-base leading-6 text-prose">{message}</Text>
       {children}
       {error ? <InlineNotice tone="error" message={error} /> : null}

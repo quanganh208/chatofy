@@ -53,8 +53,11 @@ export default function ConferenceLobbyScreen() {
   const [lobbyError, setLobbyError] = useState<string | undefined>(undefined);
   const previewRef = useRef<MediaStream | null>(null);
 
-  // A local camera preview, so the reader sees themselves before joining.
+  // A local camera preview, so the reader sees themselves before joining. It is let go
+  // while the QR scanner is open: many Android phones refuse a second camera while the
+  // app holds one, and the scanner would stay black.
   useEffect(() => {
+    if (scanning) return;
     let cancelled = false;
     void (async () => {
       if (Platform.OS === 'android') {
@@ -82,8 +85,9 @@ export default function ConferenceLobbyScreen() {
       cancelled = true;
       previewRef.current?.getTracks().forEach((track) => track.stop());
       previewRef.current = null;
+      setPreview(null);
     };
-  }, []);
+  }, [scanning]);
 
   const openRoom = useCallback(
     (room: string) => {

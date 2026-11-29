@@ -26,6 +26,7 @@ import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
+import { useSheetHandoff } from '@/ui/components/use-sheet-handoff';
 
 export const membersQueryKey = (teamId: string) => ['teams', teamId, 'members'] as const;
 
@@ -37,7 +38,8 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
     queryFn: () => listTeamMembers(team.id),
   });
   const [acting, setActing] = useState<TeamMemberEntry | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  // The member sheet hands off to the remove confirm and back (`useSheetHandoff`).
+  const sheets = useSheetHandoff<'member' | 'remove'>();
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: membersQueryKey(team.id) });
@@ -57,7 +59,7 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
     mutationFn: () => removeTeamMember(team.id, acting?.id ?? ''),
     onSuccess: async () => {
       await refresh();
-      setConfirmRemove(false);
+      sheets.setOpen(null);
       setActing(null);
     },
   });
@@ -92,6 +94,7 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
                       role.reset();
                       remove.reset();
                       setActing(member);
+                      sheets.setOpen('member');
                     }
                   : undefined
               }
@@ -126,10 +129,14 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
       </View>
 
       <BottomSheet
-        visible={acting !== null && !confirmRemove}
+        visible={acting !== null && sheets.open === 'member'}
         title={acting ? nameOf(acting) : ''}
         closeLabel={t('web.team.cancel')}
-        onClose={() => setActing(null)}
+        onClose={() => {
+          sheets.setOpen(null);
+          setActing(null);
+        }}
+        onDismiss={sheets.onDismiss}
       >
         {acting && canChangeRoles(team.role) && acting.role !== 'owner' ? (
           <View className="gap-2">
@@ -160,13 +167,13 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
           <GhostButton
             destructive
             label={t('web.team.remove')}
-            onPress={() => setConfirmRemove(true)}
+            onPress={() => sheets.handOff('remove')}
           />
         ) : null}
       </BottomSheet>
 
       <ConfirmSheet
-        visible={confirmRemove && acting !== null}
+        visible={sheets.open === 'remove' && acting !== null}
         title={acting ? t('web.team.removeConfirmTitle', { name: nameOf(acting) }) : ''}
         message={t('web.team.removeConfirmBody')}
         confirmLabel={t('web.team.remove')}
@@ -174,7 +181,8 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
         busy={remove.isPending}
         error={remove.isError ? t(refusalKey(remove.error)) : null}
         onConfirm={() => remove.mutate()}
-        onCancel={() => setConfirmRemove(false)}
+        onCancel={() => sheets.handOff('member')}
+        onDismiss={sheets.onDismiss}
       />
     </>
   );

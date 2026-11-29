@@ -24,6 +24,7 @@ import { useT } from '@/i18n/locale-provider';
 import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { tabBarAppearance } from '@/ui/navigation-colors';
+import { ImmersiveChromeContext, useImmersiveChromeState } from '@/navigation/use-immersive-chrome';
 
 /** A tabBarIcon render fn from a lucide glyph, the icon set web draws too. */
 function tabIcon(Glyph: LucideIcon) {
@@ -67,6 +68,8 @@ export default function AppLayout() {
   const { scheme } = useTheme();
   const t = useT();
   const bar = tabBarAppearance(scheme);
+  const hiddenBar = tabBarAppearance(scheme, true).style;
+  const immersive = useImmersiveChromeState();
 
   // An effect rather than `<Redirect>`: swapping the tab navigator out from
   // under a mounted tab crashes Fabric ("addViewAt: View already has a parent").
@@ -88,32 +91,35 @@ export default function AppLayout() {
   }, [redirect, router]);
 
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: bar.activeTint,
-        tabBarInactiveTintColor: bar.inactiveTint,
-        tabBarStyle: bar.style,
-        headerShadowVisible: false,
-        headerTitleAlign: 'left',
-      }}
-      screenListeners={{
-        tabPress: selectionTick,
-      }}
-    >
-      {TABS.map((tab) => (
-        <Tabs.Screen
-          key={tab.name}
-          name={tab.name}
-          options={{
-            title: t(tab.label),
-            headerShown: !tab.ownHeader,
-            tabBarIcon: tabIcon(tab.icon),
-            tabBarLabel: tabLabel(t(tab.label)),
-          }}
-        />
-      ))}
-      {/* Opened from an invite link, never from the bar. */}
-      <Tabs.Screen name="invite" options={{ href: null, headerShown: false }} />
-    </Tabs>
+    <ImmersiveChromeContext value={immersive}>
+      <Tabs
+        screenOptions={({ route }) => ({
+          tabBarActiveTintColor: bar.activeTint,
+          tabBarInactiveTintColor: bar.inactiveTint,
+          // A running conversation or a meeting room hides the bar on its own tab only.
+          tabBarStyle: immersive.hidden.has(route.name) ? hiddenBar : bar.style,
+          headerShadowVisible: false,
+          headerTitleAlign: 'left',
+        })}
+        screenListeners={{
+          tabPress: selectionTick,
+        }}
+      >
+        {TABS.map((tab) => (
+          <Tabs.Screen
+            key={tab.name}
+            name={tab.name}
+            options={{
+              title: t(tab.label),
+              headerShown: !tab.ownHeader,
+              tabBarIcon: tabIcon(tab.icon),
+              tabBarLabel: tabLabel(t(tab.label)),
+            }}
+          />
+        ))}
+        {/* Opened from an invite link, never from the bar. */}
+        <Tabs.Screen name="invite" options={{ href: null, headerShown: false }} />
+      </Tabs>
+    </ImmersiveChromeContext>
   );
 }

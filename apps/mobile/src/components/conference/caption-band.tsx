@@ -5,7 +5,7 @@
  * it, a final frame or a timeout clears it — so this is a pure readout and a caption
  * that never gets its final frame cannot stick.
  *
- * At most the two most recent speakers, so the band never pushes the video away.
+ * At most the two who began speaking last, so the band never pushes the video away.
  * Nothing is drawn when nobody is speaking.
  */
 
@@ -18,6 +18,7 @@ const MAX_SPEAKERS = 2;
 export function CaptionBand({ peers }: { peers: Map<string, PeerState> }) {
   const speaking = [...peers.entries()]
     .filter(([, peer]) => Boolean(peer.subtitle))
+    .sort(([, a], [, b]) => a.subtitleSince - b.subtitleSince)
     .slice(-MAX_SPEAKERS);
   if (speaking.length === 0) return null;
 

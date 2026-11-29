@@ -41,6 +41,7 @@ import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 import { InlineNotice } from '@/ui/components/inline-notice';
+import { LoadState } from '@/ui/components/load-state';
 import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
 import { useWorkspace } from '@/teams/workspace-provider';
@@ -54,6 +55,7 @@ const STYLE_LABEL = {
 } as const;
 
 export default function AiContextEditorScreen() {
+  const t = useT();
   const { contextId } = useLocalSearchParams<{ contextId: string }>();
   const { teamId } = useWorkspace();
   const contexts = useQuery({
@@ -63,7 +65,16 @@ export default function AiContextEditorScreen() {
   const stored = contexts.data?.contexts.find((c) => c.id === contextId) ?? null;
 
   if (contextId !== 'new' && !stored) {
-    return <View className="flex-1 bg-background" />;
+    // Loaded and absent is a context deleted meanwhile: the header leads back.
+    if (contexts.isSuccess) return <View className="flex-1 bg-background" />;
+    return (
+      <LoadState
+        failed={contexts.isError}
+        message={t('web.preferences.aiContext.loadFailed')}
+        retryLabel={t('web.history.retry')}
+        onRetry={() => void contexts.refetch()}
+      />
+    );
   }
   // Keyed, so the form starts from the stored context once it has loaded.
   return (

@@ -199,7 +199,7 @@ export default function ConferenceCallScreen() {
   }, [peers]);
 
   // The room has the whole screen, and the phone must not sleep mid-sentence.
-  useImmersiveChrome(true);
+  useImmersiveChrome('conference', true);
   useEffect(() => {
     setKeepAwake(true);
     return () => setKeepAwake(false);

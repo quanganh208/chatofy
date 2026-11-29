@@ -23,8 +23,6 @@ import { Text } from '@/components/ui/text';
 
 import { useT } from '@/i18n/locale-provider';
 import { HOME_PATH, safeNextPath } from '@/auth/route-guard';
-// English for now, matching the conference screens; device-locale selection is a follow-up.
-
 export default function SignUpScreen() {
   const t = useT();
   const router = useRouter();

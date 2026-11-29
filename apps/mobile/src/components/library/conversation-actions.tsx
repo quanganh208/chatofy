@@ -24,6 +24,7 @@ import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
+import { useSheetHandoff } from '@/ui/components/use-sheet-handoff';
 
 type Open = 'menu' | 'rename' | 'delete' | null;
 type Target = Pick<ConversationSummary, 'conversationId' | 'title' | 'preview'>;
@@ -32,7 +33,7 @@ export function useConversationActions(onDeleted?: () => void) {
   const t = useT();
   const queryClient = useQueryClient();
   const [target, setTarget] = useState<Target | null>(null);
-  const [open, setOpen] = useState<Open>(null);
+  const { open, setOpen, handOff, onDismiss } = useSheetHandoff<NonNullable<Open>>();
   const [draft, setDraft] = useState('');
   const [shareFailed, setShareFailed] = useState(false);
 
@@ -93,13 +94,14 @@ export function useConversationActions(onDeleted?: () => void) {
         title={target ? (titleOf(target) ?? t('web.history.untitled')) : ''}
         closeLabel={t('web.history.cancel')}
         onClose={close}
+        onDismiss={onDismiss}
       >
         <ActionRow
           icon={Pencil}
           label={t('web.history.rename')}
           onPress={() => {
             setDraft(target?.title ?? '');
-            setOpen('rename');
+            handOff('rename');
           }}
         />
         <ActionRow
@@ -115,7 +117,7 @@ export function useConversationActions(onDeleted?: () => void) {
           icon={Trash2}
           label={t('web.history.deleteChoice')}
           destructive
-          onPress={() => setOpen('delete')}
+          onPress={() => handOff('delete')}
         />
       </BottomSheet>
 

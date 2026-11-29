@@ -80,7 +80,7 @@ export default function TranslateScreen() {
   // A voice changed on another device waits for the next start, not the middle of a sentence.
   useHoldAccountPreferences(running);
   // The bar would sit under the microphone button while a conversation runs.
-  useImmersiveChrome(running);
+  useImmersiveChrome('translate', running);
   // A conversation must not be cut off by the phone going to sleep mid-sentence.
   useEffect(() => {
     setKeepAwake(running);
@@ -123,6 +123,11 @@ export default function TranslateScreen() {
     setSeenAsk(asked);
     if (asked && !running) setMode(asked);
   }
+  // Spent once read: the same entry tapped again later must arrive as a new ask, not
+  // as a param that never changed while the reader switched the mode by hand.
+  useEffect(() => {
+    if (params.mode !== undefined) navigation.setParams({ mode: undefined } as never);
+  }, [params.mode, navigation]);
   useEffect(() => rememberMode(mode), [mode]);
 
   // The stored pair as this mode runs it: two-way never starts in a pair it cannot run.
