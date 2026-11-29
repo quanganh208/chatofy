@@ -11,7 +11,6 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-
 import { AUTO_DETECT, type LanguageCode } from '@chatofy/types';
 import { space } from '@chatofy/ui';
 import { useHoldAccountPreferences } from '@/preferences/use-hold-account-preferences';
@@ -29,8 +28,8 @@ import { useSaveConversation } from '@/translate/use-save-conversation';
 import { useTranslateConversation } from '@/translate/use-translate-conversation';
 import { useTranslateSettings } from '@/translate/use-translate-settings';
 import { Screen } from '@/ui/components/screen';
-
 import { useT } from '@/i18n/locale-provider';
+
 export default function TranslateScreen() {
   const t = useT();
   const { settings, update } = useTranslateSettings();

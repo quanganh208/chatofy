@@ -8,7 +8,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { useQuery } from '@tanstack/react-query';
-
 import type { LanguageCode, VoiceGender } from '@chatofy/types';
 import { space, fontSize, fontWeight } from '@chatofy/ui';
 import { listVoices } from '@/clients/api-client';
@@ -18,8 +17,8 @@ import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
-
 import { useT } from '@/i18n/locale-provider';
+
 interface VoiceSheetProps {
   visible: boolean;
   onClose: () => void;

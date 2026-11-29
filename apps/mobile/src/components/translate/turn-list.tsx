@@ -7,13 +7,12 @@
 import { useRef } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
-
 import { space, fontSize, fontWeight } from '@chatofy/ui';
 import { useTheme } from '@/providers/theme-provider';
 import { languageNameKey } from '@/translate/status-text';
 import type { TurnRow } from '@/translate/turn-display';
-
 import { useT } from '@/i18n/locale-provider';
+
 /** How near the end still counts as at it, in points. */
 const AT_END_SLOP = 48;
 

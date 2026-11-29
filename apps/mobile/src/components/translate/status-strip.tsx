@@ -6,7 +6,6 @@
 
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/ui/text';
-
 import type { ConversationStatus } from '@chatofy/realtime-client';
 import { space, fontSize } from '@chatofy/ui';
 import { useTheme } from '@/providers/theme-provider';
@@ -24,9 +23,9 @@ import type {
 } from '@/translate/use-translate-conversation';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
-
-import { useLocale, useT } from '@/i18n/locale-provider';
 import type { Translate } from '@chatofy/i18n';
+import { useLocale, useT } from '@/i18n/locale-provider';
+
 /** The error's words; a credit amount is translated first, then filled into its sentence. */
 function errorText(t: Translate, error: TranslateError): string {
   if (!error.amount) return t(error.key);

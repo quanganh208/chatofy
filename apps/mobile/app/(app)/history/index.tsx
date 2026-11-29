@@ -10,7 +10,6 @@ import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'r
 import { Text } from '@/components/ui/text';
 import { useRouter } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
-
 import { fontSize, space } from '@chatofy/ui';
 import { listConversations } from '@/clients/api-client';
 import { describeConversation } from '@/history/describe-conversation';
@@ -21,8 +20,8 @@ import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
 import { TextField } from '@/ui/components/text-field';
-
 import { useT } from '@/i18n/locale-provider';
+
 const PAGE_SIZE = 20;
 
 export default function HistoryScreen() {

@@ -16,8 +16,8 @@ import { AuthNextStep } from '@/components/auth/auth-next-step';
 import { AuthError, AuthStatus } from '@/components/auth/auth-notice';
 import { AuthForm, AuthScreen } from '@/components/auth/auth-screen';
 import { Text } from '@/components/ui/text';
-
 import { useT } from '@/i18n/locale-provider';
+
 type State = { phase: 'working' } | { phase: 'done' } | { phase: 'failed'; message: MessageKey };
 
 export default function VerifyEmailScreen() {

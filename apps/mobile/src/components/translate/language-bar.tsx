@@ -7,7 +7,6 @@
 import { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '@/components/ui/text';
-
 import { ArrowLeftRight } from 'lucide-react-native';
 import {
   AUTO_DETECT,
@@ -27,9 +26,9 @@ import {
 } from '@/translate/translate-mode';
 import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { ListRow } from '@/ui/components/list-row';
-
-import { useLocale, useT } from '@/i18n/locale-provider';
 import type { Translate } from '@chatofy/i18n';
+import { useLocale, useT } from '@/i18n/locale-provider';
+
 interface LanguageBarProps {
   pair: SessionLanguagePair;
   locked: boolean;

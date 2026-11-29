@@ -8,15 +8,14 @@
 
 import { StyleSheet, Switch, View } from 'react-native';
 import { Text } from '@/components/ui/text';
-
 import type { ConversationStatus } from '@chatofy/realtime-client';
 import { space, fontSize } from '@chatofy/ui';
 import { useTheme } from '@/providers/theme-provider';
 import { isRunning } from '@/translate/status-text';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { PrimaryButton } from '@/ui/components/primary-button';
-
 import { useT } from '@/i18n/locale-provider';
+
 interface TranslateControlsProps {
   status: ConversationStatus;
   starting: boolean;

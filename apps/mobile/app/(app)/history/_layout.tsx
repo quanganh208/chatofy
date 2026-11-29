@@ -1,8 +1,7 @@
 import { Stack } from 'expo-router';
-
 import { useTheme } from '@/providers/theme-provider';
-
 import { useT } from '@/i18n/locale-provider';
+
 /**
  * The list and a conversation opened from it, in one stack under the History tab,
  * so opening one pushes over the list and back returns to it with its search kept.

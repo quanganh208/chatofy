@@ -21,9 +21,7 @@ import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
 import { creditAmountMessage, creditDate, creditSign } from './credit-amount';
 import { buyActionFor, useCreditBalance, type CreditFetchers } from './use-credit-balance';
-
 import { useT } from '@/i18n/locale-provider';
-// English, like the rest of settings.
 
 const FETCHERS: CreditFetchers = { balance: getCreditBalance, usage: listCreditUsage };
 
