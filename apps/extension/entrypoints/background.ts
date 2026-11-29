@@ -23,6 +23,7 @@ import {
   supportOf,
 } from '../src/supported-meeting-url';
 import { t } from '../src/i18n';
+import { openWelcome } from '../src/setup-progress';
 import { readerMessage } from '../src/reader-facing-error';
 import { RelayFailureReporter } from '../src/relay-failure-reporter';
 
@@ -570,7 +571,16 @@ export default defineBackground(() => {
 
   // Created here rather than on every worker start: Chrome persists menu items, and
   // creating one that already exists fails with a duplicate id.
-  chrome.runtime.onInstalled.addListener(() => {
+  chrome.runtime.onInstalled.addListener((details) => {
+    // First-run setup, on a fresh install only. An update or a Chrome update also
+    // fires this, and someone who already has the extension set up must not be
+    // handed the welcome page again; a reader who upgraded from a build without it
+    // finishes any open step from the popup instead.
+    if (details.reason === 'install') {
+      void openWelcome().catch((error: unknown) =>
+        console.warn('[chatofy] could not open the welcome page', error),
+      );
+    }
     chrome.contextMenus.removeAll(() => {
       chrome.contextMenus.create({
         id: TOGGLE_MENU_ID,
