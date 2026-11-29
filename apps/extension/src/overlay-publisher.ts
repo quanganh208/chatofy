@@ -24,7 +24,7 @@ export interface OverlayPublisherDeps {
    * being captured, which the overlay reads as "not known yet" rather than "no".
    */
   patchedFor: (tabId: number | null) => boolean | undefined;
-  /** The clock `captureStartedAt` is read from. `Date.now` unless a test injects one. */
+  /** The clock `capturingSince` is read from. `Date.now` unless a test injects one. */
   now?: () => number;
 }
 
@@ -47,7 +47,7 @@ export class OverlayPublisher {
   /** See `markCaptureUnknown`. False in the normal case: this worker started the capture. */
   private captureUnknown = false;
   private known: Promise<void> = Promise.resolve();
-  /** See `captureStartedAt` on `OverlayState`. Undefined while not known. */
+  /** See `capturingSince` on `OverlayState`. Undefined while not known. */
   private startedAt: number | undefined;
   /**
    * Set with `markCaptureUnknown`: a capture this worker finds running began
@@ -173,7 +173,7 @@ export class OverlayPublisher {
     this.trackStart(state.capturing);
     this.state = {
       ...state,
-      captureStartedAt: this.startedAt,
+      capturingSince: this.startedAt,
       shortcut: this.shortcut,
       settings: this.settings,
       signedIn: this.signedIn,

@@ -510,24 +510,24 @@ describe('OverlayPublisher', () => {
     it('is stamped when capture starts and held while it runs', () => {
       const h = clocked();
       h.publisher.applyStatus(status(true));
-      expect(h.last()?.captureStartedAt).toBe(1_000);
+      expect(h.last()?.capturingSince).toBe(1_000);
 
       h.advance(5_000);
       h.publisher.applyTranscript([line('later')]);
       h.publisher.publishError('relay', 'tab lost');
-      expect(h.last()?.captureStartedAt).toBe(1_000);
-      expect(h.publisher.current.captureStartedAt).toBe(1_000);
+      expect(h.last()?.capturingSince).toBe(1_000);
+      expect(h.publisher.current.capturingSince).toBe(1_000);
     });
 
     it('is dropped when capture stops, and re-stamped by the next start', () => {
       const h = clocked();
       h.publisher.applyStatus(status(true));
       h.publisher.publishStopped();
-      expect(h.last()?.captureStartedAt).toBeUndefined();
+      expect(h.last()?.capturingSince).toBeUndefined();
 
       h.advance(60_000);
       h.publisher.applyStatus(status(true));
-      expect(h.last()?.captureStartedAt).toBe(61_000);
+      expect(h.last()?.capturingSince).toBe(61_000);
     });
 
     it('stays unknown for a capture found running after a worker restart', () => {
@@ -539,13 +539,13 @@ describe('OverlayPublisher', () => {
       h.publisher.republish();
       h.publisher.applyStatus(status(true));
       expect(h.last()?.capturing).toBe(true);
-      expect(h.last()?.captureStartedAt).toBeUndefined();
+      expect(h.last()?.capturingSince).toBeUndefined();
 
       // Once that capture ends, the next one is a real start again.
       h.publisher.applyStatus(status(false));
       h.advance(1_000);
       h.publisher.applyStatus(status(true));
-      expect(h.last()?.captureStartedAt).toBe(2_000);
+      expect(h.last()?.capturingSince).toBe(2_000);
     });
 
     it('starts known again when the restart found nothing running', () => {
@@ -553,7 +553,7 @@ describe('OverlayPublisher', () => {
       h.publisher.markCaptureUnknown();
       h.publisher.clearCaptureUnknown();
       h.publisher.applyStatus(status(true));
-      expect(h.last()?.captureStartedAt).toBe(1_000);
+      expect(h.last()?.capturingSince).toBe(1_000);
     });
   });
 });

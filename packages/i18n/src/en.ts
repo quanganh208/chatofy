@@ -1946,8 +1946,10 @@ export const en = {
     'What you say is translated for you only. To send it into the call, reload this page, then right-click → Chatofy to start again.',
   'extension.overlay.outboundForYou':
     'What you say is translated for you only. The others hear your own voice.',
-  // The header chip while capturing, when the start time is known. {elapsed} is mm:ss.
-  'extension.overlay.recordingFor': 'Recording · {elapsed}',
+  // The header chip and the pill while capturing. {elapsed} is mm:ss, shown only
+  // when the start time is known.
+  'extension.overlay.capturing': 'Capturing',
+  'extension.overlay.capturingFor': 'Capturing · {elapsed}',
   // Marks the other participants' lines in the transcript.
   'extension.overlay.them': 'Them',
   // The action on the collapsed pill while capturing.

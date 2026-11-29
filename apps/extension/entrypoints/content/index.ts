@@ -103,6 +103,10 @@ export default defineContentScript({
         reconcile();
         return;
       }
+      if (forContentScript.type === 'expand') {
+        overlay?.expand();
+        return;
+      }
       // The last hop into the page's own world, where the patch is listening.
       // Nothing confidential travels here — see `src/outbound-channel.ts`.
       window.postMessage(forContentScript.command, window.origin);

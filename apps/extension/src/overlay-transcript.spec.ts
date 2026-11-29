@@ -130,32 +130,42 @@ describe('the recording indicator timer', () => {
     vi.useFakeTimers();
     vi.setSystemTime(100_000);
     const { overlay, root } = mount();
-    overlay.render({ ...live, captureStartedAt: 100_000 - 724_000 });
+    overlay.render({ ...live, capturingSince: 100_000 - 724_000 });
     const indicator = root.querySelector<HTMLElement>('.indicator');
     expect(indicator?.hidden).toBe(false);
-    expect(indicator?.textContent).toBe('Recording · 12:04');
+    expect(indicator?.textContent).toBe('Capturing · 12:04');
     vi.advanceTimersByTime(2_000);
-    expect(indicator?.textContent).toBe('Recording · 12:06');
+    expect(indicator?.textContent).toBe('Capturing · 12:06');
     overlay.destroy();
   });
 
   it('shows the indicator without a timer when the start is not known', () => {
     const { overlay, root } = mount();
     overlay.render(live);
-    expect(root.querySelector('.indicator')?.textContent).toBe('Recording');
+    expect(root.querySelector('.indicator')?.textContent).toBe('Capturing');
   });
 
   it('carries the same time on the red pill once collapsed', () => {
     vi.useFakeTimers();
     vi.setSystemTime(10_000);
     const { overlay, root } = mount();
-    overlay.render({ ...live, captureStartedAt: 5_000 });
+    overlay.render({ ...live, capturingSince: 5_000 });
     root.querySelector<HTMLButtonElement>('.collapse')?.click();
     const pill = root.querySelector<HTMLElement>('.pill');
     expect(pill?.hidden).toBe(false);
     expect(pill?.classList.contains('live')).toBe(true);
-    expect(pill?.querySelector('.pill-time')?.textContent).toBe('Recording · 00:05');
+    expect(pill?.querySelector('.pill-time')?.textContent).toBe('Capturing · 00:05');
     expect(pill?.querySelector<HTMLElement>('.pill-open')?.hidden).toBe(false);
     overlay.destroy();
+  });
+});
+
+describe('the expand message', () => {
+  it('opens the collapsed panel without a render', () => {
+    const { overlay, root } = mount();
+    expect(root.querySelector<HTMLElement>('.panel')?.hidden).toBe(true);
+    overlay.expand();
+    expect(root.querySelector<HTMLElement>('.panel')?.hidden).toBe(false);
+    expect(root.querySelector<HTMLElement>('.pill')?.hidden).toBe(true);
   });
 });

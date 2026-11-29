@@ -55,8 +55,8 @@ export class OverlayPill {
     if (capturing) {
       this.label.textContent =
         elapsed === undefined
-          ? t('extension.capture.recording')
-          : t('extension.overlay.recordingFor', { elapsed });
+          ? t('extension.overlay.capturing')
+          : t('extension.overlay.capturingFor', { elapsed });
     } else {
       this.label.textContent = 'Chatofy';
     }
