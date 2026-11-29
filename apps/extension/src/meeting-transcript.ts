@@ -112,13 +112,23 @@ export class MeetingTranscript {
         // A mixed turn's map can carry more than one entry, and this overlay
         // shows exactly one: the target of the pair this side is translated by.
         const target = this.pairs[leg].target;
-        lines.push({
+        // An auto-detected turn said in the target itself has nothing to
+        // translate: the server sends no translation for it. Its words are
+        // already in the language the reader reads, so they are the line — the
+        // same rule the web transcript follows. Left empty, the turn would show
+        // the pending placeholder forever.
+        const spoken = segment.sourceLanguages;
+        const inTarget = spoken.length === 1 && spoken[0] === target;
+        const translation = segment.translations[target];
+        const line: Omit<TranscriptLine, 'at'> = {
           sessionId: segment.sessionId,
           sourceText: segment.sourceText,
-          targetText: segment.translations[target] ?? '',
+          targetText: translation ?? (inTarget ? segment.sourceText : ''),
           final: true,
           origin,
-        });
+        };
+        if (translation === undefined && inTarget) line.inTarget = true;
+        lines.push(line);
       }
       for (const [sessionId, turn] of Object.entries(transcript.live)) {
         lines.push({

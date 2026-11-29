@@ -125,7 +125,8 @@ export class OverlayTranscript {
 
       item.append(target);
 
-      if (!display.translationOnly) {
+      // A turn said in the target already shows its words as the line above.
+      if (!display.translationOnly && !line.inTarget) {
         const source = document.createElement('span');
         source.className = 'source';
         source.textContent = line.sourceText;

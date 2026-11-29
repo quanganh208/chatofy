@@ -346,6 +346,11 @@ export interface TranscriptLine {
    */
   origin: 'them' | 'me';
   /**
+   * Said in the language it would have been translated into, so `targetText`
+   * holds the words as spoken. The overlay prints them once rather than twice.
+   */
+  inTarget?: true;
+  /**
    * When this turn was first seen, in epoch ms. Fixed for the line's life, so a
    * timestamp shown beside it does not move as the line grows or re-renders.
    */

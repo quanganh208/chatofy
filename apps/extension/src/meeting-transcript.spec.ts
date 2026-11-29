@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { languagePairOf, reversePair, type LanguagePair } from '@chatofy/types';
+import { languagePairOf, reversePair, type LanguageCode, type LanguagePair } from '@chatofy/types';
 import { MeetingTranscript } from './meeting-transcript';
 
 /**
@@ -35,6 +35,7 @@ const finished = (
   id: string,
   sourceText: string,
   translations: Record<string, string>,
+  sourceLanguages: LanguageCode[] = [pairOf(leg).source],
 ) => {
   transcript.apply(leg, {
     type: 'server.transcript.final',
@@ -43,7 +44,7 @@ const finished = (
       id: `seg-${id}`,
       sessionId: id,
       speakerRole: 'speaker_a',
-      sourceLanguages: [pairOf(leg).source],
+      sourceLanguages,
       translations,
       sourceText,
       audioUrl: null,
@@ -175,5 +176,28 @@ describe('MeetingTranscript', () => {
     const lines = transcript.lines();
     expect(lines.find((line) => line.sessionId === 'they-1')?.targetText).toBe('xin chào');
     expect(lines.find((line) => line.sessionId === 'me-1')?.targetText).toBe('hello there');
+  });
+
+  it('shows a detected turn said in the target as its own words, marked to print once', () => {
+    const transcript = new MeetingTranscript();
+    transcript.clear({ source: 'detect', target: 'vi' });
+    // The server sends no translation for a turn already in the target.
+    finished(transcript, 'inbound', 'they-1', 'chào cả nhà', {}, ['vi']);
+    finished(transcript, 'inbound', 'they-2', 'hello', { vi: 'xin chào' }, ['en']);
+
+    const [same, other] = transcript.lines();
+    expect(same).toMatchObject({ targetText: 'chào cả nhà', inTarget: true });
+    expect(other?.targetText).toBe('xin chào');
+    expect(other?.inTarget).toBeUndefined();
+  });
+
+  it('keeps a turn in another language pending when its translation is missing', () => {
+    const transcript = new MeetingTranscript();
+    transcript.clear({ source: 'detect', target: 'vi' });
+    finished(transcript, 'inbound', 'they-1', 'hello', {}, ['en']);
+
+    const [line] = transcript.lines();
+    expect(line?.targetText).toBe('');
+    expect(line?.inTarget).toBeUndefined();
   });
 });

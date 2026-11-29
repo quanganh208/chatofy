@@ -200,6 +200,18 @@ describe('the display settings', () => {
     expect(root.querySelector('.source')).toBeNull();
   });
 
+  it('prints a turn said in the target once, as its line, with or without the source', () => {
+    const same = turn({ sourceText: 'chào cả nhà', targetText: 'chào cả nhà', inTarget: true });
+    const { overlay, root } = mount();
+    overlay.render({ ...live, lines: [same] });
+    expect(root.querySelector('.target')?.textContent).toBe('chào cả nhà');
+    expect(root.querySelector('.source')).toBeNull();
+
+    writeDisplay({ translationOnly: true });
+    overlay.render({ ...live, lines: [same] });
+    expect(root.querySelector('.target')?.textContent).toBe('chào cả nhà');
+  });
+
   /** The label goes; the side does not, because the rule's colour still marks it. */
   it('drops the side label but keeps the side', () => {
     const { overlay, root } = mount();
