@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ServiceUnavailableException } from '@nestjs/common';
+import { HttpException, ServiceUnavailableException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import type { Request } from 'express';
 import { ZodValidationException, ZodValidationPipe } from 'nestjs-zod';
@@ -301,6 +301,30 @@ describe('TranslateController.previewVoice', () => {
 
     await controller.previewVoice({ ...PREVIEW, speed: 0.5 });
     expect(synthesize).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers 429 while the process has its ceiling of samples in flight', async () => {
+    const { controller, synthesize } = controllerWith(null);
+    let release!: () => void;
+    const done = new Promise<void>((resolve) => (release = resolve));
+    synthesize.mockReturnValue(
+      done.then(() => ({ bytes: new Uint8Array([1]), mimeType: 'audio/wav' })),
+    );
+    // Distinct requests, as N accounts would send: none is a cache hit.
+    const inFlight = [
+      controller.previewVoice({ ...PREVIEW, speed: 0.75 }),
+      controller.previewVoice({ ...PREVIEW, speed: 1.5 }),
+    ];
+
+    const err = await controller
+      .previewVoice({ ...PREVIEW, speed: 2 })
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(HttpException);
+    expect((err as HttpException).getStatus()).toBe(429);
+    expect(synthesize).toHaveBeenCalledTimes(2);
+    release();
+    await Promise.all(inFlight);
   });
 
   it('is throttled per account at its own, lower limit', () => {

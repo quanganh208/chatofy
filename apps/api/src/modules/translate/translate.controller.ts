@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
+  HttpStatus,
   Inject,
   Post,
   Query,
@@ -44,7 +46,10 @@ import {
   VoicesResponseDto,
 } from './dto/voices.dto';
 import { VOICE_PREVIEW_SAMPLE } from './voice-preview-sample';
-import { VoicePreviewCache } from './voice-preview-cache';
+import {
+  VoicePreviewBusyError,
+  VoicePreviewCache,
+} from './voice-preview-cache';
 import { PipelineTranslatorService } from './services/pipeline-translator.service';
 import { SpeechLanguageSupport } from './providers/speech-language-support';
 import {
@@ -247,7 +252,7 @@ export class TranslateController {
   @Throttle({ default: { limit: VOICE_PREVIEWS_PER_MINUTE, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Hear a voice speak a fixed sample sentence',
-    description: `Synthesizes a short sample sentence the server owns for \`language\`, in the requested \`voice\` (a token from \`GET /translate/voices\`; absent means the gender's default) and \`speed\`. There is no text field — sending one is a 400. An unknown or stale \`voice\` token is not an error: the backend falls back to the gender's voice, exactly as during a call. A language the running speech backend cannot speak is a 503 with the same wording the streaming path uses. Not charged. ${VOICE_PREVIEWS_PER_MINUTE} per minute per account; an identical request within a few minutes is answered from the last synthesis.`,
+    description: `Synthesizes a short sample sentence the server owns for \`language\`, in the requested \`voice\` (a token from \`GET /translate/voices\`; absent means the gender's default) and \`speed\`. There is no text field — sending one is a 400. An unknown or stale \`voice\` token is not an error: the backend falls back to the gender's voice, exactly as during a call. A language the running speech backend cannot speak is a 503 with the same wording the streaming path uses. Not charged. ${VOICE_PREVIEWS_PER_MINUTE} per minute per account, and a 429 too while the server already has its few samples in flight for all accounts together; an identical request within a few minutes is answered from the last synthesis and never refused for that.`,
   })
   @ApiEnvelopeResponse(VoicePreviewResponseDto)
   @ApiErrorResponses(400, 401, 429, 503)
@@ -265,18 +270,31 @@ export class TranslateController {
     if (languageRefusal) {
       throw new LanguageUnavailableException(languageRefusal);
     }
-    return this.previews.get(body, async () => {
-      const speech = await this.pipeline.synthesize({
-        text: VOICE_PREVIEW_SAMPLE[body.language],
-        language: body.language,
-        voiceGender: body.gender,
-        speed: body.speed,
-        voice: body.voice,
+    try {
+      return await this.previews.get(body, async () => {
+        const speech = await this.pipeline.synthesize({
+          text: VOICE_PREVIEW_SAMPLE[body.language],
+          language: body.language,
+          voiceGender: body.gender,
+          speed: body.speed,
+          voice: body.voice,
+        });
+        return {
+          audioBase64: Buffer.from(speech.bytes).toString('base64'),
+          audioMimeType: speech.mimeType,
+        };
       });
-      return {
-        audioBase64: Buffer.from(speech.bytes).toString('base64'),
-        audioMimeType: speech.mimeType,
-      };
-    });
+    } catch (err) {
+      // 429, not 503: nothing is wrong with the request or the backend, and the
+      // same request succeeds once the samples in flight are done. Clients
+      // already word a 429 here as "wait a moment".
+      if (err instanceof VoicePreviewBusyError) {
+        throw new HttpException(
+          'Too many voice samples are being made right now — try again shortly',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      throw err;
+    }
   }
 }

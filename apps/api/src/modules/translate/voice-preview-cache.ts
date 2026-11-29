@@ -9,6 +9,17 @@ export interface VoicePreviewKey {
 }
 
 /**
+ * Thrown instead of starting a synthesis when the process already has its
+ * ceiling of previews in flight. The caller answers it as "try again shortly".
+ */
+export class VoicePreviewBusyError extends Error {
+  constructor() {
+    super('Too many voice samples are being made right now');
+    this.name = 'VoicePreviewBusyError';
+  }
+}
+
+/**
  * Recently spoken voice samples, kept so the same request is not synthesized
  * twice in a row.
  *
@@ -22,6 +33,13 @@ export interface VoicePreviewKey {
  * A pending synthesis is shared too, so a burst of identical requests costs one
  * synthesis. A failure is not kept: the next request tries again.
  *
+ * Misses are also capped process-wide ({@link maxSyntheses} in flight at
+ * once): the per-account throttle lets N accounts ask for N × its limit of
+ * distinct samples, and the sidecar runs one synthesis at a time behind a
+ * lock, so without a ceiling that work queues ahead of live turns with no
+ * bound. A miss over the ceiling is refused at once, not queued; a hit, or a
+ * request sharing a synthesis already in flight, never counts against it.
+ *
  * Bounded by count and age. In memory and per process on purpose: losing it on
  * a restart costs one synthesis per entry, and the entries are a few hundred KB
  * of base64 each, so the count bound is also the memory bound.
@@ -31,11 +49,13 @@ export class VoicePreviewCache {
     string,
     { storedAt: number; value: Promise<VoicePreviewResponse> }
   >();
+  private inFlight = 0;
 
   constructor(
     private readonly maxEntries = 32,
     private readonly ttlMs = 10 * 60_000,
     private readonly now: () => number = Date.now,
+    private readonly maxSyntheses = 2,
   ) {}
 
   get(
@@ -57,7 +77,17 @@ export class VoicePreviewCache {
     }
     if (hit) this.entries.delete(id);
 
-    const value = synthesize();
+    if (this.inFlight >= this.maxSyntheses) {
+      return Promise.reject(new VoicePreviewBusyError());
+    }
+    this.inFlight += 1;
+    // Released on settle either way. A synthesis that throws synchronously
+    // still releases, through the rejected promise it is wrapped into.
+    const value = Promise.resolve()
+      .then(synthesize)
+      .finally(() => {
+        this.inFlight -= 1;
+      });
     const entry = { storedAt: this.now(), value };
     this.entries.set(id, entry);
     value.catch(() => {
