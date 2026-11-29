@@ -169,7 +169,7 @@ export function DefaultsStep({
           value={settings?.voice.gender ?? 'female'}
           disabled={!settings}
           options={voiceOptions()}
-          onChange={(gender) => account.setVoice({ gender }, true)}
+          onChange={(gender) => account.setVoice({ gender, voice: null }, true)}
           className="w-fit"
         />
       </div>
