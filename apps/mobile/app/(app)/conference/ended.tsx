@@ -38,9 +38,7 @@ import {
 } from '@chatofy/types';
 import { useTheme } from '@/providers/theme-provider';
 import { useConferenceEnd } from '@/conference/use-conference-end';
-
 import { useT } from '@/i18n/locale-provider';
-// English for now, matching the conference screens; device-locale selection is a follow-up.
 
 export default function ConferenceEndedScreen() {
   const t = useT();

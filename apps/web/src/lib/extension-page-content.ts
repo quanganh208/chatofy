@@ -3,7 +3,7 @@ import type { ExtensionRelease } from './extension-release';
 
 /**
  * What `/extension` and its twin `/extension.md` both list, kept in one place so the
- * two cannot drift: the permissions in the order `apps/extension/wxt.config.ts`
+ * two cannot drift: the steps, the permissions in the order `apps/extension/wxt.config.ts`
  * declares them, the troubleshooting topics, and the release line.
  *
  * `name` is the permission as the manifest declares it. The sites
@@ -20,6 +20,30 @@ export const EXTENSION_PERMISSIONS = [
   { name: 'meet.google.com · *.zoom.us/wc · *.facebook.com/groupcall', topic: 'Sites' },
   { name: null, topic: 'Server' },
   { name: null, topic: 'Microphone' },
+] as const;
+
+/**
+ * The numbered sequences, as dictionary keys. The page and `/extension.md` both walk
+ * these, so a step added here reaches both. The first use step also carries a link to
+ * `/register`, which each surface draws its own way.
+ */
+export const EXTENSION_INSTALL_STEPS = [
+  'web.extensionPage.installStepOne',
+  'web.extensionPage.installStepTwo',
+  'web.extensionPage.installStepThree',
+] as const;
+
+export const EXTENSION_USE_STEPS = [
+  'web.extensionPage.useStepOne',
+  'web.extensionPage.useStepTwo',
+  'web.extensionPage.useStepThree',
+  'web.extensionPage.useStepFour',
+] as const;
+
+/** Updating without the popup's button: the path for versions from before it. */
+export const EXTENSION_MANUAL_UPDATE_STEPS = [
+  'web.extensionPage.updateStepOne',
+  'web.extensionPage.updateStepTwo',
 ] as const;
 
 export const EXTENSION_TROUBLE = [

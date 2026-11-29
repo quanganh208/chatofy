@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { lockPortrait } from '@/native/optional-native';
 import { AppProviders } from '@/providers/app-providers';
 
 // Prevent the splash screen from auto-hiding before providers mount
@@ -14,6 +15,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   useEffect(() => {
     SplashScreen.hideAsync();
+    lockPortrait();
   }, []);
 
   return (

@@ -44,7 +44,9 @@ as the page:
 
 `/extension` reads its version from GitHub Releases (tag `extension-vX.Y.Z`), never at
 build; `/extension/latest.json` (CORS `*`, polled by the extension's popup) and
-`/extension/download` (302 to the zip, or back to `/extension`) share that lookup. With
+`/extension/download` (302 to the zip, or back to `/extension`) and
+`/extension/latest.zip` (the zip's bytes with CORS `*`, fetched by the extension's
+update page) share that lookup. With
 no release yet the page draws no Download button and the JSON answers 404.
 
 `robots.ts` and `sitemap.ts` are `force-dynamic`: they read no request, so Next

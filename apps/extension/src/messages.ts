@@ -1,4 +1,5 @@
-import type { LanguagePair, MicProcessing, VoiceGender } from '@chatofy/types';
+import type { Locale } from '@chatofy/i18n';
+import type { LanguageCode, MicProcessing, SessionLanguagePair, VoiceGender } from '@chatofy/types';
 import type { OutboundCommand } from './outbound-channel';
 
 /**
@@ -15,16 +16,59 @@ import type { OutboundCommand } from './outbound-channel';
  * worker and has to guess which are meant for it.
  */
 
+/**
+ * How one language's translation is spoken, resolved: every field present.
+ *
+ * The account stores each field as optional (`voices[language]`), and absent
+ * means that language's default; this is the same setup with the defaults
+ * filled in, so a leg never has to know what "absent" means.
+ */
+export interface CaptureVoice {
+  /** Whether the translation is spoken at all. Off sends `voiceOutput: false`. */
+  speak: boolean;
+  gender: VoiceGender;
+  /** A token from the voice catalog, opaque. Absent = the gender's default voice. */
+  voice?: string;
+  /** Speaking rate, 0.5–2. */
+  speed: number;
+  /**
+   * Playback gain, 0..1. Applied here and never sent: the server synthesizes the
+   * same audio at any volume, so this is a gain stage in the context that plays
+   * it, and moving it must not cost a reconnect.
+   */
+  volume: number;
+}
+
+/**
+ * A change to one language's voice. `voice: null` clears the token back to the
+ * gender's default, the same meaning it has in a preferences PATCH; absent
+ * leaves the token alone.
+ */
+export type CaptureVoicePatch = Partial<Omit<CaptureVoice, 'voice'>> & { voice?: string | null };
+
 export interface CaptureSettings {
   /**
    * Which way the MEETING is translated: what the other participants say, into
    * the language the user reads. The user's own speech is translated the other
    * way, derived from this rather than configured beside it — two pairs a user
    * could set independently is two ways to describe one conversation.
+   *
+   * The source may be `detect`: the meeting's turns are then identified one by
+   * one, and the user's own leg runs from the target into the other identifiable
+   * language (`outboundPairOf`).
    */
-  languagePair: LanguagePair;
-  /** Which voice speaks the translation. */
-  voiceGender: VoiceGender;
+  languagePair: SessionLanguagePair;
+  /** How the meeting's translation is spoken: the pair target's stored voice. */
+  voice: CaptureVoice;
+  /**
+   * How the user's own translation is spoken: the stored voice of the language
+   * the other people hear. No `speak`, because that leg exists to be heard — a
+   * silent outbound translation reaches nobody. No `volume` either: the stored
+   * volume is the reader's own listening level for that language, shared with
+   * web, and the people in the meeting set how loud they hear anyone with their
+   * own controls. The leg plays at full level wherever it plays.
+   */
+  outboundVoice: Omit<CaptureVoice, 'speak' | 'volume'>;
   /** `http(s)://host` of the API. The socket URL is derived from it. */
   apiBaseUrl: string;
   /** Report per-turn timings to the server. Off unless someone is collecting. */
@@ -79,6 +123,15 @@ export type ExtensionMessage =
    */
   | { to: 'worker'; type: 'toggle' }
   /**
+   * Overlay → worker: start the web sign-in, the same one the popup starts.
+   *
+   * The worker opens the tab rather than the content script: the handshake's
+   * verifier lives in `storage.session`, which a content script cannot read, and
+   * a meeting page has no business holding it. Honoured only from this
+   * extension's own content script on a meeting page (`isOverlaySender`).
+   */
+  | { to: 'worker'; type: 'signIn' }
+  /**
    * Overlay → worker: store these and apply them now.
    *
    * The worker owns the write rather than the content script doing it directly, for
@@ -90,8 +143,7 @@ export type ExtensionMessage =
   | {
       to: 'worker';
       type: 'settings';
-      languagePair: LanguagePair;
-      voiceGender: VoiceGender;
+      languagePair: SessionLanguagePair;
       outbound: boolean;
       /**
        * Absent from the overlay, which offers no control for it: the worker keeps
@@ -99,6 +151,34 @@ export type ExtensionMessage =
        */
       micProcessing?: MicProcessing;
     }
+  /**
+   * Any surface → worker: change how one language's translation is spoken.
+   *
+   * Apart from `settings` because a voice can change without anything else
+   * reopening: volume is a gain in the offscreen document and the rest applies
+   * from the next turn. `language` absent means the meeting's (the pair's
+   * target); naming the outbound target edits the voice the other people hear.
+   * `persist: false` applies the change live only, for a slider still being
+   * dragged, so one drag is one account write rather than dozens.
+   */
+  | {
+      to: 'worker';
+      type: 'voice';
+      patch: CaptureVoicePatch;
+      persist: boolean;
+      language?: LanguageCode;
+    }
+  /**
+   * Any surface → worker: the voices this language can be spoken in, answered
+   * with `TtsVoiceCatalog | null` (null: not signed in, or the API failed).
+   * The worker asks because only it holds the token a content script must not.
+   */
+  | { to: 'worker'; type: 'voices'; language: LanguageCode }
+  /**
+   * Overlay → worker: open the Settings page, at this section if it names one.
+   * A content script cannot open an extension page itself.
+   */
+  | { to: 'worker'; type: 'openSettings'; section?: string }
   /** Popup → worker: what is happening right now? */
   | { to: 'worker'; type: 'query' }
   /** Worker → offscreen: open the audio graph on this captured stream. */
@@ -116,6 +196,23 @@ export type ExtensionMessage =
        * page claiming it.
        */
       patched: boolean;
+      /**
+       * The interface language, for the failures this document words. Handed
+       * over because an offscreen document has no `chrome.storage` to read it.
+       */
+      locale: Locale;
+    }
+  /**
+   * Worker → offscreen: the running capture's voices changed. Both legs, so the
+   * receiver never has to merge a partial: inbound applies speak, voice, gender
+   * and speed from its next turn and volume at once; outbound takes its voice
+   * and speed.
+   */
+  | {
+      to: 'offscreen';
+      type: 'voice';
+      voice: CaptureVoice;
+      outboundVoice: CaptureSettings['outboundVoice'];
     }
   /** Worker → offscreen: tear the audio graph down. */
   | { to: 'offscreen'; type: 'end' }
@@ -172,7 +269,15 @@ export type ExtensionMessage =
    */
   | { to: 'worker'; type: 'transcript'; lines: TranscriptLine[] }
   /** Worker → content: render this state. */
-  | { to: 'content'; type: 'render'; state: OverlayState };
+  | { to: 'content'; type: 'render'; state: OverlayState }
+  /**
+   * Worker → content: open the overlay's panel, whatever it is showing.
+   *
+   * Separate from `render` so a surface asking to see the panel — the popup's
+   * "Show translation panel" — does not have to send a state it does not own.
+   * Only ever opens: collapsing is the reader's own act, on the page.
+   */
+  | { to: 'content'; type: 'expand' };
 
 /**
  * Failures, kept apart by which of them failed.
@@ -240,6 +345,16 @@ export interface TranscriptLine {
    * reader cannot tell a sentence they said from a sentence said to them.
    */
   origin: 'them' | 'me';
+  /**
+   * Said in the language it would have been translated into, so `targetText`
+   * holds the words as spoken. The overlay prints them once rather than twice.
+   */
+  inTarget?: true;
+  /**
+   * When this turn was first seen, in epoch ms. Fixed for the line's life, so a
+   * timestamp shown beside it does not move as the line grows or re-renders.
+   */
+  at: number;
 }
 
 export interface OverlayState {
@@ -273,13 +388,39 @@ export interface OverlayState {
    */
   shortcut?: string;
   /**
-   * What the overlay's own language pair and voice selects should show.
+   * What the overlay's own language pair and voice controls should show.
    *
    * Sent from the worker because the overlay must not read storage itself: the two
    * surfaces that can change these — this one and the popup — would otherwise drift
    * apart until the page reloaded.
    */
-  settings?: Pick<CaptureSettings, 'languagePair' | 'voiceGender' | 'outbound'>;
+  settings?: Pick<CaptureSettings, 'languagePair' | 'voice' | 'outbound'>;
+  /**
+   * Whether this browser holds a session, so the overlay offers Start or Sign in.
+   *
+   * A yes or no, never the token: the overlay lives inside the meeting page, and
+   * nothing a content script holds is out of that page's reach for long. Read from
+   * whether an access token is stored, not from asking the API — a revoked token
+   * still reads as signed in until a refresh fails and clears it, and the capture
+   * reports that case on its own. `undefined` means not known yet and is shown as
+   * signed in: the old behaviour, which at worst leads to that same report.
+   */
+  signedIn?: boolean;
+  /**
+   * Open the panel on this render. Sent once, by the worker refusing a shortcut
+   * or menu start while signed out, so the reason and the way in are on screen
+   * rather than behind a collapsed pill. Never part of the published state.
+   */
+  expand?: boolean;
+  /**
+   * When the running capture began, in epoch ms (`Date.now()` in the worker), so
+   * the overlay and the popup can show how long the meeting has been captured.
+   *
+   * Absent whenever it is not known — not capturing, or a capture the worker
+   * found already running after a restart, whose start nothing recorded. The
+   * overlay then shows the indicator without a timer rather than a wrong one.
+   */
+  capturingSince?: number;
 }
 
 /** Narrow an incoming message to the ones this context is meant to handle. */

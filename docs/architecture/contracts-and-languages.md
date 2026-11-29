@@ -361,8 +361,18 @@ set, so a pair with zh stays declared one-way. On the web the modes are two
 pages: `/translate/one-way` sends `declared` or `detect` (Auto-detect leads its
 source list, offered only into vi or en), and `/translate/two-way` sends
 `twoWay: true`, with zh listed but not pickable. Each page stores its own pair
-(`apps/web/src/lib/translate-settings.ts`). The choice of identifier and the
-numbers are in `benchmarks/lid/README.md` and the development journey.
+(`apps/web/src/lib/translate-settings.ts`). The extension offers the same
+Auto-detect into vi or en for the meeting's audio, and the account's
+`pairs.extension` is a `sessionLanguagePairSchema` so it can store
+`{ source: 'detect', target }`; a build that reads it with
+`languagePairSchema` falls back to the default pair for that field only. Its
+outbound leg (the reader's own microphone) never detects: it runs
+`outboundPairOf(pair)` (`apps/extension/src/outbound-language-pair.ts`), the
+target into the other of vi/en, because the reader's language is the one the
+meeting is read in. The rules `canAutoDetectInto` and `representablePair` live in
+`packages/types/src/domain/languages.ts`, shared by web and the extension. The
+choice of identifier and the numbers are in `benchmarks/lid/README.md` and the
+development journey.
 
 **Admission** is decided once per start, by `admitLanguageMode`
 (`providers/speech-language-support.ts`). Identification is used only when the

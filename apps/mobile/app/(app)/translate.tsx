@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Maximize2, Type } from 'lucide-react-native';
 import { AUTO_DETECT, type LanguageCode } from '@chatofy/types';
 import { CaptionView } from '@/components/translate/caption-view';
@@ -64,6 +64,7 @@ export default function TranslateScreen() {
   const [captionsOpen, setCaptionsOpen] = useState(false);
   const [readingSize, setReadingSize] = useState<ReadingSize>(readReadingSize);
   const navigation = useNavigation();
+  const router = useRouter();
   const [starting, setStarting] = useState(false);
 
   // Switching tabs ends the conversation (and frees the microphone for a meeting).
@@ -120,6 +121,12 @@ export default function TranslateScreen() {
     setSeenAsk(asked);
     if (asked && !running) setMode(asked);
   }
+  // The tab stays mounted, so the same ask again (Home → two-way, switch to one-way,
+  // Home → two-way) would arrive as an unchanged param and be missed. Clearing it once
+  // read makes every ask from Home a change.
+  useEffect(() => {
+    if (asked) router.setParams({ mode: undefined });
+  }, [asked, router]);
   useEffect(() => rememberMode(mode), [mode]);
 
   // The stored pair as this mode runs it: two-way never starts in a pair it cannot run.
