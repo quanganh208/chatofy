@@ -6,4 +6,7 @@
 import { mountPage } from '../../src/pages/mount-page';
 import { UpdatePage } from './update-page';
 
-mountPage(() => <UpdatePage />);
+// Never reloaded for a language change: a reload in the middle of an install would
+// drop the folder grant and the run with it, and the page closes on its own when
+// the install restarts the extension.
+mountPage(() => <UpdatePage />, { followLocale: false });

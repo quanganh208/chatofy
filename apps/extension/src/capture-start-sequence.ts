@@ -25,6 +25,13 @@ export interface CaptureStartSteps {
   recordTarget: (tabId: number) => Promise<void>;
   refreshPatched: (tabId: number) => Promise<void>;
   begin: (streamId: string, tabId: number, settings: CaptureSettings) => Promise<void>;
+  /**
+   * After `begin`: hand the capture the voices stored now. `begin` carries the
+   * snapshot read before the hand-over; a voice changed since must not wait for
+   * the next change or restart (speak off would still be synthesized and
+   * charged). A failure is logged, not undone: the capture runs on the snapshot.
+   */
+  resendVoice: () => Promise<void>;
   /** Ends whatever the offscreen document is capturing. */
   stop: () => Promise<void>;
 }
@@ -47,4 +54,7 @@ export async function runCaptureStart(tabId: number, steps: CaptureStartSteps): 
     });
     throw error;
   }
+  await steps.resendVoice().catch((error: unknown) => {
+    console.warn('[chatofy] could not hand the starting capture its current voice', error);
+  });
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onSignedInChanged } from './token-storage';
+import { clearTokens, onSignedInChanged } from './token-storage';
 
 /**
  * The worker re-renders every meeting tab when this fires, so it must fire on a
@@ -64,5 +64,43 @@ describe('onSignedInChanged', () => {
     change(undefined, 'token');
 
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Signing out takes everything fetched under the session with it, the interface
+ * language included, so the next reader on this profile gets the browser's.
+ */
+describe('clearTokens', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('removes both tokens, the cached preferences and the interface language', async () => {
+    const order: string[] = [];
+    const remove = vi.fn((_keys: string[]) => {
+      order.push('remove');
+      return Promise.resolve();
+    });
+    const set = vi.fn((_values: Record<string, unknown>) => {
+      order.push('set');
+      return Promise.resolve();
+    });
+    vi.stubGlobal('chrome', { storage: { local: { remove, set } } });
+
+    await clearTokens();
+
+    // The change is stamped before the language goes, so an `/auth/me` answer
+    // checking in between cannot land the old account's language after it.
+    expect(order).toEqual(['set', 'remove']);
+    expect(set).toHaveBeenCalledWith({ 'chatofy.localeChangedAt': expect.any(Number) as unknown });
+
+    expect(remove).toHaveBeenCalledWith([
+      'chatofy.accessToken',
+      'chatofy.refreshToken',
+      'chatofy.preferences',
+      'chatofy.preferences.pending',
+      'chatofy.locale',
+    ]);
   });
 });

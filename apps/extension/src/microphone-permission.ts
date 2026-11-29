@@ -31,9 +31,11 @@ const PERMISSION_PAGE = 'microphone.html';
  * the overlay when one fails mid-meeting — and a user who reads both should not have
  * to work out that they describe the same missing grant.
  */
-export const MICROPHONE_BLOCKED = t('extension.error.microphoneBlocked', {
-  action: t('extension.settings.allowMicrophone'),
-});
+export function microphoneBlockedMessage(): string {
+  return t('extension.error.microphoneBlocked', {
+    action: t('extension.settings.allowMicrophone'),
+  });
+}
 
 /**
  * Ask Chrome, from any extension page.

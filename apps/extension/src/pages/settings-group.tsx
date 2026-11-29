@@ -53,20 +53,36 @@ export function SettingsRow({
   label,
   note,
   htmlFor,
+  wide = false,
+  inline = false,
   children,
 }: {
   label: ReactNode;
   note?: ReactNode;
   htmlFor?: string;
+  /**
+   * Controls too wide to sit beside the label on a phone-width page (a voice
+   * select with its sample button, six speed presets). Below `sm` they go under
+   * the label and may wrap, the way a row with a note already does.
+   */
+  wide?: boolean;
+  /**
+   * The control is a switch: it stays top-right beside the label and its note
+   * at every width. A switch put under its text on a phone sat left-aligned on
+   * a line of its own, unlike the switches without a note on the same page.
+   */
+  inline?: boolean;
   children?: ReactNode;
 }) {
+  const stacks = (Boolean(note) && !inline) || wide;
   return (
     <div
       className={cn(
-        'grid items-center gap-x-6 gap-y-2 py-3.5',
+        'grid gap-x-6 gap-y-2 py-3.5',
+        inline && note ? 'items-start' : 'items-center',
         // A row with a note stacks on a narrow window; a bare label beside a
         // switch fits and stays inline everywhere.
-        note ? 'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]',
+        stacks ? 'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]',
       )}
     >
       <div className="flex min-w-0 max-w-[46ch] flex-col gap-0.5">
@@ -83,7 +99,8 @@ export function SettingsRow({
         <div
           className={cn(
             'flex min-w-0 items-center gap-2.5',
-            note ? 'sm:justify-self-end' : 'justify-self-end',
+            stacks ? 'sm:justify-self-end' : 'justify-self-end',
+            wide && 'flex-wrap',
           )}
         >
           {children}

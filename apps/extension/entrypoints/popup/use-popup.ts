@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PreferencesSync } from '@chatofy/api-client';
-import type { LanguagePair, UserPreferences } from '@chatofy/types';
+import type { SessionLanguagePair, UserPreferences } from '@chatofy/types';
 import type { CaptureSettings, OverlayState } from '../../src/messages';
 import {
   microphonePermission,
@@ -11,7 +11,7 @@ import { applyTheme, dropLegacyTheme, loadTheme } from '../../src/theme';
 import { verifyAccessToken } from '../../src/access-token';
 import { onSessionStarted } from '../../src/token-storage';
 import { PREFERENCES_KEY } from '../../src/preferences-cache';
-import { patchFromSynced, syncedFieldsOf } from '../../src/preferences-mapping';
+import { captureVoicesOf, patchFromSynced, syncedFieldsOf } from '../../src/preferences-mapping';
 import { createExtensionPreferences } from '../../src/preferences-store';
 import { dropLegacySyncedSettings, loadSettings, saveSettings } from '../../src/settings';
 import {
@@ -182,11 +182,11 @@ export function usePopup() {
 
   /**
    * A new pair: written to the account through the store, and sent to the worker,
-   * which reopens a running capture on it. The voice follows the new target
-   * language's stored voice.
+   * which reopens a running capture on it. The voices follow the new pair's
+   * languages' stored voices.
    */
   const changePair = useCallback(
-    (languagePair: LanguagePair) => {
+    (languagePair: SessionLanguagePair) => {
       const store = storeRef.current;
       if (store) {
         const patch = patchFromSynced(store.getState().preferences, { languagePair });
@@ -198,7 +198,8 @@ export function usePopup() {
       const next = setSettings((current) => {
         if (!current) return current;
         const merged = { ...current, languagePair };
-        if (store) merged.voiceGender = syncedFieldsOf(store.getState().preferences).voiceGender;
+        if (store)
+          Object.assign(merged, captureVoicesOf(store.getState().preferences, languagePair));
         return merged;
       });
       if (!next) return;
@@ -207,7 +208,6 @@ export function usePopup() {
           to: 'worker',
           type: 'settings',
           languagePair: next.languagePair,
-          voiceGender: next.voiceGender,
           outbound: next.outbound,
           micProcessing: next.micProcessing,
         })

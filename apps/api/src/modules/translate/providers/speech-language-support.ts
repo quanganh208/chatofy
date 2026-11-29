@@ -26,8 +26,12 @@ const REFRESH_INTERVAL_MS = 60_000;
 
 /** What one turn needs served, to check against what the running engines report. */
 export interface LanguagePlan {
-  /** Language the turn's audio must be RECOGNISED in. */
-  recognition: LanguageCode;
+  /**
+   * Language the turn's audio must be RECOGNISED in; null for a request that
+   * carries no audio at all — a voice preview only speaks — which asks no
+   * engine to listen.
+   */
+  recognition: LanguageCode | null;
   /**
    * Language the translation must be SPOKEN in; null for a turn with nothing
    * to translate into, which asks no engine to speak.
@@ -202,7 +206,11 @@ export class SpeechLanguageSupport implements OnApplicationBootstrap {
     if (Date.now() - this.refreshedAt >= REFRESH_INTERVAL_MS)
       void this.refresh();
 
-    if (this.sttLanguages && !this.sttLanguages.includes(plan.recognition)) {
+    if (
+      plan.recognition !== null &&
+      this.sttLanguages &&
+      !this.sttLanguages.includes(plan.recognition)
+    ) {
       return `This server cannot recognise ${plan.recognition} speech right now`;
     }
     if (

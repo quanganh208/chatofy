@@ -102,7 +102,9 @@ describe('the settings page', () => {
     expect(document.body.textContent).toContain(t('extension.languagePair.source'));
     await unmountPage();
     await renderPage(settingsPage, '#audio');
-    expect(document.body.textContent).toContain(t('extension.settings.voiceFemale'));
+    // The voice the meeting is read in: its read-aloud switch and its sample.
+    expect(document.getElementById('meeting-speak')).not.toBeNull();
+    expect(document.getElementById('meeting-sample')).not.toBeNull();
   });
 
   /**
@@ -243,6 +245,26 @@ describe('the welcome page', () => {
     await act(() => chrome.storage.local.set({ 'chatofy.accessToken': 'a.fresh.token' }));
     await until(() => document.getElementById('mic-allow') !== null);
     expect(location.hash).toBe('#microphone');
+  });
+
+  it('clears a named voice when the defaults step changes the gender', async () => {
+    // The token wins at the server, so changing only the gender would leave the
+    // chosen voice speaking while the control showed the other one.
+    installChrome({
+      local: { ...SIGNED_IN, 'chatofy.setupOptionalSteps': ['microphone'] },
+      account: { voices: { vi: { voice: 'vi-2', gender: 'female' } } },
+    });
+    await renderPage(welcomePage, '#defaults');
+    await until(() => document.getElementById('welcome-finish') !== null);
+    const male = [...document.querySelectorAll<HTMLElement>('[role=radio]')].find(
+      (el) => el.textContent === t('extension.settings.voiceMale'),
+    );
+    await until(() => male?.hasAttribute('disabled') === false);
+    act(() => male!.click());
+    await until(() => harness.patches.some((entry) => entry.method === 'PATCH'));
+    expect(harness.patches.find((entry) => entry.method === 'PATCH')?.patch).toEqual({
+      voices: { vi: { voice: null, gender: 'male' } },
+    });
   });
 
   it('records a skipped microphone step and moves on to the defaults', async () => {

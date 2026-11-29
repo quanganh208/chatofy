@@ -4,15 +4,19 @@ import { runsOn, withSiteEnabled, type SiteEnablement } from '../site-enablement
 import { SUPPORTED_MEETINGS } from '../supported-meeting-url';
 import type { ThemeChoice } from '../theme';
 import { SettingsGroup, SettingsRow } from './settings-group';
+import { InterfaceLanguageRow } from './settings-interface-language';
 
 // Built from the theme names rather than spelled out: a literal `dark:` key here
 // reads as a Tailwind `dark:` utility to the skin guard, which bans those here.
-const THEME_LABELS = {
-  ...(Object.fromEntries(
-    (['light', 'dark', 'system'] as const).map((theme) => [theme, t(`common.theme.${theme}`)]),
-  ) as Record<ThemeChoice, string>),
-  group: t('common.theme.label'),
-};
+// Built on render, so the words follow the current interface language.
+function themeLabels() {
+  return {
+    ...(Object.fromEntries(
+      (['light', 'dark', 'system'] as const).map((theme) => [theme, t(`common.theme.${theme}`)]),
+    ) as Record<ThemeChoice, string>),
+    group: t('common.theme.label'),
+  };
+}
 
 /**
  * Where Chatofy is allowed to act: a master switch, then each platform.
@@ -49,8 +53,9 @@ export function SitesSection({
         <SettingsRow
           key={meeting.site}
           label={meeting.name}
-          note={meeting.detail}
+          note={meeting.detail()}
           htmlFor={`run-${meeting.site}`}
+          inline
         >
           <Switch
             id={`run-${meeting.site}`}
@@ -65,7 +70,10 @@ export function SitesSection({
   );
 }
 
-/** Light, dark, or the machine's. The account's choice: it follows the reader to web. */
+/**
+ * The language the extension speaks, then light, dark, or the machine's. Both are
+ * the account's choices, so they follow the reader to web.
+ */
 export function AppearanceSection({
   theme,
   onChange,
@@ -75,8 +83,9 @@ export function AppearanceSection({
 }) {
   return (
     <SettingsGroup>
+      <InterfaceLanguageRow />
       <SettingsRow label={t('common.theme.label')}>
-        <ThemeToggle value={theme} onChange={onChange} labels={THEME_LABELS} className="w-fit" />
+        <ThemeToggle value={theme} onChange={onChange} labels={themeLabels()} className="w-fit" />
       </SettingsRow>
     </SettingsGroup>
   );

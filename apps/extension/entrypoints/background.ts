@@ -1,4 +1,10 @@
-import { languagePairSchema, micProcessingSchema, voiceGenderSchema } from '@chatofy/types';
+import {
+  languageCodeSchema,
+  micProcessingSchema,
+  representablePair,
+  sessionLanguagePairSchema,
+} from '@chatofy/types';
+import { OPTIONS_PAGE, openExtensionPage } from '../src/extension-page-tab';
 import { forContext, type OverlayState } from '../src/messages';
 import { MicrophonePatchRegistry, type PatchScript } from '../src/microphone-patch-registry';
 import { OffscreenHost } from '../src/offscreen-host';
@@ -28,7 +34,12 @@ import {
   meetingSiteOf,
   supportOf,
 } from '../src/supported-meeting-url';
-import { t } from '../src/i18n';
+import { fetchAccountLocale } from '../src/account-locale';
+import { followLocale, loadLocale } from '../src/stored-locale';
+import { applyLocale, locale, t } from '../src/i18n';
+import { isSettingsSection } from '../src/pages/settings-sections';
+import { listVoiceCatalog } from '../src/voice-catalog';
+import { createWorkerVoiceChange } from '../src/worker-voice-change';
 import { loadSetupProgress, missingRequiredStep, openWelcome } from '../src/setup-progress';
 import { noticeAdmitsStart, unreadNoticeMessage } from '../src/recording-notice-refusal';
 import { startFailureTarget } from '../src/start-failure-target';
@@ -266,6 +277,15 @@ function setSignedIn(signedIn: boolean): void {
  */
 let signedInKnown: Promise<void> = Promise.resolve();
 
+/**
+ * Settles once the stored interface language is applied. Every path that puts
+ * words in front of the reader — a refusal, a failure line, the menu title, the
+ * language a capture starts in — waits on it, so a worker woken by a shortcut
+ * does not answer in the browser's language for the one event that woke it.
+ * Assigned at start, like `signedInKnown`, and never rejects.
+ */
+let localeReady: Promise<unknown> = Promise.resolve();
+
 /** What an overlay on a tab nobody is capturing shows. */
 function idleOverlayState(): OverlayState {
   return {
@@ -282,12 +302,47 @@ async function meetingTabIds(): Promise<number[]> {
   return tabs.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]));
 }
 
+/**
+ * After a change was recorded locally (cache and pending slot, no network):
+ * save it to the account alongside, and put it into effect.
+ *
+ * Recorded first so the capture below reopens on the new values at once; the
+ * account save runs alongside and is awaited only after the reopen.
+ */
+async function applyRecordedChange(recorded: boolean, apiBaseUrl: string): Promise<void> {
+  const accountSave = recorded
+    ? sendPendingPreferences(apiBaseUrl).catch((error: unknown) => {
+        console.warn('Could not save preferences to your account.', error);
+      })
+    : Promise.resolve();
+  await refreshSettingsHint();
+
+  // Reopened rather than patched in place: the offscreen document is handed
+  // its settings once, when capture opens, and this keeps a single path that
+  // opens one. The activeTab grant survives a stop, so re-minting the stream
+  // id needs no new invocation.
+  // Signed out by now (a refresh that failed mid-call), the reopen ends
+  // at the stop: `startCapture` refuses, and the overlay offers sign-in
+  // in place of the capture. No error line goes with it: the capture
+  // could not have restarted anyway, and the prompt says why.
+  if (publisher.capturing && activeTabId !== null) {
+    const tabId = activeTabId;
+    publisher.keepStartAcrossReopen();
+    await stopCapture();
+    await startCapture(tabId, { reopening: true });
+  } else {
+    publisher.republish();
+  }
+  // Keeps the worker alive until the save settles; it never blocks the reopen.
+  await accountSave;
+}
+
 async function refreshSettingsHint(): Promise<void> {
   // Taken first: runs overlap and settle out of order, and the reporter applies
   // only the newest run's outcome.
   const run = relayFailures.beginSettingsRun();
-  const { languagePair, voiceGender, outbound } = await loadSettings();
-  settingsHint = { languagePair, voiceGender, outbound };
+  const { languagePair, voice, outbound } = await loadSettings();
+  settingsHint = { languagePair, voice, outbound };
   publisher.setSettings(settingsHint);
   try {
     await patch.sync(outbound);
@@ -304,6 +359,36 @@ async function refreshSettingsHint(): Promise<void> {
 }
 
 /**
+ * A voice change from any surface: kept when asked, and handed to a running
+ * capture in place. One handler for the worker's life, because its queue is
+ * what keeps a late drag position from landing after the value let go on.
+ */
+/**
+ * Set once `begin` has been sent and cleared by a stop or the next hand-over.
+ * `publisher.capturing` only turns true when offscreen reports the capture
+ * running — after its token, hints and tab — and a voice change in between
+ * must still reach it, or speak off is synthesized and charged until the next
+ * change. Left set after a capture that failed to start: offscreen then only
+ * records the voice, which its next `begin` replaces.
+ */
+let beginSent = false;
+
+const voiceChange = createWorkerVoiceChange({
+  loadSettings,
+  record: recordSyncedFields,
+  sendPending: sendPendingPreferences,
+  afterRecorded: async () => {
+    // The overlay's own voice controls read these.
+    await refreshSettingsHint();
+    publisher.republish();
+  },
+  isCapturing: () => publisher.capturing || beginSent,
+  sendToOffscreen: (message) => {
+    void chrome.runtime.sendMessage(message).catch(() => undefined);
+  },
+});
+
+/**
  * Start capturing a tab, unless one of the gates below refuses.
  *
  * `reopening` is the settings handler handing a running capture new settings:
@@ -311,6 +396,7 @@ async function refreshSettingsHint(): Promise<void> {
  * not restart mid-call.
  */
 async function startCapture(tabId: number, { reopening = false } = {}): Promise<void> {
+  await localeReady;
   // The gate that makes "off on this platform" mean something, and it is HERE
   // rather than only in `toggleCaptureFor` because this is the choke point every
   // route reaches. The popup's Start message calls this directly, and so does the
@@ -363,6 +449,7 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
       // B's popup too.
       publisher.reset({ reopening });
       relayFailures.resetRelay();
+      beginSent = false;
       // Tell the tab we are leaving that it is no longer being captured, before
       // `activeTabId` moves. Otherwise its overlay keeps showing the recording
       // indicator for a capture that has moved elsewhere.
@@ -380,6 +467,9 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
     },
     refreshPatched,
     begin: async (streamId, target, settings) => {
+      // Before the send, so a change forwarded in the same moment is not lost:
+      // landing ahead of `begin` it is overwritten, and `resendVoice` repairs it.
+      beginSent = true;
       await chrome.runtime.sendMessage({
         to: 'offscreen',
         type: 'begin',
@@ -387,13 +477,16 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
         tabId: target,
         settings,
         patched: patch.has(target),
+        locale,
       });
     },
+    resendVoice: voiceChange.sendCurrent,
     stop: stopCapture,
   });
 }
 
 async function stopCapture(): Promise<void> {
+  beginSent = false;
   await offscreen.endCapture();
   // A stop this worker performed is authoritative — there is nothing left to ask
   // and nothing left to wait for. Without this, a status that never arrived would
@@ -430,6 +523,7 @@ async function toggleCaptureFor(tab: chrome.tabs.Tab | undefined): Promise<void>
   // IS what the person who switched it off asked for.
   if (!runsOn(enablement, meetingSiteOf(tab?.url))) return;
 
+  await localeReady;
   const support = supportOf(tab?.url);
   if (!support.ok) {
     // Sent straight to the tab rather than through the publisher, which only ever
@@ -475,6 +569,10 @@ function reportToggleFailure(err: unknown, askingTabId?: number): void {
   // Chrome's and the offscreen document's errors are English for a developer:
   // logged here, and the reader is told in their own language.
   console.warn('[chatofy] capture toggle failed', err);
+  void localeReady.then(() => showToggleFailure(err, askingTabId));
+}
+
+function showToggleFailure(err: unknown, askingTabId?: number): void {
   const message = readerMessage(err, 'extension.error.tabCaptureFailed');
   const target = startFailureTarget(publisher.capturing, activeTabId, askingTabId);
   switch (target.kind) {
@@ -501,6 +599,7 @@ function reportToggleFailure(err: unknown, askingTabId?: number): void {
  * wrong action.
  */
 async function refreshMenuTitle(): Promise<void> {
+  await localeReady;
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   const stops = publisher.capturing && activeTabId !== null && tab?.id === activeTabId;
   await chrome.contextMenus.update(TOGGLE_MENU_ID, {
@@ -548,6 +647,15 @@ async function applySiteEnablement(next: SiteEnablement): Promise<void> {
 }
 
 export default defineBackground(() => {
+  localeReady = loadLocale();
+  // Applied live here, unlike a page: the worker holds nothing formatted that a
+  // change would strand, and the next string it produces is simply in the new
+  // language. The menu title is the one already on screen.
+  followLocale((next) => {
+    applyLocale(next);
+    void refreshMenuTitle().catch(() => undefined);
+  });
+
   signedInKnown = loadAccessToken()
     .then((token) => setSignedIn(token !== null))
     // Unread stays unknown, which the overlay shows as signed in.
@@ -650,19 +758,23 @@ export default defineBackground(() => {
           console.warn('[chatofy] could not open the welcome page', error),
         );
     }
-    chrome.contextMenus.removeAll(() => {
-      chrome.contextMenus.create({
-        id: TOGGLE_MENU_ID,
-        // Nothing is being captured at install time; `refreshMenuTitle` owns it
-        // from here on.
-        title: t('extension.menu.start'),
-        // Not `['page']`. A call window is almost entirely video, and a right-click
-        // on a video element is not a page context — the item would be missing
-        // exactly where it is the only way in.
-        contexts: ['all'],
-        documentUrlPatterns: [...MEETING_URL_PATTERNS],
-      });
-    });
+    // After the stored language is applied: the title is set once here, and the
+    // `refreshMenuTitle` that would rename it may already have run and found no item.
+    void localeReady.then(() =>
+      chrome.contextMenus.removeAll(() => {
+        chrome.contextMenus.create({
+          id: TOGGLE_MENU_ID,
+          // Nothing is being captured at install time; `refreshMenuTitle` owns it
+          // from here on.
+          title: t('extension.menu.start'),
+          // Not `['page']`. A call window is almost entirely video, and a right-click
+          // on a video element is not a page context — the item would be missing
+          // exactly where it is the only way in.
+          contexts: ['all'],
+          documentUrlPatterns: [...MEETING_URL_PATTERNS],
+        });
+      }),
+    );
   });
 
   // Read on every worker start, and watched for the rest of its life. The read
@@ -714,9 +826,16 @@ export default defineBackground(() => {
     const code = webSignInCodeOf(message, sender, webOrigin);
     if (code === null) return undefined;
     void loadSettings()
-      .then((settings) => completeWebSignIn(settings.apiBaseUrl, code))
-      .catch(() => ({ ok: false, reason: 'failed' }) as const)
-      .then(sendResponse);
+      .then(async (settings) => {
+        const answer = await completeWebSignIn(settings.apiBaseUrl, code);
+        sendResponse(answer);
+        // Then the new account's language, read now rather than at the next popup
+        // open, so the pages and overlays that follow the key switch to it at once.
+        // After the answer, so the web page is not kept waiting on a second
+        // request, and its failure is not the sign-in's: the session is stored.
+        if (answer.ok) await fetchAccountLocale(settings.apiBaseUrl).catch(() => null);
+      })
+      .catch(() => sendResponse({ ok: false, reason: 'failed' } as const));
     // Keeps the channel open for the answer above.
     return true;
   });
@@ -745,10 +864,10 @@ export default defineBackground(() => {
           const current = await loadSettings();
           // Parsed, not trusted: the sender may be a content script, whose
           // message `sendMessage` types as `any`. A pair that fails the registry
-          // keeps the stored one rather than writing a start the server refuses.
-          const languagePair = languagePairSchema.safeParse(forWorker.languagePair);
+          // keeps the stored one rather than writing a start the server refuses,
+          // and a detect pair this build cannot offer is turned into one it can.
+          const languagePair = sessionLanguagePairSchema.safeParse(forWorker.languagePair);
           const micProcessing = micProcessingSchema.safeParse(forWorker.micProcessing);
-          const voiceGender = voiceGenderSchema.safeParse(forWorker.voiceGender);
           await saveSettings({
             ...current,
             outbound: forWorker.outbound,
@@ -756,42 +875,61 @@ export default defineBackground(() => {
             // and it has no control for the mic processing switches.
             micProcessing: micProcessing.success ? micProcessing.data : current.micProcessing,
           });
-          // The pair and the voice are the account's, so they go to its store
-          // (and its cache, which `refreshSettingsHint` and the next capture
-          // read) rather than to this machine's settings.
-          // Recorded locally first (cache and pending slot, no network), so the
-          // capture below reopens on the new values at once. The account save
-          // runs alongside and is awaited only after the reopen.
+          // The pair is the account's, so it goes to its store (and its cache,
+          // which `refreshSettingsHint` and the next capture read) rather than to
+          // this machine's settings.
           const recorded = await recordSyncedFields({
-            languagePair: languagePair.success ? languagePair.data : undefined,
-            voiceGender: voiceGender.success ? voiceGender.data : undefined,
+            languagePair: languagePair.success ? representablePair(languagePair.data) : undefined,
           });
-          const accountSave = recorded
-            ? sendPendingPreferences(current.apiBaseUrl).catch((error: unknown) => {
-                console.warn('Could not save preferences to your account.', error);
-              })
-            : Promise.resolve();
-          await refreshSettingsHint();
-
-          // Reopened rather than patched in place: the offscreen document is handed
-          // its settings once, when capture opens, and this keeps a single path that
-          // opens one. The activeTab grant survives a stop, so re-minting the stream
-          // id needs no new invocation.
-          // Signed out by now (a refresh that failed mid-call), the reopen ends
-          // at the stop: `startCapture` refuses, and the overlay offers sign-in
-          // in place of the capture. No error line goes with it: the capture
-          // could not have restarted anyway, and the prompt says why.
-          if (publisher.capturing && activeTabId !== null) {
-            const tabId = activeTabId;
-            publisher.keepStartAcrossReopen();
-            await stopCapture();
-            await startCapture(tabId, { reopening: true });
-          } else {
-            publisher.republish();
-          }
-          // Keeps the worker alive until the save settles; it never blocks the reopen.
-          await accountSave;
+          await applyRecordedChange(recorded, current.apiBaseUrl);
         })().catch(reportToggleFailure);
+        return undefined;
+
+      case 'voice':
+        // Applied in place, never by a reopen: the turns in flight are kept, and
+        // a volume drag is heard as it moves (`worker-voice-change.ts`).
+        // A failure here is the change not being recorded; the capture itself
+        // is fine, so the meeting tab is not told its capture failed.
+        voiceChange.handle(forWorker).catch((err: unknown) => {
+          console.warn('[chatofy] voice change failed', err);
+        });
+        return undefined;
+
+      case 'voices': {
+        // Only this extension's own pages and content scripts: the answer is
+        // fetched with the reader's token.
+        if (sender.id !== chrome.runtime.id) return undefined;
+        const language = languageCodeSchema.safeParse(forWorker.language);
+        if (!language.success) {
+          sendResponse(null);
+          return undefined;
+        }
+        void loadSettings()
+          .then((settings) => listVoiceCatalog(settings.apiBaseUrl, language.data))
+          .then(
+            (catalog) =>
+              sendResponse(
+                catalog.status === 'ready'
+                  ? catalog.speedAdjustable === undefined
+                    ? { voices: catalog.voices }
+                    : { voices: catalog.voices, speedAdjustable: catalog.speedAdjustable }
+                  : null,
+              ),
+            () => sendResponse(null),
+          );
+        // `true` keeps the message channel open for the response above.
+        return true;
+      }
+
+      case 'openSettings':
+        // A section the page does not have opens the page at its first one,
+        // rather than at a hash that selects nothing.
+        void openExtensionPage(
+          OPTIONS_PAGE,
+          isSettingsSection(forWorker.section) ? forWorker.section : undefined,
+        ).catch((err: unknown) => {
+          console.warn('[chatofy] could not open the settings page', err);
+        });
         return undefined;
 
       case 'signIn':
@@ -823,7 +961,7 @@ export default defineBackground(() => {
         // renders nothing at all. On timeout it falls through to what is held,
         // which is the old behaviour rather than a new failure.
         void Promise.race([
-          Promise.all([publisher.whenCaptureKnown(), signedInKnown]),
+          Promise.all([publisher.whenCaptureKnown(), signedInKnown, localeReady]),
           new Promise((resolve) => setTimeout(resolve, QUERY_ANSWER_TIMEOUT_MS)),
         ]).then(() => {
           // Only the captured tab gets the captured tab's state. The publisher

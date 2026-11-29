@@ -90,7 +90,7 @@ export function UnavailableState({
           <li key={meeting.site} className="flex items-center gap-2 py-1.5 pr-1.5 pl-3">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-prose text-foreground">{meeting.name}</span>
-              <span className="text-muted-foreground text-hint">{meeting.detail}</span>
+              <span className="text-muted-foreground text-hint">{meeting.detail()}</span>
             </span>
             <Button
               variant="ghost"

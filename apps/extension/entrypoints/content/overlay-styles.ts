@@ -63,8 +63,48 @@ import {
  * left it, so `overlay-panel-frame.ts` writes them as inline styles on elements
  * inside the closed root — numbers it computed, never a value the page supplied.
  *
+ * The reader's display settings (`src/overlay-display.ts`) reach this sheet the
+ * same way, without a custom property: the text size is a class on `.root`
+ * choosing one of four literal scales below, and the panel's opacity is an inline
+ * background written by `overlay.ts` from {@link panelBackground} — a number the
+ * store has already clamped, never a string the page supplied.
+ *
  * No backticks anywhere below — this is a template literal, and one ends it.
  */
+
+/**
+ * The transcript's three sizes at each text size: the translation, the heard
+ * source, the side label. `md` is the overlay as it always was. The label never
+ * drops below the 11 px uppercase step, the smallest size the product sets; the
+ * translation stays the largest thing on the line at every size.
+ */
+const TEXT_SCALES = {
+  sm: { target: fontSize.base - 1, source: fontSize.xs, who: fontSize.xs },
+  md: { target: fontSize.base + 1, source: fontSize.sm, who: fontSize.xs },
+  lg: { target: fontSize.md + 1, source: fontSize.base, who: fontSize.sm },
+  xl: { target: fontSize.lg, source: fontSize.md, who: fontSize.sm + 1 },
+} as const;
+
+/** The panel's night ground at the reader's opacity: `overlay.bg` with its alpha replaced. */
+export function panelBackground(opacity: number): string {
+  const rgb = /^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),/.exec(overlay.bg);
+  // The token is an rgba literal; if that ever changes this falls back to the
+  // token itself rather than painting a panel with no ground.
+  if (!rgb) return overlay.bg;
+  return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${opacity})`;
+}
+
+const textScaleRules = (Object.keys(TEXT_SCALES) as Array<keyof typeof TEXT_SCALES>)
+  .map((size) => {
+    const scale = TEXT_SCALES[size];
+    return [
+      `.root.text-${size} .target { font-size: ${scale.target}px; }`,
+      `.root.text-${size} .source { font-size: ${scale.source}px; }`,
+      `.root.text-${size} .who, .root.text-${size} .at { font-size: ${scale.who}px; }`,
+    ].join('\n  ');
+  })
+  .join('\n  ');
+
 export const OVERLAY_STYLE = `
   :host { all: initial !important; }
   /* Both the pill and the panel anchor here, at the corner the panel was left
@@ -342,6 +382,23 @@ export const OVERLAY_STYLE = `
     line-height: 1.4;
   }
   .source { color: ${color.textMuted}; font-size: ${fontSize.sm}px; }
+  /* The sizes above are md. The reader's text size picks one of these. */
+  ${textScaleRules}
+  /* With the time shown, it and the side label share the line's first row, and
+     the translation and source span the full width under them. */
+  .line.timed {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 6px;
+    row-gap: 2px;
+    align-items: baseline;
+  }
+  .line.timed > .target, .line.timed > .source { grid-column: 1 / -1; }
+  .at {
+    color: ${color.textMuted};
+    font-size: ${fontSize.xs}px;
+    font-variant-numeric: tabular-nums;
+  }
   .empty { padding: 6px 0; color: ${color.textMuted}; }
 
   /* Never gives up height to the transcript above it: the row carrying Stop is the
@@ -492,8 +549,9 @@ export const OVERLAY_STYLE = `
   .menu {
     position: fixed;
     /* Above the panel: the list is built before the panel is appended, so in
-       document order the panel would paint over it. */
-    z-index: 2;
+       document order the panel would paint over it. And above the quick
+       settings panel, whose voice and speed lists open over it. */
+    z-index: 3;
     box-sizing: border-box;
     margin: 0;
     padding: 4px;
@@ -520,6 +578,135 @@ export const OVERLAY_STYLE = `
   .menu-option:hover { background: ${color.surfaceRaised}; }
   .menu-check { width: 12px; color: ${color.text}; flex: none; }
 
+  /* The quick settings: drawn in the layer like the menus, and opened over the
+     footer it belongs to. 264 px leaves the panel's 300 px
+     minimum room on either side, and every row is label then control, so the
+     longest label (Vietnamese "Đọc bản dịch") and a voice name share one line.
+     Nothing in it takes the accent: Start is the overlay's one filled control,
+     so the read-aloud switch shows "on" in a neutral fill. */
+  .quick {
+    position: fixed;
+    z-index: 2;
+    box-sizing: border-box;
+    width: 264px;
+    max-width: calc(100vw - 8px);
+    padding: 8px 10px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: ${color.surface};
+    border: 1px solid ${overlay.border};
+    border-radius: ${radius.md}px;
+    box-shadow: ${elevation.lg.dark};
+    font-size: ${fontSize.sm}px;
+    color: ${color.text};
+  }
+  .quick-title {
+    padding: 0 0 4px;
+    color: ${color.textMuted};
+    font-size: ${fontSize.xs}px;
+    font-weight: ${fontWeight.semibold};
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .quick-row {
+    display: flex;
+    align-items: center;
+    gap: ${space.sm}px;
+    min-height: 32px;
+  }
+  .quick-label { flex: 1; min-width: 0; color: ${color.textSecondary}; }
+  /* The read-aloud row's text in the label grey every other row uses. */
+  .quick .switch {
+    color: ${color.textSecondary};
+    flex: none;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    min-height: 32px;
+    padding: 0;
+  }
+  .quick .switch[aria-checked='true'] .switch-track { background: ${color.textSecondary}; }
+  .quick .switch[aria-checked='true'] .switch-knob { background: ${color.bg}; }
+  /* A voice name can be long; the face yields, the full name is the button's
+     accessible name and the list's option. */
+  .quick .menu-button { max-width: 150px; }
+  .quick .menu-button > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .quick-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 104px;
+    height: 20px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    flex: none;
+  }
+  .quick-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: ${radius.full}px;
+    background: ${color.surfaceRaised};
+    box-shadow: inset 0 0 0 1px ${color.borderControl};
+  }
+  .quick-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: ${color.text};
+    border: 0;
+  }
+  .quick-readout {
+    width: 36px;
+    text-align: right;
+    color: ${color.textMuted};
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+  .quick-steps { display: flex; gap: 4px; flex: none; }
+  .quick-step,
+  .quick-link {
+    font: inherit;
+    color: ${color.text};
+    background: transparent;
+    border: 1px solid ${color.borderControl};
+    border-radius: ${radius.sm}px;
+    cursor: pointer;
+  }
+  .quick-step {
+    min-width: 34px;
+    padding: 4px 6px;
+    font-weight: ${fontWeight.semibold};
+  }
+  .quick-step:disabled { color: ${color.textMuted}; border-color: ${color.borderStrong}; cursor: default; }
+  .quick-link {
+    margin-top: 6px;
+    padding: 7px 2px 3px;
+    border: 0;
+    border-top: 1px solid ${overlay.border};
+    border-radius: 0;
+    text-align: left;
+    color: ${color.textSecondary};
+  }
+  .quick-step:not(:disabled):hover,
+  .quick-link:hover { color: ${color.text}; background: ${color.surfaceRaised}; }
+  /* An icon button, 28 px square: above the 24 px least target, and the same
+     height as the pair picker beside it. */
+  .quick-button {
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: ${color.textSecondary};
+  }
+  .quick-button:hover,
+  .quick-button[aria-expanded='true'] { color: ${color.text}; }
+
   /* Visible focus matters more than usual: these controls sit on someone else's
      page, where no surrounding style system guarantees one. */
   .pill:focus-visible,
@@ -530,6 +717,9 @@ export const OVERLAY_STYLE = `
   .switch:focus-visible,
   .notice-action:focus-visible,
   .resize:focus-visible,
+  .quick-step:focus-visible,
+  .quick-link:focus-visible,
+  .quick-range:focus-visible,
   .lines:focus-visible {
     outline: 2px solid ${color.accentText};
     outline-offset: 2px;

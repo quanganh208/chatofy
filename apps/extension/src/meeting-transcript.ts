@@ -4,8 +4,9 @@ import {
   type TurnKeyedAction,
   type TurnKeyedTranscript,
 } from '@chatofy/realtime-client';
-import { DEFAULT_LANGUAGE_PAIR, reversePair, type LanguagePair } from '@chatofy/types';
+import { DEFAULT_LANGUAGE_PAIR, reversePair, type SessionLanguagePair } from '@chatofy/types';
 import type { TranscriptLine } from './messages';
+import { outboundPairOf } from './outbound-language-pair';
 
 /**
  * Both legs' turns, merged into one thing to read.
@@ -48,16 +49,26 @@ export class MeetingTranscript {
    * Held here because a finished segment no longer names its pair, and the
    * overlay shows exactly one translation per line: the target of the side that
    * said it. The default is a placeholder — a capture clears with its own pair
-   * before either side can apply a turn.
+   * before either side can apply a turn. Only the target is ever read, and an
+   * auto-detected pair still names its target, so detect needs nothing special.
    */
-  private pairs: Record<MeetingLeg, LanguagePair> = {
+  private pairs: Record<MeetingLeg, SessionLanguagePair> = {
     inbound: DEFAULT_LANGUAGE_PAIR,
     outbound: reversePair(DEFAULT_LANGUAGE_PAIR),
   };
 
   /** First sight of each turn, which is the order the turns were spoken in. */
   private readonly firstSeen = new Map<string, number>();
+  /**
+   * The wall-clock time of that first sight, for the line's `at`. Kept beside
+   * the sequence rather than ordering by it: two turns first seen in one
+   * millisecond would tie, and the sequence never does.
+   */
+  private readonly firstSeenAt = new Map<string, number>();
   private seq = 0;
+
+  /** Injected so a spec can hold the clock still or step it. */
+  constructor(private readonly now: () => number = Date.now) {}
 
   apply(leg: MeetingLeg, action: TurnKeyedAction): void {
     this.state[leg] = turnKeyedTranscriptReducer(this.state[leg], action);
@@ -71,11 +82,12 @@ export class MeetingTranscript {
    * A new meeting, its side translated by `languagePair` and the user's by the
    * reverse. The previous meeting's lines must not appear in it.
    */
-  clear(languagePair: LanguagePair): void {
-    this.pairs = { inbound: languagePair, outbound: reversePair(languagePair) };
+  clear(languagePair: SessionLanguagePair): void {
+    this.pairs = { inbound: languagePair, outbound: outboundPairOf(languagePair) };
     this.state.inbound = initialTurnKeyedTranscript;
     this.state.outbound = initialTurnKeyedTranscript;
     this.firstSeen.clear();
+    this.firstSeenAt.clear();
     this.seq = 0;
   }
 
@@ -88,7 +100,7 @@ export class MeetingTranscript {
 
   /** Every line worth showing, oldest first, whichever side said it. */
   lines(): TranscriptLine[] {
-    const lines: TranscriptLine[] = [];
+    const lines: Omit<TranscriptLine, 'at'>[] = [];
 
     for (const leg of ['inbound', 'outbound'] as const) {
       const transcript = this.state[leg];
@@ -100,13 +112,23 @@ export class MeetingTranscript {
         // A mixed turn's map can carry more than one entry, and this overlay
         // shows exactly one: the target of the pair this side is translated by.
         const target = this.pairs[leg].target;
-        lines.push({
+        // An auto-detected turn said in the target itself has nothing to
+        // translate: the server sends no translation for it. Its words are
+        // already in the language the reader reads, so they are the line — the
+        // same rule the web transcript follows. Left empty, the turn would show
+        // the pending placeholder forever.
+        const spoken = segment.sourceLanguages;
+        const inTarget = spoken.length === 1 && spoken[0] === target;
+        const translation = segment.translations[target];
+        const line: Omit<TranscriptLine, 'at'> = {
           sessionId: segment.sessionId,
           sourceText: segment.sourceText,
-          targetText: segment.translations[target] ?? '',
+          targetText: translation ?? (inTarget ? segment.sourceText : ''),
           final: true,
           origin,
-        });
+        };
+        if (translation === undefined && inTarget) line.inTarget = true;
+        lines.push(line);
       }
       for (const [sessionId, turn] of Object.entries(transcript.live)) {
         lines.push({
@@ -119,12 +141,18 @@ export class MeetingTranscript {
       }
     }
 
+    const now = this.now();
     for (const line of lines) {
-      if (!this.firstSeen.has(line.sessionId)) this.firstSeen.set(line.sessionId, this.seq++);
+      if (!this.firstSeen.has(line.sessionId)) {
+        this.firstSeen.set(line.sessionId, this.seq++);
+        this.firstSeenAt.set(line.sessionId, now);
+      }
     }
 
-    return lines.sort(
-      (a, b) => (this.firstSeen.get(a.sessionId) ?? 0) - (this.firstSeen.get(b.sessionId) ?? 0),
-    );
+    return lines
+      .map((line) => ({ ...line, at: this.firstSeenAt.get(line.sessionId) ?? now }))
+      .sort(
+        (a, b) => (this.firstSeen.get(a.sessionId) ?? 0) - (this.firstSeen.get(b.sessionId) ?? 0),
+      );
   }
 }

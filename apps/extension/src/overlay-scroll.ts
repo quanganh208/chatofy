@@ -16,3 +16,11 @@ export function isNearBottom(
 ): boolean {
   return scrollHeight - (scrollTop + clientHeight) <= BOTTOM_TOLERANCE_PX;
 }
+
+/**
+ * The same question with the newest line at the top: the reader is following
+ * while the list is scrolled to its start. Same tolerance, for the same reason.
+ */
+export function isNearTop(scrollTop: number): boolean {
+  return scrollTop <= BOTTOM_TOLERANCE_PX;
+}

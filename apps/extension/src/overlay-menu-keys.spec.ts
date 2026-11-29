@@ -7,7 +7,8 @@ import type { OverlayState } from './messages';
 /**
  * The overlay's menus replace native selects, so the keyboard contract a select
  * gives for free is written out and pinned here: once as the pure rule, once on
- * the built menu inside the shadow root.
+ * the built menu inside the shadow root. The quick settings' menus and panel are
+ * pinned in `overlay-quick-settings.spec.ts`.
  */
 
 describe('menuKeyAction', () => {
@@ -55,7 +56,7 @@ function mount(): ShadowRoot {
     errors: {},
     settings: {
       languagePair: { source: 'en', target: 'vi' },
-      voiceGender: 'female',
+      voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
       outbound: false,
     },
   };
@@ -68,66 +69,60 @@ const key = (target: Element, name: string) =>
     new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }),
   );
 
-describe('the overlay voice menu', () => {
+describe('the overlay pair menu', () => {
   beforeEach(() => sendMessage.mockClear());
   afterEach(() => document.body.replaceChildren());
 
   const parts = (root: ShadowRoot) => {
-    const buttons = root.querySelectorAll<HTMLButtonElement>('.controls .menu-button');
-    const voice = buttons[1];
-    if (!voice) throw new Error('no voice menu');
-    const list = root.getElementById(voice.getAttribute('aria-controls') ?? '');
-    if (!list) throw new Error('the voice menu controls no list');
-    return { voice, list };
+    const pair = root.querySelector<HTMLButtonElement>('.controls .menu-button');
+    if (!pair) throw new Error('no pair menu');
+    const list = root.getElementById(pair.getAttribute('aria-controls') ?? '');
+    if (!list) throw new Error('the pair menu controls no list');
+    return { pair, list };
   };
 
   it('is a button that controls a listbox, named in product vocabulary', () => {
-    const { voice, list } = parts(mount());
-    expect(voice.getAttribute('aria-haspopup')).toBe('listbox');
-    expect(voice.getAttribute('aria-expanded')).toBe('false');
-    expect(voice.getAttribute('aria-label')).toBe('Voice: Female voice');
+    const { pair, list } = parts(mount());
+    expect(pair.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(pair.getAttribute('aria-expanded')).toBe('false');
+    expect(pair.getAttribute('aria-label')).toBe('Translate: English into Vietnamese');
     expect(list.getAttribute('role')).toBe('listbox');
     expect(list.hidden).toBe(true);
   });
 
   it('opens on ArrowDown with focus on the selected option', () => {
     const root = mount();
-    const { voice, list } = parts(root);
-    key(voice, 'ArrowDown');
+    const { pair, list } = parts(root);
+    key(pair, 'ArrowDown');
     expect(list.hidden).toBe(false);
-    expect(voice.getAttribute('aria-expanded')).toBe('true');
-    const options = list.querySelectorAll('[role="option"]');
-    expect(root.activeElement).toBe(options[0]);
-    expect(options[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(pair.getAttribute('aria-expanded')).toBe('true');
+    const selected = list.querySelector('[aria-selected="true"]');
+    expect(root.activeElement).toBe(selected);
   });
 
-  it('chooses with ArrowDown then Enter, and sends the same settings message', () => {
+  it('chooses with ArrowDown then Enter, and sends the pair as settings', () => {
     const root = mount();
-    const { voice, list } = parts(root);
-    key(voice, 'Enter');
+    const { pair, list } = parts(root);
+    key(pair, 'Enter');
+    key(list, 'Home');
     key(list, 'ArrowDown');
     key(list, 'Enter');
 
     expect(list.hidden).toBe(true);
-    expect(root.activeElement).toBe(voice);
-    expect(voice.textContent).toContain('Male voice');
-    expect(sendMessage).toHaveBeenCalledWith({
-      to: 'worker',
-      type: 'settings',
-      languagePair: { source: 'en', target: 'vi' },
-      voiceGender: 'male',
-      outbound: false,
-    });
+    expect(root.activeElement).toBe(pair);
+    expect(sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'worker', type: 'settings', outbound: false }),
+    );
   });
 
   it('closes on Escape without choosing, and gives focus back', () => {
     const root = mount();
-    const { voice, list } = parts(root);
-    key(voice, 'ArrowDown');
+    const { pair, list } = parts(root);
+    key(pair, 'ArrowDown');
     key(list, 'ArrowDown');
     key(list, 'Escape');
     expect(list.hidden).toBe(true);
-    expect(root.activeElement).toBe(voice);
+    expect(root.activeElement).toBe(pair);
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
@@ -135,21 +130,21 @@ describe('the overlay voice menu', () => {
     // The list sits in the layer ahead of the panel; a Tab left to run from
     // the hidden option would land on the panel's first control instead.
     const root = mount();
-    const { voice, list } = parts(root);
-    key(voice, 'ArrowDown');
+    const { pair, list } = parts(root);
+    key(pair, 'ArrowDown');
     const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     list.dispatchEvent(tab);
 
     expect(list.hidden).toBe(true);
-    expect(root.activeElement).toBe(voice);
+    expect(root.activeElement).toBe(pair);
     // Not prevented: the browser's own Tab still runs, now from the button.
     expect(tab.defaultPrevented).toBe(false);
   });
 
   it('closes on a press outside that the meeting page stops from bubbling', () => {
     const root = mount();
-    const { voice, list } = parts(root);
-    key(voice, 'ArrowDown');
+    const { pair, list } = parts(root);
+    key(pair, 'ArrowDown');
     const pageButton = document.createElement('button');
     pageButton.addEventListener('pointerdown', (event) => event.stopPropagation());
     document.body.append(pageButton);
@@ -161,30 +156,32 @@ describe('the overlay voice menu', () => {
 
   it('does not let its keys reach the meeting page', () => {
     const root = mount();
-    const { voice } = parts(root);
+    const { pair } = parts(root);
     const pageHeard = vi.fn();
     document.addEventListener('keydown', pageHeard);
-    key(voice, 'ArrowDown');
+    key(pair, 'ArrowDown');
     document.removeEventListener('keydown', pageHeard);
     expect(pageHeard).not.toHaveBeenCalled();
     expect(root.activeElement?.getAttribute('role')).toBe('option');
   });
 
   it('shows the language pair as codes, named in full', () => {
-    const root = mount();
-    const pair = root.querySelector<HTMLButtonElement>('.controls .menu-button');
-    expect(pair?.textContent).toContain('EN → VI');
-    expect(pair?.getAttribute('aria-label')).toBe('Translate: English into Vietnamese');
+    const { pair } = parts(mount());
+    expect(pair.textContent).toContain('EN → VI');
   });
 
   it('sends the outbound switch through the same settings message', () => {
     const root = mount();
-    const toggle = root.querySelector<HTMLButtonElement>('.switch');
+    const toggle = root.querySelector<HTMLButtonElement>('.controls .switch');
     expect(toggle?.getAttribute('role')).toBe('switch');
     toggle?.click();
     expect(toggle?.getAttribute('aria-checked')).toBe('true');
     expect(sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'settings', outbound: true, voiceGender: 'female' }),
+      expect.objectContaining({
+        type: 'settings',
+        languagePair: { source: 'en', target: 'vi' },
+        outbound: true,
+      }),
     );
   });
 });

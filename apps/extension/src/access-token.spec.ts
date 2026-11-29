@@ -21,6 +21,9 @@ const KEY = 'chatofy.accessToken';
 const REFRESH_KEY = 'chatofy.refreshToken';
 const PREFERENCES_KEY = 'chatofy.preferences';
 const PENDING_KEY = 'chatofy.preferences.pending';
+const LOCALE_KEY = 'chatofy.locale';
+/** Stamped by every sign-out, so a language read before it is not kept after. */
+const SIGNED_OUT = { 'chatofy.localeChangedAt': expect.any(Number) as unknown };
 const API = 'http://localhost:3000';
 
 let stored: Record<string, unknown>;
@@ -135,6 +138,84 @@ describe('verifyAccessToken', () => {
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer a.stored.token');
   });
 
+  it("keeps the account's interface language from the answer it already fetched", async () => {
+    installChrome('a.stored.token');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        answer(200, {
+          success: true,
+          data: { id: 'u1', email: 'a@b.c', name: null, createdAt: '2026-01-01', locale: 'vi' },
+        }),
+      ),
+    );
+
+    await expect(verify()).resolves.toBe(true);
+    expect(stored[LOCALE_KEY]).toBe('vi');
+  });
+
+  it('keeps no language from an answer that lands after a sign-out', async () => {
+    installChrome('a.stored.token');
+    let answerProbe: ((value: unknown) => void) | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            answerProbe = resolve;
+          }),
+      ),
+    );
+    const { clearTokens } = await import('./token-storage');
+
+    const verifying = verify();
+    await vi.waitFor(() => expect(answerProbe).toBeDefined());
+    await clearTokens();
+    answerProbe!(
+      answer(200, {
+        success: true,
+        data: { id: 'u1', email: 'a@b.c', name: null, createdAt: '2026-01-01', locale: 'vi' },
+      }),
+    );
+    await verifying;
+
+    expect(stored[LOCALE_KEY]).toBeUndefined();
+  });
+
+  it('forgets the cached language when the account names one this build does not ship', async () => {
+    installChrome('a.stored.token');
+    stored[LOCALE_KEY] = 'zh';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        answer(200, {
+          success: true,
+          data: { id: 'u1', email: 'a@b.c', name: null, createdAt: '2026-01-01', locale: 'fr' },
+        }),
+      ),
+    );
+
+    await expect(verify()).resolves.toBe(true);
+    expect(stored[LOCALE_KEY]).toBeUndefined();
+  });
+
+  it('stays signed in, and keeps the cached language, when the 200 cannot be read', async () => {
+    installChrome('a.stored.token');
+    stored[LOCALE_KEY] = 'zh';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        json: () => Promise.reject(new SyntaxError('captive portal')),
+      }),
+    );
+
+    await expect(verify()).resolves.toBe(true);
+    expect(stored[LOCALE_KEY]).toBe('zh');
+    expect(removed).toEqual([]);
+  });
+
   it('clears a token the API refuses when there is nothing to renew it with', async () => {
     // A profile signed in before refresh tokens existed: the probe's 401 is the
     // whole answer, because there is no second question to ask.
@@ -142,7 +223,7 @@ describe('verifyAccessToken', () => {
     vi.stubGlobal('fetch', fetchAnswering(401));
 
     await expect(verify()).resolves.toBe(false);
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
   });
 
   it('renews on a 401 and keeps the session', async () => {
@@ -167,8 +248,8 @@ describe('verifyAccessToken', () => {
     vi.stubGlobal('fetch', fetchRouting({ '/auth/me': answer(401), '/auth/refresh': answer(401) }));
 
     await expect(verify()).resolves.toBe(false);
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
-    expect(stored).toEqual({});
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
+    expect(stored).toEqual(SIGNED_OUT);
   });
 
   it('keeps both keys when the refresh faults', async () => {
@@ -267,6 +348,17 @@ describe('getFreshAccessToken', () => {
     expect(stored[REFRESH_KEY]).toBe('a-newer-refresh-token');
   });
 
+  it('spends the refresh token once for callers that ask at the same time', async () => {
+    installChrome('an.expired.token', 'a-refresh-token');
+    const fetchSpy = vi.fn().mockResolvedValue(renewed('a.new.token', 'a-newer-refresh-token'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const tokens = await Promise.all([fresh(), fresh(), fresh()]);
+
+    expect(tokens).toEqual(['a.new.token', 'a.new.token', 'a.new.token']);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('starts a capture on the stored token when the API cannot be reached', async () => {
     // It may well have minutes left, and the upgrade is the authority either way;
     // refusing to start here would turn a flaky network into a dead button.
@@ -293,7 +385,7 @@ describe('getFreshAccessToken', () => {
     vi.stubGlobal('fetch', fetchAnswering(401));
 
     await expect(fresh()).resolves.toBeNull();
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
   });
 
   it('asks nothing when no token is stored', async () => {
@@ -302,6 +394,151 @@ describe('getFreshAccessToken', () => {
     vi.stubGlobal('fetch', fetchSpy);
 
     await expect(fresh()).resolves.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+/** A JWT-shaped token whose payload carries `exp`, in seconds, and nothing to verify. */
+function tokenExpiringIn(ms: number): string {
+  const payload = btoa(JSON.stringify({ exp: Math.floor((Date.now() + ms) / 1000) }))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `header.${payload}.signature`;
+}
+
+describe('getUsableAccessToken', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function usable() {
+    const { getUsableAccessToken } = await import('./access-token');
+    return getUsableAccessToken(API);
+  }
+
+  it('answers the stored token, asking nothing, while it has minutes left', async () => {
+    const token = tokenExpiringIn(10 * 60_000);
+    installChrome(token, 'a-refresh-token');
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(usable()).resolves.toBe(token);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('renews a token about to expire', async () => {
+    installChrome(tokenExpiringIn(20_000), 'a-refresh-token');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(renewed('a.new.token', 'r2')));
+
+    await expect(usable()).resolves.toBe('a.new.token');
+  });
+
+  it('renews a token whose expiry it cannot read', async () => {
+    installChrome('not-a-jwt', 'a-refresh-token');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(renewed('a.new.token', 'r2')));
+
+    await expect(usable()).resolves.toBe('a.new.token');
+  });
+
+  it('answers nothing signed out', async () => {
+    installChrome(null);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(usable()).resolves.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('withUsableAccessToken', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A `/me` read that answers by the token it was sent with. */
+  function apiAccepting(accepted: string, refresh: ReturnType<typeof answer> | Error) {
+    return vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith('/auth/refresh')) {
+        return refresh instanceof Error ? Promise.reject(refresh) : Promise.resolve(refresh);
+      }
+      const auth = (init?.headers as Record<string, string> | undefined)?.authorization;
+      return Promise.resolve(answer(auth === `Bearer ${accepted}` ? 200 : 401));
+    });
+  }
+
+  async function read() {
+    const { isUnauthorizedResponse, withUsableAccessToken } = await import('./access-token');
+    return withUsableAccessToken(
+      API,
+      (token) => fetch(`${API}/me`, { headers: { authorization: `Bearer ${token}` } }),
+      isUnauthorizedResponse,
+    );
+  }
+
+  it('renews once and retries when an unexpired token is refused', async () => {
+    // Unexpired here, refused there: a clock behind the server's, or a session
+    // revoked by a password change elsewhere.
+    installChrome(tokenExpiringIn(10 * 60_000), 'a-refresh-token');
+    const fetchSpy = apiAccepting('a.new.token', renewed('a.new.token', 'r2'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toMatchObject({ status: 200 });
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(stored[KEY]).toBe('a.new.token');
+  });
+
+  it('answers signed out, and clears both keys, when the renewal is refused', async () => {
+    installChrome(tokenExpiringIn(10 * 60_000), 'a-refresh-token');
+    const fetchSpy = apiAccepting('never', answer(401));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toBeNull();
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(stored[KEY]).toBeUndefined();
+    expect(stored[REFRESH_KEY]).toBeUndefined();
+  });
+
+  it('keeps the first answer, and the session, when the renewal cannot be asked', async () => {
+    installChrome(tokenExpiringIn(10 * 60_000), 'a-refresh-token');
+    const fetchSpy = apiAccepting('never', new TypeError('offline'));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toMatchObject({ status: 401 });
+    // The read and the refresh; no retry on the same token.
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(stored[REFRESH_KEY]).toBe('a-refresh-token');
+  });
+
+  it('retries on a token renewed meanwhile without spending the refresh token', async () => {
+    const old = tokenExpiringIn(10 * 60_000);
+    installChrome(old, 'a-refresh-token');
+    const fetchSpy = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+      const auth = (init?.headers as Record<string, string>).authorization;
+      // Another call in this context renewed while this one was out.
+      if (auth === `Bearer ${old}`) stored[KEY] = 'renewed.elsewhere';
+      return Promise.resolve(answer(auth === 'Bearer renewed.elsewhere' ? 200 : 401));
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toMatchObject({ status: 200 });
+    expect(fetchSpy.mock.calls.map(([url]) => url as string)).toEqual([`${API}/me`, `${API}/me`]);
+  });
+
+  it('asks nothing signed out', async () => {
+    installChrome(null);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(read()).resolves.toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
@@ -325,8 +562,8 @@ describe('signOut', () => {
 
     expect(requestAt(fetchSpy, 0)[0]).toBe(`${API}/auth/revoke`);
     expect(bodyOf(requestAt(fetchSpy, 0))).toEqual({ refreshToken: 'a-refresh-token' });
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
-    expect(stored).toEqual({});
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
+    expect(stored).toEqual(SIGNED_OUT);
   });
 
   it('still clears both keys when the revoke fails', async () => {
@@ -338,8 +575,8 @@ describe('signOut', () => {
     const { signOut } = await import('./access-token');
     await signOut(API);
 
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
-    expect(stored).toEqual({});
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
+    expect(stored).toEqual(SIGNED_OUT);
   });
 
   it('clears without asking when there is no refresh token to revoke', async () => {
@@ -351,6 +588,6 @@ describe('signOut', () => {
     await signOut(API);
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
   });
 });

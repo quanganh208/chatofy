@@ -15,8 +15,10 @@ import {
  * Shared by the page specs, never imported by a page. The stores are real maps
  * whose writes fire `chrome.storage.onChanged` the way Chrome does, so a page that
  * follows another context's writes can be tested by writing. The API answers the
- * routes the pages read; anything else is a 401 signed out and a 200 signed in,
- * which is what `/auth/me` is asked for.
+ * routes the pages read; anything else is a 401 signed out and a 200 signed in.
+ * `/auth/me` answers the account's interface language: by default the one seeded
+ * under `chatofy.locale`, so a verify on mount confirms what the page loaded
+ * rather than switching it.
  */
 
 type Listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => void;
@@ -34,6 +36,12 @@ export interface PageStubs {
   usage?: unknown[];
   /** Merged over the account document a signed-in page opens with. */
   account?: Partial<UserPreferences>;
+  /** `locale` on `/auth/me`; defaults to the seeded `chatofy.locale`, else `en`. */
+  accountLocale?: string;
+  /** `PATCH /auth/me` answers 500 instead of writing. */
+  localeWriteFails?: boolean;
+  /** What `chrome.tabs.query` answers: the tab the popup was opened over. */
+  tabs?: Array<{ id: number; url: string }>;
 }
 
 export const harness = {
@@ -43,6 +51,8 @@ export const harness = {
   sent: [] as Array<Record<string, unknown> & { type: string }>,
   opened: [] as string[],
   patches: [] as Array<{ method: string; patch: UserPreferencesPatch }>,
+  /** Every `/auth/me` request, by method, with the PATCH body when there was one. */
+  accountRequests: [] as Array<{ method: string; body?: unknown }>,
   /**
    * The microphone grant the pages read. Change it with `grantMicrophone`, which
    * fires its `change` event the way Chrome does once the grant page is answered.
@@ -103,6 +113,10 @@ export function installChrome(stubs: PageStubs = {}) {
   harness.sent.length = 0;
   harness.opened.length = 0;
   harness.patches.length = 0;
+  harness.accountRequests.length = 0;
+  const seededLocale = harness.local['chatofy.locale'];
+  let accountLocale =
+    stubs.accountLocale ?? (typeof seededLocale === 'string' ? seededLocale : 'en');
   const signedIn = typeof harness.local['chatofy.accessToken'] === 'string';
   const base = defaultUserPreferences('en');
   const accountDoc: UserPreferences = {
@@ -124,6 +138,7 @@ export function installChrome(stubs: PageStubs = {}) {
       },
     },
     tabs: {
+      query: () => Promise.resolve(stubs.tabs ?? []),
       create: ({ url }: { url: string }) => {
         harness.opened.push(url);
         return Promise.resolve({ id: 2, url });
@@ -175,6 +190,22 @@ export function installChrome(stubs: PageStubs = {}) {
         : {};
       harness.patches.push({ method: init?.method ?? 'GET', patch });
       return enveloped({ preferences: mergePreferences(accountDoc, patch), updatedAt: null });
+    }
+    if (path === '/auth/me' && signedIn) {
+      const method = init?.method ?? 'GET';
+      const body = init?.body ? (JSON.parse(init.body as string) as unknown) : undefined;
+      harness.accountRequests.push({ method, body });
+      if (method === 'PATCH') {
+        if (stubs.localeWriteFails) return Promise.resolve({ status: 500, ok: false } as Response);
+        accountLocale = (body as { locale: string }).locale;
+      }
+      return enveloped({
+        id: 'u1',
+        email: 'reader@example.com',
+        name: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        locale: accountLocale,
+      });
     }
     if (path === '/billing/me') {
       return stubs.balance === undefined

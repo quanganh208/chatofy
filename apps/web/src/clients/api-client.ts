@@ -25,7 +25,8 @@ import {
   storedConferenceMinutesResponseSchema,
   translationContextSchema,
   userSchema,
-  voiceGenderSchema,
+  ttsVoiceCatalogSchema,
+  type TtsVoice,
   type CreateCheckoutRequest,
   type CreateConferenceRequest,
   type ForgotPasswordRequest,
@@ -480,26 +481,12 @@ export function getMinutes(conversationId: string) {
 }
 
 /**
- * One voice the running speech backend offers.
- *
- * `token` is opaque — an integer id to one engine, a preset name to another — and
- * is only ever echoed back to the server. Nothing here may interpret it.
+ * One voice the running speech backend offers. The schema is shared through
+ * `@chatofy/types` so the extension reads the same catalog the same way;
+ * `speedAdjustable` absent there means "unknown", which `useVoiceCatalog` keeps
+ * as a visible rate control.
  */
-const ttsVoiceSchema = z.object({
-  token: z.string(),
-  label: z.string(),
-  gender: voiceGenderSchema,
-});
-const ttsVoicesResponseSchema = z.object({
-  voices: z.array(ttsVoiceSchema),
-  // OPTIONAL, not defaulted. Absent means an API build that predates this
-  // field, which this client cannot read as either `true` or `false` — that
-  // would be asserting a capability nobody reported. `useVoiceCatalog` turns
-  // an absent value into `'unknown'`, which keeps the rate control visible
-  // rather than hiding one on an engine that has honoured it the whole time.
-  speedAdjustable: z.boolean().optional(),
-});
-export type TtsVoice = z.infer<typeof ttsVoiceSchema>;
+export type { TtsVoice };
 
 /**
  * Voices available for a language.
@@ -511,7 +498,7 @@ export type TtsVoice = z.infer<typeof ttsVoiceSchema>;
  * every test still passed.
  */
 export function listVoices(language: LanguageCode) {
-  return authedFetch(`/translate/voices?language=${language}`, ttsVoicesResponseSchema);
+  return authedFetch(`/translate/voices?language=${language}`, ttsVoiceCatalogSchema);
 }
 
 /**

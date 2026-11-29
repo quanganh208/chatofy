@@ -3,9 +3,12 @@ import { Button } from '@chatofy/ui/react';
 import { formatCredits, loadCredits, type CreditsResult } from '../../src/credits';
 import { OPTIONS_PAGE, openExtensionPage } from '../../src/extension-page-tab';
 import { t } from '../../src/i18n';
+import { openWebLinkFromClick } from '../../src/web-links';
+import { ExternalLinkIcon } from '../../src/pages/external-link-icon';
 
 /**
- * The popup's last line: what is left to translate with, and the way to Settings.
+ * The popup's last line: what is left to translate with, and the ways to Settings
+ * and to the Chatofy website.
  *
  * Credits are a readout here; the split, the plan and the usage rows are on the
  * Settings page, and buying is on the web. The balance is read each time the
@@ -62,6 +65,19 @@ export function PopupFooter({ apiBaseUrl }: { apiBaseUrl: string | undefined }) 
         }
       >
         {t('extension.popup.settings')}
+      </Button>
+      <Button
+        id="open-web"
+        variant="ghost"
+        size="sm"
+        className="flex-none"
+        // It leaves the extension for a new tab, so it says so, like the
+        // Settings page's web links.
+        aria-label={t('extension.web.opensInNewTab', { label: t('extension.popup.openWeb') })}
+        onClick={() => openWebLinkFromClick('home')}
+      >
+        {t('extension.popup.openWeb')}
+        <ExternalLinkIcon />
       </Button>
     </footer>
   );

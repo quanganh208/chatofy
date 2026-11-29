@@ -120,7 +120,7 @@ describe('OverlayPublisher', () => {
       h.publisher.setTarget(1);
       h.publisher.setSettings({
         languagePair: { source: 'en', target: 'vi' },
-        voiceGender: 'female',
+        voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
         outbound: true,
       });
       h.patchedTabs.add(1);
