@@ -67,12 +67,12 @@ const balance = {
 
 describe('Settings, On the web', () => {
   const ROWS: Array<[string, string, string]> = [
-    ['web-aiContext', 'extension.web.aiContext', '/translate?settings=ai-context'],
+    ['web-aiContext', 'extension.web.aiContext', '/translate/one-way?settings=ai-context'],
     ['web-glossary', 'extension.web.glossary', '/glossary'],
     ['web-history', 'extension.web.history', '/history'],
-    ['web-team', 'extension.web.team', '/translate?settings=team'],
-    ['web-billing', 'extension.web.billing', '/translate?settings=billing'],
-    ['web-profile', 'extension.web.profile', '/translate?settings=account'],
+    ['web-team', 'extension.web.team', '/translate/one-way?settings=team'],
+    ['web-billing', 'extension.web.billing', '/translate/one-way?settings=billing'],
+    ['web-profile', 'extension.web.profile', '/translate/one-way?settings=account'],
   ];
 
   it.each([
@@ -104,7 +104,7 @@ describe('the AI Context row', () => {
       t('extension.web.editContexts'),
     );
     click('contexts-on-web');
-    expect(harness.opened).toEqual([`${WEB_BASE_URL}/translate?settings=ai-context`]);
+    expect(harness.opened).toEqual([`${WEB_BASE_URL}/translate/one-way?settings=ai-context`]);
   });
 
   it('offers the same link when there is nothing to pick', async () => {
@@ -122,7 +122,7 @@ describe('credits Top up', () => {
     await until(() => document.getElementById('credits-top-up') !== null);
     expect(document.getElementById('credits')?.querySelector('button')).toBeNull();
     click('credits-top-up');
-    expect(harness.opened).toEqual([`${WEB_BASE_URL}/translate?settings=billing`]);
+    expect(harness.opened).toEqual([`${WEB_BASE_URL}/translate/one-way?settings=billing`]);
     expect(filledControls()).toHaveLength(0);
   });
 
@@ -150,7 +150,7 @@ describe('the popup footer', () => {
     );
     expect(document.getElementById('open-web')?.textContent).toBe(t('extension.popup.openWeb'));
     click('open-web');
-    expect(harness.opened).toEqual([`${WEB_BASE_URL}/translate`]);
+    expect(harness.opened).toEqual([`${WEB_BASE_URL}/translate/one-way`]);
     expect(filledControls()).toHaveLength(0);
   });
 });
