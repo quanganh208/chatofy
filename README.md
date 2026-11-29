@@ -179,10 +179,15 @@ pnpm --filter extension build
 #   → apps/extension/.output/chrome-mv3
 ```
 
-Open a meeting tab, click the Chatofy icon, pick a language pair and press Start. The
+Open a meeting tab, click the Chatofy icon, say what you speak and what the others
+speak (**You speak** / **They speak**; theirs may be Auto-detect) and press Start. The
 overlay shows the transcript and an indicator saying the meeting is being captured;
 that indicator cannot be dismissed while capture is running, because the other
 participants are not told by their own client.
+
+Languages chosen in the popup or the panel belong to that call room: the room opens
+on them next time, on this computer, and other rooms keep the default set in
+Settings › Translation (`apps/extension/src/room-language-memory.ts`).
 
 Until you start, the overlay is a small pill in the corner — click it to open the
 panel, and the panel's own ▾ to put it back. Starting a capture opens the panel
@@ -213,7 +218,8 @@ itself controls — use Chrome's own **Site access** under
 
 ### Translating what you say
 
-Tick **"Also translate what I say"** in the popup or the overlay. Then:
+Turn on **"Translate what you say into the call"** in the popup, under the languages in
+Settings › Translation, or in the in-call panel's footer. Then:
 
 - While a capture is running the other participants hear a **synthetic voice** speaking
   the translation, and **only** that. The user's own voice is held out of the meeting
