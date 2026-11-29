@@ -103,6 +103,41 @@ describe('MeetingCapture', () => {
     });
   });
 
+  describe('the language-mismatch hint', () => {
+    it('is asked for on the meeting leg only, and kept across a voice change', async () => {
+      const h = harness();
+      const capture = new MeetingCapture(h.deps);
+      await capture.begin('stream-1', settings({ outbound: true }));
+
+      expect(h.sessions.inbound!.startOptions?.languageMismatchHint).toBe(true);
+      expect(h.sessions.outbound!.startOptions).not.toHaveProperty('languageMismatchHint');
+
+      const current = settings();
+      capture.setVoice({ ...current.voice, speed: 1.5 }, current.outboundVoice);
+      expect(h.sessions.inbound!.reconfigured.at(-1)?.languageMismatchHint).toBe(true);
+    });
+
+    it('passes the meeting leg’s hint on, and keeps it out of the transcript', async () => {
+      const h = harness();
+      const hints: unknown[] = [];
+      h.deps.onLanguageMismatch = (hint) => hints.push(hint);
+      await new MeetingCapture(h.deps).begin('stream-1', settings({ outbound: true }));
+      const before = h.transcripts.length;
+
+      const event = {
+        type: 'server.language.mismatch',
+        detected: 'vi',
+        languagePair: { source: 'en', target: 'vi' },
+      } as const;
+      h.sessions.inbound!.deps.onServerEvent(event);
+      // The user's own leg never asked; a hint there is not passed on.
+      h.sessions.outbound!.deps.onServerEvent(event);
+
+      expect(hints).toEqual([{ detected: 'vi', languagePair: { source: 'en', target: 'vi' } }]);
+      expect(h.transcripts.length).toBe(before);
+    });
+  });
+
   describe('mic processing', () => {
     // Both microphones a capture opens follow the stored choice: the one that
     // feeds the translator and the one that measures echo.
@@ -494,6 +529,7 @@ describe('MeetingCapture', () => {
         voiceOutput: true,
         speed: 1.5,
         hints,
+        languageMismatchHint: true,
       });
       expect(outbound!.reconfigured).toEqual([
         {

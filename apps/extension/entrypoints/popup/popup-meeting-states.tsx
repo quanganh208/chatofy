@@ -50,7 +50,7 @@ export function ReadyState({ popup, site }: { popup: PopupModel; site: MeetingSi
       <CallLine url={popup.url} site={site} />
 
       <SpeakerLanguagePicker
-        pair={settings?.languagePair ?? firstRunPair(locale)}
+        pair={popup.pair ?? firstRunPair(locale)}
         outbound={outbound}
         disabled={!settings}
         size="sm"

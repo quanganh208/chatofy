@@ -618,3 +618,90 @@ describe('OverlayPublisher', () => {
     });
   });
 });
+
+describe('the language-mismatch hint', () => {
+  const EN_VI = { source: 'en', target: 'vi' } as const;
+  const hint = { detected: 'vi', languagePair: EN_VI } as const;
+  const capturing = {
+    capturing: true,
+    outbound: 'off',
+    errors: {},
+    backlogTurns: 0,
+    echoEvents: 0,
+  } as const;
+  const running = () => {
+    const h = harness();
+    h.publisher.setTarget(7);
+    h.publisher.applyStatus(capturing);
+    return h;
+  };
+
+  it('is shown for the pair the capture runs on, and goes when it stops', () => {
+    const h = running();
+    h.publisher.offerMismatch(hint, EN_VI);
+    expect(h.last()?.languageMismatch).toEqual(hint);
+    expect(h.publisher.current.languageMismatch).toEqual(hint);
+
+    h.publisher.publishStopped();
+    expect(h.last()?.languageMismatch).toBeUndefined();
+  });
+
+  it('ignores a hint about a pair the capture has already left', () => {
+    const h = running();
+    const before = h.rendered.length;
+    h.publisher.offerMismatch(hint, { source: 'vi', target: 'en' });
+    expect(h.rendered).toHaveLength(before);
+    expect(h.publisher.current.languageMismatch).toBeUndefined();
+  });
+
+  it('ignores a repeat for the pair on screen, as a reconnect sends it', () => {
+    const h = running();
+    h.publisher.offerMismatch(hint, EN_VI);
+    const before = h.rendered.length;
+    h.publisher.offerMismatch({ ...hint }, EN_VI);
+    expect(h.rendered).toHaveLength(before);
+  });
+
+  it('stays away once dismissed, through a reopen of the same call', () => {
+    const h = running();
+    h.publisher.offerMismatch(hint, EN_VI);
+    h.publisher.dismissMismatch();
+    expect(h.last()?.languageMismatch).toBeUndefined();
+
+    // The outbound switch reopens the capture, and the server says it again.
+    h.publisher.reset({ reopening: true });
+    h.publisher.applyStatus(capturing);
+    h.publisher.offerMismatch(hint, EN_VI);
+    expect(h.publisher.current.languageMismatch).toBeUndefined();
+  });
+
+  it('is offered again in a new capture', () => {
+    const h = running();
+    h.publisher.offerMismatch(hint, EN_VI);
+    h.publisher.dismissMismatch();
+    h.publisher.reset();
+    h.publisher.applyStatus(capturing);
+    h.publisher.offerMismatch(hint, EN_VI);
+    expect(h.publisher.current.languageMismatch).toEqual(hint);
+  });
+
+  it('is not shown while nothing is capturing', () => {
+    const h = harness();
+    h.publisher.offerMismatch(hint, EN_VI);
+    expect(h.publisher.current.languageMismatch).toBeUndefined();
+  });
+});
+
+describe('the microphone grant', () => {
+  it('rides on every push and on the answer to a query', () => {
+    const h = harness();
+    h.publisher.setTarget(7);
+    h.publisher.setMicrophone('prompt');
+    expect(h.publisher.current.microphone).toBe('prompt');
+    h.publisher.republish();
+    expect(h.last()?.microphone).toBe('prompt');
+    h.publisher.setMicrophone(undefined);
+    h.publisher.republish();
+    expect(h.last()).not.toHaveProperty('microphone');
+  });
+});

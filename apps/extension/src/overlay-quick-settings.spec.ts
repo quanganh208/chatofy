@@ -98,8 +98,10 @@ describe('the quick settings button', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(panel.hidden).toBe(true);
-    // The footer holds the pair menu and this, no second menu button.
-    expect(root.querySelectorAll('.controls .menu-button')).toHaveLength(2);
+    // The footer holds this and no other menu button: the pair menu is the
+    // directions row under the title bar.
+    expect(root.querySelectorAll('.controls .menu-button')).toHaveLength(1);
+    expect(root.querySelectorAll('.menu-button.directions')).toHaveLength(1);
     expect(root.textContent).not.toContain(t('extension.overlay.voiceFemale'));
   });
 

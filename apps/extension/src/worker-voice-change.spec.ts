@@ -91,6 +91,17 @@ describe('the worker voice handler', () => {
     expect(sent[0]!.outboundVoice).toMatchObject({ gender: 'female', speed: 2 });
   });
 
+  it('keeps a change to the meeting voice for the language the call is read in', async () => {
+    const { handle, recorded, deps } = setup();
+    // A room whose own pair is read in English, while the account's is not.
+    deps.loadSettings = () =>
+      Promise.resolve({ ...settings, languagePair: { source: 'vi', target: 'en' } });
+
+    await handle({ patch: { speak: false }, persist: true });
+
+    expect(recorded).toEqual([{ voice: { speak: false }, voiceLanguage: 'en' }]);
+  });
+
   it('sends nothing to an idle worker and drops an unreadable patch', async () => {
     const idle = setup(false);
     await idle.handle({ patch: { volume: 0.5 }, persist: false });

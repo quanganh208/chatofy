@@ -2043,9 +2043,6 @@ export const en = {
   'extension.overlay.capturingIndicator': 'Chatofy is recording this call’s audio',
   'extension.overlay.collapse': 'Collapse',
   'extension.overlay.collapseLabel': 'Collapse Chatofy',
-  'extension.overlay.languagePair': 'Translate',
-  // {source} and {target} are `common.languageName.*`.
-  'extension.overlay.pairOption': '{source} into {target}',
   'extension.overlay.voice': 'Voice',
   'extension.overlay.voiceFemale': 'Female voice',
   'extension.overlay.voiceMale': 'Male voice',
@@ -2076,6 +2073,20 @@ export const en = {
   'extension.overlay.capturingFor': 'Recording · {elapsed}',
   // Marks the other participants' lines in the transcript.
   'extension.overlay.them': 'Them',
+  // The panel's two directions on one line, under the title bar. {from} and {to}
+  // are `web.languageShort.*`; `directionMeOff` replaces `directionMe` while the
+  // reader's own leg is off.
+  'extension.overlay.directionThem': 'Them: {from} → {to}',
+  'extension.overlay.directionMe': 'You: {from} → {to}',
+  'extension.overlay.directionMeOff': 'You: not translated',
+  // A transcript line's label: {who} is `overlay.you` or `overlay.them`, {language}
+  // the `web.languageShort.*` of the language the turn was said in.
+  'extension.overlay.speakerIn': '{who} · {language}',
+  // The hint that the other side seems to speak the reader's language instead.
+  // {language} is the mid-sentence language name. Never switches by itself.
+  'extension.overlay.mismatch': 'They seem to be speaking {language}.',
+  'extension.overlay.mismatchSwitch': 'Switch',
+  'extension.overlay.mismatchDismiss': 'Dismiss',
   // The action on the collapsed pill while capturing.
   'extension.overlay.pillOpen': 'Open',
   // Accessible names of the panel's move grip and resize corner.
@@ -2090,11 +2101,8 @@ export const en = {
   'extension.settings.interfaceLanguageBrowser': 'Follows your browser. Sign in to choose.',
   'extension.settings.interfaceLanguageFailed': 'Couldn’t change the language. Try again.',
   // ---- extension: auto-detect the call's language ----
-  // The source option in every pair picker. `pairOptionDetect` is the overlay menu's
-  // option and `detectShort` its compact face beside the target code.
+  // The source option in every pair picker.
   'extension.languagePair.autoDetect': 'Auto-detect',
-  'extension.overlay.pairOptionDetect': 'Auto-detect into {target}',
-  'extension.overlay.detectShort': 'Auto-detect',
   // ---- extension: the reading voice, per language, shared with the account ----
   // `voiceFor` titles the group; {language} is the mid-sentence language name.
   // `voiceDefaultGender` names the default voice of one gender in a voice list;

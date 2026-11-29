@@ -168,6 +168,32 @@ export function directionLinesOf(
   };
 }
 
+/**
+ * Both directions on one short line, for the in-call panel: "Them: EN → VI ·
+ * You: VI → EN", or "You: not translated" while the user's leg is off. Short
+ * language names (`web.languageShort.*`), because the line has to fit a panel
+ * 300 px wide over a call; {@link directionLinesOf} is the full sentence.
+ */
+export function compactDirectionsOf(
+  pair: SessionLanguagePair,
+  outboundOn: boolean,
+  t: Translate,
+): string {
+  const { inbound, outbound } = callDirectionsOf(pair, outboundOn);
+  const short = (code: LanguageCode) => t(`web.languageShort.${code}`);
+  const heard = inbound.heard
+    .map(short)
+    .reduce((first, second) => t('extension.languagePair.either', { first, second }));
+  const them = t('extension.overlay.directionThem', { from: heard, to: short(inbound.read) });
+  const me = outbound.on
+    ? t('extension.overlay.directionMe', {
+        from: short(outbound.spoken),
+        to: short(outbound.heard),
+      })
+    : t('extension.overlay.directionMeOff');
+  return `${them} · ${me}`;
+}
+
 /** "You speak Vietnamese, they speak English": the pair in one phrase, for a menu or a name. */
 export function speakerSummaryOf(pair: SessionLanguagePair, t: Translate, locale: Locale): string {
   const { me, other } = speakersOf(pair);

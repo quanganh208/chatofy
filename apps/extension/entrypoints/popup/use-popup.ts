@@ -65,8 +65,13 @@ export function usePopup() {
    * picked up from it, or a change here was just written to it.
    */
   const [roomHint, setRoomHint] = useState<'restored' | 'remembered'>();
-  /** Set once the account store exists, so a remembered pair is written through it. */
-  const [storeReady, setStoreReady] = useState(false);
+  /**
+   * The pair this call runs on when it is not the account's: the room's
+   * remembered pair, or one picked here for this room. Undefined follows the
+   * account. Held apart from `settings`, which the account store refreshes and
+   * which is the default for rooms with no memory.
+   */
+  const [callPair, setCallPair] = useState<SessionLanguagePair>();
   const restoreTriedRef = useRef(false);
   /** The account store for this popup's lifetime, present only while signed in. */
   const storeRef = useRef<PreferencesSync>(null);
@@ -178,10 +183,8 @@ export function usePopup() {
     void dropLegacyTheme();
     void dropLegacySyncedSettings();
     void store.start();
-    setStoreReady(true);
 
     return () => {
-      setStoreReady(false);
       chrome.storage.onChanged.removeListener(onCacheChanged);
       unsubscribe();
       void store.flush().finally(() => store.dispose());
@@ -193,14 +196,15 @@ export function usePopup() {
 
   /**
    * The worker's copy of the settings it owns: it reopens a running capture on
-   * them, and records the pair to the account and `outbound` to this machine.
+   * them, and records `outbound` to this machine — and the pair to the account,
+   * only when one is passed.
    */
-  const sendToWorker = useCallback((next: CaptureSettings) => {
+  const sendToWorker = useCallback((next: CaptureSettings, accountPair?: SessionLanguagePair) => {
     void chrome.runtime
       .sendMessage({
         to: 'worker',
         type: 'settings',
-        languagePair: next.languagePair,
+        ...(accountPair ? { languagePair: accountPair } : {}),
         outbound: next.outbound,
         micProcessing: next.micProcessing,
       })
@@ -208,11 +212,11 @@ export function usePopup() {
   }, []);
 
   /**
-   * A new pair: written to the account through the store, and sent to the worker,
-   * which reopens a running capture on it. The voices follow the new pair's
-   * languages' stored voices.
+   * A new ACCOUNT pair, for a page that names no room and so has nowhere else
+   * to keep a pick: written through the store and sent to the worker. The voices
+   * follow the new pair's languages' stored voices.
    */
-  const applyPair = useCallback(
+  const applyAccountPair = useCallback(
     (languagePair: SessionLanguagePair) => {
       const store = storeRef.current;
       if (store) {
@@ -229,22 +233,33 @@ export function usePopup() {
           Object.assign(merged, captureVoicesOf(store.getState().preferences, languagePair));
         return merged;
       });
-      if (next) sendToWorker(next);
+      if (next) sendToWorker(next, languagePair);
     },
     [setSettings, sendToWorker],
   );
 
-  /** The reader's pick: applied, and remembered for the room this tab is in. */
+  /**
+   * The reader's pick, for this call: remembered for the room this tab is in,
+   * and what Start sends. The account's pair stays the default for other rooms;
+   * Settings and Welcome are where that is edited. A page that names no room
+   * has only the account to keep a pick in, so there it goes to the account.
+   */
   const changePair = useCallback(
     (languagePair: SessionLanguagePair) => {
-      applyPair(languagePair);
+      setCallPair(languagePair);
       void rememberRoomPair(url, languagePair)
-        .then((remembered) => setRoomHint(remembered ? 'remembered' : undefined))
+        .then((remembered) => {
+          setRoomHint(remembered ? 'remembered' : undefined);
+          if (!remembered) {
+            setCallPair(undefined);
+            applyAccountPair(languagePair);
+          }
+        })
         .catch((error: unknown) =>
           console.warn('[chatofy] could not remember the languages for this call', error),
         );
     },
-    [applyPair, url],
+    [applyAccountPair, url],
   );
 
   /** Whether the user's own speech is translated into the call. This machine's, not the account's. */
@@ -275,15 +290,17 @@ export function usePopup() {
         setTransient(t('extension.status.noTab'));
         return;
       }
-      // The pair this room is translated with, kept fresh for the next visit. A
-      // failed write costs only that, so it never holds up the Start.
-      if (settings) {
-        void rememberRoomPair(active.url, settings.languagePair).catch((error: unknown) =>
-          console.warn('[chatofy] could not remember the languages for this call', error),
-        );
-      }
+      // The pair shown here is the pair the call runs on, carried with the
+      // Start rather than written to the account first. The worker keeps the
+      // room's memory fresh with it once the capture is under way.
+      const languagePair = callPair ?? settings?.languagePair;
       await chrome.runtime
-        .sendMessage({ to: 'worker', type: 'start', tabId: active.id })
+        .sendMessage({
+          to: 'worker',
+          type: 'start',
+          tabId: active.id,
+          ...(languagePair ? { languagePair } : {}),
+        })
         .catch(() => undefined);
       setCaptureElsewhere(false);
       // Optimistic: the popup usually closes before capture opens, and the
@@ -295,7 +312,7 @@ export function usePopup() {
         errors: {},
       });
     })();
-  }, [capturing, settings]);
+  }, [capturing, settings, callPair]);
 
   const view = popupView({
     progress: effectiveProgress,
@@ -309,28 +326,27 @@ export function usePopup() {
   /**
    * A room this machine remembers opens on its pair, once, when the popup is
    * ready to start there — never over a running capture, which keeps the pair
-   * it runs on. Written through the account store like a pick, because the
-   * worker starts a capture on the account's pair.
+   * it runs on. Shown, and carried by Start, for this call only: the account's
+   * pair is not touched, so a room with no memory still opens on the default.
    */
   const settingsLoaded = settings !== undefined;
-  const currentPair = settings?.languagePair;
   useEffect(() => {
-    if (restoreTriedRef.current || view.kind !== 'ready' || !settingsLoaded || !storeReady) return;
+    if (restoreTriedRef.current || view.kind !== 'ready' || !settingsLoaded) return;
     restoreTriedRef.current = true;
     void readRoomPair(url).then((remembered) => {
       if (!remembered) return;
       setRoomHint('restored');
-      const shown = currentPair;
-      if (shown?.source !== remembered.source || shown?.target !== remembered.target) {
-        applyPair(remembered);
-      }
+      // A pick made while the read was out wins over the memory it replaces.
+      setCallPair((picked) => picked ?? remembered);
     });
-  }, [view.kind, settingsLoaded, storeReady, url, currentPair, applyPair]);
+  }, [view.kind, settingsLoaded, url]);
 
   return {
     view,
     signedIn,
     settings,
+    /** The pair this call runs on: the room's, a pick here, or the account's. */
+    pair: callPair ?? settings?.languagePair,
     url,
     overlay,
     transient,

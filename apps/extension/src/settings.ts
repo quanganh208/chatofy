@@ -1,8 +1,10 @@
 import {
   DEFAULT_MIC_PROCESSING,
   languagePairOf,
+  representablePair,
   type LanguagePair,
   type MicProcessing,
+  type SessionLanguagePair,
 } from '@chatofy/types';
 import type { CaptureSettings } from './messages';
 import { readCachedPreferences } from './preferences-cache';
@@ -107,7 +109,15 @@ function storedMicProcessing(value: Record<string, unknown> | undefined): MicPro
   };
 }
 
-export async function loadSettings(): Promise<CaptureSettings> {
+/**
+ * The settings a capture opens with.
+ *
+ * `callPair` is the pair one call runs on when it is not the account's — a
+ * room's remembered pair, or one picked for this call. The voices are then the
+ * stored voices of THAT pair's languages, as they would be had the account held
+ * it; nothing is written. Absent, the account's pair (or the first-run guess).
+ */
+export async function loadSettings(callPair?: SessionLanguagePair): Promise<CaptureSettings> {
   const stored = await chrome.storage.local.get(KEY);
   const value = stored[KEY] as Record<string, unknown> | undefined;
   const cached = await readCachedPreferences();
@@ -122,6 +132,10 @@ export async function loadSettings(): Promise<CaptureSettings> {
   const synced = cached
     ? syncedFieldsOf(cached)
     : { languagePair: guess, ...captureVoicesOf(null, guess), contextId: undefined };
+  if (callPair) {
+    const languagePair = representablePair(callPair);
+    Object.assign(synced, { languagePair, ...captureVoicesOf(cached, languagePair) });
+  }
   return {
     ...synced,
     reportMetrics:

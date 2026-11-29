@@ -4,6 +4,7 @@ import { defaultUserPreferences, type SessionLanguagePair } from '@chatofy/types
 import {
   callDirectionsOf,
   canDetectOtherFor,
+  compactDirectionsOf,
   directionLinesOf,
   firstRunPair,
   pairOfSpeakers,
@@ -144,6 +145,15 @@ describe('the two directions', () => {
     );
     expect(lines.inbound).toContain(zh['common.languageName.en']);
     expect(lines.outbound).toContain(zh['common.languageName.zh']);
+  });
+
+  it('puts both directions on one short line for the panel, in both mic states', () => {
+    expect(compactDirectionsOf(EN_TO_VI, true, tvi)).toBe('Họ: Anh → Việt · Bạn: Việt → Anh');
+    expect(compactDirectionsOf(EN_TO_VI, false, tvi)).toBe('Họ: Anh → Việt · Bạn: không dịch');
+    expect(compactDirectionsOf(EN_TO_VI, true, ten)).toBe('Them: EN → VI · You: VI → EN');
+    expect(compactDirectionsOf(DETECT_TO_VI, false, ten)).toBe(
+      'Them: VI or EN → VI · You: not translated',
+    );
   });
 
   it('sums the pair up in one phrase', () => {

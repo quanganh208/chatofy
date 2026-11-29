@@ -17,6 +17,7 @@ import type {
   CaptureSettings,
   CaptureStatus,
   CaptureVoice,
+  LanguageMismatchHint,
   OutboundState,
   TranscriptLine,
 } from './messages';
@@ -85,6 +86,13 @@ export type LegStartOptions = LegVoiceOptions & {
    * legs unchanged. Optional: a capture with no context chosen sends none.
    */
   hints?: TranslationHints;
+  /**
+   * Ask to be told when the audio seems to be in the pair's other language.
+   * The meeting's leg only: the user picked the pair for the OTHER people's
+   * speech, and that is the choice a wrong pick hides in. Their own leg runs
+   * on what they said they speak, so a hint there is not one to act on.
+   */
+  languageMismatchHint?: boolean;
 };
 
 /** All this class needs from a running conversation. */
@@ -159,6 +167,12 @@ export interface MeetingCaptureDeps {
   workletUrl: string;
   onStatus: (status: CaptureStatus) => void;
   onTranscript: (lines: TranscriptLine[]) => void;
+  /**
+   * The meeting's leg was told its audio seems to be in the pair's other
+   * language. Passed on as a hint for the reader; nothing here changes the pair.
+   * Optional, so a build that does not show it still type-checks.
+   */
+  onLanguageMismatch?: (hint: LanguageMismatchHint) => void;
 }
 
 /** What both legs share. Only a full stop may release these. */
@@ -417,6 +431,7 @@ export class MeetingCapture {
         // and charges the turn as text only.
         ...legVoiceOptions(this.currentVoices().voice, this.currentVoices().voice.speak),
         hints,
+        languageMismatchHint: true,
       };
       this.legStarts.inbound = inboundStart;
       await inbound.start(inboundStart);
@@ -579,6 +594,18 @@ export class MeetingCapture {
       // speakers: the people in the meeting set how loud they hear it.
       volume: inbound ? this.currentVoices().voice.volume : 1,
       onServerEvent: (event) => {
+        if (event.type === 'server.language.mismatch') {
+          // Connection-level and about no turn, so not the transcript's. Only
+          // the meeting's leg asks for it; one arriving on the user's own leg
+          // is not a hint about the choice the reader can fix.
+          if (inbound) {
+            this.deps.onLanguageMismatch?.({
+              detected: event.detected,
+              languagePair: event.languagePair,
+            });
+          }
+          return;
+        }
         this.transcript.apply(leg, event);
         this.publishTranscript();
       },
@@ -751,11 +778,12 @@ export class MeetingCapture {
     const session = this.legs[leg];
     const started = this.legStarts[leg];
     if (!session || !started) return;
-    const { languagePair, hints } = started;
+    const { languagePair, hints, languageMismatchHint } = started;
     // Rebuilt rather than spread over the old options, so a token cleared back
     // to the gender's default is dropped instead of surviving from the start.
     const next: LegStartOptions = { languagePair, ...options };
     if (hints !== undefined) next.hints = hints;
+    if (languageMismatchHint !== undefined) next.languageMismatchHint = languageMismatchHint;
     if (sameVoiceOptions(started, next)) return;
     this.legStarts[leg] = next;
     session.reconfigure(next);

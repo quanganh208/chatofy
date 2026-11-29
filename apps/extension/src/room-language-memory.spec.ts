@@ -4,6 +4,7 @@ import {
   ROOM_MEMORY_KEY,
   ROOM_MEMORY_MAX_AGE_MS,
   ROOM_MEMORY_MAX_ROOMS,
+  followRoomPair,
   parseRoomMemory,
   readRoomPair,
   rememberRoomPair,
@@ -130,9 +131,12 @@ describe('the stored memory', () => {
 describe('reading and remembering for a URL', () => {
   const store = new Map<string, unknown>();
   let failReads = false;
+  type Listener = (changes: Record<string, unknown>, area: string) => void;
+  const listeners = new Set<Listener>();
 
   beforeEach(() => {
     store.clear();
+    listeners.clear();
     failReads = false;
     (globalThis as { chrome?: unknown }).chrome = {
       storage: {
@@ -143,8 +147,13 @@ describe('reading and remembering for a URL', () => {
               : Promise.resolve(store.has(key) ? { [key]: store.get(key) } : {}),
           set: (items: Record<string, unknown>) => {
             for (const [key, value] of Object.entries(items)) store.set(key, value);
+            for (const listener of listeners) listener(items, 'local');
             return Promise.resolve();
           },
+        },
+        onChanged: {
+          addListener: (listener: Listener) => listeners.add(listener),
+          removeListener: (listener: Listener) => listeners.delete(listener),
         },
       },
     };
@@ -181,5 +190,26 @@ describe('reading and remembering for a URL', () => {
   it('answers no memory when storage cannot be read', async () => {
     failReads = true;
     expect(await readRoomPair(MEET, NOW)).toBeUndefined();
+  });
+
+  it('follows the room’s memory as other contexts write it, and stops when asked', async () => {
+    const heard: (SessionLanguagePair | undefined)[] = [];
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const stop = followRoomPair(MEET, (pair) => heard.push(pair));
+    await flush();
+    await rememberRoomPair(MEET, ZH_TO_VI);
+    await flush();
+    expect(heard).toEqual([undefined, ZH_TO_VI]);
+
+    stop();
+    await rememberRoomPair(MEET, EN_TO_VI);
+    await flush();
+    expect(heard).toHaveLength(2);
+    expect(listeners.size).toBe(0);
+  });
+
+  it('follows nothing for a URL that names no room', () => {
+    followRoomPair('https://example.com/', () => undefined);
+    expect(listeners.size).toBe(0);
   });
 });

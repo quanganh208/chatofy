@@ -74,7 +74,7 @@ describe('the overlay pair menu', () => {
   afterEach(() => document.body.replaceChildren());
 
   const parts = (root: ShadowRoot) => {
-    const pair = root.querySelector<HTMLButtonElement>('.controls .menu-button');
+    const pair = root.querySelector<HTMLButtonElement>('.menu-button.directions');
     if (!pair) throw new Error('no pair menu');
     const list = root.getElementById(pair.getAttribute('aria-controls') ?? '');
     if (!list) throw new Error('the pair menu controls no list');
@@ -85,7 +85,9 @@ describe('the overlay pair menu', () => {
     const { pair, list } = parts(mount());
     expect(pair.getAttribute('aria-haspopup')).toBe('listbox');
     expect(pair.getAttribute('aria-expanded')).toBe('false');
-    expect(pair.getAttribute('aria-label')).toBe('Translate: English into Vietnamese');
+    expect(pair.getAttribute('aria-label')).toBe(
+      'Languages: You speak Vietnamese, they speak English',
+    );
     expect(list.getAttribute('role')).toBe('listbox');
     expect(list.hidden).toBe(true);
   });
@@ -100,7 +102,7 @@ describe('the overlay pair menu', () => {
     expect(root.activeElement).toBe(selected);
   });
 
-  it('chooses with ArrowDown then Enter, and sends the pair as settings', () => {
+  it('chooses with ArrowDown then Enter, and sends the pair as the call’s', () => {
     const root = mount();
     const { pair, list } = parts(root);
     key(pair, 'Enter');
@@ -111,8 +113,10 @@ describe('the overlay pair menu', () => {
     expect(list.hidden).toBe(true);
     expect(root.activeElement).toBe(pair);
     expect(sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ to: 'worker', type: 'settings', outbound: false }),
+      expect.objectContaining({ to: 'worker', type: 'callPair' }),
     );
+    // The account's pair is the Settings page's to change, not the panel's.
+    expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'settings' }));
   });
 
   it('closes on Escape without choosing, and gives focus back', () => {
@@ -165,23 +169,17 @@ describe('the overlay pair menu', () => {
     expect(root.activeElement?.getAttribute('role')).toBe('option');
   });
 
-  it('shows the language pair as codes, named in full', () => {
+  it('shows both directions on its face, named in full', () => {
     const { pair } = parts(mount());
-    expect(pair.textContent).toContain('EN → VI');
+    expect(pair.textContent).toContain('Them: EN → VI · You: not translated');
   });
 
-  it('sends the outbound switch through the same settings message', () => {
+  it('sends the outbound switch as a settings change of its own', () => {
     const root = mount();
     const toggle = root.querySelector<HTMLButtonElement>('.controls .switch');
     expect(toggle?.getAttribute('role')).toBe('switch');
     toggle?.click();
     expect(toggle?.getAttribute('aria-checked')).toBe('true');
-    expect(sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'settings',
-        languagePair: { source: 'en', target: 'vi' },
-        outbound: true,
-      }),
-    );
+    expect(sendMessage).toHaveBeenCalledWith({ to: 'worker', type: 'settings', outbound: true });
   });
 });

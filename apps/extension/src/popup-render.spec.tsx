@@ -58,6 +58,8 @@ interface Stubs {
 }
 
 const sent: unknown[] = [];
+/** Every preferences PATCH the popup sent the account. */
+const preferencePatches: UserPreferencesPatch[] = [];
 /** Messages sent to a tab: `[tabId, message]`. */
 const tabMessages: [number, unknown][] = [];
 const tabUpdates: [number, unknown][] = [];
@@ -189,6 +191,7 @@ function installChrome({
       const patch = init?.body
         ? (JSON.parse(init.body as string) as { preferences: UserPreferencesPatch }).preferences
         : {};
+      if (init?.body) preferencePatches.push(patch);
       return enveloped({
         preferences: mergePreferences(accountDoc as UserPreferences, patch),
         updatedAt: null,
@@ -259,6 +262,7 @@ const accentFilled = () =>
 
 beforeEach(() => {
   sent.length = 0;
+  preferencePatches.length = 0;
   tabMessages.length = 0;
   tabUpdates.length = 0;
   opened.length = 0;
@@ -287,23 +291,43 @@ describe('ready on a meeting tab', () => {
     expect(accentFilled().map((el) => el.id)).toEqual(['toggle']);
   });
 
-  it('starts on the active tab', async () => {
+  it('starts on the active tab, with the pair it shows', async () => {
     await mount();
     await settle(() => toggle()?.click());
-    expect(sent).toContainEqual({ to: 'worker', type: 'start', tabId: 1 });
+    expect(sent).toContainEqual({
+      to: 'worker',
+      type: 'start',
+      tabId: 1,
+      languagePair: { source: 'en', target: 'vi' },
+    });
     expect(state()).toBe('capturing');
   });
 
-  it('sends a language pair change to the worker rather than writing it', async () => {
+  it('keeps a pair change on a room for that call, and leaves the account alone', async () => {
     await mount();
     const swap = byId('swap-speakers') as HTMLButtonElement | null;
     expect(swap).not.toBeNull();
     await settle(() => swap?.click());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
-    const settings = sent.filter((m) => (m as { type: string }).type === 'settings');
-    expect(settings).toHaveLength(1);
-    expect(settings[0]).toMatchObject({ languagePair: { source: 'vi', target: 'en' } });
+    expect(sent.filter((m) => (m as { type: string }).type === 'settings')).toEqual([]);
+    expect(preferencePatches).toEqual([]);
     expect(written['chatofy.settings']).toBeUndefined();
+    await settle(() => toggle()?.click());
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: 'start', languagePair: { source: 'vi', target: 'en' } }),
+    );
+  });
+
+  it('sends a change on a page that names no room to the account, the only place for it', async () => {
+    await mount({ tabUrl: 'https://us02web.zoom.us/wc/join' });
+    expect(state()).toBe('ready');
+    await settle(() => (byId('swap-speakers') as HTMLButtonElement).click());
+    await until(() => sent.some((m) => (m as { type: string }).type === 'settings'));
+    expect(sent.find((m) => (m as { type: string }).type === 'settings')).toMatchObject({
+      languagePair: { source: 'vi', target: 'en' },
+    });
+    expect(written['chatofy.roomLanguages']).toBeUndefined();
   });
 
   /** `reportMetrics` has no control and must survive a save; `apiBaseUrl` is never written. */
@@ -363,10 +387,9 @@ describe('who speaks what', () => {
 
     await settle(() => outbound.click());
     expect(settingsSent()).toHaveLength(1);
-    expect(settingsSent()[0]).toMatchObject({
-      outbound: true,
-      languagePair: { source: 'en', target: 'vi' },
-    });
+    expect(settingsSent()[0]).toMatchObject({ outbound: true });
+    // This machine's switch, not a pair change: the account's pair is not sent.
+    expect(settingsSent()[0]).not.toHaveProperty('languagePair');
     expect(lines()[1]).toBe('You speak Vietnamese → they hear English');
     // Chrome has not granted the microphone: said before Start, with a way to allow it.
     expect(byId('mic-allow')).not.toBeNull();
@@ -374,15 +397,22 @@ describe('who speaks what', () => {
     expect(accentFilled().map((el) => el.id)).toEqual(['toggle']);
   });
 
-  it('opens a remembered room on its pair, says so, and writes it through the account', async () => {
+  it('opens a remembered room on its pair for that call only, and Start carries it', async () => {
     await mount({
       rooms: { [MEET_ROOM]: { pair: { source: 'zh', target: 'vi' }, at: Date.now() } },
     });
     await until(() => byId('room-hint') !== null);
     expect(byId('room-hint')?.textContent).toBe(t('extension.popup.roomPairRestored'));
-    await until(() => settingsSent().length > 0);
-    expect(settingsSent()[0]).toMatchObject({ languagePair: { source: 'zh', target: 'vi' } });
     expect(lines()[0]).toBe('They speak Chinese → you read Vietnamese');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    // The account's pair stays the default for rooms with no memory.
+    expect(settingsSent()).toEqual([]);
+    expect(preferencePatches).toEqual([]);
+
+    await settle(() => toggle()?.click());
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: 'start', languagePair: { source: 'zh', target: 'vi' } }),
+    );
   });
 
   it('says so without a write when the account already holds the room’s pair', async () => {
@@ -420,12 +450,13 @@ describe('who speaks what', () => {
     });
   });
 
-  it('remembers the pair a Start used on the room', async () => {
+  it('leaves remembering a started pair to the worker, which every start route reaches', async () => {
     await mount();
     await settle(() => toggle()?.click());
-    expect(written['chatofy.roomLanguages']).toMatchObject({
-      [MEET_ROOM]: { pair: { source: 'en', target: 'vi' } },
-    });
+    expect(written['chatofy.roomLanguages']).toBeUndefined();
+    expect(sent).toContainEqual(
+      expect.objectContaining({ type: 'start', languagePair: { source: 'en', target: 'vi' } }),
+    );
   });
 });
 
