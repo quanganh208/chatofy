@@ -90,8 +90,12 @@ export function MicrophonePage() {
 
         {outcome.kind !== 'ok' ? (
           <div>
+            {/* Blocked, "Allow" would promise a prompt Chrome will not show: the
+                button only checks again, after the reader cleared the block. */}
             <Button id="ask" disabled={outcome.kind === 'asking'} onClick={ask}>
-              {t('extension.settings.allowMicrophone')}
+              {outcome.kind === 'bad' && outcome.blocked
+                ? t('extension.page.tryAgain')
+                : t('extension.settings.allowMicrophone')}
             </Button>
           </div>
         ) : null}

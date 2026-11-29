@@ -118,10 +118,13 @@ export function WelcomePage() {
           : undefined
       }
     >
+      {/* Completed steps only: the step on screen is not done yet, so step 1
+          starts empty and the bar fills only when Finish is behind the reader.
+          The track is the hairline, a readout rather than a control's edge. */}
       <Progress
-        value={view === 'done' ? 100 : (number / total) * 100}
+        value={view === 'done' ? 100 : ((number - 1) / total) * 100}
         aria-label={t('extension.welcome.progress')}
-        className="mb-8 h-1"
+        className="bg-border mb-8 h-1"
       />
       {view === 'notice' ? <NoticeStep onDone={() => go(nextView('notice'))} /> : null}
       {view === 'signIn' ? (

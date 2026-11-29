@@ -1,6 +1,10 @@
 import { Alert, AlertDescription, Button } from '@chatofy/ui/react';
 import { t } from '../../src/i18n';
-import { SignInPane } from '../../src/pages/sign-in-pane';
+import {
+  SignInPrimaryAction,
+  SignInSecondaryAction,
+  SignInText,
+} from '../../src/pages/sign-in-pane';
 import type { WebSignIn } from '../../src/pages/use-web-sign-in';
 import { markRecordingNoticeSeen } from '../../src/settings';
 import { StepLayout } from './step-layout';
@@ -22,7 +26,7 @@ export function NoticeStep({ onDone }: { onDone: () => void }) {
       eyebrow={`${t('extension.consent.title')} · ${t('extension.welcome.required')}`}
       title={t('extension.consent.recordsAudio')}
       lead={t('extension.consent.whereAudioGoes')}
-      actions={
+      primary={
         <Button id="consent-ok" onClick={acknowledge}>
           {t('extension.consent.acknowledge')}
         </Button>
@@ -39,7 +43,8 @@ export function NoticeStep({ onDone }: { onDone: () => void }) {
  * An account to translate with. Required: `/ws/translate` refuses a capture
  * without one. The sign-in runs on the web (`SignInPane`), and the page moves on by
  * itself when the worker stores the session; Continue is for a reader who arrives
- * here already signed in.
+ * here already signed in. The pane's buttons sit in the step's footer row, where
+ * every other step puts its actions.
  */
 export function SignInStep({
   signIn,
@@ -54,13 +59,18 @@ export function SignInStep({
     <StepLayout
       eyebrow={t('extension.welcome.required')}
       title={t('extension.welcome.signInTitle')}
-      onBack={onBack}
-      actions={
-        signIn.signedIn ? (
+      // While the web tab is open, Cancel is the one way out: a Back beside it
+      // would be a second exit that looks different and does the same.
+      onBack={signIn.pending ? undefined : onBack}
+      secondary={signIn.signedIn === false ? <SignInSecondaryAction signIn={signIn} /> : undefined}
+      primary={
+        signIn.signedIn === true ? (
           <Button id="welcome-continue" onClick={onDone}>
             {t('extension.welcome.continue')}
           </Button>
-        ) : null
+        ) : signIn.signedIn === false ? (
+          <SignInPrimaryAction signIn={signIn} />
+        ) : undefined
       }
     >
       {signIn.signedIn === true ? (
@@ -68,7 +78,11 @@ export function SignInStep({
           {t('extension.welcome.signedIn')}
         </p>
       ) : null}
-      {signIn.signedIn === false ? <SignInPane signIn={signIn} /> : null}
+      {signIn.signedIn === false ? (
+        <div id="sign-in" className="flex flex-col gap-4">
+          <SignInText signIn={signIn} />
+        </div>
+      ) : null}
     </StepLayout>
   );
 }

@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTranslator, en } from '@chatofy/i18n';
 import {
   filledControls,
   installChrome,
@@ -17,6 +19,8 @@ import {
  */
 
 vi.setConfig({ testTimeout: 20_000 });
+
+const t = createTranslator(en);
 
 beforeEach(() => {
   (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -80,5 +84,52 @@ describe('accent budget on the extension pages', () => {
     });
     await until(() => document.getElementById('primary') !== null);
     expect(filledControls()).toHaveLength(1);
+  });
+
+  it('moves the accent to Continue when Chrome holds a standing block on the welcome page', async () => {
+    installChrome({ local: SIGNED_IN, permission: 'denied' });
+    stubMicrophone('denied');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await renderPage(async () => {
+      const { WelcomePage } = await import('../../entrypoints/welcome/welcome-page');
+      return <WelcomePage />;
+    }, '#microphone');
+    await until(() => document.getElementById('mic-allow') !== null);
+    act(() => document.getElementById('mic-allow')!.click());
+    await until(() => document.getElementById('recover') !== null);
+    // Allow could only fail again, and Skip would be a second name for Continue.
+    expect(document.getElementById('mic-allow')).toBeNull();
+    expect(document.getElementById('welcome-skip')).toBeNull();
+    expect(filledControls().map((el) => el.id)).toEqual(['welcome-continue']);
+  });
+
+  it('offers to check again, not to allow, on the microphone page under a standing block', async () => {
+    installChrome({ permission: 'denied' });
+    stubMicrophone('denied');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await renderPage(async () => {
+      const { MicrophonePage } = await import('../../entrypoints/microphone/microphone-page');
+      return <MicrophonePage />;
+    });
+    await until(() => document.getElementById('recover') !== null);
+    expect(document.getElementById('ask')?.textContent).toBe(t('extension.page.tryAgain'));
+  });
+
+  it('keeps one way out while the web sign-in tab is open', async () => {
+    installChrome({
+      local: { 'chatofy.recordingNoticeSeen': true },
+      session: { pendingWebSignIn: { verifier: 'a-pending-verifier', createdAt: Date.now() } },
+    });
+    await renderPage(async () => {
+      const { WelcomePage } = await import('../../entrypoints/welcome/welcome-page');
+      return <WelcomePage />;
+    }, '#signIn');
+    await until(() => document.getElementById('sign-in-waiting') !== null);
+    expect(document.getElementById('sign-in-cancel')).not.toBeNull();
+    expect(document.getElementById('sign-in-reopen')).not.toBeNull();
+    expect(document.getElementById('welcome-back')).toBeNull();
+    // Both in the step's footer row, where every other step puts its actions.
+    const footer = document.getElementById('step-footer');
+    expect(footer?.contains(document.getElementById('sign-in-reopen'))).toBe(true);
   });
 });

@@ -54,30 +54,41 @@ export function MicrophoneStep({ onBack, onDone }: { onBack?: () => void; onDone
   };
 
   const granted = state.kind === 'granted';
+  const blocked = state.kind === 'failed' && state.blocked;
   return (
     <StepLayout
       eyebrow={t('extension.welcome.optional')}
       title={t('extension.welcome.microphoneTitle')}
       lead={t('extension.welcome.microphoneBody')}
       onBack={onBack}
-      actions={
-        granted ? (
-          <Button id="welcome-continue" onClick={() => finishOptional('microphone', onDone)}>
+      // Blocked, Chrome will not ask again, so Allow could only fail again: the
+      // step's way forward is Continue, and Skip would be a second name for it.
+      secondary={
+        granted || blocked ? undefined : (
+          <Button
+            id="welcome-skip"
+            variant="ghost"
+            onClick={() => finishOptional('microphone', onDone)}
+          >
+            {t('extension.welcome.skip')}
+          </Button>
+        )
+      }
+      primary={
+        granted || blocked ? (
+          // Keyed apart, so React does not reuse Allow's node for Continue and
+          // carry its disabled "asking" look into the new button.
+          <Button
+            key="continue"
+            id="welcome-continue"
+            onClick={() => finishOptional('microphone', onDone)}
+          >
             {t('extension.welcome.continue')}
           </Button>
         ) : (
-          <>
-            <Button
-              id="welcome-skip"
-              variant="ghost"
-              onClick={() => finishOptional('microphone', onDone)}
-            >
-              {t('extension.welcome.skip')}
-            </Button>
-            <Button id="mic-allow" disabled={state.kind === 'asking'} onClick={allow}>
-              {t('extension.settings.allowMicrophone')}
-            </Button>
-          </>
+          <Button key="allow" id="mic-allow" disabled={state.kind === 'asking'} onClick={allow}>
+            {t('extension.settings.allowMicrophone')}
+          </Button>
         )
       }
     >
@@ -125,7 +136,7 @@ export function DefaultsStep({
       title={t('extension.welcome.defaultsTitle')}
       lead={t('extension.welcome.defaultsBody')}
       onBack={onBack}
-      actions={
+      primary={
         <Button id="welcome-finish" onClick={() => finishOptional('defaults', onDone)}>
           {t('extension.welcome.finish')}
         </Button>
