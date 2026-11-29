@@ -266,7 +266,10 @@ which never scrolls, and the red pill when collapsed. The recording notice is th
 step of the welcome page, which opens on install (`entrypoints/welcome/`), and the popup
 offers no Start until it is acknowledged and there is an account (`canStart`). Both
 read one record, `src/setup-progress.ts`, so finishing a step on the page is what
-unlocks Start in the popup. Other participants are not
+unlocks Start in the popup. The popup withholding Start is not the gate: the worker's
+`startCapture` refuses every route — shortcut, context menu, the overlay's Start and a
+settings reopen — until the notice is read, failing closed on a storage error, and opens
+the welcome page at the notice instead (`src/recording-notice-refusal.ts`). Other participants are not
 told by their own client, so the person running the extension is the only one who can
 know.
 
