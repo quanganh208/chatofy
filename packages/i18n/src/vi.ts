@@ -1361,6 +1361,10 @@ export const vi: Messages = {
   'mobile.settings.photoUnavailable': 'Cần bản app mới nhất để chọn ảnh.',
   'mobile.settings.version': 'Phiên bản {version}',
   'mobile.billing.qrShare': 'Chia sẻ mã',
+  'mobile.team.inviteLink': 'Liên kết mời',
+  'mobile.team.pasteInviteHint':
+    'Nhận được lời mời qua email? Dán liên kết vào đây để mở trong ứng dụng.',
+  'mobile.team.openInvite': 'Mở lời mời',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Bảng thuật ngữ',

@@ -50,7 +50,7 @@ import {
 import { API_BASE_URL } from '@/config/api-base-url';
 import { authClient } from './auth-client';
 
-const api = createApiClient({
+export const api = createApiClient({
   baseUrl: API_BASE_URL,
   getHeaders: async () => ({ authorization: `Bearer ${await authClient.getAccessToken()}` }),
 });

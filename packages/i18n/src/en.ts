@@ -1647,6 +1647,10 @@ export const en = {
   'mobile.settings.photoUnavailable': 'Choosing a photo needs the latest version of the app.',
   'mobile.settings.version': 'Version {version}',
   'mobile.billing.qrShare': 'Share code',
+  'mobile.team.inviteLink': 'Invite link',
+  'mobile.team.pasteInviteHint':
+    'Got an invite by email? Paste its link here to open it in the app.',
+  'mobile.team.openInvite': 'Open invite',
 
   // ---- web.glossary ----
   'web.glossary.title': 'Glossaries',

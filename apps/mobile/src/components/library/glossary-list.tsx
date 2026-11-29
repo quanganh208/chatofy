@@ -9,7 +9,7 @@ import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native'
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
-import { GLOSSARY_LIMITS, type Glossary } from '@chatofy/types';
+import { GLOSSARY_LIMITS, TEAM_LIMITS, type Glossary } from '@chatofy/types';
 import { listGlossaries } from '@/clients/api-client';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
@@ -18,7 +18,10 @@ import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
 import { PrimaryButton } from '@/ui/components/primary-button';
-import { CreateGlossarySheet, glossaryQueryKey } from './create-glossary-sheet';
+import { CreateGlossarySheet } from './create-glossary-sheet';
+import { useWorkspace } from '@/teams/workspace-provider';
+import { glossaryKey } from '@/teams/library-keys';
+import { canEditRow } from '@/teams/team-permissions';
 import { LibraryHeader } from './library-header';
 
 const FILL = { flex: 1 } as const;
@@ -26,10 +29,16 @@ const FILL = { flex: 1 } as const;
 export function GlossaryList() {
   const t = useT();
   const router = useRouter();
+  const { teamId, team } = useWorkspace();
   const [creating, setCreating] = useState(false);
-  const query = useQuery({ queryKey: glossaryQueryKey, queryFn: () => listGlossaries() });
+  const query = useQuery({
+    queryKey: glossaryKey(teamId),
+    queryFn: () => listGlossaries(teamId),
+  });
   const glossaries = query.data?.glossaries ?? [];
-  const full = glossaries.length >= GLOSSARY_LIMITS.MAX_GLOSSARIES_PER_OWNER;
+  const full =
+    glossaries.length >=
+    (team ? TEAM_LIMITS.MAX_GLOSSARIES_PER_TEAM : GLOSSARY_LIMITS.MAX_GLOSSARIES_PER_OWNER);
 
   const open = (glossary: Pick<Glossary, 'id'>) =>
     router.push(`/history/glossary/${encodeURIComponent(glossary.id)}` as Href);
@@ -39,6 +48,7 @@ export function GlossaryList() {
       t('web.glossary.termCount', { count: String(g.itemCount) }),
       t(languageNameKey(g.sourceLang)),
       g.isActive ? null : t('web.glossary.badgeInactive'),
+      canEditRow(g) ? null : t('web.glossary.viewOnly'),
     ]
       .filter(Boolean)
       .join(' · ');

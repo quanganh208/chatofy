@@ -13,7 +13,15 @@ import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-import { CreditCard, Languages, LogOut, Palette, Sparkles, UserRound } from 'lucide-react-native';
+import {
+  CreditCard,
+  Languages,
+  LogOut,
+  Palette,
+  Sparkles,
+  UserRound,
+  Users,
+} from 'lucide-react-native';
 import { getMe } from '@/clients/api-client';
 import { AccountAvatar } from '@/components/account/account-avatar';
 import { CreditLine } from '@/components/home/credit-line';
@@ -22,6 +30,7 @@ import { SettingsGroup } from '@/components/settings/settings-group';
 import { Text } from '@/components/ui/text';
 import { meQueryKey, useT } from '@/i18n/locale-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { useWorkspace } from '@/teams/workspace-provider';
 import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 
 const FILL = { flex: 1 } as const;
@@ -30,6 +39,7 @@ export default function MoreScreen() {
   const t = useT();
   const router = useRouter();
   const { session, signOut } = useAuth();
+  const { team } = useWorkspace();
   const me = useQuery({ queryKey: meQueryKey, queryFn: getMe, enabled: session !== null });
   const user = me.data ?? session?.user ?? null;
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -100,6 +110,12 @@ export default function MoreScreen() {
           </SettingsGroup>
 
           <SettingsGroup title={t('web.settings.groupWorkspace')}>
+            <MenuRow
+              icon={Users}
+              title={t('web.settings.team')}
+              description={team ? team.name : t('web.team.tabDescriptionPersonal')}
+              onPress={() => go('team')}
+            />
             <MenuRow
               icon={Sparkles}
               title={t('web.preferences.aiContext')}

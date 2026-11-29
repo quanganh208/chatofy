@@ -16,6 +16,8 @@ export default function MoreLayout() {
       <Stack.Screen name="translation" options={{ title: t('web.settings.translation') }} />
       <Stack.Screen name="ai-context/index" options={{ title: t('web.preferences.aiContext') }} />
       <Stack.Screen name="ai-context/[contextId]" options={{ title: '' }} />
+      <Stack.Screen name="team/index" options={{ title: t('web.settings.team') }} />
+      <Stack.Screen name="team/[teamId]" options={{ title: '' }} />
       <Stack.Screen name="account" options={{ title: t('web.settings.account') }} />
       <Stack.Screen name="billing" options={{ title: t('web.settings.billing') }} />
     </Stack>

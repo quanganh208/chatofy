@@ -8,6 +8,7 @@
 
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { WorkspaceSwitcher } from '@/components/teams/workspace-switcher';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useT } from '@/i18n/locale-provider';
@@ -33,6 +34,7 @@ export function LibraryHeader({ current }: { current: Shelf }) {
       <Text accessibilityRole="header" className="text-xl font-semibold">
         {t('web.chrome.navGroupLibrary')}
       </Text>
+      <WorkspaceSwitcher />
       <ToggleGroup
         type="single"
         value={current}

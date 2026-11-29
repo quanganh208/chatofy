@@ -22,7 +22,8 @@ import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
-import { glossaryQueryKey } from './create-glossary-sheet';
+import { useWorkspace } from '@/teams/workspace-provider';
+import { glossaryKey } from '@/teams/library-keys';
 import { LanguageChoiceField } from './language-choice-field';
 
 export const termsQueryKey = (glossaryId: string) => ['glossaries', glossaryId, 'items'] as const;
@@ -56,6 +57,7 @@ function TermForm({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
+  const { teamId } = useWorkspace();
   const [original, setOriginal] = useState(editing?.original ?? '');
   const [translation, setTranslation] = useState(editing?.translation ?? '');
   const [notes, setNotes] = useState(editing?.notes ?? '');
@@ -68,21 +70,25 @@ function TermForm({
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: termsQueryKey(glossary.id) });
-    await queryClient.invalidateQueries({ queryKey: glossaryQueryKey, exact: true });
+    await queryClient.invalidateQueries({ queryKey: glossaryKey(teamId), exact: true });
   };
 
   const save = useMutation({
     mutationFn: async () => {
-      await addGlossaryItem(glossary.id, {
-        clientId,
-        original: original.trim(),
-        translation: translation.trim(),
-        targetLang,
-        notes: notes.trim() || null,
-      });
+      await addGlossaryItem(
+        glossary.id,
+        {
+          clientId,
+          original: original.trim(),
+          translation: translation.trim(),
+          targetLang,
+          notes: notes.trim() || null,
+        },
+        teamId,
+      );
       if (editing) {
         try {
-          await deleteGlossaryItem(glossary.id, editing.id);
+          await deleteGlossaryItem(glossary.id, editing.id, teamId);
         } catch {
           return 'old-kept' as const;
         }
@@ -99,7 +105,7 @@ function TermForm({
   const remove = useMutation({
     mutationFn: () => {
       if (!editing) throw new Error('Nothing to delete');
-      return deleteGlossaryItem(glossary.id, editing.id);
+      return deleteGlossaryItem(glossary.id, editing.id, teamId);
     },
     onSuccess: async () => {
       await refresh();
