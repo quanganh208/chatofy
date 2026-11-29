@@ -226,7 +226,10 @@ describe('overlay.ts and its modules', () => {
   it('names the settings in product vocabulary', () => {
     const controls = stripTs(read('overlay-controls.ts'));
     expect(controls).toContain("label: t('extension.overlay.languagePair')");
-    expect(controls).toContain("label: t('extension.overlay.voice')");
+    const quick = stripTs(read('overlay-quick-settings.ts'));
+    expect(quick).toContain("label: t('extension.overlay.voice')");
+    expect(quick).toContain("label: t('extension.overlay.speed')");
+    expect(quick).toContain("label: t('extension.overlay.quickSettings')");
     const menu = stripTs(read('overlay-menu.ts'));
     expect(menu).toContain("setAttribute('aria-label', config.label)");
     expect(menu).toMatch(/setAttribute\('aria-label', `\$\{this\.config\.label\}/);

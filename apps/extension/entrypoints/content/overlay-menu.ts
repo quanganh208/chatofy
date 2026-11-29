@@ -26,6 +26,26 @@ export interface OverlayMenuOptions<V extends string> {
 const GAP = 4;
 
 /**
+ * Put a fixed element beside its button: below it when it fits, above it
+ * otherwise, and always inside the viewport. Shared by the menus and the quick
+ * settings panel, which are drawn in the layer rather than inside the panel so
+ * its rounded overflow cannot clip them.
+ */
+export function placeBeside(button: HTMLElement, element: HTMLElement): void {
+  const anchor = button.getBoundingClientRect();
+  const height = element.offsetHeight;
+  const width = Math.max(element.offsetWidth, anchor.width);
+  const below = window.innerHeight - anchor.bottom - GAP;
+  const top =
+    below >= height || anchor.top < height + GAP
+      ? Math.min(anchor.bottom + GAP, Math.max(GAP, window.innerHeight - height - GAP))
+      : anchor.top - GAP - height;
+  const left = Math.min(Math.max(GAP, anchor.left), Math.max(GAP, window.innerWidth - width - GAP));
+  element.style.top = `${Math.max(GAP, top)}px`;
+  element.style.left = `${left}px`;
+}
+
+/**
  * A button that opens a listbox, drawn inside the closed shadow root.
  *
  * Replaces the native `<select>` the overlay used to carry. A native select's
@@ -45,8 +65,8 @@ export class OverlayMenu<V extends string> {
   readonly button: HTMLButtonElement;
   private readonly face: HTMLSpanElement;
   private readonly list: HTMLUListElement;
-  private readonly items: HTMLLIElement[] = [];
-  private readonly options: ReadonlyArray<MenuOption<V>>;
+  private items: HTMLLIElement[] = [];
+  private options: ReadonlyArray<MenuOption<V>>;
   private current: V;
   private active = 0;
 
@@ -75,22 +95,7 @@ export class OverlayMenu<V extends string> {
     this.list.setAttribute('role', 'listbox');
     this.list.setAttribute('aria-label', config.label);
     this.list.hidden = true;
-    config.options.forEach((option, index) => {
-      const item = document.createElement('li');
-      item.className = 'menu-option';
-      item.setAttribute('role', 'option');
-      item.tabIndex = -1;
-      const check = document.createElement('span');
-      check.className = 'menu-check';
-      check.setAttribute('aria-hidden', 'true');
-      const text = document.createElement('span');
-      text.textContent = option.label;
-      item.append(check, text);
-      item.addEventListener('click', () => this.choose(index));
-      item.addEventListener('pointermove', () => this.focusOption(index));
-      this.items.push(item);
-      this.list.append(item);
-    });
+    this.buildItems();
     config.layer.append(this.list);
 
     this.button.addEventListener('click', () => (this.isOpen ? this.close(true) : this.open()));
@@ -109,6 +114,29 @@ export class OverlayMenu<V extends string> {
 
   get isOpen(): boolean {
     return !this.list.hidden;
+  }
+
+  /**
+   * Replace the choices, for a list that arrives after the menu is built (the
+   * voice catalog). The value stays when it is still offered and otherwise falls
+   * to the first choice; an open list stays open, on the same value, with the
+   * same keys.
+   */
+  setOptions(options: ReadonlyArray<MenuOption<V>>): void {
+    const [first] = options;
+    if (!first) return;
+    this.options = options;
+    if (!options.some((option) => option.value === this.current)) this.current = first.value;
+    this.buildItems();
+    this.paint();
+    if (!this.isOpen) return;
+    placeBeside(this.button, this.list);
+    this.focusOption(this.indexOf(this.current));
+  }
+
+  /** Whether an event's path runs through this menu's button or its open list. */
+  owns(path: readonly EventTarget[]): boolean {
+    return path.includes(this.button) || path.includes(this.list);
   }
 
   /** Show a value chosen elsewhere — the popup, or the worker's stored settings. */
@@ -138,7 +166,7 @@ export class OverlayMenu<V extends string> {
   private open(focusIndex?: number): void {
     this.list.hidden = false;
     this.button.setAttribute('aria-expanded', 'true');
-    this.place();
+    placeBeside(this.button, this.list);
     this.focusOption(focusIndex ?? this.indexOf(this.current));
     // Capture phase on the window, which the meeting page cannot swallow: a page
     // that stops `pointerdown` on its own elements would otherwise keep the menu
@@ -150,22 +178,23 @@ export class OverlayMenu<V extends string> {
     window.addEventListener('resize', this.onViewportChange);
   }
 
-  /** Beside the button: below it when it fits, above it otherwise. */
-  private place(): void {
-    const anchor = this.button.getBoundingClientRect();
-    const height = this.list.offsetHeight;
-    const width = Math.max(this.list.offsetWidth, anchor.width);
-    const below = window.innerHeight - anchor.bottom - GAP;
-    const top =
-      below >= height || anchor.top < height + GAP
-        ? Math.min(anchor.bottom + GAP, Math.max(GAP, window.innerHeight - height - GAP))
-        : anchor.top - GAP - height;
-    const left = Math.min(
-      Math.max(GAP, anchor.left),
-      Math.max(GAP, window.innerWidth - width - GAP),
-    );
-    this.list.style.top = `${Math.max(GAP, top)}px`;
-    this.list.style.left = `${left}px`;
+  private buildItems(): void {
+    this.items = this.options.map((option, index) => {
+      const item = document.createElement('li');
+      item.className = 'menu-option';
+      item.setAttribute('role', 'option');
+      item.tabIndex = -1;
+      const check = document.createElement('span');
+      check.className = 'menu-check';
+      check.setAttribute('aria-hidden', 'true');
+      const text = document.createElement('span');
+      text.textContent = option.label;
+      item.append(check, text);
+      item.addEventListener('click', () => this.choose(index));
+      item.addEventListener('pointermove', () => this.focusOption(index));
+      return item;
+    });
+    this.list.replaceChildren(...this.items);
   }
 
   private readonly onPagePointer = (event: PointerEvent): void => {
@@ -176,7 +205,7 @@ export class OverlayMenu<V extends string> {
 
   private readonly onOverlayPointer = (event: PointerEvent): void => {
     const path = event.composedPath();
-    if (!path.includes(this.list) && !path.includes(this.button)) this.close();
+    if (!this.owns(path)) this.close();
   };
 
   private readonly onViewportChange = (): void => this.close();

@@ -3,27 +3,12 @@ import { Button, SegmentedControl, Slider, Switch } from '@chatofy/ui/react';
 import type { LanguageCode, VoicePreviewRequest } from '@chatofy/types';
 import { intlLocale, locale, t } from '../i18n';
 import type { CaptureVoice } from '../messages';
+import { nearestPreset, SPEED_PRESETS } from '../voice-speed-presets';
 import { SettingsGroup, SettingsRow } from './settings-group';
 import { chosenVoiceLabel, VoicePicker } from './settings-voice-picker';
 import type { AccountSettings } from './use-account-settings';
 import { useVoiceCatalog } from './use-voice-catalog';
 import type { VoicePreview } from './use-voice-preview';
-
-/** Web's speed presets (`apps/web/src/lib/translate-settings.ts`), so both offer the same six. */
-const SPEED_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-
-/**
- * The preset nearest a stored rate. A rate web or an older build stored off the
- * grid (0.9) would otherwise leave the control with no segment selected, which
- * reads as a control that lost its value. Display only: nothing is written back.
- */
-function nearestPreset(speed: number): number {
-  let nearest: number = SPEED_PRESETS[0];
-  for (const preset of SPEED_PRESETS) {
-    if (Math.abs(preset - speed) < Math.abs(nearest - speed)) nearest = preset;
-  }
-  return nearest;
-}
 
 /**
  * How one language is spoken: the meeting's translation (`kind: 'meeting'`,

@@ -549,8 +549,9 @@ export const OVERLAY_STYLE = `
   .menu {
     position: fixed;
     /* Above the panel: the list is built before the panel is appended, so in
-       document order the panel would paint over it. */
-    z-index: 2;
+       document order the panel would paint over it. And above the quick
+       settings panel, whose voice and speed lists open over it. */
+    z-index: 3;
     box-sizing: border-box;
     margin: 0;
     padding: 4px;
@@ -577,6 +578,123 @@ export const OVERLAY_STYLE = `
   .menu-option:hover { background: ${color.surfaceRaised}; }
   .menu-check { width: 12px; color: ${color.text}; flex: none; }
 
+  /* The quick settings: drawn in the layer like the menus and placed by the
+     same code, beside the footer's ⋯ button. 264 px leaves the panel's 300 px
+     minimum room on either side, and every row is label then control, so the
+     longest label (Vietnamese "Đọc bản dịch") and a voice name share one line.
+     Nothing in it takes the accent: Start is the overlay's one filled control,
+     so the read-aloud switch shows "on" in a neutral fill. */
+  .quick {
+    position: fixed;
+    z-index: 2;
+    box-sizing: border-box;
+    width: 264px;
+    max-width: calc(100vw - 8px);
+    padding: 8px 10px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: ${color.surface};
+    border: 1px solid ${overlay.border};
+    border-radius: ${radius.md}px;
+    box-shadow: ${elevation.lg.dark};
+    font-size: ${fontSize.sm}px;
+    color: ${color.text};
+  }
+  .quick-title {
+    padding: 0 0 4px;
+    color: ${color.textMuted};
+    font-size: ${fontSize.xs}px;
+    font-weight: ${fontWeight.semibold};
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .quick-row {
+    display: flex;
+    align-items: center;
+    gap: ${space.sm}px;
+    min-height: 32px;
+  }
+  .quick-label { flex: 1; min-width: 0; color: ${color.textSecondary}; }
+  .quick .switch {
+    flex: none;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    min-height: 32px;
+    padding: 0;
+  }
+  .quick .switch[aria-checked='true'] .switch-track { background: ${color.textSecondary}; }
+  .quick .switch[aria-checked='true'] .switch-knob { background: ${color.bg}; }
+  /* A voice name can be long; the face yields, the full name is the button's
+     accessible name and the list's option. */
+  .quick .menu-button { max-width: 150px; }
+  .quick .menu-button > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .quick-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 104px;
+    height: 20px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    flex: none;
+  }
+  .quick-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: ${radius.full}px;
+    background: ${color.surfaceRaised};
+    box-shadow: inset 0 0 0 1px ${color.borderControl};
+  }
+  .quick-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: ${color.text};
+    border: 0;
+  }
+  .quick-readout {
+    width: 36px;
+    text-align: right;
+    color: ${color.textMuted};
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+  .quick-steps { display: flex; gap: 4px; flex: none; }
+  .quick-step,
+  .quick-link {
+    font: inherit;
+    color: ${color.text};
+    background: transparent;
+    border: 1px solid ${color.borderControl};
+    border-radius: ${radius.sm}px;
+    cursor: pointer;
+  }
+  .quick-step {
+    min-width: 34px;
+    padding: 4px 6px;
+    font-weight: ${fontWeight.semibold};
+  }
+  .quick-step:disabled { color: ${color.textMuted}; border-color: ${color.borderStrong}; cursor: default; }
+  .quick-link {
+    margin-top: 6px;
+    padding: 7px 2px 3px;
+    border: 0;
+    border-top: 1px solid ${overlay.border};
+    border-radius: 0;
+    text-align: left;
+    color: ${color.textSecondary};
+  }
+  .quick-step:not(:disabled):hover,
+  .quick-link:hover { color: ${color.text}; background: ${color.surfaceRaised}; }
+  .quick-button { padding: 3px 9px; font-size: ${fontSize.base}px; line-height: 1; }
+
   /* Visible focus matters more than usual: these controls sit on someone else's
      page, where no surrounding style system guarantees one. */
   .pill:focus-visible,
@@ -587,6 +705,9 @@ export const OVERLAY_STYLE = `
   .switch:focus-visible,
   .notice-action:focus-visible,
   .resize:focus-visible,
+  .quick-step:focus-visible,
+  .quick-link:focus-visible,
+  .quick-range:focus-visible,
   .lines:focus-visible {
     outline: 2px solid ${color.accentText};
     outline-offset: 2px;
