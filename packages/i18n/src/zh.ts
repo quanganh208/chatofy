@@ -1378,7 +1378,7 @@ export const zh: Messages = {
   'extension.consent.title': '开始之前',
   'extension.consent.recordsAudio': '这会录下通话的声音。',
   'extension.consent.whereAudioGoes':
-    '这个标签页里说的每句话都会发到 Chatofy 服务器，转成文字并翻译。开启“也翻译我说的话”后，你的麦克风收到的声音也会一起发送。通话里其他人的 App 不会告诉他们 Chatofy 正在录音，所以请你自己告诉他们。',
+    '这个标签页里说的每句话都会发到 Chatofy 服务器，转成文字并翻译。开启“把你说的话译进通话”后，你的麦克风收到的声音也会一起发送。通话里其他人的 App 不会告诉他们 Chatofy 正在录音，所以请你自己告诉他们。',
   'extension.consent.loudspeaker': '如果用外放播放译文，麦克风会把它收进去，通话里的人也会听到。',
   'extension.consent.acknowledge': '我知道了',
 
@@ -1497,11 +1497,6 @@ export const zh: Messages = {
   'extension.page.updateNew': '有新版本',
   'extension.page.updateCurrent': '当前版本',
   'extension.page.updateFromTo': '从 {from} 版更新到 {to} 版',
-  'extension.page.stepWaiting': '等待中',
-  'extension.page.stepActive': '进行中',
-  'extension.page.stepNotStarted': '未开始',
-  'extension.page.stepDone': '完成',
-  'extension.page.stepFailed': '未完成',
   'extension.page.tryAgain': '重试',
   'extension.welcome.pageTitle': '欢迎使用 Chatofy',
   'extension.welcome.stepCount': '第 {step} 步，共 {total} 步',

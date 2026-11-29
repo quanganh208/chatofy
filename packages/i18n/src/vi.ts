@@ -1443,7 +1443,7 @@ export const vi: Messages = {
   'extension.consent.title': 'Trước khi bắt đầu',
   'extension.consent.recordsAudio': 'Chatofy sẽ ghi âm cuộc gọi.',
   'extension.consent.whereAudioGoes':
-    'Chatofy gửi mọi lời nói trong thẻ này tới máy chủ Chatofy để chuyển thành chữ rồi dịch. Nếu bạn bật “Dịch cả lời tôi nói”, Chatofy gửi cả tiếng từ micro của bạn. Ứng dụng của những người khác không báo cho họ biết là Chatofy đang ghi âm, nên bạn hãy báo cho họ.',
+    'Chatofy gửi mọi lời nói trong thẻ này tới máy chủ Chatofy để chuyển thành chữ rồi dịch. Nếu bạn bật “Dịch lời bạn vào cuộc gọi”, Chatofy gửi cả tiếng từ micro của bạn. Ứng dụng của những người khác không báo cho họ biết là Chatofy đang ghi âm, nên bạn hãy báo cho họ.',
   'extension.consent.loudspeaker':
     'Nếu bản dịch phát ra loa ngoài, micro của bạn sẽ thu lại và cả cuộc gọi đều nghe thấy.',
   'extension.consent.acknowledge': 'Tôi đã hiểu',
@@ -1568,11 +1568,6 @@ export const vi: Messages = {
   'extension.page.updateNew': 'Có bản mới',
   'extension.page.updateCurrent': 'Bản đang dùng',
   'extension.page.updateFromTo': 'Từ bản {from} lên bản {to}',
-  'extension.page.stepWaiting': 'Đang chờ',
-  'extension.page.stepActive': 'Đang chạy',
-  'extension.page.stepNotStarted': 'Chưa bắt đầu',
-  'extension.page.stepDone': 'Xong',
-  'extension.page.stepFailed': 'Chưa xong',
   'extension.page.tryAgain': 'Thử lại',
   'extension.welcome.pageTitle': 'Chào mừng bạn đến với Chatofy',
   'extension.welcome.stepCount': 'Bước {step}/{total}',

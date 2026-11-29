@@ -1740,7 +1740,7 @@ export const en = {
   'extension.consent.title': 'Before you start',
   'extension.consent.recordsAudio': 'Chatofy records the call’s audio.',
   'extension.consent.whereAudioGoes':
-    'Everything said in this tab is sent to the Chatofy server, turned into text and translated. With “Also translate what I say” on, so is what your microphone hears. The other people’s apps don’t tell them Chatofy is recording, so let them know yourself.',
+    'Everything said in this tab is sent to the Chatofy server, turned into text and translated. With “Translate what you say into the call” on, so is what your microphone hears. The other people’s apps don’t tell them Chatofy is recording, so let them know yourself.',
   'extension.consent.loudspeaker':
     'If the translation plays through a loudspeaker, your microphone picks it up and everyone on the call hears it too.',
   'extension.consent.acknowledge': 'I understand',
@@ -1902,12 +1902,6 @@ export const en = {
   'extension.page.updateCurrent': 'Installed version',
   // Read out for the heading that shows the two numbers side by side.
   'extension.page.updateFromTo': 'From version {from} to {to}',
-  'extension.page.stepWaiting': 'Waiting',
-  'extension.page.stepActive': 'In progress',
-  // A step the run has not reached, before it starts or after it stopped.
-  'extension.page.stepNotStarted': 'Not started',
-  'extension.page.stepDone': 'Done',
-  'extension.page.stepFailed': 'Didn’t finish',
   'extension.page.tryAgain': 'Try again',
   // The welcome page: first-run setup in four steps. Opened once, on install.
   'extension.welcome.pageTitle': 'Welcome to Chatofy',
