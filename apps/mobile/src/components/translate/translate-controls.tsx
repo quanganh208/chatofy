@@ -62,7 +62,7 @@ function SideButton({
       <View
         className={cn(
           'h-12 w-12 items-center justify-center rounded-full border border-border',
-          disabled ? 'bg-muted' : 'bg-card active:bg-muted',
+          disabled ? 'bg-muted active:bg-muted' : 'bg-card active:bg-muted',
         )}
       >
         <Icon as={icon} className={disabled ? 'text-muted-foreground' : 'text-foreground'} />

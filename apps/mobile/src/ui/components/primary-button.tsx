@@ -36,7 +36,7 @@ export function PrimaryButton({
       style={disabled ? undefined : lift}
       className={cn(
         'min-h-12 items-center justify-center rounded-md px-4',
-        disabled ? 'bg-muted' : 'bg-primary active:bg-accent-hover',
+        disabled ? 'bg-muted active:bg-muted' : 'bg-primary active:bg-accent-hover',
       )}
     >
       {busy ? (

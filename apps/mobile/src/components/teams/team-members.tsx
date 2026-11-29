@@ -102,7 +102,7 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
               accessibilityRole={canAct ? 'button' : 'text'}
               className={cn(
                 'min-h-16 flex-row items-center gap-4 px-4 py-2',
-                canAct && 'active:bg-muted',
+                canAct ? 'active:bg-muted' : 'active:bg-transparent',
                 index < all.length - 1 && 'border-b border-border',
               )}
             >
