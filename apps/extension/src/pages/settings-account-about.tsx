@@ -38,13 +38,10 @@ export function AccountSection({
     <div className="flex flex-col gap-6">
       <CreditsPane apiBaseUrl={apiBaseUrl} />
       <SettingsGroup>
-        {/* The pair, voice, AI Context and theme are the account's, not this
-            browser's — worth one line, since the extension used to keep them per
-            machine. */}
-        <SettingsRow
-          label={t('extension.settings.signedIn')}
-          note={t('common.preferences.syncNote')}
-        >
+        {/* No note under the status. The account's email would be the useful
+            one, but the extension does not hold it, and "synced across your
+            devices" is a claim about preferences, not about who is signed in. */}
+        <SettingsRow label={t('extension.settings.signedIn')}>
           <Button id="sign-out" variant="ghost" onClick={onSignOut}>
             {t('common.auth.signOut')}
           </Button>
@@ -60,7 +57,8 @@ export function AccountSection({
  * Update is this screen-state's one filled control when a release is waiting: it
  * opens the extension's own update page (or focuses the one open), which writes
  * the new release into the loaded folder and restarts. "See how to update" keeps
- * the by-hand path, and Reload is for after a by-hand unzip over the folder.
+ * the by-hand path, and "Restart Chatofy" is for after a by-hand unzip over the
+ * folder — the one place it is offered.
  */
 export function AboutSection() {
   const version = chrome.runtime.getManifest().version;

@@ -5,11 +5,15 @@
  * Choosing the folder is not a step of its own: it is the click that starts the
  * rest, and a folder refused at that point (wrong folder, no permission, another
  * copy) is reported before anything is downloaded, so every step still reads as
- * waiting. Only a failure inside a stage marks that stage.
+ * not started. Only a failure inside a stage marks that stage.
+ *
+ * "Waiting" is for a step queued behind one that is running. Before the run, and
+ * after it stopped, a step it never reached is "not started": three "waiting"
+ * steps on a page where nothing runs read as work in progress.
  */
 
 export type UpdateStepName = 'download' | 'copy' | 'restart';
-export type UpdateStepState = 'waiting' | 'active' | 'done' | 'failed';
+export type UpdateStepState = 'notStarted' | 'waiting' | 'active' | 'done' | 'failed';
 
 export const UPDATE_STEPS: readonly UpdateStepName[] = ['download', 'copy', 'restart'];
 
@@ -30,11 +34,11 @@ export function updateStepStates(
       return { download: 'done', copy: 'done', restart: 'active' };
     case 'error':
       if (progress.failedAt === 'download')
-        return { download: 'failed', copy: 'waiting', restart: 'waiting' };
+        return { download: 'failed', copy: 'notStarted', restart: 'notStarted' };
       if (progress.failedAt === 'copy')
-        return { download: 'done', copy: 'failed', restart: 'waiting' };
-      return { download: 'waiting', copy: 'waiting', restart: 'waiting' };
+        return { download: 'done', copy: 'failed', restart: 'notStarted' };
+      return { download: 'notStarted', copy: 'notStarted', restart: 'notStarted' };
     default:
-      return { download: 'waiting', copy: 'waiting', restart: 'waiting' };
+      return { download: 'notStarted', copy: 'notStarted', restart: 'notStarted' };
   }
 }

@@ -46,12 +46,34 @@ const STEP_LABEL: Record<UpdateStepName, MessageKey> = {
   restart: 'extension.page.updateStepRestart',
 };
 
-const STATE_VIEW: Record<UpdateStepState, { tone: StatusTone; label: MessageKey }> = {
+/** `failed` has no tone: it is drawn in `destructive` below, so it cannot pass for waiting. */
+const STATE_VIEW: Record<UpdateStepState, { tone?: StatusTone; label: MessageKey }> = {
+  notStarted: { tone: 'idle', label: 'extension.page.stepNotStarted' },
   waiting: { tone: 'idle', label: 'extension.page.stepWaiting' },
   active: { tone: 'busy', label: 'extension.page.stepActive' },
   done: { tone: 'speaking', label: 'extension.page.stepDone' },
-  failed: { tone: 'idle', label: 'extension.page.stepFailed' },
+  failed: { label: 'extension.page.stepFailed' },
 };
+
+/**
+ * A step's state beside it. The shared indicator has no failure tone, and a
+ * failed step in its grey `idle` looked exactly like one still waiting; this is
+ * the same dot and label in the `destructive` token.
+ */
+function StepStatus({ state }: { state: UpdateStepState }) {
+  const view = STATE_VIEW[state];
+  if (view.tone) return <StatusIndicator tone={view.tone} label={t(view.label)} />;
+  return (
+    <span
+      role="status"
+      data-state={state}
+      className="text-hint text-destructive inline-flex items-center gap-2 px-2 py-0.5 font-semibold"
+    >
+      <span aria-hidden className="bg-destructive inline-flex size-2 shrink-0 rounded-full" />
+      {t(view.label)}
+    </span>
+  );
+}
 
 const MANUAL_URL = new URL('/extension#update', WEB_BASE_URL).toString();
 
@@ -109,14 +131,13 @@ export function UpdatePage() {
 
         <ol className="border-hairline divide-hairline bg-card m-0 flex list-none flex-col divide-y rounded-lg border p-0">
           {UPDATE_STEPS.map((name, index) => {
-            const view = STATE_VIEW[steps[name]];
             return (
               <li key={name} className="flex items-center gap-3 px-4 py-3">
                 <span className="text-muted-foreground text-hint w-4 tabular-nums">
                   {index + 1}
                 </span>
                 <span className="text-body flex-1">{t(STEP_LABEL[name])}</span>
-                <StatusIndicator tone={view.tone} label={t(view.label)} />
+                <StepStatus state={steps[name]} />
               </li>
             );
           })}

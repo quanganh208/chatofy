@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { updateStepStates } from './update-steps';
 
 describe('the update page’s steps', () => {
-  it('wait before anything starts and while the folder is being chosen', () => {
+  it('are not started before anything starts and while the folder is being chosen', () => {
     for (const kind of ['idle', 'choosing'] as const) {
       expect(updateStepStates({ kind })).toEqual({
-        download: 'waiting',
-        copy: 'waiting',
-        restart: 'waiting',
+        download: 'notStarted',
+        copy: 'notStarted',
+        restart: 'notStarted',
       });
     }
   });
@@ -30,24 +30,24 @@ describe('the update page’s steps', () => {
     });
   });
 
-  it('mark only the stage a failure stopped in', () => {
+  it('mark only the stage a failure stopped in, and the rest not started', () => {
     expect(updateStepStates({ kind: 'error', failedAt: 'download' })).toEqual({
       download: 'failed',
-      copy: 'waiting',
-      restart: 'waiting',
+      copy: 'notStarted',
+      restart: 'notStarted',
     });
     expect(updateStepStates({ kind: 'error', failedAt: 'copy' })).toEqual({
       download: 'done',
       copy: 'failed',
-      restart: 'waiting',
+      restart: 'notStarted',
     });
   });
 
-  it('leave every step waiting for a folder refused before the download', () => {
+  it('leave every step not started for a folder refused before the download', () => {
     expect(updateStepStates({ kind: 'error', failedAt: null })).toEqual({
-      download: 'waiting',
-      copy: 'waiting',
-      restart: 'waiting',
+      download: 'notStarted',
+      copy: 'notStarted',
+      restart: 'notStarted',
     });
   });
 });

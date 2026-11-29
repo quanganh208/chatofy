@@ -108,8 +108,15 @@ export function SettingsPane() {
         aria-label={t('extension.options.sections')}
         className="w-full shrink-0 items-stretch md:w-52"
       >
+        {/* The active bar on the label's left edge. The shared trigger draws it
+            on the right, which in a 208 px column put it up to 150 px from a
+            short label, where it read as a broken divider. */}
         {SETTINGS_SECTIONS.map((name) => (
-          <TabsTrigger key={name} value={name} className="h-9 px-3">
+          <TabsTrigger
+            key={name}
+            value={name}
+            className="h-9 px-3 group-data-[orientation=vertical]/tabs:after:right-auto group-data-[orientation=vertical]/tabs:after:left-0"
+          >
             {SECTION_LABEL[name]}
           </TabsTrigger>
         ))}

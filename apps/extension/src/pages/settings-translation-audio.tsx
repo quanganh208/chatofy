@@ -81,9 +81,18 @@ export function TranslationSection({
         label={t('extension.settings.context')}
         htmlFor={contexts.length > 0 ? 'context' : undefined}
         note={
-          contexts.length > 0
-            ? undefined
-            : t(signedIn ? 'extension.options.noContexts' : 'extension.options.contextsSignIn')
+          contexts.length > 0 ? undefined : signedIn ? (
+            t('extension.options.noContexts')
+          ) : (
+            // The way in, not only the reason: Account holds the sign-in.
+            <a
+              id="contexts-sign-in"
+              href="#account"
+              className="text-foreground font-medium underline underline-offset-2"
+            >
+              {t('extension.options.contextsSignIn')}
+            </a>
+          )
         }
       >
         {contexts.length > 0 ? (
