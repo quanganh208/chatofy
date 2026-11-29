@@ -1,0 +1,119 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { WsAdapter } from '@nestjs/platform-ws';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { authSessionSchema, extensionCodeSchema } from '@chatofy/types';
+import { AppModule } from '../src/app.module';
+import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { InMemoryUserRepository } from './utils/in-memory-user.repository';
+import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
+import { registerAndLogin, type Identity } from './utils/auth-fixture';
+import { errorBody, successBody } from './utils/response-body';
+
+const verifier = () => randomBytes(32).toString('base64url');
+const challengeOf = (v: string) =>
+  createHash('sha256').update(v).digest('base64url');
+
+/**
+ * The extension sign-in exchange over HTTP, against a live Redis.
+ *
+ * The unit specs cover the flow over an in-memory stand-in; this suite is what
+ * proves the real commands — `SET … EX` and an atomic `GETDEL` — behave as the
+ * store assumes, and that the routes are guarded, validated and enveloped the
+ * way clients will see them.
+ */
+describe('Extension sign-in (e2e)', () => {
+  let app: INestApplication<App>;
+  let identity: Identity;
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(PrismaService)
+      .useValue({ $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) })
+      .overrideProvider(USER_REPOSITORY)
+      .useValue(new InMemoryUserRepository())
+      .overrideProvider(CREDIT_LEDGER)
+      .useValue(new InMemoryCreditLedger())
+      .compile();
+
+    app = moduleFixture.createNestApplication();
+    // AppModule registers WebSocket gateways, which need this adapter to boot.
+    app.useWebSocketAdapter(new WsAdapter(app));
+    await app.init();
+    identity = await registerAndLogin(app);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const issue = (codeChallenge: string) =>
+    request(app.getHttpServer())
+      .post('/auth/extension/code')
+      .set('Authorization', identity.bearer)
+      .send({ codeChallenge });
+
+  const redeem = (code: string, codeVerifier: string) =>
+    request(app.getHttpServer())
+      .post('/auth/extension/token')
+      .send({ code, codeVerifier });
+
+  it('trades a code and its verifier for a session, once', async () => {
+    const v = verifier();
+    const issued = successBody(
+      await issue(challengeOf(v)).expect(200),
+      extensionCodeSchema,
+    ).data;
+    expect(Date.parse(issued.expiresAt)).toBeGreaterThan(Date.now());
+
+    const session = successBody(
+      await redeem(issued.code, v).expect(200),
+      authSessionSchema,
+    ).data;
+    expect(session.user.id).toBe(identity.userId);
+    expect(session.token.refreshToken).toEqual(expect.any(String));
+
+    // The minted access token really works.
+    await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${session.token.accessToken}`)
+      .expect(200);
+
+    // And the code is spent.
+    expect(errorBody(await redeem(issued.code, v).expect(401)).success).toBe(
+      false,
+    );
+  });
+
+  it('burns the code on a wrong verifier', async () => {
+    const v = verifier();
+    const { code } = successBody(
+      await issue(challengeOf(v)).expect(200),
+      extensionCodeSchema,
+    ).data;
+
+    const wrong = errorBody(await redeem(code, verifier()).expect(401));
+    const after = errorBody(await redeem(code, v).expect(401));
+    // One message for every refusal.
+    expect(after.error.message).toBe(wrong.error.message);
+  });
+
+  it('refuses to mint a code without a session', async () => {
+    await request(app.getHttpServer())
+      .post('/auth/extension/code')
+      .send({ codeChallenge: challengeOf(verifier()) })
+      .expect(401);
+  });
+
+  it('answers 400 to a malformed body', async () => {
+    await issue('not-a-challenge').expect(400);
+    await redeem('short', verifier()).expect(400);
+  });
+});

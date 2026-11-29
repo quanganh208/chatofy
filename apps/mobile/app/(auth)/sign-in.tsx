@@ -17,8 +17,8 @@ import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-
 import { useT } from '@/i18n/locale-provider';
+
 /** Where a refused sign-in is explained; only these statuses mean something to the user. */
 function failureMessage(err: unknown): MessageKey {
   if (err instanceof AuthRequestError) {

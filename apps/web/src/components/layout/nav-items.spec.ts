@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { navGroups, navItemFor, navItems, navPlaceFor, SETTINGS_ENTRY } from './nav-items';
+import {
+  EXTENSION_ENTRY,
+  navGroups,
+  navItemFor,
+  navItems,
+  navPlaceFor,
+  SETTINGS_ENTRY,
+} from './nav-items';
 
 describe('navItemFor', () => {
   it('finds the item for its own route', () => {
@@ -34,6 +41,18 @@ describe('the conference entry', () => {
       '/history',
       '/glossary',
     ]);
+  });
+});
+
+describe('the extension entry', () => {
+  it('links the public extension page', () => {
+    expect(EXTENSION_ENTRY.href).toBe('/extension');
+  });
+
+  it('is in no group, so it never marks a page active or names a breadcrumb', () => {
+    expect(navItems()).not.toContain(EXTENSION_ENTRY);
+    expect(navItemFor('/extension')).toBeUndefined();
+    expect(navPlaceFor('/extension')).toBeUndefined();
   });
 });
 

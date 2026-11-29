@@ -6,13 +6,13 @@
  * in. Each part ends in its own action — the screen's one accent — and opens
  * `[roomId]`, which runs the call.
  *
- * The call reads all of this once, at join. The camera preview is released before
- * the call opens its own, and while the QR scanner holds the camera.
+ * The call reads all of this once, at join. The camera preview is released while the
+ * camera is switched off, and while the scanner or the call holds the camera.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { PermissionsAndroid, Platform, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mediaDevices, type MediaStream } from 'react-native-webrtc';
 import { DEFAULT_VOICE_GENDER, type VoiceGender } from '@chatofy/types/domain';
@@ -56,51 +56,61 @@ export default function ConferenceLobbyScreen() {
   const [preview, setPreview] = useState<MediaStream | null>(null);
   const [creating, setCreating] = useState(false);
   const [scanning, setScanning] = useState(false);
+  // Set as a room opens, so the render that closes the scanner on a scan cannot take
+  // the camera back while the call is opening its own.
+  const [leaving, setLeaving] = useState(false);
   const [lobbyError, setLobbyError] = useState<string | undefined>(undefined);
   const previewRef = useRef<MediaStream | null>(null);
 
-  // A local camera preview, so the reader sees themselves before joining. Not held
-  // while the camera is switched off, nor while the QR scanner is open: many Android
-  // phones refuse a second camera while the app holds one, and the scanner would
-  // stay black.
-  useEffect(() => {
-    if (scanning || !cameraOn) return;
-    let cancelled = false;
-    void (async () => {
-      if (Platform.OS === 'android') {
-        await PermissionsAndroid.requestMultiple([
-          PermissionsAndroid.PERMISSIONS.CAMERA,
-          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-        ]);
-      }
-      try {
-        const stream = (await mediaDevices.getUserMedia({
-          video: true,
-          audio: false,
-        })) as MediaStream;
-        if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
+  // A local camera preview, so the reader sees themselves before joining. Held only
+  // while the lobby is in front, the camera is switched on and the scanner is shut: the
+  // scanner and the call each open a camera of their own, and a phone will not reliably
+  // run two at once. Coming back to the lobby takes the preview again.
+  const releasePreview = useCallback(() => {
+    previewRef.current?.getTracks().forEach((track) => track.stop());
+    previewRef.current = null;
+    setPreview(null);
+  }, []);
+  // Cleared on blur, once the room is in front, so the lobby takes the preview again on return.
+  useFocusEffect(useCallback(() => () => setLeaving(false), []));
+  useFocusEffect(
+    useCallback(() => {
+      if (scanning || leaving || !cameraOn) return;
+      let cancelled = false;
+      void (async () => {
+        if (Platform.OS === 'android') {
+          await PermissionsAndroid.requestMultiple([
+            PermissionsAndroid.PERMISSIONS.CAMERA,
+            PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+          ]);
         }
-        previewRef.current = stream;
-        setPreview(stream);
-      } catch {
-        // The preview is optional; the call asks for media again and handles a refusal.
-      }
-    })();
-    return () => {
-      cancelled = true;
-      previewRef.current?.getTracks().forEach((track) => track.stop());
-      previewRef.current = null;
-      setPreview(null);
-    };
-  }, [scanning, cameraOn]);
+        try {
+          const stream = (await mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          })) as MediaStream;
+          if (cancelled) {
+            stream.getTracks().forEach((track) => track.stop());
+            return;
+          }
+          previewRef.current = stream;
+          setPreview(stream);
+        } catch {
+          // The preview is optional; the call asks for media again and handles a refusal.
+        }
+      })();
+      return () => {
+        cancelled = true;
+        releasePreview();
+      };
+    }, [scanning, leaving, cameraOn, releasePreview]),
+  );
 
   const openRoom = useCallback(
     (room: string) => {
-      previewRef.current?.getTracks().forEach((track) => track.stop());
-      previewRef.current = null;
-      setPreview(null);
+      // Before the push, so the call's camera never waits on the lobby's blur.
+      setLeaving(true);
+      releasePreview();
       router.push({
         pathname: '/(app)/conference/[roomId]',
         params: {
@@ -113,7 +123,7 @@ export default function ConferenceLobbyScreen() {
         },
       });
     },
-    [displayName, sourceLanguage, voiceGender, micOn, cameraOn, router],
+    [displayName, sourceLanguage, voiceGender, micOn, cameraOn, router, releasePreview],
   );
 
   const onCreate = useCallback(async () => {
@@ -222,7 +232,8 @@ export default function ConferenceLobbyScreen() {
                 setCode(text);
                 setLobbyError(undefined);
               }}
-              disabled={!hasName}
+              // Not while a meeting is being created: that one is about to open.
+              disabled={!hasName || creating}
               onJoin={onJoin}
               onScan={() => setScanning(true)}
             />

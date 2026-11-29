@@ -41,6 +41,10 @@ localization, image manipulation) so it is rebuilt once. Until then an older cli
 and the phone's language hint load optionally (`src/native/optional-native.ts`), and
 only the features that need the camera, photos or sharing are missing.
 
+`app.json` leaves the orientation open so one view can turn landscape. The app still
+opens upright: iOS through the orientation plugin's `initialOrientation`, Android
+through `lockPortrait()` at launch, because that plugin setting is iOS only.
+
 ## iOS development build
 
 iOS dev clients build on EAS (no Mac needed); the `development` profile in `eas.json`

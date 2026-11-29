@@ -158,6 +158,39 @@ export function canIdentify(pair: SessionLanguagePair, twoWay: boolean): boolean
 }
 
 /**
+ * Whether "detect it" is offered for a conversation translated into `target`.
+ *
+ * Two conditions, and the second is the one `canIdentify` alone does not ask:
+ * the turns must be identifiable among each other, AND a turn said in the
+ * target itself must be recognisable as such — that is what lets it stay
+ * transcript-only instead of being forced into another language and
+ * "translated" back. A target outside the identifiable set fails it.
+ *
+ * Shared by every one-way surface (web, mobile, the extension), so each offers
+ * auto-detect for exactly the same targets.
+ */
+export function canAutoDetectInto(target: LanguageCode): boolean {
+  return (
+    canIdentify({ source: AUTO_DETECT, target }, false) && IDENTIFIABLE_LANGUAGES.includes(target)
+  );
+}
+
+/**
+ * The pair as this build can offer it: "detect" dropped, for the first other
+ * registry language, where {@link canAutoDetectInto} refuses the target.
+ *
+ * Applied on read AND on every pick, because a picked target can be the one
+ * that rules detection out — and a stored value the current UI cannot show is a
+ * state the reader cannot leave.
+ */
+export function representablePair(pair: SessionLanguagePair): SessionLanguagePair {
+  if (pair.source !== AUTO_DETECT || canAutoDetectInto(pair.target)) return pair;
+  const source =
+    LANGUAGE_CODES.find((code) => code !== pair.target) ?? DEFAULT_LANGUAGE_PAIR.source;
+  return { source, target: pair.target };
+}
+
+/**
  * The stored languages of a conversation whose source was identified per turn:
  * the target first, then every other registry language in registry order.
  *

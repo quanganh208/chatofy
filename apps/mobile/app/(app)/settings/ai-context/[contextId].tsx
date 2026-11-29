@@ -46,6 +46,7 @@ import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
 import { useWorkspace } from '@/teams/workspace-provider';
 import { contextKey, glossaryKey } from '@/teams/library-keys';
+import { canEditRow } from '@/teams/team-permissions';
 
 const STYLES: ContextStyle[] = ['neutral', 'formal', 'casual'];
 const STYLE_LABEL = {
@@ -65,7 +66,8 @@ export default function AiContextEditorScreen() {
   const stored = contexts.data?.contexts.find((c) => c.id === contextId) ?? null;
 
   if (contextId !== 'new' && !stored) {
-    // Loaded and absent is a context deleted meanwhile: the header leads back.
+    // Loaded without it: the moment between a delete and the screen leaving, which
+    // must not navigate on its own, or Back after the delete would pop one too many.
     if (contexts.isSuccess) return <View className="flex-1 bg-background" />;
     return (
       <LoadState
@@ -82,7 +84,7 @@ export default function AiContextEditorScreen() {
       key={stored?.id ?? 'new'}
       initial={stored ? draftOf(stored) : null}
       existing={stored !== null}
-      readOnly={stored?.canEdit === false}
+      readOnly={stored ? !canEditRow(stored) : false}
     />
   );
 }

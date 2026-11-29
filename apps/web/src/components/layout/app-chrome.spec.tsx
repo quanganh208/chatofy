@@ -84,6 +84,7 @@ describe('the product sidebar', () => {
     const links = [...render().querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
     // The brand is a link too, so the nav items are what remains after it. Settings is
     // not among them: the footer entry opens a dialog over the page, so it is a button.
+    // The footer's last link is the extension's public page, outside the app frame.
     const navLinks = links.filter((href) => href !== '/');
     expect(navLinks).toEqual([
       '/translate/one-way',
@@ -91,6 +92,7 @@ describe('the product sidebar', () => {
       '/conference',
       '/history',
       '/glossary',
+      '/extension',
     ]);
   });
 

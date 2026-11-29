@@ -58,13 +58,18 @@ export function QrScanner({
   }, [visible, camera]);
 
   const CameraView = camera?.CameraView;
+  // A "not a meeting" notice belongs to this opening; the next one starts clean.
+  const close = () => {
+    setNotMeeting(false);
+    onClose();
+  };
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
-      onRequestClose={onClose}
+      onRequestClose={close}
     >
       <View className="flex-1 bg-background">
         <SafeAreaView style={FILL}>
@@ -73,7 +78,7 @@ export function QrScanner({
               {t('mobile.conference.scanQr')}
             </Text>
             <Pressable
-              onPress={onClose}
+              onPress={close}
               accessibilityRole="button"
               accessibilityLabel={t('web.conference.cancel')}
               className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
@@ -101,6 +106,7 @@ export function QrScanner({
                       return;
                     }
                     handledRef.current = true;
+                    setNotMeeting(false);
                     impactTick();
                     onRoom(room);
                   }}

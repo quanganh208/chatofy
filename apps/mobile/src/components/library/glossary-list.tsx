@@ -21,6 +21,7 @@ import { PrimaryButton } from '@/ui/components/primary-button';
 import { CreateGlossarySheet } from './create-glossary-sheet';
 import { useWorkspace } from '@/teams/workspace-provider';
 import { glossaryKey } from '@/teams/library-keys';
+import { canEditRow } from '@/teams/team-permissions';
 import { LibraryHeader } from './library-header';
 
 const FILL = { flex: 1 } as const;
@@ -47,7 +48,7 @@ export function GlossaryList() {
       t('web.glossary.termCount', { count: String(g.itemCount) }),
       t(languageNameKey(g.sourceLang)),
       g.isActive ? null : t('web.glossary.badgeInactive'),
-      g.canEdit === false ? t('web.glossary.viewOnly') : null,
+      canEditRow(g) ? null : t('web.glossary.viewOnly'),
     ]
       .filter(Boolean)
       .join(' · ');

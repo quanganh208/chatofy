@@ -2,7 +2,10 @@ import './load-root-env';
 
 import type { NextConfig } from 'next';
 
-import { LEGACY_SETTINGS_REDIRECTS } from './src/components/settings/legacy-settings-redirects';
+import {
+  LEGACY_SETTINGS_REDIRECTS,
+  TRANSLATE_ENTRY_REDIRECT,
+} from './src/components/settings/legacy-settings-redirects';
 import { DEFAULT_API_BASE_URL } from './src/config/env';
 
 /**
@@ -133,9 +136,10 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   transpilePackages: ['@chatofy/types', '@chatofy/config'],
   typedRoutes: true,
-  // Preferences and Account became the seven pages of Settings; see the module for why
-  // these are config redirects and why `/account` goes to Billing.
-  redirects: async () => [...LEGACY_SETTINGS_REDIRECTS],
+  // Preferences and Account became the seven pages of Settings, and `/translate` split
+  // into one-way and two-way; see the module for why these are config redirects and
+  // why `/account` goes to Billing.
+  redirects: async () => [...LEGACY_SETTINGS_REDIRECTS, TRANSLATE_ENTRY_REDIRECT],
   headers: async () => [
     {
       source: '/:path*',

@@ -24,11 +24,14 @@ import { signOut } from 'next-auth/react';
  * not just imprecise.
  *
  * `/login` rather than `/` on the way out: the visitor was signed in a moment ago, so
- * the marketing page is not what they were looking for. `/invite` passes its own
- * return, so an invitee signed in as the wrong account lands back on the invitation.
+ * the marketing page is not what they were looking for. A page that is mid-flow passes
+ * its own return as `/login?next=…`: `/invite`, so an invitee signed in as the wrong
+ * account lands back on the invitation, and `/extension/connect`, so "Use another
+ * account" comes back to connect the extension. The `next` is still clamped to this
+ * origin by `/login` itself.
  */
 export function signOutOfChatofy(
-  redirectTo: '/login' | '/login?next=%2Finvite' = '/login',
+  redirectTo: '/login' | `/login?next=${string}` = '/login',
 ): Promise<unknown> {
   return signOut({ redirectTo });
 }

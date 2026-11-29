@@ -368,3 +368,43 @@ export const authSessionSchema = z.object({
   token: authTokenSchema,
 });
 export type AuthSession = z.infer<typeof authSessionSchema>;
+
+/**
+ * Exactly 43 base64url characters: the unpadded encoding of 32 bytes.
+ *
+ * Every value in the extension sign-in exchange is that size — the PKCE
+ * verifier is 32 random bytes, its challenge is a SHA-256 digest, and the
+ * one-time code is 32 random bytes — so one exact pattern bounds all three and
+ * refuses padding, whitespace and the `+`/`/` alphabet before anything is hashed.
+ */
+const base64Url32Bytes = z
+  .string()
+  .length(43)
+  .regex(/^[A-Za-z0-9_-]{43}$/, 'Expected 43 base64url characters');
+
+/**
+ * `POST /auth/extension/code` — the signed-in web asks for a one-time code to
+ * hand to the browser extension. `codeChallenge` is base64url(SHA-256(verifier))
+ * where the verifier never leaves the extension (PKCE, method S256 only).
+ */
+export const extensionCodeRequestSchema = z.object({
+  codeChallenge: base64Url32Bytes,
+});
+export type ExtensionCodeRequest = z.infer<typeof extensionCodeRequestSchema>;
+
+/** The one-time code and the instant (ISO 8601) after which it no longer redeems. */
+export const extensionCodeSchema = z.object({
+  code: z.string(),
+  expiresAt: z.string(),
+});
+export type ExtensionCode = z.infer<typeof extensionCodeSchema>;
+
+/**
+ * `POST /auth/extension/token` — the extension trades the code plus the
+ * verifier it kept for a fresh session (answered as {@link authSessionSchema}).
+ */
+export const extensionTokenRequestSchema = z.object({
+  code: base64Url32Bytes,
+  codeVerifier: base64Url32Bytes,
+});
+export type ExtensionTokenRequest = z.infer<typeof extensionTokenRequestSchema>;
