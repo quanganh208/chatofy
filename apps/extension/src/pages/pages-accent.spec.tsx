@@ -132,4 +132,19 @@ describe('accent budget on the extension pages', () => {
     const footer = document.getElementById('step-footer');
     expect(footer?.contains(document.getElementById('sign-in-reopen'))).toBe(true);
   });
+
+  it('points a blocked microphone at the recovery steps, not at Settings', async () => {
+    installChrome({ local: SIGNED_IN, permission: 'denied' });
+    stubMicrophone('denied');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await renderPage(async () => {
+      const { WelcomePage } = await import('../../entrypoints/welcome/welcome-page');
+      return <WelcomePage />;
+    }, '#microphone');
+    await until(() => document.getElementById('mic-allow') !== null);
+    act(() => document.getElementById('mic-allow')!.click());
+    await until(() => document.querySelector('[role=alert]') !== null);
+    expect(document.body.textContent).not.toContain(t('extension.welcome.microphoneLater'));
+    expect(filledControls().length).toBeLessThanOrEqual(1);
+  });
 });

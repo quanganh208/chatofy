@@ -103,10 +103,15 @@ export function MicrophoneStep({ onBack, onDone }: { onBack?: () => void; onDone
           <Alert variant="warning" role="alert">
             <AlertDescription>{t(state.message)}</AlertDescription>
           </Alert>
-          {state.blocked ? <MicrophoneRecover /> : null}
-          <p className="text-muted-foreground text-hint m-0">
-            {t('extension.welcome.microphoneLater')}
-          </p>
+          {/* A Chrome block cannot be cleared from Settings either, so "later in
+              Settings" would point at a dead end; the recovery steps replace it. */}
+          {state.blocked ? (
+            <MicrophoneRecover />
+          ) : (
+            <p className="text-muted-foreground text-hint m-0">
+              {t('extension.welcome.microphoneLater')}
+            </p>
+          )}
         </div>
       ) : (
         <p className="text-muted-foreground text-hint m-0">{t('extension.microphone.askOnce')}</p>
