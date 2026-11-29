@@ -160,11 +160,11 @@ Development uses ONE `.env` at the repo root (template `.env.example`), read by 
 
 Continuous speech-to-speech (Gemini Live) is retired from the app; it is measured only in `benchmarks/live-translate`, which dials it directly. There is no mode type: the cascade is the only path, and the extension drops a `mode` key an older build stored. No client offers a choice:
 
-| Client                 | Where the choice lives                                                                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| web                    | No choice: `cascade-panel.tsx` is the only path, and the live route that used to sit beside it is deleted                                     |
-| extension              | No choice either: the popup no longer offers one, and `loadSettings` (`apps/extension/src/settings.ts`) reads any stored mode back as cascade |
-| meetings (web, mobile) | No choice: the speaker leg (`packages/realtime-client/src/conference/`) runs the cascade                                                      |
+| Client                 | Where the choice lives                                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| web                    | No choice: `cascade-panel.tsx` is the only path, and the live route that used to sit beside it is deleted                                                         |
+| extension              | No choice either: neither the popup nor the Settings page offers one, and `loadSettings` (`apps/extension/src/settings.ts`) reads any stored mode back as cascade |
+| meetings (web, mobile) | No choice: the speaker leg (`packages/realtime-client/src/conference/`) runs the cascade                                                                          |
 
 The client live code is deleted: the realtime-client live session, live socket and `MicrophoneGraph`, the extension's `LiveLanguagePairSession`, and the meeting clients' own live wiring (web `conference-translate-wiring.ts` and `subtitle-turn-accumulator.ts`, mobile `translate-bridge-native.ts` and `conference-turn-accumulator.ts`). `createLanguagePairSession` in the extension returns a `ConversationSession` only.
 

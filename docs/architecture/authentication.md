@@ -302,12 +302,14 @@ there.
 
 ### Extension sign-in goes through the web
 
-The popup has no sign-in form. It opens `/extension/connect` on the web, where
+The extension has no sign-in form. The welcome page's sign-in step and Settings ›
+Account share one pane (`apps/extension/src/pages/sign-in-pane.tsx`) that opens
+`/extension/connect` on the web, where
 the reader signs in with a password or Google (the ordinary `/login?next=…`) and
 presses Connect. The extension then holds **its own refresh family**, so signing
 out of the web does not sign the extension out, and the reverse.
 
-1. The popup makes a PKCE pair (32 random bytes, S256), keeps the verifier in
+1. The extension page makes a PKCE pair (32 random bytes, S256), keeps the verifier in
    `chrome.storage.session` for ten minutes, and opens the page with the challenge.
 2. The page calls `POST /auth/extension/code` with the web session's token. The
    API stores `sha256(code) → { userId, codeChallenge, issuedAt }` in Redis for

@@ -181,7 +181,15 @@ export type ExtensionMessage =
    */
   | { to: 'worker'; type: 'transcript'; lines: TranscriptLine[] }
   /** Worker → content: render this state. */
-  | { to: 'content'; type: 'render'; state: OverlayState };
+  | { to: 'content'; type: 'render'; state: OverlayState }
+  /**
+   * Worker → content: open the overlay's panel, whatever it is showing.
+   *
+   * Separate from `render` so a surface asking to see the panel — the popup's
+   * "Show translation panel" — does not have to send a state it does not own.
+   * Only ever opens: collapsing is the reader's own act, on the page.
+   */
+  | { to: 'content'; type: 'expand' };
 
 /**
  * Failures, kept apart by which of them failed.
@@ -306,6 +314,15 @@ export interface OverlayState {
    * rather than behind a collapsed pill. Never part of the published state.
    */
   expand?: boolean;
+  /**
+   * When the running capture began, in epoch ms (`Date.now()` in the worker), so
+   * the overlay and the popup can show how long the meeting has been captured.
+   *
+   * Absent whenever it is not known — not capturing, or a capture the worker
+   * found already running after a restart, whose start nothing recorded. The
+   * overlay then shows the indicator without a timer rather than a wrong one.
+   */
+  capturingSince?: number;
 }
 
 /** Narrow an incoming message to the ones this context is meant to handle. */

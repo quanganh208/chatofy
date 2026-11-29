@@ -237,6 +237,15 @@ describe('OverlayPublisher', () => {
   });
 
   describe('publishError', () => {
+    it('opens the panel on that render only when asked to', () => {
+      const h = harness();
+      h.publisher.setTarget(1);
+
+      h.publisher.publishError('capture', 'read the notice', { expand: true });
+      expect(h.last()!.expand).toBe(true);
+      expect(h.publisher.current.expand).toBeUndefined();
+    });
+
     it('merges into the errors already showing', () => {
       const h = harness();
       h.publisher.setTarget(1);
@@ -483,5 +492,129 @@ describe('OverlayPublisher', () => {
 
     expect(h.publisher.current.lines).toHaveLength(1);
     expect(h.publisher.current.shortcut).toBe('Alt+Shift+C');
+  });
+
+  describe('the capture start time', () => {
+    const status = (capturing: boolean) =>
+      ({ capturing, outbound: 'off', errors: {}, backlogTurns: 0, echoEvents: 0 }) as const;
+    function clocked() {
+      const rendered: OverlayState[] = [];
+      let now = 1_000;
+      const publisher = new OverlayPublisher({
+        render: (_tabId, state) => rendered.push(state),
+        refreshMenuTitle: () => undefined,
+        patchedFor: () => true,
+        now: () => now,
+      });
+      publisher.setTarget(3);
+      return {
+        publisher,
+        last: () => rendered[rendered.length - 1],
+        advance: (ms: number) => {
+          now += ms;
+        },
+      };
+    }
+
+    it('is stamped when capture starts and held while it runs', () => {
+      const h = clocked();
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.capturingSince).toBe(1_000);
+
+      h.advance(5_000);
+      h.publisher.applyTranscript([line('later')]);
+      h.publisher.publishError('relay', 'tab lost');
+      expect(h.last()?.capturingSince).toBe(1_000);
+      expect(h.publisher.current.capturingSince).toBe(1_000);
+    });
+
+    it('is dropped when capture stops, and re-stamped by the next start', () => {
+      const h = clocked();
+      h.publisher.applyStatus(status(true));
+      h.publisher.publishStopped();
+      expect(h.last()?.capturingSince).toBeUndefined();
+
+      h.advance(60_000);
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.capturingSince).toBe(61_000);
+    });
+
+    it('stays unknown for a capture found running after a worker restart', () => {
+      // The capture began before this worker did; stamping the moment the
+      // answer arrives would show a timer that is wrong by the whole outage.
+      const h = clocked();
+      h.publisher.markCaptureUnknown();
+      // A settings write in the unknown window publishes the held idle state.
+      h.publisher.republish();
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.capturing).toBe(true);
+      expect(h.last()?.capturingSince).toBeUndefined();
+
+      // Once that capture ends, the next one is a real start again.
+      h.publisher.applyStatus(status(false));
+      h.advance(1_000);
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.capturingSince).toBe(2_000);
+    });
+
+    it('keeps the original start across a settings reopen', () => {
+      // The worker reopens a running capture to hand it new settings: a stop,
+      // a reset and a fresh rising edge, none of which is a new meeting.
+      const h = clocked();
+      h.publisher.applyStatus(status(true));
+      h.advance(40 * 60_000);
+
+      h.publisher.keepStartAcrossReopen();
+      h.publisher.publishStopped();
+      h.publisher.reset({ reopening: true });
+      h.publisher.applyStatus(status(true));
+
+      expect(h.last()?.capturingSince).toBe(1_000);
+    });
+
+    it("does not lend a refused reopen's start to a capture begun later", () => {
+      const h = clocked();
+      h.publisher.applyStatus(status(true));
+      h.publisher.keepStartAcrossReopen();
+      h.publisher.publishStopped();
+      // The reopen was refused before it reset anything; the reader starts
+      // again a minute later, which is a real start.
+      h.advance(60_000);
+      h.publisher.reset();
+      h.publisher.applyStatus(status(true));
+
+      expect(h.last()?.capturingSince).toBe(61_000);
+    });
+
+    it('keeps an unknown start unknown across a reopen', () => {
+      const h = clocked();
+      h.publisher.markCaptureUnknown();
+      h.publisher.applyStatus(status(true));
+      h.publisher.keepStartAcrossReopen();
+      h.publisher.publishStopped();
+      h.publisher.reset({ reopening: true });
+      h.publisher.applyStatus(status(true));
+
+      expect(h.last()?.capturing).toBe(true);
+      expect(h.last()?.capturingSince).toBeUndefined();
+    });
+
+    it('carries nothing when nothing was capturing', () => {
+      const h = clocked();
+      h.publisher.keepStartAcrossReopen();
+      h.advance(5_000);
+      h.publisher.reset({ reopening: true });
+      h.publisher.applyStatus(status(true));
+
+      expect(h.last()?.capturingSince).toBe(6_000);
+    });
+
+    it('starts known again when the restart found nothing running', () => {
+      const h = clocked();
+      h.publisher.markCaptureUnknown();
+      h.publisher.clearCaptureUnknown();
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.capturingSince).toBe(1_000);
+    });
   });
 });

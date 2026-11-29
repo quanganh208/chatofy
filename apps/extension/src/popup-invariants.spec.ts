@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { en } from '@chatofy/i18n';
 
 /**
  * The popup's non-negotiables, kept after the pane became components.
@@ -17,7 +16,7 @@ import { en } from '@chatofy/i18n';
  * lookups, so that failure has no way to occur.
  *
  * What did NOT go away is kept here, restated against the source that exists now:
- * markup this page must never build from a string, three DOM names the harness
+ * markup this page must never build from a string, the DOM names the harness
  * drives the page by, and the content rules the old spec happened to hold.
  *
  * Read as text rather than imported, because these are statements about what the
@@ -74,32 +73,24 @@ describe('the popup surface', () => {
   });
 
   /**
-   * Three names the e2e harness drives this page by: it waits on `#toggle` to know
-   * the page rendered at all, measures `main` for sideways overflow, and clicks
-   * `#consent-ok` to get past the notice. Renaming any of them turns that suite
-   * into a set of green checks measuring nothing.
+   * Names the e2e harness drives this page by: it waits on `#toggle` to know the
+   * popup rendered a capture state, and reads `main` for the state itself.
+   * Renaming either turns that suite into green checks measuring nothing.
    */
   it('keeps the names the harness steers by', () => {
-    expect(ALL).toContain('id="consent-ok"');
     expect(ALL).toContain('id="toggle"');
     expect(ALL).toMatch(/<main\b/);
   });
 
   /**
-   * The notice stays in the markup, out of the component tree.
-   *
-   * It is the only legally meaningful thing on this surface. In `index.html` it
-   * renders whether or not a script ran; in the tree it would share a fate with
-   * everything else — and `#toggle` is its sibling, not its child, so a failure
-   * that took out the notice could leave a working Start button above it.
+   * The recording notice moved to the welcome page, and with it the only
+   * reason this page had static markup. What must not come back is a second,
+   * dismissible copy of it here: the welcome page owns the record of it being
+   * read, and the popup only asks (`popup-view.ts`).
    */
-  it('keeps the recording notice in static markup', () => {
-    const html = FILES.find((f) => f.name === 'index.html')?.source ?? '';
-    expect(html).toContain('id="consent"');
-    // The English fallback, which renders when no script does; `consent-gate`
-    // swaps in the reader's language from the same key.
-    expect(html).toContain(en['extension.consent.recordsAudio']);
-    expect(html).toContain('data-i18n="extension.consent.recordsAudio"');
+  it('holds no recording notice of its own', () => {
+    expect(ALL).not.toContain('id="consent"');
+    expect(ALL).not.toContain('markRecordingNoticeSeen');
   });
 
   /**

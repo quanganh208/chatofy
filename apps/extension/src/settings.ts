@@ -182,3 +182,15 @@ export async function recordingNoticeSeen(): Promise<boolean> {
 export async function markRecordingNoticeSeen(): Promise<void> {
   await chrome.storage.local.set({ [NOTICE_KEY]: true });
 }
+
+/**
+ * Calls `listener` when the recording notice is acknowledged. Returns the
+ * unsubscribe.
+ */
+export function watchRecordingNoticeSeen(listener: () => void): () => void {
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && changes[NOTICE_KEY]?.newValue === true) listener();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
+}

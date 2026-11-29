@@ -1,3 +1,4 @@
+import { openExtensionPage } from './extension-page-tab';
 import { t } from './i18n';
 /**
  * Whether Chrome has granted this extension the microphone, and how to ask for it.
@@ -58,7 +59,46 @@ export async function microphonePermission(): Promise<PermissionState> {
   }
 }
 
-/** Open the grant page in a focused tab. */
-export async function openMicrophonePermissionPage(): Promise<void> {
-  await chrome.tabs.create({ url: chrome.runtime.getURL(PERMISSION_PAGE), active: true });
+/**
+ * Open the grant page in a focused tab, or bring back the one already open, so
+ * two presses of "Allow microphone" open one tab.
+ */
+export function openMicrophonePermissionPage(): Promise<void> {
+  return openExtensionPage(PERMISSION_PAGE);
+}
+
+/**
+ * Follow the grant for as long as a page lives: `listener` hears the current
+ * state, then every change. Chrome fires the permission's `change` event when
+ * the grant page is answered; the state is also re-read whenever this page comes
+ * back into view, for a browser that does not fire it. Returns the unsubscribe.
+ */
+export function followMicrophonePermission(listener: (state: PermissionState) => void): () => void {
+  let stopped = false;
+  let status: PermissionStatus | undefined;
+  const tell = (state: PermissionState) => {
+    if (!stopped) listener(state);
+  };
+  const onChange = () => {
+    if (status) tell(status.state);
+  };
+  void navigator.permissions
+    .query({ name: 'microphone' })
+    .then((answer) => {
+      if (stopped) return;
+      status = answer;
+      status.addEventListener('change', onChange);
+      tell(answer.state);
+    })
+    // The same safe read as `microphonePermission`.
+    .catch(() => tell('prompt'));
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') void microphonePermission().then(tell);
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  return () => {
+    stopped = true;
+    status?.removeEventListener('change', onChange);
+    document.removeEventListener('visibilitychange', onVisible);
+  };
 }

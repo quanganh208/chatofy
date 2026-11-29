@@ -5,7 +5,13 @@ import { OffscreenHost } from '../src/offscreen-host';
 import { answerOffscreenRequest } from '../src/offscreen-request-handler';
 import { OverlayPublisher } from '../src/overlay-publisher';
 import { recordSyncedFields, sendPendingPreferences } from '../src/preferences-store';
-import { loadSettings, saveSettings, WEB_BASE_URL } from '../src/settings';
+import {
+  loadSettings,
+  recordingNoticeSeen,
+  saveSettings,
+  watchRecordingNoticeSeen,
+  WEB_BASE_URL,
+} from '../src/settings';
 import { completeWebSignIn, openWebSignIn, webSignInCodeOf } from '../src/web-sign-in';
 import { isOverlaySender, rebroadcastOverlays, refuseSignedOutStart } from '../src/overlay-sign-in';
 import { loadAccessToken, onSignedInChanged } from '../src/token-storage';
@@ -23,6 +29,10 @@ import {
   supportOf,
 } from '../src/supported-meeting-url';
 import { t } from '../src/i18n';
+import { loadSetupProgress, missingRequiredStep, openWelcome } from '../src/setup-progress';
+import { noticeAdmitsStart, unreadNoticeMessage } from '../src/recording-notice-refusal';
+import { startFailureTarget } from '../src/start-failure-target';
+import { runCaptureStart } from '../src/capture-start-sequence';
 import { readerMessage } from '../src/reader-facing-error';
 import { RelayFailureReporter } from '../src/relay-failure-reporter';
 
@@ -293,13 +303,34 @@ async function refreshSettingsHint(): Promise<void> {
   }
 }
 
-async function startCapture(tabId: number): Promise<void> {
+/**
+ * Start capturing a tab, unless one of the gates below refuses.
+ *
+ * `reopening` is the settings handler handing a running capture new settings:
+ * the reopened capture keeps the original start, so the indicator's timer does
+ * not restart mid-call.
+ */
+async function startCapture(tabId: number, { reopening = false } = {}): Promise<void> {
   // The gate that makes "off on this platform" mean something, and it is HERE
   // rather than only in `toggleCaptureFor` because this is the choke point every
   // route reaches. The popup's Start message calls this directly, and so does the
   // settings handler when it reopens a running capture — a check upstream would
   // have left both able to record on a platform the user had switched off.
   if (!(await runsOnTab(tabId))) return;
+
+  // Nothing is captured before the recording notice has been read, from any
+  // route: the popup withholds Start, but the shortcut, the menu, the overlay
+  // and a settings reopen all arrive here without it. A read that fails throws
+  // to the caller's failure report, so the gate fails closed.
+  const noticeAdmits = await noticeAdmitsStart(tabId, {
+    noticeSeen: recordingNoticeSeen,
+    capturedTabId: activeTabId,
+    publishCaptureError: (message, once) => publisher.publishError('capture', message, once),
+    render: renderTo,
+    idleState: idleOverlayState,
+    openNotice: () => openWelcome('notice'),
+  });
+  if (!noticeAdmits) return;
 
   // Signed out, nothing is captured at all. Checked here and not left to the
   // offscreen document, which does refuse without a token — but only after this
@@ -318,44 +349,47 @@ async function startCapture(tabId: number): Promise<void> {
     return;
   }
 
-  // The previous meeting's transcript must not appear in this one's overlay. Without
-  // this, capturing meeting A, stopping, and capturing meeting B in another tab renders
-  // A's lines in B's overlay — and `query` hands them to B's popup too.
-  publisher.reset();
-  relayFailures.resetRelay();
-
-  // Tell the tab we are leaving that it is no longer being captured, before
-  // `activeTabId` moves. Otherwise its overlay keeps showing the recording indicator
-  // for a capture that has moved elsewhere.
-  if (activeTabId !== null && activeTabId !== tabId) {
-    renderTo(activeTabId, OverlayPublisher.blank());
-  }
-
-  await offscreen.ensure();
-
-  // Single-use and short-lived, so it is minted immediately before being consumed.
-  // It also requires the extension to have been invoked on this tab, which is what
-  // `activeTab` grants and host permissions alone do not.
-  const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
-  const settings = await loadSettings();
-
-  setActiveTab(tabId);
-  // Awaited, not fired off. This is the only record of which tab is being
-  // captured that survives the worker, and the worker can be killed between here
-  // and the `begin` below — leaving a capture running that the next worker has no
-  // render target for, so its recording indicator would have nowhere to go.
-  await chrome.storage.session.set({ [ACTIVE_TAB_KEY]: tabId });
-  // Asked here rather than assumed, so the overlay's first render tells the
-  // truth about whether this page can carry the user's translated voice.
-  if (settings.outbound) await refreshPatched(tabId);
-
-  await chrome.runtime.sendMessage({
-    to: 'offscreen',
-    type: 'begin',
-    streamId,
-    tabId,
-    settings,
-    patched: patch.has(tabId),
+  // Everything that can refuse runs before anything the reader sees changes, and
+  // a failure after the hand-over stops the capture rather than leaving the old
+  // tab recorded behind a blank overlay (`src/capture-start-sequence.ts`).
+  await runCaptureStart(tabId, {
+    ensureOffscreen: () => offscreen.ensure(),
+    mintStreamId: (target) => chrome.tabCapture.getMediaStreamId({ targetTabId: target }),
+    loadSettings,
+    handOver: (target) => {
+      // The previous meeting's transcript must not appear in this one's overlay.
+      // Without this, capturing meeting A, stopping, and capturing meeting B in
+      // another tab renders A's lines in B's overlay — and `query` hands them to
+      // B's popup too.
+      publisher.reset({ reopening });
+      relayFailures.resetRelay();
+      // Tell the tab we are leaving that it is no longer being captured, before
+      // `activeTabId` moves. Otherwise its overlay keeps showing the recording
+      // indicator for a capture that has moved elsewhere.
+      if (activeTabId !== null && activeTabId !== target) {
+        renderTo(activeTabId, OverlayPublisher.blank());
+      }
+    },
+    recordTarget: async (target) => {
+      setActiveTab(target);
+      // Awaited, not fired off. This is the only record of which tab is being
+      // captured that survives the worker, and the worker can be killed between
+      // here and `begin` — leaving a capture running that the next worker has no
+      // render target for, so its recording indicator would have nowhere to go.
+      await chrome.storage.session.set({ [ACTIVE_TAB_KEY]: target });
+    },
+    refreshPatched,
+    begin: async (streamId, target, settings) => {
+      await chrome.runtime.sendMessage({
+        to: 'offscreen',
+        type: 'begin',
+        streamId,
+        tabId: target,
+        settings,
+        patched: patch.has(target),
+      });
+    },
+    stop: stopCapture,
   });
 }
 
@@ -431,13 +465,29 @@ const relayFailures = new RelayFailureReporter({
   translate: (key) => t(key),
 });
 
-/** Report a failed toggle the same way a failed start is reported. */
-function reportToggleFailure(err: unknown): void {
+/**
+ * Report a failed start or toggle, from the tab that asked when it is known.
+ *
+ * Never by taking the recording indicator down on a tab that is still recorded:
+ * see `startFailureTarget`.
+ */
+function reportToggleFailure(err: unknown, askingTabId?: number): void {
   // Chrome's and the offscreen document's errors are English for a developer:
   // logged here, and the reader is told in their own language.
   console.warn('[chatofy] capture toggle failed', err);
-  relayFailures.resetRelay();
-  publisher.publishCaptureError(readerMessage(err, 'extension.error.tabCaptureFailed'));
+  const message = readerMessage(err, 'extension.error.tabCaptureFailed');
+  const target = startFailureTarget(publisher.capturing, activeTabId, askingTabId);
+  switch (target.kind) {
+    case 'replace':
+      relayFailures.resetRelay();
+      publisher.publishCaptureError(message);
+      return;
+    case 'askingTab':
+      renderTo(target.tabId, { ...idleOverlayState(), errors: { capture: message }, expand: true });
+      return;
+    case 'keepCapture':
+      publisher.publishError('capture', message);
+  }
 }
 
 /**
@@ -555,6 +605,21 @@ export default defineBackground(() => {
       .catch(() => undefined);
   });
 
+  // Once the notice is read, the line saying it must be is no longer true:
+  // taken off the captured tab's overlay and every other meeting tab's.
+  watchRecordingNoticeSeen(() => {
+    if (publisher.current.errors.capture === unreadNoticeMessage()) {
+      publisher.clearError('capture');
+    }
+    void rebroadcastOverlays({
+      meetingTabIds,
+      capturedTabId: activeTabId,
+      republish: () => publisher.republish(),
+      render: renderTo,
+      idleState: idleOverlayState,
+    });
+  });
+
   // Signing in or out flips every overlay between Start and Sign in, without a
   // reload. Only on a flip: a refresh renewing the session changes nothing shown.
   onSignedInChanged((signedIn) => {
@@ -570,7 +635,21 @@ export default defineBackground(() => {
 
   // Created here rather than on every worker start: Chrome persists menu items, and
   // creating one that already exists fails with a duplicate id.
-  chrome.runtime.onInstalled.addListener(() => {
+  chrome.runtime.onInstalled.addListener((details) => {
+    // First-run setup, on a fresh install only. An update or a Chrome update also
+    // fires this, and someone who already has the extension set up must not be
+    // handed the welcome page again; a reader who upgraded from a build without it
+    // finishes any open step from the popup instead.
+    // A reinstall by hand that kept this profile's storage is an `install` too,
+    // and a reader whose required steps are all done must not be sent through
+    // setup again.
+    if (details.reason === 'install') {
+      void loadSetupProgress()
+        .then((progress) => (missingRequiredStep(progress) === null ? undefined : openWelcome()))
+        .catch((error: unknown) =>
+          console.warn('[chatofy] could not open the welcome page', error),
+        );
+    }
     chrome.contextMenus.removeAll(() => {
       chrome.contextMenus.create({
         id: TOGGLE_MENU_ID,
@@ -609,17 +688,20 @@ export default defineBackground(() => {
 
   chrome.commands.onCommand.addListener((command, tab) => {
     if (command !== TOGGLE_COMMAND) return;
+    // The tab acted on, which is the one a failure is reported to.
+    let askedTabId = tab?.id;
     void (async () => {
       // Chrome usually supplies the tab. When it does not, the focused window's
       // active tab is the one the person just pressed the key in.
       const target = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+      askedTabId = target?.id;
       await toggleCaptureFor(target);
-    })().catch(reportToggleFailure);
+    })().catch((err: unknown) => reportToggleFailure(err, askedTabId));
   });
 
   chrome.contextMenus.onClicked.addListener((info, tab) => {
     if (info.menuItemId !== TOGGLE_MENU_ID) return;
-    toggleCaptureFor(tab).catch(reportToggleFailure);
+    toggleCaptureFor(tab).catch((err: unknown) => reportToggleFailure(err, tab?.id));
   });
 
   // The web app's half of signing in (`src/web-sign-in.ts`). The manifest's
@@ -649,7 +731,9 @@ export default defineBackground(() => {
         // than rejected at the caller: the popup may already be closed by the time
         // capture fails, and a rejected promise nobody is holding is a silent
         // failure.
-        startCapture(forWorker.tabId).catch(reportToggleFailure);
+        startCapture(forWorker.tabId).catch((err: unknown) =>
+          reportToggleFailure(err, forWorker.tabId),
+        );
         return undefined;
 
       case 'stop':
@@ -699,8 +783,9 @@ export default defineBackground(() => {
           // could not have restarted anyway, and the prompt says why.
           if (publisher.capturing && activeTabId !== null) {
             const tabId = activeTabId;
+            publisher.keepStartAcrossReopen();
             await stopCapture();
-            await startCapture(tabId);
+            await startCapture(tabId, { reopening: true });
           } else {
             publisher.republish();
           }
@@ -722,7 +807,9 @@ export default defineBackground(() => {
         // From the overlay's own button. The tab comes from the sender rather than
         // the message: a content script has no way to learn its own tab id, and one
         // it claimed could not be trusted anyway.
-        toggleCaptureFor(sender.tab).catch(reportToggleFailure);
+        toggleCaptureFor(sender.tab).catch((err: unknown) =>
+          reportToggleFailure(err, sender.tab?.id),
+        );
         return undefined;
 
       case 'query':

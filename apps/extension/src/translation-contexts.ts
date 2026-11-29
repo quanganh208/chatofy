@@ -51,10 +51,7 @@ export async function listTranslationContexts(
   }
 
   if (!res.ok) {
-    return {
-      contexts: [],
-      message: t('extension.error.contextsLoadFailed', { status: res.status }),
-    };
+    return { contexts: [], message: t('extension.error.contextsLoadFailed') };
   }
 
   const body = (await res.json().catch(() => null)) as { data?: unknown } | null;
@@ -62,7 +59,7 @@ export async function listTranslationContexts(
   // key, not every saved context (see `readTranslationContextList`).
   const parsed = readableTranslationContextListSchema.safeParse(body?.data);
   if (!parsed.success) {
-    return { contexts: [], message: t('extension.error.contextsUnreadable') };
+    return { contexts: [], message: t('extension.error.contextsLoadFailed') };
   }
 
   return { contexts: parsed.data.contexts };

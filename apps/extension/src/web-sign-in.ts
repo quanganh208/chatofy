@@ -3,13 +3,14 @@ import { PENDING_PREFERENCES_KEY, PREFERENCES_KEY } from './preferences-cache';
 import { saveTokens } from './token-storage';
 
 /**
- * Signing the extension in through the web app, instead of a form in the popup.
+ * Signing the extension in through the web app, instead of a form in the extension.
  *
- * The popup cannot host Google sign-in, a password manager's autofill on the
+ * An extension page cannot host Google sign-in, a password manager's autofill on the
  * real origin, or the account's own recovery paths — the web app has all three.
- * So the popup only starts the handshake and the web app finishes it:
+ * So the extension (the welcome page or Settings › Account) only starts the
+ * handshake and the web app finishes it:
  *
- * 1. The popup makes a one-off `verifier`, stores it in `storage.session` and
+ * 1. The extension page makes a one-off `verifier`, stores it in `storage.session` and
  *    opens `/extension/connect` with `challenge = base64url(sha256(verifier))`.
  * 2. The signed-in web page asks the API for a short-lived code bound to that
  *    challenge and hands the code to this extension (`onMessageExternal`).
@@ -21,7 +22,7 @@ import { saveTokens } from './token-storage';
  * minutes the handshake takes, and a browser restart should forget it.
  */
 
-/** Where the pending handshake lives. The worker and the popup both read it. */
+/** Where the pending handshake lives. The worker and the sign-in pages both read it. */
 export const PENDING_WEB_SIGN_IN_KEY = 'pendingWebSignIn';
 
 /**
@@ -66,7 +67,7 @@ export function connectUrl(webBaseUrl: string, challenge: string): string {
  * The handshake in progress, if there is one still worth finishing.
  *
  * A value that is malformed or older than the TTL reads as none. It is not
- * removed here: the popup reads this on every open, and a read that writes is a
+ * removed here: a sign-in page reads this on every open, and a read that writes is a
  * storage event every other listener has to sort through.
  */
 export async function loadPendingWebSignIn(now = Date.now()): Promise<PendingWebSignIn | null> {
@@ -85,7 +86,7 @@ export async function loadPendingWebSignIn(now = Date.now()): Promise<PendingWeb
 
 /**
  * Call `listener` with whether a handshake is pending, whenever another context
- * starts or ends one — the worker clears it after a 401, and an open popup
+ * starts or ends one — the worker clears it after a 401, and an open sign-in page
  * would otherwise keep saying "waiting" for a code that was already spent.
  * Returns the unsubscribe.
  */
@@ -116,13 +117,13 @@ export async function beginWebSignIn(webBaseUrl: string, now = Date.now()): Prom
 }
 
 /**
- * Open the sign-in page in a tab: the one way in, from the popup and from the
+ * Open the sign-in page in a tab: the one way in, from the welcome and settings pages and from the
  * overlay alike. The tab is the caller's to supply only in tests; both real
  * callers open it with `chrome.tabs.create`.
  *
  * A handshake still pending is reused rather than replaced. Starting a new one
  * overwrites the verifier, so a double-click, or the overlay pressed while the
- * popup's tab is still open, would leave the first tab holding a code that can
+ * first page's tab is still open, would leave the first tab holding a code that can
  * no longer be spent. Only with nothing pending does a fresh one start.
  */
 export async function openWebSignIn(
@@ -165,7 +166,7 @@ export function webSignInCodeOf(
  * Trade the web app's code and this browser's verifier for a session.
  *
  * - no pending verifier, or a 401 → `expired`: the code, the verifier or the
- *   handshake ran out, and the remedy is starting again from the popup.
+ *   handshake ran out, and the remedy is starting again from the welcome or settings page.
  * - unreachable, slower than five seconds, 5xx, 429 or an unreadable 200 →
  *   `failed`: nothing is known, and trying again may work.
  *

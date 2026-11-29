@@ -33,29 +33,20 @@ export interface CreditsResult {
 
 type Read<T> = { ok: true; data: T } | { ok: false; message: string };
 
-/** What to say when one of the two reads fails, by which read it was. */
-interface ReadFailures {
-  /** Takes `{status}`. */
-  loadFailed: MessageKey;
-  unreadable: MessageKey;
-}
-
-const BALANCE_FAILURES: ReadFailures = {
-  loadFailed: 'extension.credits.loadFailed',
-  unreadable: 'extension.credits.unreadable',
-};
-
-const USAGE_FAILURES: ReadFailures = {
-  loadFailed: 'extension.credits.usageLoadFailed',
-  unreadable: 'extension.credits.usageUnreadable',
-};
+/**
+ * What to say when one of the two reads fails, by which read it was. A refused
+ * read and an unreadable answer say the same thing: the status code is a system
+ * word, and the next step is the same either way.
+ */
+const BALANCE_FAILED: MessageKey = 'extension.credits.loadFailed';
+const USAGE_FAILED: MessageKey = 'extension.credits.usageLoadFailed';
 
 /** One enveloped GET, parsed. Never throws. */
 async function readEnveloped<T>(
   url: string,
   accessToken: string,
   parse: (data: unknown) => { success: true; data: T } | { success: false },
-  failures: ReadFailures,
+  failed: MessageKey,
 ): Promise<Read<T>> {
   let res: Response;
   try {
@@ -66,12 +57,10 @@ async function readEnveloped<T>(
       message: t('extension.error.unreachable', { origin: new URL(url).origin }),
     };
   }
-  if (!res.ok) return { ok: false, message: t(failures.loadFailed, { status: res.status }) };
+  if (!res.ok) return { ok: false, message: t(failed) };
   const body = (await res.json().catch(() => null)) as { data?: unknown } | null;
   const parsed = parse(body?.data);
-  return parsed.success
-    ? { ok: true, data: parsed.data }
-    : { ok: false, message: t(failures.unreadable) };
+  return parsed.success ? { ok: true, data: parsed.data } : { ok: false, message: t(failed) };
 }
 
 /**
@@ -93,13 +82,13 @@ export async function loadCredits(apiBaseUrl: string): Promise<CreditsResult> {
       `${apiBaseUrl}/billing/me`,
       accessToken,
       (data) => creditBalanceSchema.safeParse(data),
-      BALANCE_FAILURES,
+      BALANCE_FAILED,
     ),
     readEnveloped(
       `${apiBaseUrl}/billing/usage`,
       accessToken,
       (data) => creditUsageListReadSchema.safeParse(data),
-      USAGE_FAILURES,
+      USAGE_FAILED,
     ),
   ]);
 
