@@ -1445,30 +1445,43 @@ export const zh: Messages = {
   'extension.update.install': '更新',
   'extension.update.pageTitle': '更新 Chatofy',
   'extension.update.pageIntro':
-    'Chatofy 可以把新版本写进自己的文件夹，然后重启。登录状态和设置都会保留。',
+    'Chatofy 会把新版本写进自己的文件夹，然后重启。登录状态和设置都会保留。',
   'extension.update.installedVersion': '你现在用的是 {version} 版。',
-  'extension.update.folderHint':
-    '第一次需要选择你在 chrome://extensions 加载的文件夹，Chrome 会问你是否允许 Chatofy 修改它。',
+  'extension.update.firstRunTitle': '第一次使用：选择 Chatofy 的文件夹',
+  'extension.update.firstRunWhich':
+    '就是你在 chrome://extensions 用“加载未打包的扩展程序”添加的那个文件夹。它通常叫 chatofy-extension，里面直接有 manifest.json 文件。',
+  'extension.update.firstRunFind':
+    '想不起在哪里？在扩展程序页面点击 Chatofy 的“详情”，在“来源”下面能看到路径。',
+  'extension.update.firstRunWhy':
+    'Chatofy 自己找不到这个文件夹，需要你指定一次。以后点“立即更新”就行。',
+  'extension.update.firstRunPrompt':
+    '接着 Chrome 会问是否允许 Chatofy 修改这个文件夹里的文件。可以放心允许：Chatofy 只把新版本写进这个文件夹，选错了也不会改动任何文件。',
+  'extension.update.openExtensions': '打开扩展程序页',
   'extension.update.chooseFolder': '选择 Chatofy 文件夹',
   'extension.update.savedFolder': '将更新文件夹“{folder}”。',
+  'extension.update.savedFolderAsk':
+    'Chrome 会再次询问是否允许修改这个文件夹。如果有“每次访问时都允许”，选它，下次就不用再问了。',
   'extension.update.installNow': '立即更新',
   'extension.update.chooseOtherFolder': '换个文件夹',
+  'extension.update.progressLabel': '更新进度',
+  'extension.update.progressStep': '第 {step} 步，共 {total} 步',
   'extension.update.choosing': '请在打开的窗口里选择文件夹…',
+  'extension.update.checking': '正在检查文件夹…',
   'extension.update.downloading': '正在下载新版本…',
   'extension.update.installing': '正在安装 {version} 版…',
   'extension.update.restarting': '已更新到 {version} 版，Chatofy 正在重启…',
-  'extension.update.errorUnsupported': '这个浏览器不允许 Chatofy 修改文件夹，请手动更新。',
-  'extension.update.errorPermission': 'Chrome 没有允许 Chatofy 修改这个文件夹，请重试并选择允许。',
-  'extension.update.errorWrongFolder':
-    '这不是 Chatofy 的文件夹，请选择你在 chrome://extensions 加载的那个文件夹。',
+  'extension.update.notesTitle': '{version} 版的新内容',
+  'extension.update.errorUnsupported': '这个浏览器不允许 Chatofy 修改自己的文件夹。',
+  'extension.update.errorPermission': 'Chrome 没有允许 Chatofy 修改这个文件夹。',
+  'extension.update.errorWrongFolder': '这不是 Chrome 运行 Chatofy 的文件夹，没有改动任何文件。',
   'extension.update.errorOtherCopy':
-    '这个文件夹里是 {folderVersion} 版，Chrome 运行的是 {version} 版。请选择你在 chrome://extensions 加载的那个文件夹。',
-  'extension.update.errorNoRelease': '没有可安装的新版本，文件夹没有改动。',
-  'extension.update.errorDownload': '没能下载新版本，请检查网络后重试。',
-  'extension.update.errorBadPackage':
-    '下载的文件不是可安装的 Chatofy 更新，文件夹没有改动。请手动更新。',
-  'extension.update.errorWrite':
-    '试了两次仍没能写入全部新文件。Chatofy 的文件夹里新旧文件混在一起，可能无法正常运行。请立即重试，或手动更新。',
+    '这个文件夹里是 {folderVersion} 版，不是 Chrome 正在运行的 {version} 版。',
+  'extension.update.errorNoRelease': '还没有可安装的新版本，文件夹没有改动。',
+  'extension.update.errorDownload': '没能下载新版本，文件夹没有改动。',
+  'extension.update.errorBadPackage': '下载的文件不是可安装的 Chatofy 更新，文件夹没有改动。',
+  'extension.update.errorWrite': '没能写入全部新文件，文件夹里现在新旧文件混在一起。',
+  'extension.update.actionChooseAgain': '重新选择',
+  'extension.update.actionManual': '手动更新',
   'extension.page.welcome': '欢迎',
   'extension.page.settings': '设置',
   'extension.page.update': '更新',
@@ -1477,9 +1490,6 @@ export const zh: Messages = {
   'extension.page.updateNew': '有新版本',
   'extension.page.updateCurrent': '当前版本',
   'extension.page.updateFromTo': '从 {from} 版更新到 {to} 版',
-  'extension.page.updateStepDownload': '下载新版本',
-  'extension.page.updateStepCopy': '复制到文件夹',
-  'extension.page.updateStepRestart': '重启 Chatofy',
   'extension.page.stepWaiting': '等待中',
   'extension.page.stepActive': '进行中',
   'extension.page.stepNotStarted': '未开始',

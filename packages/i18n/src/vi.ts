@@ -1513,32 +1513,45 @@ export const vi: Messages = {
   'extension.update.install': 'Cập nhật',
   'extension.update.pageTitle': 'Cập nhật Chatofy',
   'extension.update.pageIntro':
-    'Chatofy có thể tự chép bản mới vào thư mục của mình rồi khởi động lại. Bạn không phải đăng nhập lại, cài đặt cũng giữ nguyên.',
+    'Chatofy tự chép bản mới vào thư mục của mình rồi khởi động lại. Bạn vẫn đăng nhập, cài đặt cũng giữ nguyên.',
   'extension.update.installedVersion': 'Bạn đang dùng bản {version}.',
-  'extension.update.folderHint':
-    'Lần đầu, bạn chọn thư mục đã thêm vào chrome://extensions. Sau đó Chrome sẽ hỏi bạn có cho Chatofy sửa thư mục này không.',
+  'extension.update.firstRunTitle': 'Lần đầu, bạn chọn thư mục của Chatofy',
+  'extension.update.firstRunWhich':
+    'Đó là thư mục bạn đã thêm ở chrome://extensions bằng nút “Tải tiện ích đã giải nén”. Thư mục thường tên là chatofy-extension, ngay bên trong có tệp manifest.json.',
+  'extension.update.firstRunFind':
+    'Không nhớ thư mục ở đâu? Ở trang Tiện ích, bạn bấm “Chi tiết” trên Chatofy rồi xem đường dẫn ở mục “Nguồn”.',
+  'extension.update.firstRunWhy':
+    'Chatofy không tự tìm được thư mục này nên cần bạn chỉ một lần. Lần sau, bạn chỉ cần bấm “Cập nhật ngay”.',
+  'extension.update.firstRunPrompt':
+    'Sau đó Chrome sẽ hỏi có cho Chatofy sửa tệp trong thư mục này không. Bạn cứ cho phép: Chatofy chỉ chép bản mới vào đúng thư mục đó, chọn nhầm thì cũng không tệp nào bị đổi.',
+  'extension.update.openExtensions': 'Mở trang Tiện ích',
   'extension.update.chooseFolder': 'Chọn thư mục',
   'extension.update.savedFolder': 'Chatofy sẽ cập nhật thư mục “{folder}”.',
+  'extension.update.savedFolderAsk':
+    'Chrome sẽ hỏi lại quyền sửa thư mục này. Nếu có lựa chọn “Cho phép mỗi lần truy cập”, bạn chọn nó để lần sau khỏi phải hỏi.',
   'extension.update.installNow': 'Cập nhật ngay',
   'extension.update.chooseOtherFolder': 'Chọn thư mục khác',
+  'extension.update.progressLabel': 'Tiến độ cập nhật',
+  'extension.update.progressStep': 'Bước {step}/{total}',
   'extension.update.choosing': 'Chọn thư mục trong cửa sổ vừa mở…',
+  'extension.update.checking': 'Đang kiểm tra thư mục…',
   'extension.update.downloading': 'Đang tải bản mới…',
   'extension.update.installing': 'Đang cài bản {version}…',
   'extension.update.restarting': 'Đã cập nhật lên bản {version}. Chatofy đang khởi động lại…',
-  'extension.update.errorUnsupported':
-    'Trình duyệt này không cho Chatofy sửa thư mục. Bạn cập nhật thủ công nhé.',
-  'extension.update.errorPermission':
-    'Chrome chưa cho Chatofy sửa thư mục đó. Bạn thử lại và bấm cho phép nhé.',
+  'extension.update.notesTitle': 'Có gì mới ở bản {version}',
+  'extension.update.errorUnsupported': 'Trình duyệt này không cho Chatofy sửa thư mục của mình.',
+  'extension.update.errorPermission': 'Chrome chưa cho Chatofy sửa thư mục đó.',
   'extension.update.errorWrongFolder':
-    'Đây không phải thư mục Chatofy. Bạn chọn đúng thư mục đã thêm vào chrome://extensions nhé.',
+    'Đây không phải thư mục Chrome đang chạy Chatofy, nên chưa có gì thay đổi.',
   'extension.update.errorOtherCopy':
-    'Thư mục này chứa bản {folderVersion}, còn Chrome đang chạy bản {version}. Bạn chọn đúng thư mục đã thêm vào chrome://extensions nhé.',
-  'extension.update.errorNoRelease': 'Chưa có bản mới hơn để cài. Thư mục vẫn giữ nguyên.',
-  'extension.update.errorDownload': 'Chưa tải được bản mới. Bạn kiểm tra kết nối rồi thử lại nhé.',
+    'Thư mục này chứa bản {folderVersion}, không phải bản {version} mà Chrome đang chạy.',
+  'extension.update.errorNoRelease': 'Chưa có bản mới hơn để cài, thư mục vẫn giữ nguyên.',
+  'extension.update.errorDownload': 'Chưa tải được bản mới, thư mục vẫn giữ nguyên.',
   'extension.update.errorBadPackage':
-    'Tệp vừa tải không phải bản cập nhật mà Chatofy cài được. Thư mục vẫn giữ nguyên. Bạn cập nhật thủ công nhé.',
-  'extension.update.errorWrite':
-    'Đã thử hai lần mà vẫn chưa ghi được hết tệp mới. Thư mục Chatofy đang lẫn tệp cũ và mới nên có thể chạy không ổn. Bạn thử lại ngay, hoặc cập nhật thủ công nhé.',
+    'Tệp vừa tải không phải bản cập nhật Chatofy cài được, thư mục vẫn giữ nguyên.',
+  'extension.update.errorWrite': 'Chưa ghi được hết tệp mới, nên thư mục đang lẫn tệp cũ và mới.',
+  'extension.update.actionChooseAgain': 'Chọn lại thư mục',
+  'extension.update.actionManual': 'Cập nhật thủ công',
   'extension.page.welcome': 'Chào mừng',
   'extension.page.settings': 'Cài đặt',
   'extension.page.update': 'Cập nhật',
@@ -1547,9 +1560,6 @@ export const vi: Messages = {
   'extension.page.updateNew': 'Có bản mới',
   'extension.page.updateCurrent': 'Bản đang dùng',
   'extension.page.updateFromTo': 'Từ bản {from} lên bản {to}',
-  'extension.page.updateStepDownload': 'Tải bản mới',
-  'extension.page.updateStepCopy': 'Chép vào thư mục',
-  'extension.page.updateStepRestart': 'Khởi động lại Chatofy',
   'extension.page.stepWaiting': 'Đang chờ',
   'extension.page.stepActive': 'Đang chạy',
   'extension.page.stepNotStarted': 'Chưa bắt đầu',

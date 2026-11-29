@@ -550,7 +550,7 @@ describe('the update notice', () => {
     await settle(() => byId('update-how-to')?.click());
     await until(() => opened.length === 2);
     expect(opened).toEqual([
-      'chrome-extension://test/update.html',
+      'chrome-extension://test/update.html#start',
       'http://localhost:3001/extension#update',
     ]);
     // Restarting after a by-hand update is offered in Settings › About only.

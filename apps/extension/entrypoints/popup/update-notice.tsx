@@ -3,7 +3,8 @@ import { Button } from '@chatofy/ui/react';
 import { t } from '../../src/i18n';
 import { WEB_BASE_URL } from '../../src/settings';
 import { checkForUpdate, type AvailableUpdate } from '../../src/update-check';
-import { openUpdatePage } from '../../src/extension-page-tab';
+import { openExtensionPage, UPDATE_PAGE } from '../../src/extension-page-tab';
+import { START_HASH } from '../../src/pages/update-steps';
 
 /**
  * A quiet line under the header when a newer release is on the web.
@@ -15,7 +16,10 @@ import { openUpdatePage } from '../../src/extension-page-tab';
  * Two actions. Update opens the extension's own update page in a tab (or focuses
  * the one already open), which
  * writes the new release into the folder Chrome loaded this one from and restarts
- * it — a tab, because the folder picker it needs would close this popup. "How to
+ * it — a tab, because the folder picker it needs would close this popup. It opens
+ * at `#start`: with a folder saved and Chrome's permission still held, that click
+ * was the whole decision and the page starts at once. The release notes stay on
+ * that page; this band only names the version, so it stays one line. "How to
  * update" keeps the by-hand path (download, unzip, load the new folder) for a
  * browser that cannot edit folders, or a reader who would rather. Restarting
  * after a by-hand unzip lives in Settings › About, beside the version it changes:
@@ -52,7 +56,12 @@ export function UpdateNotice() {
         {t('extension.update.available', { version: update.version })}
       </p>
       <div className="-mx-3 flex flex-wrap items-center">
-        <Button id="update-install" variant="ghost" size="sm" onClick={() => void openUpdatePage()}>
+        <Button
+          id="update-install"
+          variant="ghost"
+          size="sm"
+          onClick={() => void openExtensionPage(UPDATE_PAGE, START_HASH.slice(1))}
+        >
           {t('extension.update.install')}
         </Button>
         <Button

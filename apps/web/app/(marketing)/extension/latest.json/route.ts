@@ -11,7 +11,8 @@ import { lookupLatestExtensionRelease } from '@/lib/extension-release';
  * `downloadUrl` is this site's `/extension/download`, not GitHub's asset URL, so a popup
  * already in the field keeps working if the hosting ever moves.
  *
- * - 200 `{ version, publishedAt, downloadUrl, releaseUrl, size }`
+ * - 200 `{ version, publishedAt, downloadUrl, releaseUrl, size, notes? }`; `notes` is the
+ *   release body as text (never HTML), at most 2,000 characters, absent when empty
  * - 404 `{ version: null }` when no build has been published yet
  * - 502 `{ version: null }` when GitHub could not be asked
  *
@@ -45,6 +46,8 @@ export async function GET() {
         downloadUrl: new URL('/extension/download', serverEnv.WEB_BASE_URL).toString(),
         releaseUrl: release.releaseUrl,
         size: release.size,
+        // Optional: absent when the release has none. Older popups ignore it.
+        ...(release.notes === undefined ? {} : { notes: release.notes }),
       },
       { status: 200, headers: { ...CORS_HEADERS, 'Cache-Control': CACHE_FOUND } },
     );

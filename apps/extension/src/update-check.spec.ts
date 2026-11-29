@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  RELEASE_NOTES_MAX_CHARS,
   UPDATE_CHECK_KEY,
   UPDATE_CHECK_NOTHING_NEWER_TTL_MS,
   UPDATE_CHECK_TTL_MS,
@@ -90,6 +91,42 @@ describe('checkForUpdate', () => {
     answer(200, RELEASE);
     expect(await check()).toEqual({ version: '0.3.0', downloadUrl: RELEASE.downloadUrl });
     expect(fetchMock).toHaveBeenCalledWith(`${WEB}/extension/latest.json`, expect.anything());
+  });
+
+  it('carries the release notes when the answer has them, trimmed', async () => {
+    answer(200, { ...RELEASE, notes: '  - Faster start\n' });
+    expect(await check()).toEqual({
+      version: '0.3.0',
+      downloadUrl: RELEASE.downloadUrl,
+      notes: '- Faster start',
+    });
+  });
+
+  it('still offers the release when the notes are empty or not a string', async () => {
+    for (const notes of ['', '   ', 42, null, { text: 'x' }, ['a']]) {
+      store = {};
+      answer(200, { ...RELEASE, notes });
+      expect(await check(), JSON.stringify(notes)).toEqual({
+        version: '0.3.0',
+        downloadUrl: RELEASE.downloadUrl,
+      });
+    }
+  });
+
+  it('caps oversized notes at the shared limit, with an ellipsis', async () => {
+    answer(200, { ...RELEASE, notes: 'x'.repeat(RELEASE_NOTES_MAX_CHARS * 3) });
+    const notes = (await check())!.notes!;
+    expect([...notes]).toHaveLength(RELEASE_NOTES_MAX_CHARS);
+    expect(notes.endsWith('…')).toBe(true);
+  });
+
+  it('reads an answer cached before notes existed', async () => {
+    store[UPDATE_CHECK_KEY] = {
+      checkedAt: NOW,
+      latest: { version: '0.3.0', downloadUrl: RELEASE.downloadUrl },
+    };
+    expect(await check()).toEqual({ version: '0.3.0', downloadUrl: RELEASE.downloadUrl });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('offers nothing when the installed version is current or newer', async () => {

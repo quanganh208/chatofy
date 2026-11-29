@@ -25,6 +25,30 @@
 export interface AvailableUpdate {
   version: string;
   downloadUrl: string;
+  /**
+   * The release's notes, as plain or markdown text, for the update page's
+   * "what's new". Optional on the wire: a web build older than the field sends
+   * none, and a value that is not a non-empty string is read as none.
+   */
+  notes?: string;
+}
+
+/**
+ * The most of the notes kept, the same cap the web applies. Repeated here because
+ * the answer crosses a network: a web build that forgot it must not hand a popup a
+ * megabyte to cache and an update page a wall to render.
+ */
+export const RELEASE_NOTES_MAX_CHARS = 2000;
+
+/** Notes as the page may show them, or undefined when the field is absent or unusable. */
+export function readReleaseNotes(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim();
+  if (text === '') return undefined;
+  const points = [...text];
+  return points.length <= RELEASE_NOTES_MAX_CHARS
+    ? text
+    : `${points.slice(0, RELEASE_NOTES_MAX_CHARS - 1).join('')}…`;
 }
 
 /** The cached answer: the newest release, or null when the web app had none. */
@@ -86,11 +110,16 @@ function httpUrl(value: unknown): string | null {
  */
 function parseLatest(body: unknown): AvailableUpdate | null | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
-  const { version, downloadUrl } = body as Record<string, unknown>;
+  const { version, downloadUrl, notes } = body as Record<string, unknown>;
   if (version === null) return null;
   if (typeof version !== 'string') return undefined;
   const url = httpUrl(downloadUrl);
-  return url === null ? undefined : { version, downloadUrl: url };
+  if (url === null) return undefined;
+  // Notes never decide validity: a release without usable notes is still a release.
+  const text = readReleaseNotes(notes);
+  return text === undefined
+    ? { version, downloadUrl: url }
+    : { version, downloadUrl: url, notes: text };
 }
 
 /**
