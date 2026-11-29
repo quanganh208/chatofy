@@ -6,7 +6,9 @@ import {
   usageKindLabel,
   type CreditsResult,
 } from '../credits';
+import { Button } from '@chatofy/ui/react';
 import { intlLocale, t } from '../i18n';
+import { openWebLinkFromClick } from '../web-links';
 import { SettingsGroup, SettingsRow } from './settings-group';
 
 /**
@@ -48,80 +50,97 @@ export function CreditsPane({ apiBaseUrl }: { apiBaseUrl?: string }) {
   const balance = result?.balance ?? null;
 
   return (
-    <div id="credits" className="flex flex-col gap-6">
-      <SettingsGroup
-        title={t('common.billing.title')}
-        note={
-          balance
-            ? balance.checkoutAllowed
-              ? t('extension.credits.buyOnWeb')
-              : t('common.billing.checkoutClosed')
-            : undefined
-        }
-      >
-        {result === undefined ? <SettingsRow label={t('extension.credits.loading')} /> : null}
-        {result?.message ? (
-          <div role="status" className="text-muted-foreground text-hint py-3.5">
-            {result.message}
-          </div>
-        ) : null}
-        {balance ? (
-          <>
-            <SettingsRow
-              label={t('common.billing.totalCredits')}
-              note={t('extension.credits.plan', {
-                plan: t(
-                  balance.plan === 'pro' ? 'common.billing.planPro' : 'common.billing.planFree',
-                ),
-              })}
-            >
-              <Amount value={formatCredits(balance.totalCredits)} strong />
-            </SettingsRow>
-            <SettingsRow
-              label={t('common.billing.planCredits')}
-              note={
-                balance.planResetsAt
-                  ? t('common.billing.planResetsOn', { date: day(balance.planResetsAt) })
-                  : undefined
-              }
-            >
-              <Amount value={formatCredits(balance.planCredits)} />
-            </SettingsRow>
-            <SettingsRow
-              label={t('common.billing.topupCredits')}
-              note={t('common.billing.topupNeverExpire')}
-            >
-              <Amount value={formatCredits(balance.topupCredits)} />
-            </SettingsRow>
-          </>
-        ) : null}
-      </SettingsGroup>
+    <>
+      <div id="credits" className="flex flex-col gap-6">
+        <SettingsGroup
+          title={t('common.billing.title')}
+          note={
+            balance
+              ? balance.checkoutAllowed
+                ? t('extension.credits.buyOnWeb')
+                : t('common.billing.checkoutClosed')
+              : undefined
+          }
+        >
+          {result === undefined ? <SettingsRow label={t('extension.credits.loading')} /> : null}
+          {result?.message ? (
+            <div role="status" className="text-muted-foreground text-hint py-3.5">
+              {result.message}
+            </div>
+          ) : null}
+          {balance ? (
+            <>
+              <SettingsRow
+                label={t('common.billing.totalCredits')}
+                note={t('extension.credits.plan', {
+                  plan: t(
+                    balance.plan === 'pro' ? 'common.billing.planPro' : 'common.billing.planFree',
+                  ),
+                })}
+              >
+                <Amount value={formatCredits(balance.totalCredits)} strong />
+              </SettingsRow>
+              <SettingsRow
+                label={t('common.billing.planCredits')}
+                note={
+                  balance.planResetsAt
+                    ? t('common.billing.planResetsOn', { date: day(balance.planResetsAt) })
+                    : undefined
+                }
+              >
+                <Amount value={formatCredits(balance.planCredits)} />
+              </SettingsRow>
+              <SettingsRow
+                label={t('common.billing.topupCredits')}
+                note={t('common.billing.topupNeverExpire')}
+              >
+                <Amount value={formatCredits(balance.topupCredits)} />
+              </SettingsRow>
+            </>
+          ) : null}
+        </SettingsGroup>
 
-      {result && balance ? (
-        <SettingsGroup title={t('common.billing.usageTitle')}>
-          {result.usage.length === 0 ? (
-            <SettingsRow label={t('common.billing.usageEmpty')} />
-          ) : (
-            <ul
-              id="credit-usage"
-              className="divide-hairline m-0 flex list-none flex-col divide-y p-0"
+        {result && balance ? (
+          <SettingsGroup title={t('common.billing.usageTitle')}>
+            {result.usage.length === 0 ? (
+              <SettingsRow label={t('common.billing.usageEmpty')} />
+            ) : (
+              <ul
+                id="credit-usage"
+                className="divide-hairline m-0 flex list-none flex-col divide-y p-0"
+              >
+                {result.usage.map((entry) => (
+                  <li key={entry.id} className="flex items-baseline justify-between gap-4 py-3">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-body truncate">{usageKindLabel(entry.kind)}</span>
+                      <span className="text-muted-foreground text-hint">{day(entry.at)}</span>
+                    </span>
+                    <span className="text-body shrink-0 tabular-nums">
+                      {formatSignedCredits(entry.credits)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SettingsGroup>
+        ) : null}
+      </div>
+      {/* Beside the readout, not inside it: the block above holds no control. */}
+      {balance?.checkoutAllowed ? (
+        <SettingsGroup>
+          <SettingsRow label={t('extension.web.billing')} note={t('extension.web.billingDetail')}>
+            <Button
+              id="credits-top-up"
+              variant="outline"
+              size="sm"
+              onClick={() => openWebLinkFromClick('billing')}
             >
-              {result.usage.map((entry) => (
-                <li key={entry.id} className="flex items-baseline justify-between gap-4 py-3">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-body truncate">{usageKindLabel(entry.kind)}</span>
-                    <span className="text-muted-foreground text-hint">{day(entry.at)}</span>
-                  </span>
-                  <span className="text-body shrink-0 tabular-nums">
-                    {formatSignedCredits(entry.credits)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+              {t('extension.web.topUp')}
+            </Button>
+          </SettingsRow>
         </SettingsGroup>
       ) : null}
-    </div>
+    </>
   );
 }
 
