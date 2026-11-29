@@ -83,6 +83,7 @@ export class OverlayTranscript {
     // Rebuilding empties the list for a moment, which resets its scroll position.
     // Kept so a reader scrolled up is not thrown to the top by the next turn.
     const keptScroll = list.scrollTop;
+    const previousHeight = list.scrollHeight;
     list.replaceChildren();
 
     if (state.lines.length === 0) {
@@ -135,7 +136,12 @@ export class OverlayTranscript {
       list.append(item);
     }
 
-    list.scrollTop = this.follow ? this.newestEnd() : keptScroll;
+    if (this.follow) list.scrollTop = this.newestEnd();
+    else if (this.newestTop()) {
+      // New and growing lines land ABOVE what the reader is rereading, so the
+      // same offset would show other text. Shifted by what was added instead.
+      list.scrollTop = keptScroll + (list.scrollHeight - previousHeight);
+    } else list.scrollTop = keptScroll;
   }
 
   /** Back to the newest line, unless the reader had scrolled away to reread. */

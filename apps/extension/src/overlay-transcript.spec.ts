@@ -246,7 +246,11 @@ describe('the display settings', () => {
     const { overlay, root } = mount();
     writeDisplay({ order: 'newestTop' });
     const list = root.querySelector<HTMLUListElement>('.lines')!;
-    Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => 1000 });
+    // happy-dom has no layout: the height is the line count at 100 px a line.
+    Object.defineProperty(list, 'scrollHeight', {
+      configurable: true,
+      get: () => list.children.length * 100,
+    });
     Object.defineProperty(list, 'clientHeight', { configurable: true, get: () => 200 });
 
     overlay.render({ ...live, lines });
@@ -256,11 +260,12 @@ describe('the display settings', () => {
     ]);
     expect(list.scrollTop).toBe(0);
 
-    // Scrolled down to reread: the next turn leaves the reader there.
-    list.scrollTop = 400;
+    // Scrolled down to reread: the next turn lands above, and the reader's line
+    // is kept in view by moving down with it.
+    list.scrollTop = 40;
     list.dispatchEvent(new Event('scroll'));
     overlay.render({ ...live, lines: [...lines, turn({ targetText: 'newest' })] });
-    expect(list.scrollTop).toBe(400);
+    expect(list.scrollTop).toBe(140);
     expect(root.querySelector('.target')?.textContent).toBe('newest');
 
     // Back at the top, following resumes.
