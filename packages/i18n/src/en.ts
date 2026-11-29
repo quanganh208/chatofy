@@ -1840,6 +1840,33 @@ export const en = {
   // A failure, named by which side of the call it belongs to.
   'extension.status.meetingAudioError': 'Call audio: {error}',
   'extension.status.microphoneError': 'Your microphone: {error}',
+  // The popup: one job per state, each naming the next step.
+  'extension.popup.chipReady': 'Ready',
+  'extension.popup.chipTranslating': 'Translating',
+  'extension.popup.chipNotOnCall': 'Not on a call',
+  'extension.popup.chipOff': 'Off here',
+  'extension.popup.start': 'Start translating',
+  'extension.popup.stop': 'Stop',
+  'extension.popup.showPanel': 'Show translation panel',
+  'extension.popup.openCallTitle': 'Open a call to start',
+  'extension.popup.openCallBody': 'Chatofy works on these call pages.',
+  'extension.popup.openPlatform': 'Open',
+  'extension.popup.openPlatformLabel': 'Open {name}',
+  'extension.popup.siteOffBody': 'Turn it back on in Settings.',
+  'extension.popup.openSiteSettings': 'Open Settings',
+  'extension.popup.setupRemaining': '1 more step before you can start: {step}.',
+  'extension.popup.setupStepNotice': 'read how recording works',
+  'extension.popup.setupStepSignIn': 'sign in',
+  'extension.popup.setupStepMicrophone': 'set up your microphone',
+  'extension.popup.setupStepDefaults': 'pick your languages',
+  'extension.popup.continueSetup': 'Continue setup',
+  'extension.popup.continueSetupHint': 'Opens the welcome page at the step that’s left.',
+  'extension.popup.creditsLeft': '{credits} left',
+  'extension.popup.settings': 'Settings',
+  'extension.popup.zoomDesktop':
+    'This page opens Zoom’s desktop app, which Chatofy can’t hear. Choose “Join from your browser” instead.',
+  'extension.popup.microphoneNeeded':
+    'Chrome hasn’t given Chatofy your microphone, so what you say isn’t translated.',
 
   // Why the tab under the popup cannot be captured.
   'extension.support.noTab': 'Open a call tab first.',
