@@ -30,7 +30,7 @@ function release(
     prerelease: false,
     html_url: `https://github.com/${EXTENSION_REPO}/releases/tag/${tag}`,
     published_at: '2026-11-28T12:00:00Z',
-    body: 'notes',
+    body: '<!-- whats-new -->\nnotes\n<!-- /whats-new -->',
     assets: [
       {
         name: 'chatofy-extension.zip',
@@ -151,11 +151,14 @@ describe('pickLatestExtensionRelease', () => {
 });
 
 describe('release notes', () => {
-  it('carries the body as notes, and leaves them out when the body is empty or missing', () => {
+  const whatsNew = (text: string) =>
+    `Install steps\n<!-- whats-new -->\n${text}\n<!-- /whats-new -->\nMore`;
+
+  it("carries the what's-new section as notes, and leaves them out when it is empty or missing", () => {
     expect(
-      pickLatestExtensionRelease([release('extension-v0.2.0', { body: '- Faster' })]),
+      pickLatestExtensionRelease([release('extension-v0.2.0', { body: whatsNew('- Faster') })]),
     ).toMatchObject({ notes: '- Faster' });
-    for (const body of [null, '', '  \n\n ', undefined]) {
+    for (const body of [null, '', '  \n\n ', undefined, whatsNew('  \n '), 'Install steps only']) {
       const picked = pickLatestExtensionRelease([release('extension-v0.2.0', { body })]);
       expect(picked).not.toBeNull();
       expect(picked).not.toHaveProperty('notes');
@@ -174,25 +177,25 @@ describe('release notes', () => {
   });
 
   it('unifies line endings, drops HTML comments and collapses blank runs', () => {
-    expect(releaseNotesText('<!-- hint -->\r\n## New  \r\n\r\n\r\n\r\n- One\r- Two  ')).toBe(
-      '## New\n\n- One\n- Two',
-    );
+    expect(
+      releaseNotesText(whatsNew('<!-- hint -->\r\n## New  \r\n\r\n\r\n\r\n- One\r- Two  ')),
+    ).toBe('## New\n\n- One\n- Two');
   });
 
   it('keeps markup as text: nothing is stripped but comments', () => {
-    expect(releaseNotesText('<img src=x onerror=alert(1)> **bold**')).toBe(
+    expect(releaseNotesText(whatsNew('<img src=x onerror=alert(1)> **bold**'))).toBe(
       '<img src=x onerror=alert(1)> **bold**',
     );
   });
 
   it('cuts an oversized body at a word boundary inside the cap, with an ellipsis', () => {
-    const notes = releaseNotesText('word '.repeat(1_000))!;
+    const notes = releaseNotesText(whatsNew('word '.repeat(1_000)))!;
     expect([...notes].length).toBeLessThanOrEqual(RELEASE_NOTES_MAX_CHARS);
     expect(notes.endsWith('word…')).toBe(true);
   });
 
   it('never splits a surrogate pair when it cuts', () => {
-    const notes = releaseNotesText('😀'.repeat(RELEASE_NOTES_MAX_CHARS + 10))!;
+    const notes = releaseNotesText(whatsNew('😀'.repeat(RELEASE_NOTES_MAX_CHARS + 10)))!;
     expect([...notes]).toHaveLength(RELEASE_NOTES_MAX_CHARS);
     expect(notes.at(-2)).toBe('😀'.at(-1));
     expect(notes.endsWith('…')).toBe(true);

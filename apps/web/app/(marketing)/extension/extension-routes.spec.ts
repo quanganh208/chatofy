@@ -59,7 +59,12 @@ describe('/extension/latest.json', () => {
   });
 
   it('adds the release notes as text when the release has them', async () => {
-    githubAnswers([{ ...RELEASE, body: '## What’s new\r\n- Faster start' }]);
+    githubAnswers([
+      {
+        ...RELEASE,
+        body: 'Install steps\n<!-- whats-new -->\n## What’s new\r\n- Faster start\n<!-- /whats-new -->',
+      },
+    ]);
     const response = await latest.GET();
     expect(await response.json()).toMatchObject({
       version: '0.2.0',

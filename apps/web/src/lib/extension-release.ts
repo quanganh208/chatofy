@@ -103,7 +103,15 @@ type ReleaseList = z.infer<typeof releaseListSchema>;
 export const RELEASE_NOTES_MAX_CHARS = 2_000;
 
 /**
- * A release body as the extension may show it: line endings unified, HTML comments
+ * The part of a release body written for the reader. The rest of a body is install
+ * instructions for someone on GitHub, which an extension already installed has no use
+ * for, so a release without this section has no notes to show. The release workflow
+ * writes it from `apps/extension/whats-new.txt`.
+ */
+const WHATS_NEW_SECTION = /<!-- whats-new -->\n?([\s\S]*?)<!-- \/whats-new -->/;
+
+/**
+ * A release body as the extension may show it: only its what's-new section, line endings unified, HTML comments
  * dropped, trailing spaces and runs of blank lines collapsed, cut to at most
  * `RELEASE_NOTES_MAX_CHARS` code points with an ellipsis, and `undefined` when
  * nothing is left. It stays text: the reader never renders it as HTML.
@@ -114,8 +122,9 @@ export const RELEASE_NOTES_MAX_CHARS = 2_000;
  */
 export function releaseNotesText(body: string | null | undefined): string | undefined {
   if (typeof body !== 'string') return undefined;
-  const text = body
-    .replace(/\r\n?/g, '\n')
+  const section = WHATS_NEW_SECTION.exec(body.replace(/\r\n?/g, '\n'));
+  if (!section) return undefined;
+  const text = section[1]!
     // A release template's hints to the writer, never meant to be shown.
     .replace(/<!--[\s\S]*?-->/g, '')
     .split('\n')
