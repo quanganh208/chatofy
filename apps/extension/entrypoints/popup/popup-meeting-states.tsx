@@ -9,7 +9,7 @@ import type { LanguageCode } from '@chatofy/types';
 import { languageNameInSentence } from '@chatofy/i18n';
 import { locale, t } from '../../src/i18n';
 import { DEFAULT_CAPTURE_PAIR } from '../../src/settings';
-import { meetingSiteName, type MeetingSite } from '../../src/supported-meeting-url';
+import { meetingSiteName, meetingSiteOf, type MeetingSite } from '../../src/supported-meeting-url';
 import { capturingDetail } from './popup-status';
 import { showTranslationPanel } from './show-translation-panel';
 import type { PopupModel } from './use-popup';
@@ -47,20 +47,28 @@ function displayUrl(url: string): string {
   }
 }
 
+/**
+ * The call this popup is over, on one line: its name, then its address
+ * truncated, since a long meeting URL is not worth a second row.
+ */
+function CallLine({ url, site }: { url: string; site: MeetingSite | undefined }) {
+  return (
+    <p className="text-prose flex min-w-0 items-baseline gap-1.5">
+      <span className="text-foreground flex-none font-semibold">
+        {site ? meetingSiteName(site) : displayUrl(url)}
+      </span>
+      <span id="site-url" className="text-muted-foreground text-hint truncate" title={url}>
+        {displayUrl(url)}
+      </span>
+    </p>
+  );
+}
+
 export function ReadyState({ popup, site }: { popup: PopupModel; site: MeetingSite | undefined }) {
   const { settings, actions } = popup;
   return (
     <>
-      {/* The call this popup is over, on one line: its name, then its address
-          truncated, since a long meeting URL is not worth a second row. */}
-      <p className="text-prose flex min-w-0 items-baseline gap-1.5">
-        <span className="text-foreground flex-none font-semibold">
-          {site ? meetingSiteName(site) : displayUrl(popup.url)}
-        </span>
-        <span id="site-url" className="text-muted-foreground text-hint truncate" title={popup.url}>
-          {displayUrl(popup.url)}
-        </span>
-      </p>
+      <CallLine url={popup.url} site={site} />
 
       <LanguagePairPicker
         value={settings?.languagePair ?? DEFAULT_CAPTURE_PAIR}
@@ -79,10 +87,21 @@ export function ReadyState({ popup, site }: { popup: PopupModel; site: MeetingSi
   );
 }
 
-export function CapturingState({ popup }: { popup: PopupModel }) {
+/**
+ * Over the captured tab: the call's name, as the ready state shows it, and a
+ * line only when the outbound leg has something to promise. Over another tab:
+ * where the call is instead, and the outline button says it goes there.
+ */
+export function CapturingState({ popup, elsewhere }: { popup: PopupModel; elsewhere: boolean }) {
+  const detail = capturingDetail(popup.overlay, elsewhere);
   return (
     <>
-      <p className="text-prose text-foreground">{capturingDetail(popup.overlay)}</p>
+      {elsewhere ? null : <CallLine url={popup.url} site={meetingSiteOf(popup.url)} />}
+      {detail ? (
+        <p id="capture-detail" className="text-prose text-foreground">
+          {detail}
+        </p>
+      ) : null}
 
       <MicrophoneNotice popup={popup} />
 
@@ -98,7 +117,7 @@ export function CapturingState({ popup }: { popup: PopupModel }) {
           )
         }
       >
-        {t('extension.popup.showPanel')}
+        {elsewhere ? t('extension.popup.goToCall') : t('extension.popup.showPanel')}
       </Button>
 
       {/* Stop is always available, whatever tab this popup is over: a capture

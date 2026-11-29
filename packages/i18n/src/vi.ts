@@ -1401,13 +1401,11 @@ export const vi: Messages = {
   'extension.consent.title': 'Trước khi bắt đầu',
   'extension.consent.recordsAudio': 'Chatofy sẽ ghi âm cuộc gọi.',
   'extension.consent.whereAudioGoes':
-    'Chatofy gửi mọi lời nói trong thẻ này tới máy chủ Chatofy để chuyển thành chữ rồi dịch. Ứng dụng của những người khác trong cuộc gọi sẽ không báo cho họ.',
+    'Chatofy gửi mọi lời nói trong thẻ này tới máy chủ Chatofy để chuyển thành chữ rồi dịch. Nếu bạn bật “Dịch cả lời tôi nói”, Chatofy gửi cả tiếng từ micro của bạn. Ứng dụng của những người khác không báo cho họ biết là Chatofy đang ghi âm, nên bạn hãy báo cho họ.',
   'extension.consent.loudspeaker':
     'Nếu bản dịch phát ra loa ngoài, micro của bạn sẽ thu lại và cả cuộc gọi đều nghe thấy.',
   'extension.consent.acknowledge': 'Tôi đã hiểu',
 
-  'extension.capture.recording': 'Đang ghi',
-  'extension.capture.idle': 'Đang chờ',
   'extension.capture.start': 'Bắt đầu',
   'extension.capture.stop': 'Dừng',
 
@@ -1441,14 +1439,14 @@ export const vi: Messages = {
 
   'extension.settings.context': 'Ngữ cảnh AI',
   'extension.settings.noContext': 'Không dùng ngữ cảnh',
-  'extension.settings.speech': 'Giọng nói',
+  'extension.settings.speech': 'Lời nói',
   'extension.settings.voice': 'Giọng đọc',
   'extension.settings.voiceFemale': 'Nữ',
   'extension.settings.voiceMale': 'Nam',
   'extension.settings.outbound': 'Dịch cả lời tôi nói',
   'extension.settings.microphoneNeeded':
     'Chrome chưa cho Chatofy dùng micro. Khi chưa có micro, Chatofy không dịch được lời bạn nói.',
-  'extension.settings.allowMicrophone': 'Cho phép dùng micro',
+  'extension.settings.allowMicrophone': 'Cho dùng micro',
   'extension.settings.audioProcessing': 'Xử lý âm thanh',
   'extension.settings.echoCancellationDetail': 'Lọc tiếng cuộc gọi lọt vào micro của bạn.',
   'extension.settings.noiseSuppressionDetail': 'Lọc bớt tiếng ồn nền đều đều khỏi micro.',
@@ -1456,7 +1454,6 @@ export const vi: Messages = {
   'extension.settings.appearance': 'Giao diện',
   'extension.settings.runsOn': 'Chạy trên',
   'extension.settings.enableOnMeetings': 'Bật Chatofy trên trang cuộc gọi',
-  'extension.settings.thisTab': 'thẻ này',
   'extension.settings.zoomDetail': 'chỉ bản web, không phải ứng dụng máy tính',
   'extension.settings.facebookDetail': 'Messenger và cuộc gọi nhóm',
   'extension.settings.signedIn': 'Đã đăng nhập',
@@ -1465,17 +1462,14 @@ export const vi: Messages = {
   'extension.credits.plan': 'Gói {plan}',
   'extension.credits.buyOnWeb': 'Mua điểm trên web Chatofy, ở mục Tài khoản.',
   'extension.credits.signInToSee': 'Đăng nhập để xem số điểm của bạn',
-  'extension.credits.loadFailed': 'Chưa tải được số điểm của bạn (HTTP {status}). Bạn thử lại nhé.',
-  'extension.credits.usageLoadFailed':
-    'Chưa tải được biến động điểm (HTTP {status}). Bạn thử lại nhé.',
-  'extension.credits.unreadable': 'Chưa tải được số điểm của bạn. Bạn thử lại nhé.',
-  'extension.credits.usageUnreadable': 'Chưa tải được biến động điểm. Bạn thử lại nhé.',
+  'extension.credits.loadFailed': 'Chưa tải được số điểm của bạn. Bạn thử lại nhé.',
+  'extension.credits.usageLoadFailed': 'Chưa tải được biến động điểm. Bạn thử lại nhé.',
   'extension.credits.exhausted':
-    'Bạn đã hết điểm nên Chatofy dừng dịch. Bạn mua thêm trên web Chatofy nhé.',
+    'Bạn đã hết điểm nên Chatofy dừng dịch. Tháng sau bạn lại có điểm miễn phí.',
 
   'extension.update.available': 'Đã có bản {version}',
   'extension.update.howTo': 'Xem cách cập nhật',
-  'extension.update.reload': 'Tải lại',
+  'extension.update.reload': 'Khởi động lại Chatofy',
   'extension.update.install': 'Cập nhật',
   'extension.update.pageTitle': 'Cập nhật Chatofy',
   'extension.update.pageIntro':
@@ -1483,7 +1477,7 @@ export const vi: Messages = {
   'extension.update.installedVersion': 'Bạn đang dùng bản {version}.',
   'extension.update.folderHint':
     'Lần đầu, bạn chọn thư mục đã thêm vào chrome://extensions. Sau đó Chrome sẽ hỏi bạn có cho Chatofy sửa thư mục này không.',
-  'extension.update.chooseFolder': 'Chọn thư mục Chatofy',
+  'extension.update.chooseFolder': 'Chọn thư mục',
   'extension.update.savedFolder': 'Chatofy sẽ cập nhật thư mục “{folder}”.',
   'extension.update.installNow': 'Cập nhật ngay',
   'extension.update.chooseOtherFolder': 'Chọn thư mục khác',
@@ -1518,6 +1512,7 @@ export const vi: Messages = {
   'extension.page.updateStepRestart': 'Khởi động lại Chatofy',
   'extension.page.stepWaiting': 'Đang chờ',
   'extension.page.stepActive': 'Đang chạy',
+  'extension.page.stepNotStarted': 'Chưa bắt đầu',
   'extension.page.stepDone': 'Xong',
   'extension.page.stepFailed': 'Chưa xong',
   'extension.page.tryAgain': 'Thử lại',
@@ -1540,11 +1535,11 @@ export const vi: Messages = {
   'extension.welcome.defaultsBody':
     'Cuộc gọi nào cũng bắt đầu với lựa chọn này. Bạn đổi được ngay trong cuộc gọi hoặc trong Cài đặt.',
   'extension.welcome.finish': 'Hoàn tất',
-  'extension.welcome.doneTitle': 'Bạn đã sẵn sàng',
+  'extension.welcome.doneTitle': 'Thiết lập xong rồi',
   'extension.welcome.doneBody':
-    'Bạn mở một cuộc gọi rồi bấm biểu tượng Chatofy trên thanh công cụ để bắt đầu dịch.',
+    'Bạn mở cuộc gọi rồi bấm biểu tượng Chatofy trên thanh công cụ để bắt đầu dịch. Chưa thấy biểu tượng? Bấm hình mảnh ghép rồi ghim Chatofy.',
   'extension.welcome.openMeeting': 'Mở {name}',
-  'extension.welcome.openSettings': 'Mở cài đặt',
+  'extension.welcome.openSettings': 'Mở Cài đặt',
   'extension.options.pageTitle': 'Cài đặt Chatofy',
   'extension.options.sections': 'Các mục cài đặt',
   'extension.options.translation': 'Dịch',
@@ -1553,49 +1548,51 @@ export const vi: Messages = {
   'extension.options.account': 'Tài khoản và điểm',
   'extension.options.about': 'Giới thiệu và cập nhật',
   'extension.options.noContexts':
-    'Bạn chưa có ngữ cảnh AI nào. Tạo một ngữ cảnh trên trang web Chatofy rồi chọn ở đây.',
-  'extension.options.contextsSignIn': 'Bạn đăng nhập để chọn ngữ cảnh AI.',
+    'Bạn chưa có Ngữ cảnh AI nào. Bạn tạo ngữ cảnh trên web Chatofy rồi chọn ở đây.',
+  'extension.options.contextsSignIn': 'Đăng nhập để chọn Ngữ cảnh AI.',
   'extension.options.checking': 'Đang kiểm tra bản mới…',
   'extension.options.noUpdate': 'Chưa có bản mới hơn.',
 
-  'extension.status.ready': 'Sẵn sàng.',
   'extension.status.offOn': 'Chatofy đang tắt trên {site}.',
-  'extension.status.unavailable': 'Không dùng được trên thẻ này.',
   'extension.status.noTab': 'Chưa có thẻ cuộc gọi nào để dịch.',
-  'extension.status.capturing': 'Đang dịch cuộc gọi này.',
   'extension.status.capturingForYou': 'Đang dịch cuộc gọi này. Lời bạn nói chỉ dịch cho riêng bạn.',
   'extension.status.capturingIntoMeeting': 'Đang dịch hai chiều: lời người khác và lời bạn.',
+  'extension.status.capturingElsewhere': 'Đang dịch cuộc gọi ở thẻ khác.',
+  'extension.status.capturingElsewhereForYou':
+    'Đang dịch cuộc gọi ở thẻ khác. Lời bạn nói chỉ dịch cho riêng bạn.',
   'extension.status.meetingAudioError': 'Âm thanh cuộc gọi: {error}',
   'extension.status.microphoneError': 'Micro của bạn: {error}',
   'extension.popup.chipReady': 'Sẵn sàng',
   'extension.popup.chipTranslating': 'Đang dịch',
-  'extension.popup.chipNotOnCall': 'Không ở cuộc gọi',
+  'extension.popup.chipNotOnCall': 'Không phải cuộc gọi',
   'extension.popup.chipOff': 'Đang tắt',
   'extension.popup.start': 'Bắt đầu dịch',
   'extension.popup.stop': 'Dừng',
   'extension.popup.showPanel': 'Hiện khung dịch',
-  'extension.popup.openCallTitle': 'Mở một cuộc gọi để bắt đầu',
-  'extension.popup.openCallBody': 'Chatofy chạy trên các trang cuộc gọi này.',
+  'extension.popup.goToCall': 'Về thẻ cuộc gọi',
+  'extension.popup.openCallTitle': 'Mở cuộc gọi để bắt đầu',
+  'extension.popup.openCallBody': 'Chatofy chạy trên những trang sau.',
   'extension.popup.openPlatform': 'Mở',
   'extension.popup.openPlatformLabel': 'Mở {name}',
   'extension.popup.siteOffBody': 'Bật lại trong Cài đặt.',
   'extension.popup.openSiteSettings': 'Mở Cài đặt',
-  'extension.popup.setupRemaining': 'Còn 1 bước nữa để bắt đầu: {step}.',
+  'extension.popup.setupRemaining': 'Trước khi bắt đầu, bạn cần {step}.',
   'extension.popup.setupStepNotice': 'đọc lưu ý về ghi âm',
   'extension.popup.setupStepSignIn': 'đăng nhập',
   'extension.popup.continueSetup': 'Tiếp tục thiết lập',
   'extension.popup.continueSetupHint': 'Mở lại trang Chào mừng ở đúng bước còn thiếu.',
   'extension.popup.creditsLeft': 'Còn {credits}',
+  'extension.popup.creditsUnavailable': 'Chưa tải được điểm',
   'extension.popup.settings': 'Cài đặt',
   'extension.popup.zoomDesktop':
-    'Trang này mở ứng dụng Zoom trên máy tính, Chatofy không nghe được. Bạn chọn “Join from your browser” nhé.',
+    'Trang này mở ứng dụng Zoom trên máy tính, mà Chatofy không nghe được ứng dụng đó. Bạn chọn “Join from your browser”.',
   'extension.popup.microphoneNeeded':
     'Chrome chưa cho Chatofy dùng micro, nên lời bạn nói chưa được dịch.',
 
   'extension.support.noTab': 'Bạn mở thẻ cuộc gọi trước nhé.',
   'extension.support.notMeeting': 'Thẻ này không phải trang cuộc gọi.',
   'extension.support.zoomDesktop':
-    'Đây có vẻ là Zoom nhưng không phải bản web. Ứng dụng Zoom trên máy tính không phải thẻ trình duyệt, nên Chatofy không nghe được âm thanh. Bạn chọn “Join from your browser” nhé.',
+    'Đây có vẻ là Zoom nhưng không phải bản web. Ứng dụng Zoom trên máy tính không phải thẻ trình duyệt, nên Chatofy không nghe được âm thanh. Bạn chọn “Join from your browser”.',
 
   'extension.error.unreachable':
     'Chưa kết nối được tới {origin}. Bạn kiểm tra kết nối rồi thử lại nhé.',
@@ -1612,14 +1609,12 @@ export const vi: Messages = {
   'extension.error.relayTabUnreachable':
     'Lời bạn nói không vào được cuộc gọi nữa. Bạn tải lại thẻ cuộc gọi rồi bật lại Chatofy nhé.',
   'extension.error.contextsSignIn': 'Đăng nhập để dùng Ngữ cảnh AI',
-  'extension.error.contextsLoadFailed':
-    'Chưa tải được Ngữ cảnh AI của bạn (HTTP {status}). Bạn thử lại nhé.',
-  'extension.error.contextsUnreadable': 'Chưa tải được Ngữ cảnh AI của bạn. Bạn thử lại nhé.',
+  'extension.error.contextsLoadFailed': 'Chưa tải được Ngữ cảnh AI của bạn. Bạn thử lại nhé.',
   'extension.error.microphoneBlocked':
     'Chrome chưa cho Chatofy dùng micro. Bạn mở cửa sổ Chatofy và bấm “{action}” nhé.',
 
   'extension.microphone.pageTitle': 'Chatofy: quyền dùng micro',
-  'extension.microphone.title': 'Chatofy cần dùng micro của bạn',
+  'extension.microphone.title': 'Quyền dùng micro',
   'extension.microphone.whyBefore': 'Có micro, Chatofy mới dịch được ',
   'extension.microphone.whyEmphasis': 'lời bạn nói',
   'extension.microphone.whyAfter': ' vào cuộc gọi. Dịch lời người khác thì không cần micro.',
@@ -1632,12 +1627,11 @@ export const vi: Messages = {
   'extension.microphone.notFound': 'Không tìm thấy micro. Bạn cắm micro vào rồi thử lại nhé.',
   'extension.microphone.inUse':
     'Chưa khởi động được micro. Bạn đóng ứng dụng khác đang dùng micro rồi thử lại nhé.',
-  'extension.microphone.alreadyGranted':
-    'Chatofy đã có quyền dùng micro. Bạn không cần làm gì thêm.',
+  'extension.microphone.alreadyGranted': 'Chatofy đã có quyền dùng micro. Bạn có thể đóng thẻ này.',
   'extension.microphone.recoverBefore':
-    'Chrome nhớ lần trước bạn đã từ chối nên sẽ không hỏi lại. Bạn dán ',
+    'Chrome nhớ lần trước bạn đã từ chối nên sẽ không hỏi lại. Bạn mở ',
   'extension.microphone.recoverAfter':
-    ' vào thanh địa chỉ, tìm Chatofy trong danh sách bị chặn rồi xoá đi. Sau đó mở lại trang này.',
+    ' ở thẻ mới, tìm Chatofy trong danh sách bị chặn rồi xoá đi. Sau đó tải lại trang này.',
 
   'extension.overlay.capturingIndicator': 'Chatofy đang ghi âm cuộc gọi này',
   'extension.overlay.collapse': 'Thu gọn',
@@ -1650,8 +1644,9 @@ export const vi: Messages = {
   'extension.overlay.pillLive': 'Chatofy đang ghi âm cuộc gọi này. Mở ra để dừng',
   'extension.overlay.pillIdle': 'Mở Chatofy',
   'extension.overlay.firstTimeShortcut':
-    'Lần đầu dùng: nhấn {shortcut}, hoặc nhấp chuột phải → Chatofy',
-  'extension.overlay.firstTimeMenu': 'Lần đầu dùng: nhấp chuột phải → Chatofy',
+    'Lần đầu trên thẻ này: bấm biểu tượng Chatofy trên thanh công cụ, hoặc nhấn {shortcut}.',
+  'extension.overlay.firstTimeMenu':
+    'Lần đầu trên thẻ này: bấm biểu tượng Chatofy trên thanh công cụ, hoặc nhấp chuột phải → Chatofy.',
   'extension.overlay.listening': 'Đang nghe…',
   'extension.overlay.notCapturing': 'Chưa dịch',
   'extension.overlay.signInPrompt': 'Đăng nhập để dịch cuộc gọi này',
@@ -1660,15 +1655,15 @@ export const vi: Messages = {
   'extension.overlay.outboundMuted':
     'Bạn đang tắt micro trong cuộc gọi, nên Chatofy không nghe và không dịch lời bạn nói.',
   'extension.overlay.outboundUnpatchedShortcut':
-    'Hiện lời bạn nói chỉ dịch cho riêng bạn. Muốn người khác cũng nghe, bạn tải lại trang này rồi nhấn {shortcut} để bật lại.',
+    'Hiện lời bạn nói chỉ dịch cho riêng bạn. Muốn người khác nghe được bản dịch, bạn tải lại trang này và vào lại cuộc gọi nếu bị thoát ra. Sau đó nhấn {shortcut} để bật lại.',
   'extension.overlay.outboundUnpatchedMenu':
-    'Hiện lời bạn nói chỉ dịch cho riêng bạn. Muốn người khác cũng nghe, bạn tải lại trang này rồi nhấp chuột phải → Chatofy để bật lại.',
+    'Hiện lời bạn nói chỉ dịch cho riêng bạn. Muốn người khác nghe được bản dịch, bạn tải lại trang này và vào lại cuộc gọi nếu bị thoát ra. Sau đó nhấp chuột phải → Chatofy để bật lại.',
   'extension.overlay.outboundForYou':
     'Lời bạn nói chỉ dịch cho riêng bạn. Người khác vẫn nghe giọng thật của bạn.',
-  'extension.overlay.capturing': 'Đang thu',
-  'extension.overlay.capturingFor': 'Đang thu · {elapsed}',
+  'extension.overlay.capturing': 'Đang ghi âm',
+  'extension.overlay.capturingFor': 'Đang ghi âm · {elapsed}',
   'extension.overlay.them': 'Họ',
   'extension.overlay.pillOpen': 'Mở',
-  'extension.overlay.move': 'Di chuyển bảng Chatofy. Dùng các phím mũi tên.',
-  'extension.overlay.resize': 'Đổi kích thước bảng Chatofy. Dùng các phím mũi tên.',
+  'extension.overlay.move': 'Di chuyển khung Chatofy. Dùng các phím mũi tên.',
+  'extension.overlay.resize': 'Đổi kích thước khung Chatofy. Dùng các phím mũi tên.',
 };

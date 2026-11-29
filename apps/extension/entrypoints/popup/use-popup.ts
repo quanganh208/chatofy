@@ -21,6 +21,7 @@ import {
 } from '../../src/setup-progress';
 import { meetingSiteOf, supportOf } from '../../src/supported-meeting-url';
 import { popupView, type PopupViewInput } from './popup-view';
+import { readCapturedTabId } from './show-translation-panel';
 import { t } from '../../src/i18n';
 import { useLatestState } from '../../src/use-latest-state';
 
@@ -53,6 +54,8 @@ export function usePopup() {
   });
   const [overlay, setOverlay] = useState<OverlayState>();
   const [captureKnown, setCaptureKnown] = useState(false);
+  /** The capture runs in a tab other than the one under the popup. */
+  const [captureElsewhere, setCaptureElsewhere] = useState(false);
   const [micGranted, setMicGranted] = useState(true);
   /** Set only by a Start that found no tab; cleared by the next action. */
   const [transient, setTransient] = useState<string>();
@@ -83,6 +86,14 @@ export function usePopup() {
       const state = (await chrome.runtime
         .sendMessage({ to: 'worker', type: 'query' })
         .catch(() => undefined)) as OverlayState | undefined;
+      // Read before the state is published, so a capture in another tab never
+      // paints as "this call" for a frame. A failed read keeps "this tab".
+      const capturedTabId = state?.capturing
+        ? await readCapturedTabId().catch(() => undefined)
+        : undefined;
+      setCaptureElsewhere(
+        capturedTabId !== undefined && active?.id !== undefined && capturedTabId !== active.id,
+      );
       setOverlay(state);
       setCaptureKnown(true);
     })();
@@ -227,6 +238,7 @@ export function usePopup() {
       await chrome.runtime
         .sendMessage({ to: 'worker', type: 'start', tabId: active.id })
         .catch(() => undefined);
+      setCaptureElsewhere(false);
       // Optimistic: the popup usually closes before capture opens, and the
       // overlay carries the real answer, including any failure.
       setOverlay({
@@ -244,6 +256,7 @@ export function usePopup() {
     overlay,
     tab,
     enablement,
+    captureElsewhere,
   });
 
   return {

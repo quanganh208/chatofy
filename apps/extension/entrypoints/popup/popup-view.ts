@@ -35,7 +35,8 @@ export type UnavailableReason = 'notMeeting' | 'zoomDesktop' | 'siteOff';
 export type PopupView =
   | { kind: 'pending' }
   | { kind: 'setup'; step: RequiredSetupStep }
-  | { kind: 'capturing'; failure?: string }
+  /** `elsewhere`: the popup is open over a tab other than the one captured. */
+  | { kind: 'capturing'; elsewhere: boolean; failure?: string }
   | { kind: 'ready'; site: MeetingSite | undefined; failure?: string }
   | {
       kind: 'unavailable';
@@ -53,6 +54,12 @@ export interface PopupViewInput {
   /** `undefined` until the active tab and the site switches have been read. */
   tab: { support: MeetingSupport; site: MeetingSite | undefined } | undefined;
   enablement: SiteEnablement;
+  /**
+   * The capture runs in a tab other than the one under the popup. False when the
+   * captured tab is not known: "this call" is then the likelier truth, since a
+   * capture is started from the tab it records.
+   */
+  captureElsewhere?: boolean;
 }
 
 export function popupView({
@@ -61,6 +68,7 @@ export function popupView({
   overlay,
   tab,
   enablement,
+  captureElsewhere = false,
 }: PopupViewInput): PopupView {
   if (!captureKnown) return { kind: 'pending' };
 
@@ -68,7 +76,9 @@ export function popupView({
   const withFailure = <T extends object>(view: T): T & { failure?: string } =>
     failure === undefined ? view : { ...view, failure };
 
-  if (overlay?.capturing) return withFailure({ kind: 'capturing' as const });
+  if (overlay?.capturing) {
+    return withFailure({ kind: 'capturing' as const, elsewhere: captureElsewhere });
+  }
 
   if (progress === undefined) return { kind: 'pending' };
   if (!canStart(progress)) {

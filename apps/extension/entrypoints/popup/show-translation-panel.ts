@@ -13,6 +13,13 @@ import type { ExtensionMessage, OverlayState } from '../../src/messages';
  */
 const CAPTURED_TAB_KEY = 'chatofy.activeTabId';
 
+/** The tab the worker is capturing, or `undefined` when it has recorded none. */
+export async function readCapturedTabId(): Promise<number | undefined> {
+  const stored = await chrome.storage.session.get(CAPTURED_TAB_KEY);
+  const tabId: unknown = stored[CAPTURED_TAB_KEY];
+  return typeof tabId === 'number' ? tabId : undefined;
+}
+
 /**
  * The overlay is opened with the content script's own `expand` message, which
  * carries no state: what the panel shows stays whatever the worker last rendered,
@@ -25,9 +32,8 @@ const CAPTURED_TAB_KEY = 'chatofy.activeTabId';
  * Returns false when there is no captured tab to show.
  */
 export async function showTranslationPanel(): Promise<boolean> {
-  const stored = await chrome.storage.session.get(CAPTURED_TAB_KEY);
-  const tabId: unknown = stored[CAPTURED_TAB_KEY];
-  if (typeof tabId !== 'number') return false;
+  const tabId = await readCapturedTabId();
+  if (tabId === undefined) return false;
 
   const state = await chrome.runtime.sendMessage<ExtensionMessage, OverlayState | undefined>({
     to: 'worker',

@@ -10,7 +10,8 @@ import { t } from '../../src/i18n';
  * Credits are a readout here; the split, the plan and the usage rows are on the
  * Settings page, and buying is on the web. The balance is read each time the
  * popup opens signed in — it lives seconds, so there is nothing to keep fresh.
- * A failed read says so in the same place, in muted text: the popup still works
+ * A failed read says so in the same place, in muted text and short enough not to
+ * be cut off at 320 px: the popup still works
  * without it, and the server refuses a capture that has no credit to spend.
  */
 export function PopupFooter({ apiBaseUrl }: { apiBaseUrl: string | undefined }) {
@@ -29,9 +30,13 @@ export function PopupFooter({ apiBaseUrl }: { apiBaseUrl: string | undefined }) 
   }, [apiBaseUrl]);
 
   const balance = result?.balance;
+  // A failure is a short line that fits the footer; the full sentence, with its
+  // next step, is on the Settings page this footer links to.
   const readout = balance
     ? t('extension.popup.creditsLeft', { credits: formatCredits(balance.totalCredits) })
-    : result?.message;
+    : result?.message === undefined
+      ? undefined
+      : t('extension.popup.creditsUnavailable');
 
   return (
     <footer
@@ -41,7 +46,7 @@ export function PopupFooter({ apiBaseUrl }: { apiBaseUrl: string | undefined }) 
       <p
         id="credits"
         className={`text-hint min-w-0 truncate tabular-nums ${balance ? 'text-foreground' : 'text-muted-foreground'}`}
-        title={readout}
+        title={balance ? readout : result?.message}
       >
         {readout}
       </p>

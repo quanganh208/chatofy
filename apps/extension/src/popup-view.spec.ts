@@ -104,8 +104,17 @@ describe('popupView', () => {
     it('carries the first failure', () => {
       expect(view({ overlay: { ...RUNNING, errors: { inbound: 'dropped' } } })).toEqual({
         kind: 'capturing',
+        elsewhere: false,
         failure: t('extension.status.meetingAudioError', { error: 'dropped' }),
       });
+    });
+
+    it('says when the captured call is in another tab, and not otherwise', () => {
+      expect(view({ overlay: RUNNING, captureElsewhere: true })).toEqual({
+        kind: 'capturing',
+        elsewhere: true,
+      });
+      expect(view({ overlay: RUNNING })).toEqual({ kind: 'capturing', elsewhere: false });
     });
   });
 

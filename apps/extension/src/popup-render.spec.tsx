@@ -364,6 +364,27 @@ describe('capturing', () => {
     expect(sent).toContainEqual({ to: 'worker', type: 'stop' });
   });
 
+  it('does not call another tab’s capture "this call", and offers to go there', async () => {
+    await mount({ tabUrl: 'https://example.com/', overlay: running, capturedTabId: 42 });
+    expect(byId('capture-detail')?.textContent).toBe(t('extension.status.capturingElsewhere'));
+    expect(byId('site-url')).toBeNull();
+    expect(byId('show-panel')?.textContent).toBe(t('extension.popup.goToCall'));
+  });
+
+  it('says the reader’s own speech stays theirs when the call is elsewhere', async () => {
+    await mount({ overlay: { ...running, outbound: 'monitor' }, capturedTabId: 42 });
+    expect(byId('capture-detail')?.textContent).toBe(
+      t('extension.status.capturingElsewhereForYou'),
+    );
+  });
+
+  it('names the call over the captured tab, with no line the chip already says', async () => {
+    await mount({ overlay: { ...running, outbound: 'off' }, capturedTabId: 1 });
+    expect(byId('state')?.textContent).toContain('Google Meet');
+    expect(byId('capture-detail')).toBeNull();
+    expect(byId('show-panel')?.textContent).toBe(t('extension.popup.showPanel'));
+  });
+
   it('keeps it stoppable while signed out', async () => {
     await mount({ signedIn: false, overlay: running });
     expect(toggle()?.textContent).toBe(t('extension.popup.stop'));
@@ -495,10 +516,13 @@ describe('the footer', () => {
     expect(opened).toEqual(['chrome-extension://test/options.html']);
   });
 
-  it('says why when the balance did not load, and the popup still works', async () => {
+  it('says the balance did not load in a line short enough to fit, and the popup still works', async () => {
     await mount();
     await until(() => (byId('credits')?.textContent ?? '') !== '');
-    expect(byId('credits')?.textContent).toBe(t('extension.credits.loadFailed', { status: 503 }));
+    expect(byId('credits')?.textContent).toBe(t('extension.popup.creditsUnavailable'));
+    // The full sentence, with its next step, stays reachable on hover.
+    expect(byId('credits')?.title).toBe(t('extension.credits.loadFailed'));
+    expect(byId('credits')?.title).not.toMatch(/HTTP|503/);
     expect(toggle()?.disabled).toBe(false);
   });
 
@@ -519,7 +543,7 @@ describe('the update notice', () => {
   };
   const notice = () => byId('update');
 
-  it('says a newer version is out, and offers to install it, explain, and reload', async () => {
+  it('says a newer version is out, and offers to install it or explain, not to restart', async () => {
     await mount({ latest: release });
     expect(notice()?.textContent).toContain(t('extension.update.available', { version: '0.3.0' }));
     await settle(() => byId('update-install')?.click());
@@ -529,14 +553,15 @@ describe('the update notice', () => {
       'chrome-extension://test/update.html',
       'http://localhost:3001/extension#update',
     ]);
-    await settle(() => byId('update-reload')?.click());
-    expect(reloads).toBe(1);
+    // Restarting after a by-hand update is offered in Settings › About only.
+    expect(byId('update-reload')).toBeNull();
+    expect(reloads).toBe(0);
   });
 
   it('spends no accent: Start stays the only filled control', async () => {
     await mount({ latest: release });
     const actions = [...(notice()?.querySelectorAll('button') ?? [])];
-    expect(actions).toHaveLength(3);
+    expect(actions).toHaveLength(2);
     expect(accentFilled().map((el) => el.id)).toEqual(['toggle']);
   });
 

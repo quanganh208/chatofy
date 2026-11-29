@@ -56,7 +56,9 @@ export function Popup() {
 
       <main id="state" data-state={view.kind} className="flex flex-col gap-3 px-4 py-3">
         {view.kind === 'ready' ? <ReadyState popup={popup} site={view.site} /> : null}
-        {view.kind === 'capturing' ? <CapturingState popup={popup} /> : null}
+        {view.kind === 'capturing' ? (
+          <CapturingState popup={popup} elsewhere={view.elsewhere} />
+        ) : null}
         {view.kind === 'unavailable' ? (
           <UnavailableState reason={view.reason} site={view.site} />
         ) : null}

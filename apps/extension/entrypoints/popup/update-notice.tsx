@@ -12,14 +12,14 @@ import { openUpdatePage } from '../../src/extension-page-tab';
  * update is not urgent enough to compete with it, so every action here is ghost
  * and the band sits on the page ground behind a hairline, like the header.
  *
- * Three actions. Update opens the extension's own update page in a tab (or focuses
+ * Two actions. Update opens the extension's own update page in a tab (or focuses
  * the one already open), which
  * writes the new release into the folder Chrome loaded this one from and restarts
  * it — a tab, because the folder picker it needs would close this popup. "How to
  * update" keeps the by-hand path (download, unzip, load the new folder) for a
- * browser that cannot edit folders, or a reader who would rather. Reload is for
- * after a by-hand unzip over the loaded folder: this popup is the one piece of the extension the
- * person already has open.
+ * browser that cannot edit folders, or a reader who would rather. Restarting
+ * after a by-hand unzip lives in Settings › About, beside the version it changes:
+ * a third button here would be a third answer to one question.
  *
  * Renders nothing until the check answers, and nothing when it fails.
  */
@@ -62,14 +62,6 @@ export function UpdateNotice() {
           onClick={() => void chrome.tabs.create({ url: `${WEB_BASE_URL}/extension#update` })}
         >
           {t('extension.update.howTo')}
-        </Button>
-        <Button
-          id="update-reload"
-          variant="ghost"
-          size="sm"
-          onClick={() => chrome.runtime.reload()}
-        >
-          {t('extension.update.reload')}
         </Button>
       </div>
     </section>

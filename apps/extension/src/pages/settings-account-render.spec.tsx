@@ -259,9 +259,7 @@ describe('the credits block', () => {
   it('reports a balance that failed to load and still renders the section', async () => {
     installChrome({ local: SIGNED_IN });
     await renderPage(settingsPage, '#account');
-    await until(() =>
-      (credits()?.textContent ?? '').includes(t('extension.credits.loadFailed', { status: 503 })),
-    );
+    await until(() => (credits()?.textContent ?? '').includes(t('extension.credits.loadFailed')));
     expect(document.getElementById('sign-out')).not.toBeNull();
   });
 });
