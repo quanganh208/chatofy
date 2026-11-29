@@ -14,12 +14,10 @@ import type { ExtensionMessage, OverlayState } from '../../src/messages';
 const CAPTURED_TAB_KEY = 'chatofy.activeTabId';
 
 /**
- * The overlay is opened with the render message the worker already uses for
- * exactly this (`OverlayState.expand`), carrying the worker's CURRENT state —
- * asked for again here, not the copy from when the popup opened — so the page
- * is told nothing the worker would not have told it. Sent only to the tab the
- * worker says it is capturing: the state says "recording", and sending it to any
- * other tab would put a recording indicator on a call nobody is recording.
+ * The overlay is opened with the content script's own `expand` message, which
+ * carries no state: what the panel shows stays whatever the worker last rendered,
+ * so the popup cannot put a recording indicator on a page. It is still sent only
+ * while the worker says a capture is running, and only to the tab it captures.
  *
  * The message goes before the tab is focused, because focusing another tab
  * closes this popup and anything still waiting to run with it.
@@ -39,12 +37,8 @@ export async function showTranslationPanel(): Promise<boolean> {
   // panel to open, and a "capturing" render now would be the false indicator.
   if (!state?.capturing) return false;
 
-  const render: ExtensionMessage = {
-    to: 'content',
-    type: 'render',
-    state: { ...state, expand: true },
-  };
-  await chrome.tabs.sendMessage(tabId, render);
+  const expand: ExtensionMessage = { to: 'content', type: 'expand' };
+  await chrome.tabs.sendMessage(tabId, expand);
   const tab = await chrome.tabs.update(tabId, { active: true });
   if (tab?.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
   return true;

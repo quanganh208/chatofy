@@ -27,7 +27,7 @@ document.documentElement.lang = intlLocale;
 export function Popup() {
   const popup = usePopup();
   const { view } = popup;
-  const elapsed = useElapsed(popup.overlay?.capturing ? popup.overlay.captureStartedAt : undefined);
+  const elapsed = useElapsed(popup.overlay?.capturing ? popup.overlay.capturingSince : undefined);
   const chip = chipOf(view, elapsed);
   const failure = popup.transient ?? ('failure' in view ? view.failure : undefined);
 

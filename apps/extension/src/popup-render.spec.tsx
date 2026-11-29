@@ -346,7 +346,7 @@ describe('capturing', () => {
   });
 
   it('shows how long the capture has run when the worker knows its start', async () => {
-    await mount({ overlay: { ...running, captureStartedAt: Date.now() - 65_000 } });
+    await mount({ overlay: { ...running, capturingSince: Date.now() - 65_000 } });
     expect(byId('chrome')?.textContent).toContain(
       `${t('extension.popup.chipTranslating')} · 01:05`,
     );
@@ -369,21 +369,15 @@ describe('capturing', () => {
     expect(toggle()?.textContent).toBe(t('extension.popup.stop'));
   });
 
-  it('opens the panel on the captured tab with the worker’s current state', async () => {
-    const current = {
-      ...running,
-      lines: [{ sessionId: 's', sourceText: 'a', targetText: 'b', final: true, origin: 'them' }],
-    };
-    await mount({ overlay: running, laterOverlay: current, capturedTabId: 42 });
+  it('opens the panel on the captured tab without sending it any state', async () => {
+    await mount({ overlay: running, laterOverlay: running, capturedTabId: 42 });
     await settle(() => byId('show-panel')?.click());
     await until(() => tabUpdates.length > 0);
-    expect(tabMessages).toEqual([
-      [42, { to: 'content', type: 'render', state: { ...current, expand: true } }],
-    ]);
+    expect(tabMessages).toEqual([[42, { to: 'content', type: 'expand' }]]);
     expect(tabUpdates).toEqual([[42, { active: true }]]);
   });
 
-  it('sends no recording state when the capture ended meanwhile', async () => {
+  it('sends nothing when the capture ended meanwhile', async () => {
     await mount({
       overlay: running,
       laterOverlay: { capturing: false, lines: [], outbound: 'off', errors: {} },
