@@ -14,11 +14,17 @@
  * time.
  */
 
-const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+// Shared by web and the phone. Hermes builds without `Intl.Segmenter` exist, so
+// there the text splits by code point: a combining mark or an emoji sequence may
+// then appear a frame apart from its base, which costs a flicker, never a wrong text.
+const segmenter =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
 
 /** The user-perceived characters of `text`, unnormalized, joining back to `text`. */
 export function graphemes(text: string): string[] {
-  return Array.from(segmenter.segment(text), (part) => part.segment);
+  return segmenter ? Array.from(segmenter.segment(text), (part) => part.segment) : Array.from(text);
 }
 
 /** One stretch of the text: either the same on both sides, or a change. */

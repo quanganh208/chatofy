@@ -14,6 +14,8 @@ export interface PeerState {
   subtitle: string | undefined;
   /** Turn the showing subtitle belongs to, so a closing timer clears only its own turn. */
   subtitleTurnId: string | undefined;
+  /** When the showing turn began (ms): who spoke last, for a band that shows only the latest. */
+  subtitleSince: number;
   muted: boolean;
   videoEnabled: boolean;
 }
@@ -44,6 +46,7 @@ export function withPeerTrack(
       displayName,
       subtitle: undefined,
       subtitleTurnId: undefined,
+      subtitleSince: 0,
       muted: false,
       videoEnabled: true,
     });
@@ -89,7 +92,8 @@ export function withPeerSubtitle(
   if (!entry) return prev;
   if (entry.subtitle === text && entry.subtitleTurnId === turnId) return prev;
   const next = new Map(prev);
-  next.set(socketId, { ...entry, subtitle: text, subtitleTurnId: turnId });
+  const since = entry.subtitleTurnId === turnId ? entry.subtitleSince : Date.now();
+  next.set(socketId, { ...entry, subtitle: text, subtitleTurnId: turnId, subtitleSince: since });
   return next;
 }
 

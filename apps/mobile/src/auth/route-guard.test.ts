@@ -17,6 +17,18 @@ describe('safeNextPath', () => {
 });
 
 describe('appGuardRedirect', () => {
+  it('keeps an invite token through sign-in', () => {
+    assert.equal(
+      appGuardRedirect({
+        isLoading: false,
+        signedIn: false,
+        pathname: '/invite',
+        search: 'token=abc',
+      }),
+      `/sign-in?next=${encodeURIComponent('/invite?token=abc')}`,
+    );
+  });
+
   it('waits while the session loads', () => {
     assert.equal(
       appGuardRedirect({ isLoading: true, signedIn: false, pathname: '/history' }),

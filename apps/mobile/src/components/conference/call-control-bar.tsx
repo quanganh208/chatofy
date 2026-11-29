@@ -118,7 +118,9 @@ function RoundButton({
       accessibilityLabel={label}
       className={cn(
         'h-12 w-12 items-center justify-center rounded-full border',
-        off ? 'border-foreground bg-foreground' : 'border-border bg-card active:bg-muted',
+        off
+          ? 'border-foreground bg-foreground active:opacity-90'
+          : 'border-border bg-card active:bg-muted',
       )}
     >
       <Icon as={icon} size={20} className={off ? 'text-background' : 'text-foreground'} />

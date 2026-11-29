@@ -35,7 +35,7 @@ import {
   morphSegments,
   morphSteps,
   type MorphSegment,
-} from './text-morph-diff';
+} from './text-morph-diff.js';
 
 export interface RevealOptions {
   /** Expected ms between target updates, before any has been measured. */

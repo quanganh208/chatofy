@@ -41,6 +41,9 @@ interface WorkspaceValue {
   teamId: string | undefined;
   teams: TeamSummary[];
   teamsLoading: boolean;
+  /** The team list could not be read; `retryTeams` asks again. */
+  teamsFailed: boolean;
+  retryTeams: () => void;
   select: (teamId: string | null) => void;
 }
 
@@ -54,6 +57,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     queryFn: listTeams,
     enabled: session !== null,
   });
+  const { refetch } = query;
   const teams = useMemo(() => query.data?.teams ?? [], [query.data]);
   // Until the list answers, nothing is shown as a team: a stale id must not scope a write.
   const team = teams.find((t) => t.id === chosen) ?? null;
@@ -69,9 +73,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       teamId: team?.id,
       teams,
       teamsLoading: session !== null && query.isPending,
+      teamsFailed: query.isError,
+      retryTeams: () => void refetch(),
       select,
     }),
-    [team, teams, session, query.isPending, select],
+    [team, teams, session, query.isPending, query.isError, refetch, select],
   );
   return <WorkspaceContext value={value}>{children}</WorkspaceContext>;
 }

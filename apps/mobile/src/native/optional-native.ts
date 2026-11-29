@@ -8,29 +8,44 @@
  * language hint. Required inside a `try` instead, each falls back to doing nothing:
  * no tick, and the account's or the remembered language decides the interface.
  *
- * Only for modules whose absence costs a nicety. The camera, the photo picker and
- * file sharing are imported where they are used, and say so when they are missing.
+ * Only for modules whose absence costs a nicety. The camera and the photo picker are
+ * loaded where they are used, through `optionalNative`, and say so when missing.
+ *
+ * The native half is looked up BEFORE the package is required. A package whose native
+ * module is missing throws while it is evaluated, and in development Metro reports
+ * that throw on screen even though the `try` below catches it.
  */
+
+import { requireOptionalNativeModule } from 'expo';
+
+// Every package below is loaded with `require`: a static import is evaluated before any
+// check here could run.
+/* eslint-disable @typescript-eslint/no-require-imports */
 
 type Haptics = typeof import('expo-haptics');
 type Localization = typeof import('expo-localization');
 type ScreenOrientation = typeof import('expo-screen-orientation');
 
-function optional<T>(load: () => T): T | null {
+/**
+ * The package `load` requires, or null when this build lacks its native module
+ * `nativeName` (the name the package passes to `requireNativeModule`).
+ */
+export function optionalNative<T>(nativeName: string, load: () => T): T | null {
   try {
+    if (!requireOptionalNativeModule(nativeName)) return null;
     return load();
   } catch {
     return null;
   }
 }
 
-// `require` rather than `import`: a static import is evaluated before any `try` here.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const haptics = optional<Haptics>(() => require('expo-haptics'));
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const localization = optional<Localization>(() => require('expo-localization'));
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const orientation = optional<ScreenOrientation>(() => require('expo-screen-orientation'));
+const haptics = optionalNative<Haptics>('ExpoHaptics', () => require('expo-haptics'));
+const localization = optionalNative<Localization>('ExpoLocalization', () =>
+  require('expo-localization'),
+);
+const orientation = optionalNative<ScreenOrientation>('ExpoScreenOrientation', () =>
+  require('expo-screen-orientation'),
+);
 
 /** A light tick for a selection change (a tab, a segment). Silent when unavailable. */
 export function selectionTick(): void {
@@ -53,8 +68,7 @@ export function deviceLanguageTags(): string[] {
 
 type Clipboard = typeof import('expo-clipboard');
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const clipboard = optional<Clipboard>(() => require('expo-clipboard'));
+const clipboard = optionalNative<Clipboard>('ExpoClipboard', () => require('expo-clipboard'));
 
 /** Copies `text`; false when the clipboard is unavailable or refuses. */
 export async function copyText(text: string): Promise<boolean> {
@@ -69,8 +83,7 @@ export async function copyText(text: string): Promise<boolean> {
 
 type KeepAwake = typeof import('expo-keep-awake');
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const keepAwake = optional<KeepAwake>(() => require('expo-keep-awake'));
+const keepAwake = optionalNative<KeepAwake>('ExpoKeepAwake', () => require('expo-keep-awake'));
 
 const KEEP_AWAKE_TAG = 'chatofy';
 

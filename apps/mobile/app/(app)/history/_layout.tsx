@@ -9,7 +9,8 @@ import { Stack } from 'expo-router';
 export default function LibraryLayout() {
   return (
     <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
-      <Stack.Screen name="index" options={{ headerShown: false }} />
+      {/* The two shelves swap in place, like segments, with no slide either way. */}
+      <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="glossary/index" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="glossary/[glossaryId]" options={{ title: '' }} />
       <Stack.Screen name="[conversationId]" options={{ title: '' }} />

@@ -725,6 +725,26 @@ web's. What changes is the shape of the frame, because a thumb is not a pointer:
   without the module still starts.
 - **Greetings use the whole name.** A first word is a family name in Vietnamese and
   Chinese, so Home never greets with one.
+- **A workspace pill instead of the sidebar's switcher.** Personal or a team, on Home,
+  Library and AI Contexts; drawn only for someone in a team. Glossaries and AI Contexts
+  follow it; history, meetings and credits never do.
+- **Under a native header, scroll views inset themselves.** iOS 26 draws the stack's
+  bar as translucent glass and lays the page out beneath it, so every `ScrollView` or
+  `FlatList` under a native-stack header sets `contentInsetAdjustmentBehavior="automatic"`;
+  without it the first rows sit under the title. A screen's titles live in the
+  navigator's `screenOptions`, which follow a change of interface language at once.
+- **Confirmations are sheets.** `ConfirmSheet` replaces web's `AlertDialog`; its confirm is
+  `live-fill` for what cannot be undone, never the accent. The system alert is not used,
+  because it drops the app's face for the one moment that most needs reading.
+- **Outcomes are inline, not toasts.** A save, copy or refusal is an `InlineNotice` where it
+  happened; the phone has no toast layer yet, so there is no Undo on a saved setting.
+- **Over live video** a label or caption sits on `overVideo` with `onVideoText`
+  (`src/ui/elevation.ts`): the shared dark `overlay` in both themes, like `scrim`, because
+  the picture is never the theme's. A VietQR code sits on `scanGround`, light in both themes,
+  so a camera can read it.
+- **A live line types itself in** with web's engine (`@chatofy/realtime-client`'s
+  `smooth-text-reveal`), driven by `requestAnimationFrame`, instant under reduced motion
+  and when the app goes to the background (`src/translate/use-smooth-text-reveal.ts`).
 
 **Adding a component.** Generate it — `npx @react-native-reusables/cli@0.7.1 add <name>`
 from `apps/mobile`, declining any overwrite of an existing `components/ui` file — then
@@ -750,8 +770,7 @@ string held in a variable is not seen. Screens
 still on `StyleSheet`, `useTheme()` colours or palette values imported from
 `@chatofy/ui` are listed in `LEGACY_STYLE_FILES`, enforced in both directions like
 web's `KNOWN_VIOLATIONS` — a file that moves to `className` must delete its row, and
-no row is ever added. Legacy screens already take the brand face: their text through
-`components/ui/text`, their inputs through `font-sans`.
+no row is ever added. The list is empty: every screen is on `className`.
 
 ## The app frame
 
@@ -939,7 +958,7 @@ the user's decision (02/11/2026); the rest followed (03/11/2026). The server del
 sentence still being spoken in jumps of one to three words every ~300ms, and a new
 provisional translation used to blank its line and regrow it, which read as the screen
 jumping rather than as speech arriving. The line is now revealed one grapheme at a time
-(`apps/web/src/lib/smooth-text-reveal.ts`), so each frame changes less than a jump did. When
+(`packages/realtime-client/src/display/smooth-text-reveal.ts`, shared with the phone), so each frame changes less than a jump did. When
 it falls behind it types faster, at most three graphemes per 60 Hz frame (scaled for slower
 windows) on the source and four on the translation, and never shows the rest at once.
 
@@ -1349,6 +1368,36 @@ a state here only with its gate row.
 | `/glossary — team scope, a view-only glossary open`         | `glossary/glossary-detail-header.tsx:53` — a secondary View only badge in place of the controls                   |
 | `settings dialog › ai-context — team scope`                 | `settings/ai-context-section.tsx:151` — the team header under Team contexts; View only badge                      |
 | `/translate/one-way — personal and team contexts`           | `translate/context-picker.tsx:129` — one `SelectGroup` per scope                                                  |
+
+**Mobile app** (`apps/mobile/`)
+
+The style gate reads states statically, so this table is the review list for screenshots.
+
+| State                                    | Renders at                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| cold start, session loading              | `app/index.tsx` — the lotus and a spinner                                                          |
+| a link to no screen                      | `app/+not-found.tsx` — lotus, words, Go home                                                       |
+| Home, no conversations / loaded / error  | `app/(app)/home.tsx` — empty line, three latest rows, `InlineNotice`                               |
+| Translate, idle / running / paused       | `app/(app)/translate.tsx` — dock: microphone (the accent), End in `live-fill`, Pause/Resume        |
+| Translate, saved / save failed           | `components/translate/status-strip.tsx` — link to the conversation, or the retry                   |
+| Translate, captions full screen          | `components/translate/caption-view.tsx` — latest turn, may turn landscape                          |
+| History, loading / empty / no match      | `components/library/history-list.tsx` — spinner, empty words, Clear search                         |
+| History, a page failed                   | `components/library/history-list.tsx` — Load more in place, rows kept                              |
+| conversation, transcript / minutes       | `app/(app)/history/[conversationId].tsx` — segmented panes; `components/minutes/minutes-panel.tsx` |
+| minutes none / generating / failed       | `components/minutes/minutes-panel.tsx` — Generate (accent), spinner line, `InlineNotice`           |
+| glossaries, empty / at the ceiling       | `components/library/glossary-list.tsx` — empty words; New glossary disabled                        |
+| glossary, view only                      | `app/(app)/history/glossary/[glossaryId].tsx` — no Add term, rows not pressable                    |
+| More, signed in                          | `app/(app)/settings/index.tsx` — identity, credit line, groups, sign out                           |
+| AI Context, new / editing / view only    | `app/(app)/settings/ai-context/[contextId].tsx` — Save is the accent; read-only fields             |
+| Account, photo unavailable               | `app/(app)/settings/account.tsx` — `mobile.settings.photoUnavailable` on an older client           |
+| Billing, Free / Pro / checkout closed    | `components/billing/plan-comparison.tsx` — first upgrade filled only on Free while open            |
+| Billing, VietQR waiting / paid / expired | `components/billing/vietqr-sheet.tsx` — status line from the order poll                            |
+| Team, owner / admin / member             | `app/(app)/settings/team/[teamId].tsx` — controls by `src/teams/team-permissions.ts`               |
+| invite, every outcome                    | `app/(app)/invite.tsx` — one return per state; refusals worded as web's `/invite`                  |
+| meeting lobby, scanner denied / missing  | `components/conference/qr-scanner.tsx` — `InlineNotice`; typing the code still works               |
+| meeting, connecting / alone / in call    | `app/(app)/conference/[roomId].tsx` — banner, grid by `src/conference/grid-shape.ts`               |
+| meeting, dead end                        | `app/(app)/conference/[roomId].tsx` — reason, hint, Back to lobby                                  |
+| meeting ended                            | `app/(app)/conference/ended.tsx` — summary box, minutes panel                                      |
 
 `/history`, `/history/[conversationId]` and the AI Context states on `/translate` are
 enumerated as the `SCREENS` rows of `apps/web/src/design/accent-budget-app.spec.tsx`,

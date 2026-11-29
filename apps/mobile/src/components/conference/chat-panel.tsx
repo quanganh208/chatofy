@@ -62,7 +62,7 @@ export function ChatPanel({
       ) : null}
       <View
         style={recess}
-        className="min-h-12 flex-row items-end gap-2 rounded-md border border-input bg-card pl-4 pr-1"
+        className="min-h-12 flex-row items-center gap-2 rounded-md border border-input bg-card py-1 pl-4 pr-1"
       >
         <TextInput
           value={draft}
@@ -73,7 +73,10 @@ export function ChatPanel({
           returnKeyType="send"
           submitBehavior="submit"
           multiline
-          className="max-h-28 flex-1 py-3 font-sans text-md text-foreground placeholder:text-muted-foreground"
+          textAlignVertical="center"
+          // `py-2` is a spacing step; `py-3` is not one and padded nothing, so iOS set the
+          // text against the bottom edge of the box.
+          className="max-h-28 flex-1 py-2 font-sans text-md leading-6 text-foreground placeholder:text-muted-foreground"
         />
         <Pressable
           onPress={submit}

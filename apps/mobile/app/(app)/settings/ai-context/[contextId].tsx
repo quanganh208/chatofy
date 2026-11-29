@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Trash2 } from 'lucide-react-native';
@@ -40,8 +40,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { ConfirmSheet } from '@/ui/components/confirm-sheet';
-import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
+import { LoadState } from '@/ui/components/load-state';
 import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
 import { useWorkspace } from '@/teams/workspace-provider';
@@ -70,16 +70,12 @@ export default function AiContextEditorScreen() {
     // must not navigate on its own, or Back after the delete would pop one too many.
     if (contexts.isSuccess) return <View className="flex-1 bg-background" />;
     return (
-      <View className="flex-1 gap-4 bg-background px-4 pt-4">
-        {contexts.isError ? (
-          <>
-            <InlineNotice tone="error" message={t('web.preferences.aiContext.loadFailed')} />
-            <GhostButton label={t('web.history.retry')} onPress={() => void contexts.refetch()} />
-          </>
-        ) : (
-          <ActivityIndicator className="mt-8 text-muted-foreground" />
-        )}
-      </View>
+      <LoadState
+        failed={contexts.isError}
+        message={t('web.preferences.aiContext.loadFailed')}
+        retryLabel={t('web.history.retry')}
+        onRetry={() => void contexts.refetch()}
+      />
     );
   }
   // Keyed, so the form starts from the stored context once it has loaded.
@@ -176,6 +172,7 @@ function Editor({
 
   return (
     <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
       className="flex-1 bg-background"
       contentContainerClassName="gap-6 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"

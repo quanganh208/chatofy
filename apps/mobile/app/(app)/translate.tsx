@@ -81,7 +81,7 @@ export default function TranslateScreen() {
   // A voice changed on another device waits for the next start, not the middle of a sentence.
   useHoldAccountPreferences(running);
   // The bar would sit under the microphone button while a conversation runs.
-  useImmersiveChrome(running);
+  useImmersiveChrome('translate', running);
   // A conversation must not be cut off by the phone going to sleep mid-sentence.
   useEffect(() => {
     setKeepAwake(running);

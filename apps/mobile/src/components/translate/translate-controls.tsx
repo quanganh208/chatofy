@@ -59,20 +59,27 @@ function SideButton({
       accessibilityState={pressed === undefined ? { disabled } : { disabled, checked: pressed }}
       className="w-20 items-center gap-1"
     >
-      <View
-        className={cn(
-          'h-12 w-12 items-center justify-center rounded-full border border-border',
-          disabled ? 'bg-muted' : 'bg-card active:bg-muted',
-        )}
-      >
-        <Icon as={icon} className={disabled ? 'text-muted-foreground' : 'text-foreground'} />
-      </View>
-      <Text
-        className={cn('text-xs font-medium', disabled ? 'text-muted-foreground' : 'text-prose')}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
+      {/* The press tint comes from Pressable's own `pressed`, not an `active:` class on
+          the circle: NativeWind gives a View with `active:` press handlers of its own,
+          which took the touch from this Pressable and left the button dead. */}
+      {({ pressed: down }) => (
+        <>
+          <View
+            className={cn(
+              'h-12 w-12 items-center justify-center rounded-full border border-border',
+              disabled || down ? 'bg-muted' : 'bg-card',
+            )}
+          >
+            <Icon as={icon} className={disabled ? 'text-muted-foreground' : 'text-foreground'} />
+          </View>
+          <Text
+            className={cn('text-xs font-medium', disabled ? 'text-muted-foreground' : 'text-prose')}
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
+        </>
+      )}
     </Pressable>
   );
 }

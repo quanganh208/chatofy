@@ -116,7 +116,7 @@ export default function GlossaryDetailScreen() {
 
   if (!glossary) {
     return (
-      <View className="flex-1 gap-4 bg-background p-4">
+      <View className="flex-1 justify-center gap-4 bg-background p-4">
         <InlineNotice tone="error" message={t('web.glossary.loadFailed')} />
         <GhostButton label={t('web.history.retry')} onPress={() => void glossaries.refetch()} />
       </View>
@@ -192,6 +192,7 @@ export default function GlossaryDetailScreen() {
   return (
     <View className="flex-1 bg-background">
       <FlatList
+        contentInsetAdjustmentBehavior="automatic"
         data={shown}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"

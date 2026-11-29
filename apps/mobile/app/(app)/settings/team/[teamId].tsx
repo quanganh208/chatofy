@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { TEAM_LIMITS } from '@chatofy/types';
+import { TEAM_LIMITS, type TeamSummary } from '@chatofy/types';
 import { deleteTeam, removeTeamMember, renameTeam } from '@/clients/teams-api-client';
 import { listTeamMembers } from '@/clients/teams-api-client';
 import { SettingsGroup } from '@/components/settings/settings-group';
@@ -22,23 +22,45 @@ import { teamsQueryKey, useWorkspace } from '@/teams/workspace-provider';
 import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
+import { LoadState } from '@/ui/components/load-state';
 import { TextField } from '@/ui/components/text-field';
 
 export default function TeamScreen() {
   const t = useT();
+  const { teamId } = useLocalSearchParams<{ teamId: string }>();
+  const { teams, teamsLoading, teamsFailed, retryTeams } = useWorkspace();
+  const team = teams.find((entry) => entry.id === teamId) ?? null;
+
+  if (!team) {
+    // Loaded and absent is a team left or deleted meanwhile: the header leads back.
+    if (!teamsLoading && !teamsFailed) return <View className="flex-1 bg-background" />;
+    return (
+      <LoadState
+        failed={teamsFailed}
+        message={t('web.team.loadFailed')}
+        retryLabel={t('web.team.retry')}
+        onRetry={retryTeams}
+      />
+    );
+  }
+  // Keyed, so the name field starts from this team once it has loaded.
+  return <TeamDetail key={team.id} team={team} />;
+}
+
+function TeamDetail({ team }: { team: TeamSummary }) {
+  const t = useT();
   const router = useRouter();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
-  const { teamId } = useLocalSearchParams<{ teamId: string }>();
-  const { teams, team: current, select } = useWorkspace();
-  const team = teams.find((entry) => entry.id === teamId) ?? null;
-  const [name, setName] = useState(team?.name ?? '');
+  const teamId = team.id;
+  const { team: current, select } = useWorkspace();
+  const [name, setName] = useState(team.name);
   const [confirm, setConfirm] = useState<'delete' | 'leave' | null>(null);
   const [typed, setTyped] = useState('');
 
   useEffect(() => {
-    navigation.setOptions({ title: team?.name ?? '' });
-  }, [navigation, team?.name]);
+    navigation.setOptions({ title: team.name });
+  }, [navigation, team.name]);
 
   const gone = async () => {
     if (current?.id === teamId) select(null);
@@ -63,12 +85,12 @@ export default function TeamScreen() {
     onSuccess: gone,
   });
 
-  if (!team) return <View className="flex-1 bg-background" />;
   const owner = canRenameOrDelete(team.role);
   const busy = remove.isPending || leave.isPending;
 
   return (
     <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
       className="flex-1 bg-background"
       contentContainerClassName="gap-8 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"

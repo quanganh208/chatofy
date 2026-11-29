@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react';
+import { AUTH_LIMITS } from '@chatofy/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
@@ -87,6 +88,7 @@ export default function ResetPasswordScreen() {
       <AuthForm>
         <AuthField
           label={t('web.auth.newPassword')}
+          hint={t('web.auth.passwordRequirement', { min: String(AUTH_LIMITS.minPassword) })}
           value={password}
           onChangeText={setPassword}
           secureTextEntry

@@ -41,7 +41,7 @@ export function ListRow({
       accessibilityState={{ selected }}
       className={cn(
         'min-h-14 flex-row items-center gap-4 border-b border-border py-4',
-        onPress && 'active:bg-muted',
+        onPress ? 'active:bg-muted' : 'active:bg-transparent',
       )}
     >
       {selected ? <View className="w-1 self-stretch rounded-full bg-foreground" /> : null}

@@ -48,7 +48,8 @@ export function HistoryList({ header }: { header: React.ReactElement }) {
   const term = searchTerm(useDebouncedValue(raw, 350));
 
   const query = useInfiniteQuery({
-    queryKey: ['conversations', term],
+    // 'list' keeps a search for the word "recent" off Home's ['conversations', 'recent'].
+    queryKey: ['conversations', 'list', term],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       listConversations({ limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}), q: term }),

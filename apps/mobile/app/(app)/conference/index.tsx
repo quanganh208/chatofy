@@ -1,36 +1,38 @@
 /**
- * The meetings lobby: who you are, how you see yourself, and three ways into a call —
- * start a new meeting (the screen's one accent), type or paste a code or link, or scan
- * the QR code web shows. Each opens `[roomId]`, which runs the call.
+ * The meetings lobby, in two parts chosen at the top: start a new meeting, or join
+ * one by its code, link or QR code. What both need sits between the choice and the
+ * action: how you look and sound (the preview with its microphone and camera
+ * switches), your name, the language you will speak and the voice others hear you
+ * in. Each part ends in its own action — the screen's one accent — and opens
+ * `[roomId]`, which runs the call.
  *
- * The language spoken and the translated voice are chosen here, because the call reads
- * them once, at join. The camera preview is released while the scanner or the call
- * holds the camera.
+ * The call reads all of this once, at join. The camera preview is released while the
+ * camera is switched off, and while the scanner or the call holds the camera.
  */
 
 import { useCallback, useRef, useState } from 'react';
 import { PermissionsAndroid, Platform, ScrollView, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { mediaDevices, RTCView, type MediaStream } from 'react-native-webrtc';
-import { QrCode, VideoOff } from 'lucide-react-native';
+import { mediaDevices, type MediaStream } from 'react-native-webrtc';
 import { DEFAULT_VOICE_GENDER, type VoiceGender } from '@chatofy/types/domain';
 import { LanguagePicker, type SourceLanguage } from '@/components/conference/language-picker';
+import { LobbyCreatePanel, LobbyJoinPanel } from '@/components/conference/lobby-panels';
+import { LobbyPreview } from '@/components/conference/lobby-preview';
 import { QrScanner } from '@/components/conference/qr-scanner';
 import { VoiceGenderPicker } from '@/components/conference/voice-gender-picker';
-import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { CreateConferenceRoomError, createConferenceRoom } from '@/conference/conference-rooms-api';
 import { parseRoomInput } from '@/conference/parse-room-input';
 import { useLocale, useT } from '@/i18n/locale-provider';
+import { selectionTick } from '@/native/optional-native';
 import { useAuth } from '@/providers/auth-provider';
-import { GhostButton } from '@/ui/components/ghost-button';
-import { InlineNotice } from '@/ui/components/inline-notice';
-import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
 
 const FILL = { flex: 1 } as const;
-const PREVIEW = { width: '100%', aspectRatio: 4 / 3 } as const;
+
+type LobbyPart = 'new' | 'join';
 
 /** The interface language when it is one a meeting can be spoken in, else Vietnamese. */
 function defaultSpoken(locale: string): SourceLanguage {
@@ -43,11 +45,14 @@ export default function ConferenceLobbyScreen() {
   const router = useRouter();
   const { session } = useAuth();
 
+  const [part, setPart] = useState<LobbyPart>('new');
   // Prefilled from the account; editable for this one call.
   const [displayName, setDisplayName] = useState(session?.user.name ?? '');
   const [code, setCode] = useState('');
   const [sourceLanguage, setSourceLanguage] = useState<SourceLanguage>(() => defaultSpoken(locale));
   const [voiceGender, setVoiceGender] = useState<VoiceGender>(DEFAULT_VOICE_GENDER);
+  const [micOn, setMicOn] = useState(true);
+  const [cameraOn, setCameraOn] = useState(true);
   const [preview, setPreview] = useState<MediaStream | null>(null);
   const [creating, setCreating] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -58,9 +63,9 @@ export default function ConferenceLobbyScreen() {
   const previewRef = useRef<MediaStream | null>(null);
 
   // A local camera preview, so the reader sees themselves before joining. Held only
-  // while the lobby is in front and the scanner is shut: the scanner and the call each
-  // open a camera of their own, and a phone will not reliably run two at once. Coming
-  // back to the lobby takes the preview again.
+  // while the lobby is in front, the camera is switched on and the scanner is shut: the
+  // scanner and the call each open a camera of their own, and a phone will not reliably
+  // run two at once. Coming back to the lobby takes the preview again.
   const releasePreview = useCallback(() => {
     previewRef.current?.getTracks().forEach((track) => track.stop());
     previewRef.current = null;
@@ -70,7 +75,7 @@ export default function ConferenceLobbyScreen() {
   useFocusEffect(useCallback(() => () => setLeaving(false), []));
   useFocusEffect(
     useCallback(() => {
-      if (scanning || leaving) return;
+      if (scanning || leaving || !cameraOn) return;
       let cancelled = false;
       void (async () => {
         if (Platform.OS === 'android') {
@@ -98,7 +103,7 @@ export default function ConferenceLobbyScreen() {
         cancelled = true;
         releasePreview();
       };
-    }, [scanning, leaving, releasePreview]),
+    }, [scanning, leaving, cameraOn, releasePreview]),
   );
 
   const openRoom = useCallback(
@@ -113,10 +118,12 @@ export default function ConferenceLobbyScreen() {
           displayName: displayName.trim(),
           lang: sourceLanguage,
           voice: voiceGender,
+          ...(micOn ? {} : { mic: 'off' }),
+          ...(cameraOn ? {} : { cam: 'off' }),
         },
       });
     },
-    [displayName, sourceLanguage, voiceGender, router, releasePreview],
+    [displayName, sourceLanguage, voiceGender, micOn, cameraOn, router, releasePreview],
   );
 
   const onCreate = useCallback(async () => {
@@ -152,7 +159,7 @@ export default function ConferenceLobbyScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <SafeAreaView edges={['left', 'right']} style={FILL}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={FILL}>
         <ScrollView
           contentContainerClassName="gap-6 px-4 pb-8 pt-4"
           keyboardShouldPersistTaps="handled"
@@ -164,18 +171,34 @@ export default function ConferenceLobbyScreen() {
             <Text className="text-base text-prose">{t('web.conference.landingLead')}</Text>
           </View>
 
-          <View className="overflow-hidden rounded-lg border border-border bg-muted">
-            {preview ? (
-              <RTCView streamURL={preview.toURL()} style={PREVIEW} objectFit="cover" mirror />
-            ) : (
-              <View style={PREVIEW} className="items-center justify-center gap-2">
-                <Icon as={VideoOff} className="text-muted-foreground" />
-                <Text className="text-sm text-muted-foreground">
-                  {t('web.conference.noCameraPreview')}
-                </Text>
-              </View>
-            )}
-          </View>
+          <ToggleGroup
+            type="single"
+            value={part}
+            accessibilityLabel={t('web.conference.lobbyHeading')}
+            onValueChange={(value) => {
+              if ((value === 'new' || value === 'join') && value !== part) {
+                selectionTick();
+                setPart(value);
+                setLobbyError(undefined);
+              }
+            }}
+          >
+            <ToggleGroupItem value="new" accessibilityLabel={t('web.conference.newMeeting')}>
+              <Text>{t('web.conference.newMeeting')}</Text>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="join" accessibilityLabel={t('web.conference.joinWithCode')}>
+              <Text>{t('web.conference.joinWithCode')}</Text>
+            </ToggleGroupItem>
+          </ToggleGroup>
+
+          <LobbyPreview
+            t={t}
+            stream={preview}
+            micOn={micOn}
+            cameraOn={cameraOn}
+            onMic={() => setMicOn((on) => !on)}
+            onCamera={() => setCameraOn((on) => !on)}
+          />
 
           <TextField
             label={t('common.conference.yourName')}
@@ -192,45 +215,29 @@ export default function ConferenceLobbyScreen() {
           />
           <VoiceGenderPicker t={t} value={voiceGender} onChange={setVoiceGender} />
 
-          {lobbyError ? <InlineNotice tone="error" message={lobbyError} /> : null}
-
-          <PrimaryButton
-            label={creating ? t('common.conference.creating') : t('web.conference.newMeeting')}
-            busy={creating}
-            disabled={!hasName}
-            onPress={() => void onCreate()}
-          />
-
-          <View className="gap-4 border-t border-border pt-6">
-            <Text className="text-md font-semibold">{t('web.conference.joinWithCode')}</Text>
-            <TextField
-              label={t('web.conference.codeOrLink')}
-              value={code}
-              onChangeText={(text) => {
+          {part === 'new' ? (
+            <LobbyCreatePanel
+              t={t}
+              error={lobbyError}
+              creating={creating}
+              disabled={!hasName}
+              onCreate={() => void onCreate()}
+            />
+          ) : (
+            <LobbyJoinPanel
+              t={t}
+              error={lobbyError}
+              code={code}
+              onCode={(text) => {
                 setCode(text);
                 setLobbyError(undefined);
               }}
-              placeholder={t('web.conference.codeOrLinkPlaceholder')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="go"
-              onSubmitEditing={() => hasName && code.trim() && !creating && onJoin()}
+              // Not while a meeting is being created: that one is about to open.
+              disabled={!hasName || creating}
+              onJoin={onJoin}
+              onScan={() => setScanning(true)}
             />
-            <GhostButton
-              label={t('web.conference.joinAction')}
-              disabled={!hasName || code.trim().length === 0 || creating}
-              onPress={onJoin}
-            />
-            <View className="flex-row items-center justify-center gap-2">
-              <Icon as={QrCode} size={18} className="text-muted-foreground" />
-              <GhostButton
-                variant="link"
-                label={t('mobile.conference.scanQr')}
-                disabled={!hasName}
-                onPress={() => setScanning(true)}
-              />
-            </View>
-          </View>
+          )}
         </ScrollView>
       </SafeAreaView>
 

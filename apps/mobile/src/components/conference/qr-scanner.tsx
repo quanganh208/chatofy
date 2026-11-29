@@ -4,8 +4,9 @@
  * closes the scanner and hands the id back; a code that is not a meeting says so and
  * keeps scanning.
  *
- * The camera module is required when the scanner opens, so a development client built
- * before it still runs the app and says scanning needs a newer build.
+ * The camera package is loaded only when this build has its native half, so a
+ * development client built before it still runs the app and says scanning needs a
+ * newer build (`optionalNative`).
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -16,18 +17,14 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { parseRoomInput } from '@/conference/parse-room-input';
 import { useT } from '@/i18n/locale-provider';
-import { impactTick } from '@/native/optional-native';
+import { impactTick, optionalNative } from '@/native/optional-native';
 import { InlineNotice } from '@/ui/components/inline-notice';
 
 type Camera = typeof import('expo-camera');
 
 function loadCamera(): Camera | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-camera') as Camera;
-  } catch {
-    return null;
-  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return optionalNative<Camera>('ExpoCamera', () => require('expo-camera'));
 }
 
 const FILL = { flex: 1 } as const;

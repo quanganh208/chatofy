@@ -38,6 +38,7 @@ export default function AiContextListScreen() {
 
   return (
     <FlatList
+      contentInsetAdjustmentBehavior="automatic"
       className="flex-1 bg-background"
       data={contexts}
       keyExtractor={(context) => context.id}

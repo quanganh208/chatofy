@@ -69,7 +69,7 @@ export function LanguageBar({ pair, mode, locked, onChange }: LanguageBarProps) 
       style={locked ? undefined : lift}
       className={cn(
         'min-h-14 flex-1 justify-center gap-1 rounded-md border border-border px-4 py-2',
-        locked ? 'bg-muted' : 'bg-secondary active:bg-accent-subtle',
+        locked ? 'bg-muted active:bg-muted' : 'bg-secondary active:bg-accent-subtle',
         which === 'target' && 'items-end',
       )}
     >

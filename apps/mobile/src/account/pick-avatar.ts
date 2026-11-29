@@ -7,6 +7,7 @@
  * reported as `unavailable` rather than crashing the screen that imports this.
  */
 
+import { optionalNative } from '@/native/optional-native';
 import { coverCrop } from './cover-crop';
 
 const AVATAR_EDGE_PX = 128;
@@ -21,16 +22,13 @@ type Picker = typeof import('expo-image-picker');
 type Manipulator = typeof import('expo-image-manipulator');
 
 function load(): { picker: Picker; manipulator: Manipulator } | null {
-  try {
-    return {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      picker: require('expo-image-picker') as Picker,
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      manipulator: require('expo-image-manipulator') as Manipulator,
-    };
-  } catch {
-    return null;
-  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const picker = optionalNative<Picker>('ExponentImagePicker', () => require('expo-image-picker'));
+  const manipulator = optionalNative<Manipulator>('ExpoImageManipulator', () =>
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('expo-image-manipulator'),
+  );
+  return picker && manipulator ? { picker, manipulator } : null;
 }
 
 export async function pickAvatar(): Promise<PickAvatarResult> {

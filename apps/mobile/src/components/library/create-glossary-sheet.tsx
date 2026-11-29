@@ -37,11 +37,14 @@ export function CreateGlossarySheet({ visible, onClose, onCreated }: CreateGloss
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [sourceLang, setSourceLang] = useState<LanguageCode>(() => defaultLanguage(locale));
+  // One id per glossary being made: Create pressed again after a lost answer writes the
+  // same glossary again (the save is a PUT by id) instead of a second one.
+  const [glossaryId, setGlossaryId] = useState(() => globalThis.crypto.randomUUID());
 
   const create = useMutation({
     mutationFn: () =>
       saveGlossary(
-        globalThis.crypto.randomUUID(),
+        glossaryId,
         {
           name: name.trim(),
           description: description.trim() || null,
@@ -53,6 +56,7 @@ export function CreateGlossarySheet({ visible, onClose, onCreated }: CreateGloss
       await queryClient.invalidateQueries({ queryKey: glossaryKey(teamId) });
       setName('');
       setDescription('');
+      setGlossaryId(globalThis.crypto.randomUUID());
       onCreated(glossary);
     },
   });

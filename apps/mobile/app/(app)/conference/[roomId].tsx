@@ -107,6 +107,9 @@ export default function ConferenceCallScreen() {
     displayName?: string;
     lang?: string;
     voice?: string;
+    /** `off` when the lobby turned the microphone or the camera off before joining. */
+    mic?: string;
+    cam?: string;
   }>();
   // The hook refuses an id that is not one `POST /conference` minted.
   const roomId = typeof params.roomId === 'string' ? params.roomId : '';
@@ -149,6 +152,8 @@ export default function ConferenceCallScreen() {
     voiceGender,
     getToken: getConferenceToken,
     micProcessing: readMicProcessing,
+    startMuted: params.mic === 'off',
+    startCameraOff: params.cam === 'off',
   });
 
   const {
@@ -199,7 +204,7 @@ export default function ConferenceCallScreen() {
   }, [peers]);
 
   // The room has the whole screen, and the phone must not sleep mid-sentence.
-  useImmersiveChrome(true);
+  useImmersiveChrome('conference', true);
   useEffect(() => {
     setKeepAwake(true);
     return () => setKeepAwake(false);

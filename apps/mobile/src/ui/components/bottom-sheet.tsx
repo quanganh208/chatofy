@@ -24,6 +24,8 @@ interface BottomSheetProps {
   children: ReactNode;
   /** Kept below the scrolling body, above the keyboard: a composer, say. */
   footer?: ReactNode;
+  /** iOS: called once the sheet has finished sliding away (see `useSheetHandoff`). */
+  onDismiss?: () => void;
 }
 
 const FILL = { flex: 1 } as const;
@@ -35,11 +37,13 @@ export function BottomSheet({
   onClose,
   children,
   footer,
+  onDismiss,
 }: BottomSheetProps) {
   const lift = useElevation('lg');
   return (
     <Modal
       visible={visible}
+      onDismiss={onDismiss}
       transparent
       animationType="slide"
       onRequestClose={onClose}

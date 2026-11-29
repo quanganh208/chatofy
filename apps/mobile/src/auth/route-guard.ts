@@ -25,6 +25,8 @@ export interface AppGuardInput {
   signedIn: boolean;
   /** The path the user is on, for coming back to it after signing in. */
   pathname: string;
+  /** The query to keep with it, without `?` — an invite's token, say. */
+  search?: string;
 }
 
 /**
@@ -32,9 +34,14 @@ export interface AppGuardInput {
  * While the session loads the answer is "stay": redirecting then would sign
  * everyone out of view for the moment it takes SecureStore to answer.
  */
-export function appGuardRedirect({ isLoading, signedIn, pathname }: AppGuardInput): string | null {
+export function appGuardRedirect({
+  isLoading,
+  signedIn,
+  pathname,
+  search,
+}: AppGuardInput): string | null {
   if (isLoading || signedIn) return null;
-  const next = safeNextPath(pathname, HOME_PATH);
+  const next = safeNextPath(search ? `${pathname}?${search}` : pathname, HOME_PATH);
   return `/sign-in?next=${encodeURIComponent(next)}`;
 }
 

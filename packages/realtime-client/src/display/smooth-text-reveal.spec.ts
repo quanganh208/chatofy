@@ -9,7 +9,7 @@ import {
   stepReveal,
   type RevealOptions,
   type RevealState,
-} from './smooth-text-reveal';
+} from './smooth-text-reveal.js';
 
 const FRAME = 16.67;
 const SOURCE: RevealOptions = { initialIntervalMs: 300, holdWhileShorter: false };
