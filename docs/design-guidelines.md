@@ -690,6 +690,11 @@ web's. What changes is the shape of the frame, because a thumb is not a pointer:
 - **A workspace pill instead of the sidebar's switcher.** Personal or a team, on Home,
   Library and AI Contexts; drawn only for someone in a team. Glossaries and AI Contexts
   follow it; history, meetings and credits never do.
+- **Under a native header, scroll views inset themselves.** iOS 26 draws the stack's
+  bar as translucent glass and lays the page out beneath it, so every `ScrollView` or
+  `FlatList` under a native-stack header sets `contentInsetAdjustmentBehavior="automatic"`;
+  without it the first rows sit under the title. A screen's titles live in the
+  navigator's `screenOptions`, which follow a change of interface language at once.
 - **Confirmations are sheets.** `ConfirmSheet` replaces web's `AlertDialog`; its confirm is
   `live-fill` for what cannot be undone, never the accent. The system alert is not used,
   because it drops the app's face for the one moment that most needs reading.

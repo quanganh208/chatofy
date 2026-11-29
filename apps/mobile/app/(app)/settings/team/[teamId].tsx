@@ -90,6 +90,7 @@ function TeamDetail({ team }: { team: TeamSummary }) {
 
   return (
     <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
       className="flex-1 bg-background"
       contentContainerClassName="gap-8 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"

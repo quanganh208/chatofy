@@ -170,6 +170,7 @@ function Editor({
 
   return (
     <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
       className="flex-1 bg-background"
       contentContainerClassName="gap-6 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"

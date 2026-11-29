@@ -104,7 +104,7 @@ export default function ConversationDetailScreen() {
 
   if (query.isError || !conversation) {
     return (
-      <View className="flex-1 gap-4 bg-background p-4">
+      <View className="flex-1 justify-center gap-4 bg-background p-4">
         <InlineNotice tone="error" message={t('web.history.notFound')} />
         <Text className="text-base text-prose">{t('web.history.notFoundBody')}</Text>
         <GhostButton label={t('web.history.retry')} onPress={() => void query.refetch()} />
@@ -148,6 +148,7 @@ export default function ConversationDetailScreen() {
     <View className="flex-1 bg-background">
       {pane === 'transcript' ? (
         <FlatList
+          contentInsetAdjustmentBehavior="automatic"
           data={turns}
           keyExtractor={(turn) => String(turn.position)}
           contentContainerClassName="gap-6 px-4 pb-8 pt-2"
@@ -175,7 +176,10 @@ export default function ConversationDetailScreen() {
           )}
         />
       ) : (
-        <ScrollView contentContainerClassName="gap-6 px-4 pb-8 pt-2">
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerClassName="gap-6 px-4 pb-8 pt-2"
+        >
           {switcher}
           {minutes.isPending ? (
             <ActivityIndicator className="text-muted-foreground" />

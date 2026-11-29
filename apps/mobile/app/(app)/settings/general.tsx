@@ -60,7 +60,11 @@ export default function GeneralSettingsScreen() {
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-8 px-4 pb-8 pt-4">
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-8 px-4 pb-8 pt-4"
+    >
       <SettingsGroup
         title={t('web.settings.interfaceLanguage')}
         footer={t('web.settings.languageNote')}

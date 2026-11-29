@@ -60,6 +60,9 @@ const TABS: { name: string; label: MessageKey; icon: LucideIcon; ownHeader?: boo
   // The More stack draws its own headers (the hub, then each settings page).
   { name: 'settings', label: 'web.chrome.tabMore', icon: Ellipsis, ownHeader: true },
 ];
+const TAB_BY_NAME = new Map(TABS.map((tab) => [tab.name, tab]));
+// Built once, so an icon is not remounted on every render of the bar.
+const TAB_ICONS = new Map(TABS.map((tab) => [tab.name, tabIcon(tab.icon)]));
 
 export default function AppLayout() {
   const router = useRouter();
@@ -93,29 +96,34 @@ export default function AppLayout() {
   return (
     <ImmersiveChromeContext value={immersive}>
       <Tabs
-        screenOptions={({ route }) => ({
-          tabBarActiveTintColor: bar.activeTint,
-          tabBarInactiveTintColor: bar.inactiveTint,
-          // A running conversation or a meeting room hides the bar on its own tab only.
-          tabBarStyle: immersive.hidden.has(route.name) ? hiddenBar : bar.style,
-          headerShadowVisible: false,
-          headerTitleAlign: 'left',
-        })}
+        // Titles and labels live here, not on each `Tabs.Screen`: the navigator calls
+        // this on every render, so a new interface language reaches the bar at once,
+        // where a screen's own `options` kept the language the tab was first drawn in.
+        screenOptions={({ route }) => {
+          const tab = TAB_BY_NAME.get(route.name);
+          return {
+            ...(tab
+              ? {
+                  title: t(tab.label),
+                  headerShown: !tab.ownHeader,
+                  tabBarIcon: TAB_ICONS.get(tab.name),
+                  tabBarLabel: tabLabel(t(tab.label)),
+                }
+              : {}),
+            tabBarActiveTintColor: bar.activeTint,
+            tabBarInactiveTintColor: bar.inactiveTint,
+            // A running conversation or a meeting room hides the bar on its own tab only.
+            tabBarStyle: immersive.hidden.has(route.name) ? hiddenBar : bar.style,
+            headerShadowVisible: false,
+            headerTitleAlign: 'left',
+          };
+        }}
         screenListeners={{
           tabPress: selectionTick,
         }}
       >
         {TABS.map((tab) => (
-          <Tabs.Screen
-            key={tab.name}
-            name={tab.name}
-            options={{
-              title: t(tab.label),
-              headerShown: !tab.ownHeader,
-              tabBarIcon: tabIcon(tab.icon),
-              tabBarLabel: tabLabel(t(tab.label)),
-            }}
-          />
+          <Tabs.Screen key={tab.name} name={tab.name} />
         ))}
         {/* Opened from an invite link, never from the bar. */}
         <Tabs.Screen name="invite" options={{ href: null, headerShown: false }} />

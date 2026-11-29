@@ -42,7 +42,11 @@ export default function TranslationSettingsScreen() {
   const processing = settings.micProcessing.echoCancellation;
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-8 px-4 pb-8 pt-4">
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-8 px-4 pb-8 pt-4"
+    >
       <View className="gap-2">
         <Text
           accessibilityRole="header"
