@@ -18,6 +18,8 @@ import './style.css';
 const host = document.getElementById('app');
 if (host) {
   void loadLocale().then(() => {
+    // Before the first render, so a screen reader announces the popup in the
+    // language its words are in.
     document.documentElement.lang = intlLocale;
     followLocale(() => location.reload());
     createRoot(host).render(<Popup />);

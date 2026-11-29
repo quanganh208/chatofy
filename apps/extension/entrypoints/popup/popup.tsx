@@ -6,11 +6,7 @@ import type { PopupView } from './popup-view';
 import { UpdateNotice } from './update-notice';
 import { useElapsed } from './use-elapsed';
 import { usePopup } from './use-popup';
-import { intlLocale, t } from '../../src/i18n';
-
-// Before the first render, so a screen reader announces the popup in the
-// language its words are in.
-document.documentElement.lang = intlLocale;
+import { t } from '../../src/i18n';
 
 /**
  * The popup: one job per state, and it never scrolls.

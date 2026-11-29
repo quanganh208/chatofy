@@ -53,7 +53,7 @@ export function SitesSection({
         <SettingsRow
           key={meeting.site}
           label={meeting.name}
-          note={meeting.detail}
+          note={meeting.detail()}
           htmlFor={`run-${meeting.site}`}
         >
           <Switch

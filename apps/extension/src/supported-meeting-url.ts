@@ -65,30 +65,35 @@ export function meetingSiteOf(url: string | undefined): MeetingSite | undefined 
  * Beside the patterns on purpose. These are the same three entries said in prose,
  * and a list that drifts from what the extension actually matches is worse than
  * no list — `supported-meeting-url.spec.ts` holds the two to the same length.
+ *
+ * `detail` is a function, not a string: this module is imported before a page
+ * has read the stored interface language, and a string translated at import
+ * stays in the browser's language beside a page rendered in the account's.
  */
 export const SUPPORTED_MEETINGS = [
   {
     site: 'meet.google.com',
     name: 'Google Meet',
-    detail: 'meet.google.com',
+    detail: () => 'meet.google.com',
     pattern: 'https://meet.google.com/*',
   },
   {
     site: 'zoom.us',
     name: 'Zoom',
-    detail: t('extension.settings.zoomDetail'),
+    detail: () => t('extension.settings.zoomDetail'),
     pattern: 'https://*.zoom.us/wc/*',
   },
   {
     site: 'facebook.com',
     name: 'Facebook',
-    detail: t('extension.settings.facebookDetail'),
+    detail: () => t('extension.settings.facebookDetail'),
     pattern: 'https://*.facebook.com/groupcall/*',
   },
 ] as const satisfies ReadonlyArray<{
   site: MeetingSite;
   name: string;
-  detail: string;
+  /** Read at render, in the language then in force. */
+  detail: () => string;
   /** Must be one of {@link MEETING_URL_PATTERNS}; the spec holds the two equal. */
   pattern: (typeof MEETING_URL_PATTERNS)[number];
 }>;

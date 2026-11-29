@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { en, vi as viMessages, type MessageKey } from '@chatofy/i18n';
+import { en, vi as viMessages, zh as zhMessages, type MessageKey } from '@chatofy/i18n';
 import type { OverlayState } from '../messages';
+import { SETTINGS_SECTIONS } from './settings-sections';
 import {
   SIGNED_IN,
   harness,
@@ -87,6 +88,59 @@ describe('first render in the account language', () => {
       expect(document.documentElement.lang).toBe('vi');
     },
   );
+});
+
+/**
+ * Every section and the popup off a call, in each non-English locale. A string
+ * translated when its module was imported — before the entry point had read the
+ * stored language — would stay in the browser's English here.
+ */
+describe('no string translated before the stored language applied', () => {
+  const DICTIONARIES = { vi: viMessages, zh: zhMessages } as const;
+  const englishOnly = (words: Record<MessageKey, string>) =>
+    new Set<string>(
+      (Object.keys(en) as MessageKey[])
+        .filter((key) => en[key] !== words[key] && !en[key].includes('{'))
+        .map((key) => en[key]),
+    );
+  const SCREENS = [
+    ...SETTINGS_SECTIONS.map((section) => ({
+      name: `settings #${section}`,
+      hash: `#${section}`,
+      start: () => import('../../entrypoints/options/main'),
+    })),
+    {
+      name: 'the popup off a call',
+      hash: '',
+      start: () => import('../../entrypoints/popup/main'),
+    },
+  ];
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  describe.each(Object.entries(DICTIONARIES))('in %s', (locale, words) => {
+    const english = englishOnly(words);
+    it.each(SCREENS)('$name', async ({ hash, start }) => {
+      installChrome({
+        local: { ...SIGNED_IN, 'chatofy.locale': locale },
+        languages: ['en-US'],
+        tabs: [{ id: 1, url: 'https://example.com/' }],
+      });
+      history.replaceState(null, '', `/page.html${hash}`);
+      document.title = '';
+      document.body.innerHTML = '<div id="app"></div>';
+      vi.resetModules();
+      await act(async () => {
+        await start();
+      });
+      await until(() => (document.getElementById('app')?.childElementCount ?? 0) > 0);
+      await settle();
+
+      expect(shownText().filter((text) => english.has(text))).toEqual([]);
+    });
+  });
 });
 
 describe('the interface language picker', () => {
