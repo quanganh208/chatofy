@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 
 const FAVICON = '../../app/icon.svg';
-const OVERLAY = '../../../extension/entrypoints/content/overlay.ts';
+const OVERLAY = '../../../extension/entrypoints/content/overlay-lotus-mark.ts';
 
 describe('the favicon carries the mark it is a copy of', () => {
   const svg = read(FAVICON);
