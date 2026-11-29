@@ -1587,7 +1587,8 @@ export const vi: Messages = {
     'Hiện lời bạn nói chỉ dịch cho riêng bạn. Muốn người khác cũng nghe, bạn tải lại trang này rồi nhấp chuột phải → Chatofy để bật lại.',
   'extension.overlay.outboundForYou':
     'Lời bạn nói chỉ dịch cho riêng bạn. Người khác vẫn nghe giọng thật của bạn.',
-  'extension.overlay.recordingFor': 'Đang ghi · {elapsed}',
+  'extension.overlay.capturing': 'Đang thu',
+  'extension.overlay.capturingFor': 'Đang thu · {elapsed}',
   'extension.overlay.them': 'Họ',
   'extension.overlay.pillOpen': 'Mở',
   'extension.overlay.move': 'Di chuyển bảng Chatofy. Dùng các phím mũi tên.',

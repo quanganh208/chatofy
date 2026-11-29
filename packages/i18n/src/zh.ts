@@ -1509,7 +1509,8 @@ export const zh: Messages = {
   'extension.overlay.outboundUnpatchedMenu':
     '你说的话只翻译给你自己听。要发到通话里，请刷新这个页面，再右键 → Chatofy 重新开始。',
   'extension.overlay.outboundForYou': '你说的话只翻译给你自己听，别人听到的是你的原声。',
-  'extension.overlay.recordingFor': '录制中 · {elapsed}',
+  'extension.overlay.capturing': '正在采集',
+  'extension.overlay.capturingFor': '正在采集 · {elapsed}',
   'extension.overlay.them': '对方',
   'extension.overlay.pillOpen': '打开',
   'extension.overlay.move': '移动 Chatofy 面板。使用方向键。',

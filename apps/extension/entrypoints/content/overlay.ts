@@ -225,6 +225,11 @@ export class Overlay {
     this.host.remove();
   }
 
+  /** Open the panel, as the worker's `expand` message asks. */
+  expand(): void {
+    this.setExpanded(true);
+  }
+
   private setExpanded(expanded: boolean): void {
     this.expanded = expanded;
     if (!expanded) this.controls.closeMenus();
@@ -259,28 +264,28 @@ export class Overlay {
 
   /** The elapsed time, when the worker knows when capture began. */
   private elapsed(): string | undefined {
-    const startedAt = this.state.captureStartedAt;
+    const startedAt = this.state.capturingSince;
     if (!this.state.capturing || startedAt === undefined) return undefined;
     return formatElapsed(Date.now() - startedAt);
   }
 
   /**
    * Write the indicator and the pill. Without a known start — a capture the
-   * worker found running after a restart — they say "Recording" with no timer
+   * worker found running after a restart — they say "Capturing" with no timer
    * rather than a time that would be wrong.
    */
   private paintElapsed(): void {
     const elapsed = this.elapsed();
     this.indicatorLabel.textContent =
       elapsed === undefined
-        ? t('extension.capture.recording')
-        : t('extension.overlay.recordingFor', { elapsed });
+        ? t('extension.overlay.capturing')
+        : t('extension.overlay.capturingFor', { elapsed });
     this.pill.update(this.state.capturing, elapsed);
   }
 
   /** A one-second tick while there is a timer to show, and none otherwise. */
   private syncTicker(): void {
-    const wanted = this.state.capturing && this.state.captureStartedAt !== undefined;
+    const wanted = this.state.capturing && this.state.capturingSince !== undefined;
     if (wanted && this.ticker === undefined) {
       this.ticker = setInterval(() => this.paintElapsed(), 1000);
     } else if (!wanted) {
