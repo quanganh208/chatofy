@@ -63,8 +63,48 @@ import {
  * left it, so `overlay-panel-frame.ts` writes them as inline styles on elements
  * inside the closed root — numbers it computed, never a value the page supplied.
  *
+ * The reader's display settings (`src/overlay-display.ts`) reach this sheet the
+ * same way, without a custom property: the text size is a class on `.root`
+ * choosing one of four literal scales below, and the panel's opacity is an inline
+ * background written by `overlay.ts` from {@link panelBackground} — a number the
+ * store has already clamped, never a string the page supplied.
+ *
  * No backticks anywhere below — this is a template literal, and one ends it.
  */
+
+/**
+ * The transcript's three sizes at each text size: the translation, the heard
+ * source, the side label. `md` is the overlay as it always was. The label never
+ * drops below the 11 px uppercase step, the smallest size the product sets; the
+ * translation stays the largest thing on the line at every size.
+ */
+const TEXT_SCALES = {
+  sm: { target: fontSize.base - 1, source: fontSize.xs, who: fontSize.xs },
+  md: { target: fontSize.base + 1, source: fontSize.sm, who: fontSize.xs },
+  lg: { target: fontSize.md + 1, source: fontSize.base, who: fontSize.sm },
+  xl: { target: fontSize.lg, source: fontSize.md, who: fontSize.sm + 1 },
+} as const;
+
+/** The panel's night ground at the reader's opacity: `overlay.bg` with its alpha replaced. */
+export function panelBackground(opacity: number): string {
+  const rgb = /^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),/.exec(overlay.bg);
+  // The token is an rgba literal; if that ever changes this falls back to the
+  // token itself rather than painting a panel with no ground.
+  if (!rgb) return overlay.bg;
+  return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${opacity})`;
+}
+
+const textScaleRules = (Object.keys(TEXT_SCALES) as Array<keyof typeof TEXT_SCALES>)
+  .map((size) => {
+    const scale = TEXT_SCALES[size];
+    return [
+      `.root.text-${size} .target { font-size: ${scale.target}px; }`,
+      `.root.text-${size} .source { font-size: ${scale.source}px; }`,
+      `.root.text-${size} .who, .root.text-${size} .at { font-size: ${scale.who}px; }`,
+    ].join('\n  ');
+  })
+  .join('\n  ');
+
 export const OVERLAY_STYLE = `
   :host { all: initial !important; }
   /* Both the pill and the panel anchor here, at the corner the panel was left
@@ -342,6 +382,23 @@ export const OVERLAY_STYLE = `
     line-height: 1.4;
   }
   .source { color: ${color.textMuted}; font-size: ${fontSize.sm}px; }
+  /* The sizes above are md. The reader's text size picks one of these. */
+  ${textScaleRules}
+  /* With the time shown, it and the side label share the line's first row, and
+     the translation and source span the full width under them. */
+  .line.timed {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 6px;
+    row-gap: 2px;
+    align-items: baseline;
+  }
+  .line.timed > .target, .line.timed > .source { grid-column: 1 / -1; }
+  .at {
+    color: ${color.textMuted};
+    font-size: ${fontSize.xs}px;
+    font-variant-numeric: tabular-nums;
+  }
   .empty { padding: 6px 0; color: ${color.textMuted}; }
 
   /* Never gives up height to the transcript above it: the row carrying Stop is the

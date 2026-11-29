@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { color } from '@chatofy/ui';
 import { describe, expect, it } from 'vitest';
-import { OVERLAY_STYLE } from '../entrypoints/content/overlay-styles';
+import { OVERLAY_STYLE, panelBackground } from '../entrypoints/content/overlay-styles';
+import { BACKGROUND_OPACITY_MIN, DEFAULT_OVERLAY_DISPLAY } from './overlay-display';
 
 /**
  * The overlay's non-negotiables, as assertions rather than comments.
@@ -265,5 +267,57 @@ describe('overlay.ts and its modules', () => {
     expect(OVERLAY_MODULES.length).toBeGreaterThanOrEqual(7);
     const all = ALL_SOURCES.map(([, source]) => source).join('\n');
     expect(all.split('document.createElement').length - 1).toBeGreaterThan(30);
+  });
+});
+
+/** WCAG relative luminance of an sRGB triple, 0–255 per channel. */
+function luminance([r, g, b]: readonly number[]): number {
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r!) + 0.7152 * channel(g!) + 0.0722 * channel(b!);
+}
+
+const hexRgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+function contrast(a: readonly number[], b: readonly number[]): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+/** An `rgba()` ground composited over an opaque backdrop. */
+function composite(rgba: string, backdrop: readonly number[]): number[] {
+  const parts = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)/.exec(rgba);
+  if (!parts) throw new Error(`not an rgba ground: ${rgba}`);
+  const alpha = Number(parts[4]);
+  return [1, 2, 3].map((at, i) => Number(parts[at]) * alpha + backdrop[i]! * (1 - alpha));
+}
+
+describe('the panel opacity floor', () => {
+  /**
+   * The reader picks how opaque the panel is, and the panel sits on a video
+   * frame nobody can predict. A token check reads the token, not what it
+   * composites to, so it would pass a panel the transcript cannot be read on.
+   * The worst frame is pure white; at the lowest opacity the store allows, every
+   * ink the transcript draws must still clear 4.5:1 on it.
+   */
+  const WHITE = [255, 255, 255];
+
+  it.each([
+    ['muted: the source line, the side label, the time', color.textMuted],
+    ['secondary: a provisional translation', color.textSecondary],
+    ['body: the translation', color.text],
+  ])('holds %s at 4.5:1 over white', (_name, ink) => {
+    const ground = composite(panelBackground(BACKGROUND_OPACITY_MIN), WHITE);
+    expect(contrast(hexRgb(ink), ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  /** Not a floor set so high it is the default: the reader has room to go lighter. */
+  it('leaves the reader a range below the default', () => {
+    expect(BACKGROUND_OPACITY_MIN).toBeLessThan(DEFAULT_OVERLAY_DISPLAY.backgroundOpacity);
+    // And the floor is the edge, not a margin: one step lower would fail.
+    const below = composite(panelBackground(BACKGROUND_OPACITY_MIN - 0.02), WHITE);
+    expect(contrast(hexRgb(color.textMuted), below)).toBeLessThan(4.5);
   });
 });
