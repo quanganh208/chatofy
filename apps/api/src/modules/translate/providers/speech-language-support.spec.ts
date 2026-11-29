@@ -101,6 +101,25 @@ describe('SpeechLanguageSupport', () => {
     ).toMatch(/vi/);
   });
 
+  it('asks nothing of STT for a request that only speaks, and still checks TTS', async () => {
+    const support = new SpeechLanguageSupport(
+      fakeFactory(
+        // Recognises nothing the requests below speak.
+        { supportedLanguages: async () => served(['en']) },
+        { supportedLanguages: async () => served(['vi']) },
+      ),
+    );
+    support.onApplicationBootstrap();
+    await flush();
+
+    expect(
+      support.refusal({ recognition: null, spoken: 'vi', voiceOutput: true }),
+    ).toBeNull();
+    expect(
+      support.refusal({ recognition: null, spoken: 'zh', voiceOutput: true }),
+    ).toMatch(/zh/);
+  });
+
   it('does not refuse when a probe fails — unknown is not unavailable', async () => {
     const support = new SpeechLanguageSupport(
       fakeFactory(

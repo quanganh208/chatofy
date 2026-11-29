@@ -24,6 +24,7 @@ import {
   LANGUAGE_CODES,
   languageCodeSchema,
   type TranslateResponse,
+  type VoicePreviewResponse,
 } from '@chatofy/types';
 import { ApiEnvelopeResponse } from '../../common/swagger/api-envelope-response.helper';
 import { ApiErrorResponses } from '../../common/swagger/api-error-response.helper';
@@ -37,7 +38,12 @@ import {
 } from '../credits/credit-ledger.port';
 import { START_MIN_CREDIT_SECONDS } from '../credits/credit-pricing';
 import { TranslateRequestDto, TranslateResponseDto } from './dto/translate.dto';
-import { VoicesResponseDto } from './dto/voices.dto';
+import {
+  VoicePreviewRequestDto,
+  VoicePreviewResponseDto,
+  VoicesResponseDto,
+} from './dto/voices.dto';
+import { VOICE_PREVIEW_SAMPLE } from './voice-preview-sample';
 import { PipelineTranslatorService } from './services/pipeline-translator.service';
 import { SpeechLanguageSupport } from './providers/speech-language-support';
 import {
@@ -58,6 +64,14 @@ const DEFAULT_VOICES_LANGUAGE = DEFAULT_LANGUAGE_PAIR.target;
 
 /** `POST /translate` calls per account per minute: each runs STT, an LLM and TTS. */
 export const TRANSLATE_TURNS_PER_MINUTE = 20;
+
+/**
+ * `POST /translate/voices/preview` calls per account per minute. Lower than a
+ * turn: a preview is uncharged, so this cap is the only thing between a
+ * looping client and a speech sidecar that is busy serving real calls — and a
+ * reader comparing voices needs a handful, not dozens.
+ */
+export const VOICE_PREVIEWS_PER_MINUTE = 6;
 
 /**
  * Turn-based translation endpoint. Accepts a complete audio utterance (base64)
@@ -210,5 +224,53 @@ export class TranslateController {
       );
     }
     return this.pipeline.listVoices(parsed.data);
+  }
+
+  /**
+   * Speak a fixed sample sentence in a chosen voice, so a reader can hear it
+   * before saving it.
+   *
+   * The text is the server's ({@link VOICE_PREVIEW_SAMPLE}), which is why this
+   * is uncharged and needs no credit floor: it can only ever say one sentence
+   * per language. The voice token is forwarded exactly as a live turn forwards
+   * it — not checked against the catalog here — so a stale token behaves the
+   * way it does mid-call: the backend falls back to the gender's voice rather
+   * than failing, and the reader hears what a call would actually sound like.
+   */
+  @Post('voices/preview')
+  @ApiBearerAuth()
+  @UseGuards(UserThrottlerGuard)
+  @Throttle({ default: { limit: VOICE_PREVIEWS_PER_MINUTE, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Hear a voice speak a fixed sample sentence',
+    description: `Synthesizes a short sample sentence the server owns for \`language\`, in the requested \`voice\` (a token from \`GET /translate/voices\`; absent means the gender's default) and \`speed\`. There is no text field — sending one is a 400. An unknown or stale \`voice\` token is not an error: the backend falls back to the gender's voice, exactly as during a call. A language the running speech backend cannot speak is a 503 with the same wording the streaming path uses. Not charged. ${VOICE_PREVIEWS_PER_MINUTE} per minute per account.`,
+  })
+  @ApiEnvelopeResponse(VoicePreviewResponseDto)
+  @ApiErrorResponses(400, 401, 429, 503)
+  async previewVoice(
+    @Body() body: VoicePreviewRequestDto,
+  ): Promise<VoicePreviewResponse> {
+    // Nothing is recognised here, so only the speaking engine is asked about;
+    // an STT engine that lacks this language must not stop a reader hearing
+    // the voice they would get for it.
+    const languageRefusal = this.languageSupport.refusal({
+      recognition: null,
+      spoken: body.language,
+      voiceOutput: true,
+    });
+    if (languageRefusal) {
+      throw new LanguageUnavailableException(languageRefusal);
+    }
+    const speech = await this.pipeline.synthesize({
+      text: VOICE_PREVIEW_SAMPLE[body.language],
+      language: body.language,
+      voiceGender: body.gender,
+      speed: body.speed,
+      voice: body.voice,
+    });
+    return {
+      audioBase64: Buffer.from(speech.bytes).toString('base64'),
+      audioMimeType: speech.mimeType,
+    };
   }
 }
