@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { OVERLAY_STYLE } from '../entrypoints/content/overlay-styles';
@@ -19,9 +19,19 @@ import { OVERLAY_STYLE } from '../entrypoints/content/overlay-styles';
  * back empty because a regex stopped matching.
  */
 
-const OVERLAY_SOURCE = readFileSync(
-  fileURLToPath(new URL('../entrypoints/content/overlay.ts', import.meta.url)),
-  'utf8',
+const CONTENT_DIR = fileURLToPath(new URL('../entrypoints/content/', import.meta.url));
+const read = (file: string) => readFileSync(`${CONTENT_DIR}${file}`, 'utf8');
+
+const OVERLAY_SOURCE = read('overlay.ts');
+
+/**
+ * Every module the overlay is built from, not only the one that assembles it.
+ * The panel is split across files, and a rule checked in one of them would pass
+ * while the transcript, the menus or the notice strip broke it. Listed from the
+ * directory, so a new module is covered the day it is added.
+ */
+const OVERLAY_MODULES = readdirSync(CONTENT_DIR).filter(
+  (file) => /^overlay.*\.ts$/.test(file) && file !== 'overlay-styles.ts',
 );
 
 /**
@@ -39,6 +49,7 @@ const stripTs = (ts: string) =>
 
 const STYLE = stripCss(OVERLAY_STYLE);
 const SOURCE = stripTs(OVERLAY_SOURCE);
+const ALL_SOURCES = OVERLAY_MODULES.map((file) => [file, stripTs(read(file))] as const);
 
 describe('OVERLAY_STYLE', () => {
   /**
@@ -131,13 +142,20 @@ describe('OVERLAY_STYLE', () => {
   });
 });
 
-describe('overlay.ts', () => {
+describe('overlay.ts and its modules', () => {
   /**
    * Every transcript line is model output derived from a private meeting. Assigned
    * as text, it is text; assigned as markup, the meeting decides what it is.
+   * Every module, and every way of parsing a string into markup.
    */
-  it('never assigns innerHTML', () => {
-    expect(SOURCE).not.toContain('innerHTML');
+  it('never parses a string into markup', () => {
+    for (const [file, source] of ALL_SOURCES) {
+      expect(source, file).not.toContain('innerHTML');
+      expect(source, file).not.toContain('outerHTML');
+      expect(source, file).not.toContain('insertAdjacentHTML');
+      expect(source, file).not.toContain('DOMParser');
+      expect(source, file).not.toContain('createContextualFragment');
+    }
   });
 
   /**
@@ -146,7 +164,9 @@ describe('overlay.ts', () => {
    */
   it('attaches a closed shadow root', () => {
     expect(SOURCE).toContain("attachShadow({ mode: 'closed' })");
-    expect(SOURCE).not.toContain("mode: 'open'");
+    for (const [file, source] of ALL_SOURCES) {
+      expect(source, file).not.toContain("mode: 'open'");
+    }
   });
 
   /**
@@ -154,8 +174,11 @@ describe('overlay.ts', () => {
    * so a meeting site cannot detect a Chatofy user by querying for one.
    */
   it('leaves the host element unidentifiable', () => {
-    expect(SOURCE).not.toMatch(/host\.id\s*=/);
-    expect(SOURCE).not.toMatch(/host\.setAttribute\(\s*['"]id['"]/);
+    for (const [file, source] of ALL_SOURCES) {
+      expect(source, file).not.toMatch(/host\.id\s*=/);
+      expect(source, file).not.toMatch(/host\.setAttribute\(/);
+      expect(source, file).not.toMatch(/host\.(className|classList|dataset)\b/);
+    }
   });
 
   /**
@@ -166,32 +189,81 @@ describe('overlay.ts', () => {
   it('marks its own language inside the shadow root, not on the host', () => {
     expect(SOURCE).toMatch(/this\.container\.lang\s*=\s*intlLocale/);
     expect(SOURCE).not.toMatch(/host\.lang\s*=/);
-    expect(SOURCE).not.toMatch(/host\.setAttribute\(\s*['"]lang['"]/);
   });
 
   /**
-   * The recording indicator is appended before the transcript, so the fact that a
-   * meeting is being recorded sits above the thing someone is reading rather than
-   * below it, and cannot be scrolled away from.
+   * The recording indicator sits in the title bar, and the title bar is appended
+   * before the transcript, so the fact that a meeting is being recorded sits above
+   * the thing someone is reading and cannot be scrolled away from. The title bar
+   * is pinned (`flex: none`) so a short or resized panel cannot squeeze it out.
    */
   it('places the recording indicator above the transcript', () => {
-    const append = SOURCE.match(/this\.panel\.append\(([^)]*)\)/)?.[1] ?? '';
-    expect(append).toContain('this.indicator');
-    expect(append.indexOf('this.indicator')).toBeLessThan(append.indexOf('this.list'));
+    const header = SOURCE.match(/this\.header\.append\(([^)]*)\)/)?.[1] ?? '';
+    expect(header).toContain('this.indicator');
+    const panel = SOURCE.match(/this\.panel\.append\(([^)]*)\)/)?.[1] ?? '';
+    expect(panel).toContain('this.header');
+    expect(panel.indexOf('this.header')).toBeLessThan(panel.indexOf('this.list'));
+    const headerRule = STYLE.match(/\.header\s*\{[^}]*\}/g) ?? [];
+    expect(headerRule).toHaveLength(1);
+    expect(headerRule[0]).toMatch(/flex:\s*none\s*;/);
   });
 
   /**
-   * The two selects carry an accessible name from the product's vocabulary. They
-   * used to carry `title` set to the message schema's field names.
+   * Nothing on the indicator dismisses it. The chip is built from a dot and a
+   * label and never takes a listener; the collapse control lives beside it.
+   */
+  it('gives the recording indicator no control of its own', () => {
+    expect(SOURCE).not.toMatch(/this\.indicator\.addEventListener/);
+    expect(SOURCE).toMatch(/this\.indicator\.append\(dot, this\.indicatorLabel\)/);
+  });
+
+  /**
+   * The menus carry an accessible name from the product's vocabulary. The old
+   * selects once carried `title` set to the message schema's field names.
    */
   it('names the settings in product vocabulary', () => {
-    expect(SOURCE).toMatch(/setAttribute\('aria-label', label\)/);
-    expect(SOURCE).not.toMatch(/node\.title\s*=/);
+    const controls = stripTs(read('overlay-controls.ts'));
+    expect(controls).toContain("label: t('extension.overlay.languagePair')");
+    expect(controls).toContain("label: t('extension.overlay.voice')");
+    const menu = stripTs(read('overlay-menu.ts'));
+    expect(menu).toContain("setAttribute('aria-label', config.label)");
+    expect(menu).toMatch(/setAttribute\('aria-label', `\$\{this\.config\.label\}/);
+    for (const [file, source] of ALL_SOURCES) {
+      // A title is always a translated string, never a literal.
+      expect(source, file).not.toMatch(/\.title\s*=\s*['"`]/);
+    }
+  });
+
+  /**
+   * No native select. Its popup is drawn by the browser in the operating system's
+   * theme — a white list over a dark call — which is what the menus replace.
+   */
+  it('draws its own menus rather than native selects', () => {
+    for (const [file, source] of ALL_SOURCES) {
+      expect(source, file).not.toContain("createElement('select')");
+    }
+  });
+
+  /**
+   * The page's own listeners must not see the overlay's pointer and key events,
+   * or a meeting site's drag code or shortcuts could break a drag of the panel or
+   * act on keys typed into its menus.
+   */
+  it('keeps its pointer and key events from the page', () => {
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'keydown']) {
+      expect(SOURCE).toContain(`'${type}'`);
+    }
+    expect(SOURCE).toMatch(
+      /this\.container\.addEventListener\(type, \(event\) => event\.stopPropagation\(\)\)/,
+    );
+    expect(stripTs(read('overlay-panel-frame.ts'))).toContain('setPointerCapture');
   });
 
   // The same floor as above, for the same reason: these are all absence
   // assertions, and absence is what an unread file looks like.
   it('was actually read', () => {
-    expect(SOURCE.split('document.createElement').length - 1).toBeGreaterThan(10);
+    expect(OVERLAY_MODULES.length).toBeGreaterThanOrEqual(7);
+    const all = ALL_SOURCES.map(([, source]) => source).join('\n');
+    expect(all.split('document.createElement').length - 1).toBeGreaterThan(30);
   });
 });

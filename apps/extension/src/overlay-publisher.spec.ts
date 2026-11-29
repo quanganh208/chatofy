@@ -484,4 +484,76 @@ describe('OverlayPublisher', () => {
     expect(h.publisher.current.lines).toHaveLength(1);
     expect(h.publisher.current.shortcut).toBe('Alt+Shift+C');
   });
+
+  describe('the capture start time', () => {
+    const status = (capturing: boolean) =>
+      ({ capturing, outbound: 'off', errors: {}, backlogTurns: 0, echoEvents: 0 }) as const;
+    function clocked() {
+      const rendered: OverlayState[] = [];
+      let now = 1_000;
+      const publisher = new OverlayPublisher({
+        render: (_tabId, state) => rendered.push(state),
+        refreshMenuTitle: () => undefined,
+        patchedFor: () => true,
+        now: () => now,
+      });
+      publisher.setTarget(3);
+      return {
+        publisher,
+        last: () => rendered[rendered.length - 1],
+        advance: (ms: number) => {
+          now += ms;
+        },
+      };
+    }
+
+    it('is stamped when capture starts and held while it runs', () => {
+      const h = clocked();
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.captureStartedAt).toBe(1_000);
+
+      h.advance(5_000);
+      h.publisher.applyTranscript([line('later')]);
+      h.publisher.publishError('relay', 'tab lost');
+      expect(h.last()?.captureStartedAt).toBe(1_000);
+      expect(h.publisher.current.captureStartedAt).toBe(1_000);
+    });
+
+    it('is dropped when capture stops, and re-stamped by the next start', () => {
+      const h = clocked();
+      h.publisher.applyStatus(status(true));
+      h.publisher.publishStopped();
+      expect(h.last()?.captureStartedAt).toBeUndefined();
+
+      h.advance(60_000);
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.captureStartedAt).toBe(61_000);
+    });
+
+    it('stays unknown for a capture found running after a worker restart', () => {
+      // The capture began before this worker did; stamping the moment the
+      // answer arrives would show a timer that is wrong by the whole outage.
+      const h = clocked();
+      h.publisher.markCaptureUnknown();
+      // A settings write in the unknown window publishes the held idle state.
+      h.publisher.republish();
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.capturing).toBe(true);
+      expect(h.last()?.captureStartedAt).toBeUndefined();
+
+      // Once that capture ends, the next one is a real start again.
+      h.publisher.applyStatus(status(false));
+      h.advance(1_000);
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.captureStartedAt).toBe(2_000);
+    });
+
+    it('starts known again when the restart found nothing running', () => {
+      const h = clocked();
+      h.publisher.markCaptureUnknown();
+      h.publisher.clearCaptureUnknown();
+      h.publisher.applyStatus(status(true));
+      expect(h.last()?.captureStartedAt).toBe(1_000);
+    });
+  });
 });

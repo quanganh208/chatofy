@@ -306,6 +306,15 @@ export interface OverlayState {
    * rather than behind a collapsed pill. Never part of the published state.
    */
   expand?: boolean;
+  /**
+   * When the running capture began, as `Date.now()` in the worker, so the overlay
+   * can show how long the meeting has been recorded.
+   *
+   * Absent whenever it is not known — not capturing, or a capture the worker
+   * found already running after a restart, whose start nothing recorded. The
+   * overlay then shows the indicator without a timer rather than a wrong one.
+   */
+  captureStartedAt?: number;
 }
 
 /** Narrow an incoming message to the ones this context is meant to handle. */

@@ -24,6 +24,8 @@ export interface OverlayPublisherDeps {
    * being captured, which the overlay reads as "not known yet" rather than "no".
    */
   patchedFor: (tabId: number | null) => boolean | undefined;
+  /** The clock `captureStartedAt` is read from. `Date.now` unless a test injects one. */
+  now?: () => number;
 }
 
 /**
@@ -45,6 +47,14 @@ export class OverlayPublisher {
   /** See `markCaptureUnknown`. False in the normal case: this worker started the capture. */
   private captureUnknown = false;
   private known: Promise<void> = Promise.resolve();
+  /** See `captureStartedAt` on `OverlayState`. Undefined while not known. */
+  private startedAt: number | undefined;
+  /**
+   * Set with `markCaptureUnknown`: a capture this worker finds running began
+   * before it did, so the rising edge it is about to see is not the start.
+   * Cleared once nothing is capturing.
+   */
+  private startUnknown = false;
   private resolveKnown: () => void = () => undefined;
 
   constructor(private readonly deps: OverlayPublisherDeps) {}
@@ -127,6 +137,7 @@ export class OverlayPublisher {
   markCaptureUnknown(): void {
     if (this.captureUnknown) return;
     this.captureUnknown = true;
+    this.startUnknown = true;
     this.known = new Promise((resolve) => {
       this.resolveKnown = resolve;
     });
@@ -154,12 +165,15 @@ export class OverlayPublisher {
    */
   clearCaptureUnknown(): void {
     this.captureUnknown = false;
+    this.startUnknown = false;
     this.resolveKnown();
   }
 
   publish(state: OverlayState, once: Pick<OverlayState, 'expand'> = {}): void {
+    this.trackStart(state.capturing);
     this.state = {
       ...state,
+      captureStartedAt: this.startedAt,
       shortcut: this.shortcut,
       settings: this.settings,
       signedIn: this.signedIn,
@@ -174,6 +188,24 @@ export class OverlayPublisher {
     // built on top of it.
     if (this.captureUnknown && !this.state.capturing) return;
     this.deps.render(this.target, { ...this.state, ...once });
+  }
+
+  /**
+   * Stamp the start on the rising edge of `capturing`, keep it while capture
+   * runs, drop it when capture stops. A rising edge after a worker restart is
+   * not a start — see `startUnknown` — and leaves the start unknown.
+   */
+  private trackStart(capturing: boolean): void {
+    if (!capturing) {
+      this.startedAt = undefined;
+      // Not while the question is still open: a settings write in that window
+      // publishes the held `capturing: false`, which says nothing about whether
+      // the capture the worker is asking about began before it.
+      if (!this.captureUnknown) this.startUnknown = false;
+      return;
+    }
+    if (this.state.capturing || this.startUnknown) return;
+    this.startedAt = (this.deps.now ?? Date.now)();
   }
 
   /** Reset to nothing captured, keeping the transcript on screen. */
@@ -213,6 +245,7 @@ export class OverlayPublisher {
   /** Everything the previous meeting left behind, gone before this one renders. */
   reset(): void {
     this.state = { capturing: false, lines: [], outbound: 'off', errors: {} };
+    this.startedAt = undefined;
   }
 
   /** A blank slate for a tab that is being handed off. */
@@ -223,7 +256,11 @@ export class OverlayPublisher {
   applyStatus(status: CaptureStatus): void {
     // The offscreen document is the only thing that knows, and this is it
     // answering. Whatever it says, the guess is over.
+    // A capture it reports running while the question was open began before this
+    // worker did, so its start stays unknown.
+    const resumed = this.captureUnknown && status.capturing;
     this.clearCaptureUnknown();
+    if (resumed) this.startUnknown = true;
     this.publish({
       capturing: status.capturing,
       lines: this.state.lines,
