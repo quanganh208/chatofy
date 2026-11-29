@@ -1013,7 +1013,11 @@ keys the popup's first-run panel carried, with no Skip and no Back), and the ove
 reload-recovery instruction (`extension/entrypoints/content/overlay-notices.ts:31`),
 which is two steps because reloading discards the
 `activeTab` grant `tabCapture` needs — saying only "reload" walks the reader into a
-trap. Shorten either at your peril; a reviewer who cannot restate the consequence
+trap. It also says to rejoin the call "if it drops you": the code documents that a
+reload drops the reader from the call, but not per platform, so the instruction is
+worded to be true on Meet, Zoom's web client and Facebook alike. The disclosure says
+what the other people are not told ("Chatofy is recording"), that the microphone is sent
+too while "Also translate what I say" is on, and that the reader should tell them. Shorten either at your peril; a reviewer who cannot restate the consequence
 after reading the new copy has found the line that must not change.
 
 ### Under three languages
@@ -1039,6 +1043,15 @@ the popup's `popup-meeting-states.tsx`). Everywhere on web — the
 pickers (`languageNamer` in `apps/web/src/i18n/language-pair-labels.ts`), history rows and
 glossary columns — a language is the interface locale's `common.languageName.<code>`.
 Not the language's own name: "简体中文" is unreadable to most of the readers choosing it.
+
+**One written exception to "codes are never user-facing": the overlay's pair button.**
+It reads "EN → VI" (`extension/entrypoints/content/overlay-controls.ts:84`), which is
+what the owner approved in the design preview. The panel is 300 px wide at its
+narrowest and that row also carries the voice button and Start; "English → Vietnamese"
+or "Anh → Việt" would push the voice label out first. The codes are not the only
+statement of the pair: the button's accessible name says the full pair in the
+interface language, and the menu it opens lists every option by name
+(`extension.overlay.pairOption`). Nothing else in the extension may print a bare code.
 
 **The register of address is neutral "bạn"**, everywhere. Not "quý
 khách", which is the register of a bank and wrong for a tool used daily, and not
@@ -1072,20 +1085,21 @@ capture outranks setup and the tab, so Stop is never hidden; nothing is drawn un
 worker and storage have answered, so Start is never offered to someone who has not read
 the recording notice.
 
-| State                                  | Renders at                                                                                                                                                                     |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| pending — worker or storage unanswered | `popup-view.ts:65,73,80`; `popup.tsx:57` `#state` with no body, no chip (`:105`), no footer (`:74`)                                                                            |
-| setup — a required step open           | `popup-view.ts:74`; `popup-guidance-states.tsx:129` `SetupState` — a warning naming the step, Continue setup the one accent (opens `welcome.html#<step>`), no Start, no footer |
-| ready — a meeting tab                  | `popup-view.ts:88`; `popup-meeting-states.tsx:50` `ReadyState` — site and URL on one line, `LanguagePairPicker`, Start `#toggle` the one accent; chip Ready (`popup.tsx:87`)   |
-| capturing — on any tab                 | `popup-view.ts:71`; `popup-meeting-states.tsx:82` — outline Show translation panel (sends `expand`), Stop in `live`, no accent; chip "Translating · mm:ss" (`popup.tsx:30,89`) |
-| capturing, start unknown               | same chip with no time: `capturingSince` is undefined after a worker restart                                                                                                   |
-| not a call                             | `popup-view.ts:91`; `popup-guidance-states.tsx:35` `UnavailableState` — "Open a call to start" and `#platforms`, one ghost Open per `SUPPORTED_MEETINGS` row; no accent        |
-| Zoom-desktop tab                       | `popup-guidance-states.tsx:77` — the `#zoom-desktop` warning in place of the body line                                                                                         |
-| site switched off                      | `popup-view.ts:85`, ahead of Zoom-desktop; `popup-guidance-states.tsx:42` — Open Settings the one accent, to `options.html#sites`                                              |
-| a leg failing, or Start finding no tab | `popup-status.ts:12` `firstFailure` — capture, meeting audio, microphone, relay; `popup.tsx:68` `#status`, one destructive line with `role=alert`                              |
-| microphone needed                      | `popup-meeting-states.tsx:124` — a warning with an outline Allow, in ready and capturing                                                                                       |
-| update available                       | `update-notice.tsx:26` — a hairline band under the header in every state, all ghost                                                                                            |
-| credits, or credits failed             | `popup-footer.tsx:16` — `#credits` readout, or the failure in muted text; ghost Settings to `options.html`                                                                     |
+| State                                  | Renders at                                                                                                                                                                                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pending — worker or storage unanswered | `popup-view.ts:65,73,80`; `popup.tsx:57` `#state` with no body, no chip (`:105`), no footer (`:74`)                                                                                                                                                                               |
+| setup — a required step open           | `popup-view.ts:74`; `popup-guidance-states.tsx:129` `SetupState` — a warning naming the step ("Before you can start: …", no count), Continue setup the one accent (opens `welcome.html#<step>`), no Start, no footer                                                              |
+| ready — a meeting tab                  | `popup-view.ts:88`; `popup-meeting-states.tsx:50` `ReadyState` — site and URL on one line, `LanguagePairPicker`, Start `#toggle` the one accent; chip Ready (`popup.tsx:87`)                                                                                                      |
+| capturing — over the captured tab      | `popup-view.ts:79`; `popup-meeting-states.tsx:95` — the call's name and URL (`:54`), a line only when the outbound leg has one (`popup-status.ts:32`), outline Show translation panel (sends `expand`), Stop in `live`, no accent; chip "Translating · mm:ss" (`popup.tsx:30,89`) |
+| capturing — over another tab           | `use-popup.ts:58` compares the active tab with `chatofy.activeTabId`; "Translating a call in another tab." (or its for-you-only form), outline "Go to the call tab", Stop in `live`; never "this call"                                                                            |
+| capturing, start unknown               | same chip with no time: `capturingSince` is undefined after a worker restart                                                                                                                                                                                                      |
+| not a call                             | `popup-view.ts:91`; `popup-guidance-states.tsx:35` `UnavailableState` — "Open a call to start" and `#platforms`, one ghost Open per `SUPPORTED_MEETINGS` row; no accent                                                                                                           |
+| Zoom-desktop tab                       | `popup-guidance-states.tsx:77` — the `#zoom-desktop` warning in place of the body line                                                                                                                                                                                            |
+| site switched off                      | `popup-view.ts:85`, ahead of Zoom-desktop; `popup-guidance-states.tsx:42` — Open Settings the one accent, to `options.html#sites`                                                                                                                                                 |
+| a leg failing, or Start finding no tab | `popup-status.ts:12` `firstFailure` — capture, meeting audio, microphone, relay; `popup.tsx:68` `#status`, one destructive line with `role=alert`                                                                                                                                 |
+| microphone needed                      | `popup-meeting-states.tsx:124` — a warning with an outline Allow, in ready and capturing                                                                                                                                                                                          |
+| update available                       | `update-notice.tsx:26` — a hairline band under the header in every state, two ghost actions (Update, See how to update); Restart Chatofy is in Settings › About only                                                                                                              |
+| credits, or credits failed             | `popup-footer.tsx:17` — `#credits` readout, or "Couldn't load credits" in muted text (`:39`), the full sentence in its title; ghost Settings to `options.html`                                                                                                                    |
 
 **Overlay** (`extension/entrypoints/content/`)
 
@@ -1093,23 +1107,23 @@ The in-meeting control centre: a floating panel the reader drags by the title ba
 resizes from a corner and collapses to a pill. `overlay.ts` only composes the modules
 below; the geometry is pure and tested in `src/overlay-position.ts`.
 
-| State                                 | Renders at                                                                                                                                                                          |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| pill, idle                            | `overlay-pill.ts:49` `update` — the lotus, "Chatofy", a chevron; part chosen at `overlay.ts:240` by `visibleOverlayPart` (`src/site-enablement.ts:99`)                              |
-| pill, capturing                       | `overlay-pill.ts:49` — `.pill.live`, red-filled (`overlay-styles.ts:112`), the pulsing dot, "Capturing · mm:ss" and Open; the undismissable signal while collapsed                  |
-| panel, idle, empty                    | `overlay-transcript.ts:50` "Not capturing."; the footer's Start the one accent, the first-start hint under it                                                                       |
-| panel, capturing, empty               | `overlay-transcript.ts:49` "Listening…"; the header chip shown (`overlay.ts:257`)                                                                                                   |
-| header chip                           | `overlay.ts:154`, in the title bar that never scrolls or yields; `:277` writes "Capturing · mm:ss" from `capturingSince`, "Capturing" alone when the start is unknown               |
-| panel with turns, `.mine` and `.live` | `overlay-transcript.ts:58,60` — You / Them label, translation above source, text nodes only; follows only while the reader is at the bottom                                         |
-| panel, signed out                     | `overlay-notices.ts:108` — the strip's prompt, "Sign in on the web" the one accent; `overlay-controls.ts:167` hides the footer; never while capturing (`src/overlay-sign-in.ts:25`) |
-| strip — capture / inbound / outbound  | `overlay-notices.ts:115,118,127` — one row per failing leg, `relay` its own row, errors `role=alert` (`:85`); rebuilt only when its content changes                                 |
-| outbound `sending`                    | `overlay-notices.ts:25`                                                                                                                                                             |
-| outbound `muted`                      | `overlay-notices.ts:28` — fixed in the meeting's own controls, so no button                                                                                                         |
-| outbound `patched: false`             | `overlay-notices.ts:31` — the two-step reload instruction, and no reload button: reloading drops the reader from the call                                                           |
-| outbound for you only                 | `overlay-notices.ts:39`                                                                                                                                                             |
-| capturing footer                      | `overlay-controls.ts:173` Stop in `liveFill`, not the accent; the hint hidden (`:179`)                                                                                              |
-| language or voice menu open           | `overlay-menu.ts:138` — a listbox inside the shadow root, the panel's second surface; closes on a press outside, a window resize, a drag                                            |
-| moved, resized, reloaded              | `overlay-panel-frame.ts:88` loads the frame saved per host (`chatofy.overlayFrames`), clamped into the viewport before it is drawn; the handle on `resizeCorner` (`:117`)           |
+| State                                 | Renders at                                                                                                                                                                                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pill, idle                            | `overlay-pill.ts:49` `update` — the lotus, "Chatofy", a chevron; part chosen at `overlay.ts:240` by `visibleOverlayPart` (`src/site-enablement.ts:99`)                                                                                               |
+| pill, capturing                       | `overlay-pill.ts:49` — `.pill.live`, red-filled (`overlay-styles.ts:112`), the pulsing dot, "Recording · mm:ss" and Open; the undismissable signal while collapsed                                                                                   |
+| panel, idle, empty                    | `overlay-transcript.ts:50` "Not translating"; the footer's Start the one accent, the first-start hint under it (the toolbar icon, then the shortcut or the menu)                                                                                     |
+| panel, capturing, empty               | `overlay-transcript.ts:49` "Listening…"; the header chip shown (`overlay.ts:257`)                                                                                                                                                                    |
+| header chip                           | `overlay.ts:154`, in the title bar that never scrolls or yields; `:277` writes "Recording · mm:ss" from `capturingSince`, "Recording" alone when the start is unknown                                                                                |
+| panel with turns, `.mine` and `.live` | `overlay-transcript.ts:58,60` — You / Them label, translation above source, text nodes only; follows only while the reader is at the bottom                                                                                                          |
+| panel, signed out                     | `overlay-notices.ts:108` — the strip's prompt, "Sign in on the web" the one accent, wrapped under the prompt below 340 px (`overlay-styles.ts:274`); `overlay-controls.ts:167` hides the footer; never while capturing (`src/overlay-sign-in.ts:25`) |
+| strip — capture / inbound / outbound  | `overlay-notices.ts:115,118,127` — one row per failing leg, `relay` its own row, errors `role=alert` (`:85`); rebuilt only when its content changes                                                                                                  |
+| outbound `sending`                    | `overlay-notices.ts:25`                                                                                                                                                                                                                              |
+| outbound `muted`                      | `overlay-notices.ts:28` — fixed in the meeting's own controls, so no button                                                                                                                                                                          |
+| outbound `patched: false`             | `overlay-notices.ts:31` — the reload instruction ("reload this page and rejoin the call if it drops you", then start again), and no reload button: reloading can drop the reader from the call                                                       |
+| outbound for you only                 | `overlay-notices.ts:39`                                                                                                                                                                                                                              |
+| capturing footer                      | `overlay-controls.ts:173` Stop in `liveFill`, not the accent; the hint hidden (`:179`)                                                                                                                                                               |
+| language or voice menu open           | `overlay-menu.ts:138` — a listbox inside the shadow root, the panel's second surface; closes on a press outside, a window resize, a drag                                                                                                             |
+| moved, resized, reloaded              | `overlay-panel-frame.ts:88` loads the frame saved per host (`chatofy.overlayFrames`), clamped into the viewport before it is drawn; the handle on `resizeCorner` (`:117`)                                                                            |
 
 **Two deliberate deviations from the design preview.** The resize handle sits on the
 corner diagonally opposite the one the panel is anchored to (`resizeCorner`,
@@ -1129,57 +1143,64 @@ render.
 
 **Welcome** (`entrypoints/welcome/`) — opened on install (`entrypoints/background.ts:579`)
 and by the popup at any open step. Progress is `src/setup-progress.ts`: the notice and
-the sign-in are required (`canStart`), the microphone and the defaults are offers.
+the sign-in are required (`canStart`), the microphone and the defaults are offers. The
+bar fills completed steps only, on the hairline track (`welcome-page.tsx:124`). Every
+step's actions sit in one footer row (`step-layout.tsx:45`): Back left, the secondary
+action, the primary right; below 420 px the primary takes the first row full width and
+Back and the secondary share the second.
 
-| State                               | Renders at                                                                                                                                |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| setup not yet read                  | `welcome-page.tsx:44` — `view` undefined: the frame and the progress bar, no step                                                         |
-| 1 · notice (required)               | `welcome-required-steps.tsx:14` — the `extension.consent.*` text, the loudspeaker warning, `#consent-ok` the one accent; no Skip, no Back |
-| 2 · sign-in, signed out             | `welcome-required-steps.tsx:71` → `src/pages/sign-in-pane.tsx:42` "Sign in on the web" the one accent                                     |
-| 2 · sign-in, waiting on the web tab | `src/pages/sign-in-pane.tsx:24` — an announced wait, outline Reopen, ghost Cancel, no accent; moves on by itself (`welcome-page.tsx:101`) |
-| 2 · sign-in, already signed in      | `welcome-required-steps.tsx:66` — a status line, Continue the one accent                                                                  |
-| 3 · microphone, not asked or asking | `welcome-optional-steps.tsx:77` — Allow the one accent (disabled while asking), ghost Skip                                                |
-| 3 · microphone, granted             | `welcome-optional-steps.tsx:84` — a `speaking` status, Continue                                                                           |
-| 3 · microphone, refused or blocked  | `welcome-optional-steps.tsx:90` — a warning, the `chrome://` path when blocked, "You can allow it later in Settings."                     |
-| 4 · defaults                        | `welcome-optional-steps.tsx:112` — pair and voice, saved as they change; Finish the one accent                                            |
-| done                                | `welcome-optional-steps.tsx:167` — three outline platform buttons, ghost Open settings; no accent                                         |
-| hash past an open required step     | `src/pages/welcome-step.ts:31` lands on that step; `welcome-page.tsx:91` returns there when a required step comes undone                  |
+| State                               | Renders at                                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| setup not yet read                  | `welcome-page.tsx:44` — `view` undefined: the frame and the progress bar, no step                                                                                                    |
+| 1 · notice (required)               | `welcome-required-steps.tsx:14` — the `extension.consent.*` text, the loudspeaker warning, `#consent-ok` the one accent; no Skip, no Back                                            |
+| 2 · sign-in, signed out             | `welcome-required-steps.tsx:72` → `src/pages/sign-in-pane.tsx:74` "Sign in on the web" the one accent, in the footer row                                                             |
+| 2 · sign-in, waiting on the web tab | `src/pages/sign-in-pane.tsx:31` — an announced wait; outline Reopen, ghost Cancel, no Back (`welcome-required-steps.tsx:64`), no accent; moves on by itself (`welcome-page.tsx:101`) |
+| 2 · sign-in, already signed in      | `welcome-required-steps.tsx:66` — a status line, Continue the one accent                                                                                                             |
+| 3 · microphone, not asked or asking | `welcome-optional-steps.tsx:77` — Allow the one accent (disabled while asking), ghost Skip                                                                                           |
+| 3 · microphone, granted             | `welcome-optional-steps.tsx:84` — a `speaking` status, Continue                                                                                                                      |
+| 3 · microphone, refused             | `welcome-optional-steps.tsx:89` — a warning, "You can allow it later in Settings.", Allow the one accent again, ghost Skip                                                           |
+| 3 · microphone, blocked             | `welcome-optional-steps.tsx:57,78` — the `chrome://` path (`:106`); Continue the one accent, no Allow and no Skip: Chrome will not ask again                                         |
+| 4 · defaults                        | `welcome-optional-steps.tsx:112` — pair and voice, saved as they change; Finish the one accent                                                                                       |
+| done                                | `welcome-optional-steps.tsx:178` — the toolbar icon and how to pin it, three outline platform buttons, ghost Open Settings; no accent                                                |
+| hash past an open required step     | `src/pages/welcome-step.ts:31` lands on that step; `welcome-page.tsx:91` returns there when a required step comes undone                                                             |
 
 **Settings** (`entrypoints/options/main.tsx`, body in `src/pages/`) — the options page,
 one section per `#hash`.
 
-| State                              | Renders at                                                                                                                 |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| section from the hash              | `settings-pane.tsx:48` `sectionFromHash`, unknown → Translation; `:99` a vertical `Tabs`, only the open section in the DOM |
-| Translation, contexts listed       | `settings-translation-audio.tsx:89` — the AI Context `Select`                                                              |
-| Translation, no contexts           | `settings-translation-audio.tsx:82` — the row's note (none yet, or sign in) in place of an empty control                   |
-| Audio, microphone needed           | `settings-translation-audio.tsx:148` — a warning with an outline Allow, which opens the microphone page                    |
-| Sites, Chatofy off everywhere      | `settings-sites-appearance.tsx:59` — the platform switches disabled under the master                                       |
-| Account, not yet read              | `settings-account-about.tsx:27` — nothing                                                                                  |
-| Account, signed out                | `settings-account-about.tsx:28` — the shared `SignInPane` and its one accent                                               |
-| Account, credits loading or failed | `credits-pane.tsx:62,63`                                                                                                   |
-| Account, checkout closed           | `credits-pane.tsx:56` — the group's note                                                                                   |
-| Account, no usage yet              | `credits-pane.tsx:102`                                                                                                     |
-| About, checking / current / update | `settings-account-about.tsx:80` the status note; `:90` Update the one accent, only while a release is waiting              |
+| State                              | Renders at                                                                                                                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| section from the hash              | `settings-pane.tsx:48` `sectionFromHash`, unknown → Translation; `:99` a vertical `Tabs`, only the open section in the DOM; the active bar on the label's left edge (`:118`) |
+| Translation, contexts listed       | `settings-translation-audio.tsx:89` — the AI Context `Select`                                                                                                                |
+| Translation, no contexts           | `settings-translation-audio.tsx:82` — the row's note in place of an empty control; signed out, a link to `#account` (`:89`)                                                  |
+| Audio, microphone needed           | `settings-translation-audio.tsx:148` — a warning with an outline Allow, which opens the microphone page                                                                      |
+| Sites, Chatofy off everywhere      | `settings-sites-appearance.tsx:59` — the platform switches disabled under the master                                                                                         |
+| Account, not yet read              | `settings-account-about.tsx:27` — nothing                                                                                                                                    |
+| Account, signed out                | `settings-account-about.tsx:28` — the shared `SignInPane` and its one accent                                                                                                 |
+| Account, credits loading or failed | `credits-pane.tsx:62,63` — the failure sentence with its next step, no status code                                                                                           |
+| Account, signed in                 | `settings-account-about.tsx:44` — "Signed in" with no note (the extension does not hold the email), ghost Sign out                                                           |
+| Account, checkout closed           | `credits-pane.tsx:56` — the group's note                                                                                                                                     |
+| Account, no usage yet              | `credits-pane.tsx:102`                                                                                                                                                       |
+| About, checking / current / update | `settings-account-about.tsx:80` the status note; `:90` Update the one accent, only while a release is waiting                                                                |
 
 **Update** (`entrypoints/update/update-page.tsx`)
 
-| State                                         | Renders at                                                                                              |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| nothing newer                                 | `:83` — the eyebrow and heading name the running version only                                           |
-| first run, no folder chosen                   | `:126` `#folder-hint`; `#primary` Choose folder the one accent (`:169`)                                 |
-| folder remembered                             | `:126` `#saved-folder`; ghost `#other-folder` (`:164`)                                                  |
-| choosing, downloading, installing, restarting | `#status` (`:133`), both buttons disabled; the three steps from `src/pages/update-steps.ts:21`          |
-| failed                                        | `:141` `#problem` — a warning with the by-hand link, the failed step marked; `#primary` reads Try again |
+| State                                         | Renders at                                                                                                                                                        |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| nothing newer                                 | `:83` — the eyebrow and heading name the running version only                                                                                                     |
+| first run, no folder chosen                   | `:126` `#folder-hint`; `#primary` Choose folder the one accent (`:169`)                                                                                           |
+| folder remembered                             | `:126` `#saved-folder`; ghost `#other-folder` (`:164`)                                                                                                            |
+| at rest, before a run                         | the three steps "Not started" (`src/pages/update-steps.ts:25`), not "Waiting"                                                                                     |
+| choosing, downloading, installing, restarting | `#status`, both buttons disabled; a step queued behind the running one reads "Waiting", a done one is `speaking` green                                            |
+| failed                                        | `#problem` — a warning with the by-hand link; the failed step in `destructive` (`:63` `StepStatus`), the steps after it "Not started"; `#primary` reads Try again |
 
 **Microphone** (`entrypoints/microphone/microphone-page.tsx`)
 
-| State                       | Renders at                                                              |
-| --------------------------- | ----------------------------------------------------------------------- |
-| asking                      | `:43` asks on open; `#ask` disabled (`:93`)                             |
-| granted, or already granted | `:70` `#outcome[data-outcome="ok"]`                                     |
-| dismissed                   | `:79` `data-outcome="bad"` — a warning; `#ask` the one accent, to retry |
-| blocked                     | `:87` — the `chrome://settings/content/microphone` path to copy         |
+| State                       | Renders at                                                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| asking                      | `:43` asks on open; `#ask` disabled (`:93`)                                                                             |
+| granted, or already granted | `:70` `#outcome[data-outcome="ok"]`                                                                                     |
+| dismissed                   | `:79` `data-outcome="bad"` — a warning; `#ask` the one accent, to retry                                                 |
+| blocked                     | `:87` — the `chrome://settings/content/microphone` path to open in a new tab; `#ask` reads Try again (`:97`), not Allow |
 
 **Web** (`apps/web/`)
 
