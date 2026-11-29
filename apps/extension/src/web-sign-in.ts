@@ -1,4 +1,5 @@
 import type { AuthSession } from '@chatofy/types';
+import { LOCALE_KEY } from './account-locale';
 import { PENDING_PREFERENCES_KEY, PREFERENCES_KEY } from './preferences-cache';
 import { saveTokens } from './token-storage';
 
@@ -208,8 +209,9 @@ export async function completeWebSignIn(
   }
 
   // Signing in as someone else on a profile that never signed out must not
-  // inherit the previous account's cached preferences.
-  await chrome.storage.local.remove([PREFERENCES_KEY, PENDING_PREFERENCES_KEY]);
+  // inherit the previous account's cached preferences or interface language;
+  // the worker reads this account's language once the session is stored.
+  await chrome.storage.local.remove([PREFERENCES_KEY, PENDING_PREFERENCES_KEY, LOCALE_KEY]);
   await saveTokens(token.accessToken, token.refreshToken);
   await clearPendingWebSignIn();
   return { ok: true };

@@ -45,6 +45,22 @@ describe('the module-level translator', () => {
   });
 });
 
+describe('applyLocale', () => {
+  it('switches what t, locale and intlLocale answer for every importer', async () => {
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] });
+    const i18n = await import('./i18n');
+    const { t } = i18n;
+    expect(t('extension.capture.start')).toBe(en['extension.capture.start']);
+
+    i18n.applyLocale('vi');
+
+    // The `t` imported before the switch is the one that follows it.
+    expect(t('extension.capture.start')).toBe(viMessages['extension.capture.start']);
+    expect(i18n.locale).toBe('vi');
+    expect(i18n.intlLocale).toBe('vi');
+  });
+});
+
 describe('isMessageKey', () => {
   it('accepts dictionary keys only', () => {
     expect(isMessageKey('extension.capture.start')).toBe(true);

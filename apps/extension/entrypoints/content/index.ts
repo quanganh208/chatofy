@@ -1,3 +1,6 @@
+import type { Locale } from '@chatofy/i18n';
+import { followLocale, loadLocale } from '../../src/account-locale';
+import { applyLocale, locale } from '../../src/i18n';
 import { forContext, type OverlayState } from '../../src/messages';
 import { asOutboundReport } from '../../src/outbound-channel';
 import {
@@ -57,6 +60,21 @@ export default defineContentScript({
      * staying away because a read was slow is not visibly a bug at all.
      */
     let runsHere = true;
+    /**
+     * Nothing is mounted until the account's language is read, so the overlay's
+     * first paint is in it rather than in the browser's.
+     */
+    let localeLoaded = false;
+    /**
+     * A language changed while the overlay was up, waiting to be applied.
+     *
+     * Applied by remounting, never under a mounted overlay: its strings are built
+     * as it renders, so switching mid-call would leave half the panel in each
+     * language. And not while capturing at all — taking the overlay down would
+     * blink out the recording indicator — so it waits for the render that says the
+     * capture stopped, the same render that releases a pending unmount.
+     */
+    let pendingLocale: Locale | undefined;
 
     /**
      * Bring the page into line with the preference and the capture state.
@@ -69,6 +87,16 @@ export default defineContentScript({
      * took to agree.
      */
     const reconcile = (): void => {
+      if (!localeLoaded) return;
+      if (pendingLocale !== undefined && !(state?.capturing ?? false)) {
+        // Changed and changed back while a capture ran: nothing to remount.
+        if (pendingLocale !== locale) {
+          applyLocale(pendingLocale);
+          overlay?.destroy();
+          overlay = undefined;
+        }
+        pendingLocale = undefined;
+      }
       if (runsHere) {
         if (!overlay) {
           overlay = new Overlay();
@@ -87,7 +115,14 @@ export default defineContentScript({
       reconcile();
     };
 
-    reconcile();
+    void loadLocale().then(() => {
+      localeLoaded = true;
+      reconcile();
+    });
+    followLocale((next) => {
+      pendingLocale = next;
+      reconcile();
+    });
     void loadSiteEnablement()
       .then(applyEnablement)
       .catch(() => undefined);

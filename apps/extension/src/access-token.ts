@@ -1,4 +1,5 @@
-import type { AuthToken } from '@chatofy/types';
+import { userSchema, type AuthToken } from '@chatofy/types';
+import { cacheAccountLocale } from './account-locale';
 import { clearTokens, loadAccessToken, loadRefreshToken, saveTokens } from './token-storage';
 
 /**
@@ -120,6 +121,7 @@ export async function verifyAccessToken(apiBaseUrl: string): Promise<boolean> {
     return true;
   }
 
+  if (res.ok) await keepAccountLocale(res);
   if (res.status !== 401) return true;
 
   const refreshed = await refreshAccessToken(apiBaseUrl);
@@ -130,6 +132,24 @@ export async function verifyAccessToken(apiBaseUrl: string): Promise<boolean> {
   // probe's 401 was the whole answer.
   if (refreshed.status === 'absent') await clearTokens();
   return false;
+}
+
+/**
+ * The account's interface language, read off the `/auth/me` answer the probe
+ * above already paid for: the popup verifies on every open, so this is what
+ * brings a language changed on web to this machine without a request of its own.
+ *
+ * Never a reason to fail verification. A body that cannot be read, or a write
+ * that cannot land, leaves the cached language as it was.
+ */
+async function keepAccountLocale(res: Response): Promise<void> {
+  try {
+    const body = (await res.json()) as { data?: unknown } | null;
+    const user = userSchema.safeParse(body?.data);
+    if (user.success) await cacheAccountLocale(user.data.locale);
+  } catch {
+    // Unreadable is not signed out; nothing to keep.
+  }
 }
 
 /**

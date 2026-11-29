@@ -4,6 +4,7 @@ import { runsOn, withSiteEnabled, type SiteEnablement } from '../site-enablement
 import { SUPPORTED_MEETINGS } from '../supported-meeting-url';
 import type { ThemeChoice } from '../theme';
 import { SettingsGroup, SettingsRow } from './settings-group';
+import { InterfaceLanguageRow } from './settings-interface-language';
 
 // Built from the theme names rather than spelled out: a literal `dark:` key here
 // reads as a Tailwind `dark:` utility to the skin guard, which bans those here.
@@ -68,7 +69,10 @@ export function SitesSection({
   );
 }
 
-/** Light, dark, or the machine's. The account's choice: it follows the reader to web. */
+/**
+ * The language the extension speaks, then light, dark, or the machine's. Both are
+ * the account's choices, so they follow the reader to web.
+ */
 export function AppearanceSection({
   theme,
   onChange,
@@ -78,6 +82,7 @@ export function AppearanceSection({
 }) {
   return (
     <SettingsGroup>
+      <InterfaceLanguageRow />
       <SettingsRow label={t('common.theme.label')}>
         <ThemeToggle value={theme} onChange={onChange} labels={themeLabels()} className="w-fit" />
       </SettingsRow>

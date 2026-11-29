@@ -25,6 +25,7 @@ const WEB = 'http://localhost:3001';
 const ACCESS_KEY = 'chatofy.accessToken';
 const REFRESH_KEY = 'chatofy.refreshToken';
 const PREFERENCES_KEY = 'chatofy.preferences';
+const LOCALE_KEY = 'chatofy.locale';
 const CODE = 'c'.repeat(43);
 
 let local: Record<string, unknown>;
@@ -198,6 +199,7 @@ describe('completeWebSignIn', () => {
   it('trades the code and the stored verifier, keeps both tokens and clears the handshake', async () => {
     pendingNow('the-verifier');
     local[PREFERENCES_KEY] = { theme: 'dark' };
+    local[LOCALE_KEY] = 'zh';
     const fetchSpy = vi.fn().mockResolvedValue(answer(200, SESSION));
     vi.stubGlobal('fetch', fetchSpy);
 
@@ -213,8 +215,9 @@ describe('completeWebSignIn', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(local[ACCESS_KEY]).toBe('a.fresh.token');
     expect(local[REFRESH_KEY]).toBe('a-refresh-token');
-    // Another account's cached preferences do not carry over.
+    // Another account's cached preferences and interface language do not carry over.
     expect(local[PREFERENCES_KEY]).toBeUndefined();
+    expect(local[LOCALE_KEY]).toBeUndefined();
     expect(session[PENDING_WEB_SIGN_IN_KEY]).toBeUndefined();
   });
 

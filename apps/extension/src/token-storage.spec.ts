@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onSignedInChanged } from './token-storage';
+import { clearTokens, onSignedInChanged } from './token-storage';
 
 /**
  * The worker re-renders every meeting tab when this fires, so it must fire on a
@@ -64,5 +64,30 @@ describe('onSignedInChanged', () => {
     change(undefined, 'token');
 
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Signing out takes everything fetched under the session with it, the interface
+ * language included, so the next reader on this profile gets the browser's.
+ */
+describe('clearTokens', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('removes both tokens, the cached preferences and the interface language', async () => {
+    const remove = vi.fn((_keys: string[]) => Promise.resolve());
+    vi.stubGlobal('chrome', { storage: { local: { remove } } });
+
+    await clearTokens();
+
+    expect(remove).toHaveBeenCalledWith([
+      'chatofy.accessToken',
+      'chatofy.refreshToken',
+      'chatofy.preferences',
+      'chatofy.preferences.pending',
+      'chatofy.locale',
+    ]);
   });
 });

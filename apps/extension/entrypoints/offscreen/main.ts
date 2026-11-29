@@ -1,4 +1,6 @@
+import { asLocale } from '@chatofy/i18n';
 import { pcm16ToBase64, RelayPlaybackSink } from '@chatofy/realtime-client';
+import { applyLocale } from '../../src/i18n';
 import { createLanguagePairSession } from '../../src/language-pair-session';
 import { EchoMonitor } from '../../src/echo-monitor';
 import { MeetingCapture } from '../../src/meeting-capture';
@@ -91,6 +93,10 @@ chrome.runtime.onMessage.addListener((message) => {
   if (!forOffscreen) return;
 
   if (forOffscreen.type === 'begin') {
+    // This document cannot read the stored language, so the worker sends the one
+    // it speaks; applied before anything is said, and kept for the whole capture.
+    const language = asLocale(forOffscreen.locale);
+    if (language) applyLocale(language);
     capture
       .begin(forOffscreen.streamId, forOffscreen.settings, forOffscreen.patched)
       .catch((err: unknown) => {

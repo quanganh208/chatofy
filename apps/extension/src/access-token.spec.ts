@@ -21,6 +21,7 @@ const KEY = 'chatofy.accessToken';
 const REFRESH_KEY = 'chatofy.refreshToken';
 const PREFERENCES_KEY = 'chatofy.preferences';
 const PENDING_KEY = 'chatofy.preferences.pending';
+const LOCALE_KEY = 'chatofy.locale';
 const API = 'http://localhost:3000';
 
 let stored: Record<string, unknown>;
@@ -135,6 +136,56 @@ describe('verifyAccessToken', () => {
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer a.stored.token');
   });
 
+  it("keeps the account's interface language from the answer it already fetched", async () => {
+    installChrome('a.stored.token');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        answer(200, {
+          success: true,
+          data: { id: 'u1', email: 'a@b.c', name: null, createdAt: '2026-01-01', locale: 'vi' },
+        }),
+      ),
+    );
+
+    await expect(verify()).resolves.toBe(true);
+    expect(stored[LOCALE_KEY]).toBe('vi');
+  });
+
+  it('forgets the cached language when the account names one this build does not ship', async () => {
+    installChrome('a.stored.token');
+    stored[LOCALE_KEY] = 'zh';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        answer(200, {
+          success: true,
+          data: { id: 'u1', email: 'a@b.c', name: null, createdAt: '2026-01-01', locale: 'fr' },
+        }),
+      ),
+    );
+
+    await expect(verify()).resolves.toBe(true);
+    expect(stored[LOCALE_KEY]).toBeUndefined();
+  });
+
+  it('stays signed in, and keeps the cached language, when the 200 cannot be read', async () => {
+    installChrome('a.stored.token');
+    stored[LOCALE_KEY] = 'zh';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        json: () => Promise.reject(new SyntaxError('captive portal')),
+      }),
+    );
+
+    await expect(verify()).resolves.toBe(true);
+    expect(stored[LOCALE_KEY]).toBe('zh');
+    expect(removed).toEqual([]);
+  });
+
   it('clears a token the API refuses when there is nothing to renew it with', async () => {
     // A profile signed in before refresh tokens existed: the probe's 401 is the
     // whole answer, because there is no second question to ask.
@@ -142,7 +193,7 @@ describe('verifyAccessToken', () => {
     vi.stubGlobal('fetch', fetchAnswering(401));
 
     await expect(verify()).resolves.toBe(false);
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
   });
 
   it('renews on a 401 and keeps the session', async () => {
@@ -167,7 +218,7 @@ describe('verifyAccessToken', () => {
     vi.stubGlobal('fetch', fetchRouting({ '/auth/me': answer(401), '/auth/refresh': answer(401) }));
 
     await expect(verify()).resolves.toBe(false);
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
     expect(stored).toEqual({});
   });
 
@@ -293,7 +344,7 @@ describe('getFreshAccessToken', () => {
     vi.stubGlobal('fetch', fetchAnswering(401));
 
     await expect(fresh()).resolves.toBeNull();
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
   });
 
   it('asks nothing when no token is stored', async () => {
@@ -325,7 +376,7 @@ describe('signOut', () => {
 
     expect(requestAt(fetchSpy, 0)[0]).toBe(`${API}/auth/revoke`);
     expect(bodyOf(requestAt(fetchSpy, 0))).toEqual({ refreshToken: 'a-refresh-token' });
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
     expect(stored).toEqual({});
   });
 
@@ -338,7 +389,7 @@ describe('signOut', () => {
     const { signOut } = await import('./access-token');
     await signOut(API);
 
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
     expect(stored).toEqual({});
   });
 
@@ -351,6 +402,6 @@ describe('signOut', () => {
     await signOut(API);
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY]);
+    expect(removed).toEqual([KEY, REFRESH_KEY, PREFERENCES_KEY, PENDING_KEY, LOCALE_KEY]);
   });
 });
