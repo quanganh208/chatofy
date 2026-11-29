@@ -134,8 +134,9 @@ screen to say so. `src/translation-contexts.ts` never throws — a network failu
 an expired session or an unparseable response all read back as an empty list with
 a message — so a context can never prevent a meeting from starting. It reads the personal
 `GET /translation-contexts` only, so a team context selected on web resolves to none
-here. The popup has a picker and no editor: authoring 24 term
-pairs is the wrong shape for a window that dies on blur, so it happens on web.
+here. The extension's Settings page has a picker and no editor
+(`src/pages/settings-translation-audio.tsx`): authoring stays on web, where the editor
+already is, rather than becoming a second one to keep in step.
 
 **The offscreen document reads no storage; the worker answers for it.** An offscreen
 document gets `chrome.runtime` and nothing else, so `chrome.storage` is `undefined`
@@ -146,8 +147,8 @@ so a content script on a meeting page is never handed the bearer token. A spec f
 if the offscreen entry, or anything it imports directly, reads storage again.
 
 **The manifest grants the API's own host.** The API answers CORS for the web origin
-only, and an extension's origin cannot be listed in advance, so the popup, worker and
-offscreen document reach it through a host permission instead. `wxt.config.ts` derives
+only, and an extension's origin cannot be listed in advance, so the popup, the extension
+pages, the worker and the offscreen document reach it through a host permission instead. `wxt.config.ts` derives
 it from `WXT_API_BASE_URL` (`src/api-host-permission.ts`) inside the function form of
 `manifest`, which WXT evaluates after loading its env files, so the grant always names
 the host the bundle was compiled against.
@@ -260,12 +261,20 @@ playing its own audio, and ducking depends on that audio passing through the
 extension's `AudioContext`.
 
 **Consent surface.** The overlay carries a capture indicator with no dismiss control,
-shown for as long as capture runs, and the popup shows a recording notice once. Other
-participants are not told by their own client, so the person running the extension is
-the only one who can know.
+shown for as long as capture runs: a chip with the elapsed time in the panel's title bar,
+which never scrolls, and the red pill when collapsed. The recording notice is the first
+step of the welcome page, which opens on install (`entrypoints/welcome/`), and the popup
+offers no Start until it is acknowledged and there is an account (`canStart`). Both
+read one record, `src/setup-progress.ts`, so finishing a step on the page is what
+unlocks Start in the popup. Other participants are not
+told by their own client, so the person running the extension is the only one who can
+know.
 
-The overlay is a collapsed pill until capture starts, and `src/site-enablement.ts`
-lets the user switch Chatofy off globally or per platform. Off means the extension
+The overlay is a collapsed pill until capture starts; expanded, it is a floating panel
+the reader drags and resizes, remembered per site host and clamped back into the viewport
+before every draw (`src/overlay-position.ts`), so no saved position can carry the
+indicator off screen. `src/site-enablement.ts` lets the user switch Chatofy off
+globally or per platform. Off means the extension
 does not act there at all: the content script removes the overlay from the page
 rather than hiding it, `refreshMenuTitle` withholds the context-menu item by
 rebuilding `documentUrlPatterns`, and `startCapture` refuses.
