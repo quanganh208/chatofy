@@ -16,12 +16,14 @@
  * Design budget: "New meeting" is the one accent-filled control; "Join with a
  * code" is outline. While the join dialog is open its Join is the accent, so New
  * meeting steps down to outline behind the scrim. No cards: a heading, a line and
- * two buttons on the page ground.
+ * two buttons on the page ground, then a quiet line pointing a meeting held on Meet
+ * or Zoom to the browser extension.
  */
 
 import { Suspense, useEffect, useState } from 'react';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { Video } from 'lucide-react';
 import { Button } from '@chatofy/ui/react';
@@ -117,11 +119,20 @@ function ConferenceLanding() {
         />
       </div>
 
-      {accountName && (
-        <p className="text-hint text-muted-foreground border-hairline border-t pt-4">
-          {t('web.conference.joiningAs', { name: accountName })}
+      <div className="text-hint text-muted-foreground border-hairline flex flex-col gap-2 border-t pt-4">
+        {accountName && <p>{t('web.conference.joiningAs', { name: accountName })}</p>}
+        {/* For a meeting that is on Meet or Zoom rather than here: the extension
+            translates it in place. A text link, so New meeting stays the one fill. */}
+        <p>
+          {t('web.extensionPage.entryConference')}{' '}
+          <Link
+            href="/extension"
+            className="text-foreground focus-visible:ring-ring/50 rounded-sm font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-none"
+          >
+            {t('web.extensionPage.entryConferenceLink')}
+          </Link>
         </p>
-      )}
+      </div>
     </div>
   );
 }

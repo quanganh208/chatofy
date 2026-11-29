@@ -45,6 +45,22 @@ describe('the module-level translator', () => {
   });
 });
 
+describe('applyLocale', () => {
+  it('switches what t, locale and intlLocale answer for every importer', async () => {
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] });
+    const i18n = await import('./i18n');
+    const { t } = i18n;
+    expect(t('extension.capture.start')).toBe(en['extension.capture.start']);
+
+    i18n.applyLocale('vi');
+
+    // The `t` imported before the switch is the one that follows it.
+    expect(t('extension.capture.start')).toBe(viMessages['extension.capture.start']);
+    expect(i18n.locale).toBe('vi');
+    expect(i18n.intlLocale).toBe('vi');
+  });
+});
+
 describe('isMessageKey', () => {
   it('accepts dictionary keys only', () => {
     expect(isMessageKey('extension.capture.start')).toBe(true);
@@ -54,9 +70,12 @@ describe('isMessageKey', () => {
   });
 });
 
-const PAGES = ['../entrypoints/popup/index.html', '../entrypoints/microphone/index.html'].map(
-  (path) => ({ path, html: readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8') }),
-);
+// The popup is not one: its recording notice, the one static part it had, moved
+// to the welcome page.
+const PAGES = ['../entrypoints/microphone/index.html'].map((path) => ({
+  path,
+  html: readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8'),
+}));
 
 /** Parsed, not mounted: a mounted page would try to fetch its module script. */
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
@@ -95,16 +114,15 @@ describe('static pages', () => {
     fresh.localizeDocument(page);
 
     expect(page.documentElement.lang).toBe('vi');
-    const notice = page.getElementById('consent');
-    expect(notice?.textContent).toContain(viMessages['extension.consent.recordsAudio']);
-    expect(notice?.textContent).not.toContain(en['extension.consent.recordsAudio']);
-    // The bold run stays bold: only its text changed.
-    expect(notice?.querySelector('strong')?.textContent).toBe(
-      viMessages['extension.consent.recordsAudio'],
-    );
-    expect(page.getElementById('consent-ok')?.textContent?.trim()).toBe(
-      viMessages['extension.consent.acknowledge'],
-    );
+    const keyed = [...page.querySelectorAll<HTMLElement>('[data-i18n]')];
+    expect(keyed.length).toBeGreaterThan(0);
+    for (const node of keyed) {
+      const key = node.dataset.i18n;
+      if (!isMessageKey(key)) throw new Error(String(key));
+      expect(node.textContent, key).toBe(viMessages[key]);
+      // Text only: an element keeps its own tag and gains no children.
+      expect(node.children.length, key).toBe(0);
+    }
   });
 
   it('leave an element alone when its key is unknown', () => {

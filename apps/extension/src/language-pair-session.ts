@@ -6,7 +6,7 @@ import {
   type PlaybackSink,
   type TurnKeyedAction,
 } from '@chatofy/realtime-client';
-import type { LanguagePair } from '@chatofy/types';
+import type { SessionLanguagePair } from '@chatofy/types';
 import { CreditContext } from './credits';
 import { sessionFailureMessage } from './reader-facing-error';
 import type { LegRunner } from './meeting-capture';
@@ -28,6 +28,12 @@ import { SoundingSink } from './sounding-sink';
 /** Length ceiling for one turn. Provisional; phase 3's measurements settle it. */
 const MAX_UTTERANCE_MS = 8000;
 
+/**
+ * Ramp constant for a volume change, as web's playback gain uses: short enough
+ * to follow a slider, long enough that a step is not a click.
+ */
+const VOLUME_RAMP_S = 0.01;
+
 export interface LanguagePairSessionDeps {
   /** Shared by both legs and by the echo monitor. Owned by the caller. */
   context: AudioContext;
@@ -43,11 +49,13 @@ export interface LanguagePairSessionDeps {
    */
   accessToken: string;
   /** The languages this leg translates from and into. */
-  languagePair: LanguagePair;
+  languagePair: SessionLanguagePair;
   /** What this leg listens to: the captured tab, or the gated microphone. */
   input: MediaStream;
   /** Turns this leg keeps open at the server. */
   maxInFlight: number;
+  /** This leg's playback volume, 0..1, until {@link LegRunner.setVolume} moves it. */
+  volume: number;
   /**
    * Where the translated audio goes. Omitted means this machine's loudspeakers.
    *
@@ -96,7 +104,12 @@ export interface LanguagePairSessionDeps {
 export function createLanguagePairSession(deps: LanguagePairSessionDeps): LegRunner {
   // Per leg, like the session: each leg's socket meters and warns on its own.
   const credits = new CreditContext();
-  return new ConversationSession(
+  let volume = deps.volume;
+  // Built once, on the first local sink, and reused by every run after a
+  // reconnect: one gain per leg rather than one per run left connected to the
+  // speakers with nothing feeding it.
+  let gain: GainNode | null = null;
+  const session = new ConversationSession(
     {
       // Already open, and owned by the caller: this is either the captured tab
       // or the gated microphone, and neither is this session's to acquire.
@@ -115,17 +128,31 @@ export function createLanguagePairSession(deps: LanguagePairSessionDeps): LegRun
           // on a callback, so the wrapper polls rather than being told — and the
           // sink itself has to drive the ordering layer, because nothing else on
           // this path ever will.
+          //
+          // No gain node on this path: the samples leave this document, and how
+          // loud they are heard is each listener's own control in the meeting.
           return new SoundingSink(deps.createSink(onTurnDrained), deps.onSounding);
+        }
+        // Between the queue and the speakers, never inside the queue: the queue
+        // is the playback layer, and the level is the listener's alone.
+        if (!gain) {
+          gain = context.createGain();
+          gain.gain.value = volume;
+          gain.connect(context.destination);
         }
         // The local queue announces its own drains, and the ordering layer has
         // to hear about them before the wrapper reports the flip. A holder,
         // because the queue is built before the wrapper and has to reach it
         // afterwards.
         const wrapper: { current?: SoundingSink } = {};
-        const queue = new PcmPlaybackQueue(context, (turnKey) => {
-          onTurnDrained(turnKey);
-          wrapper.current?.sync();
-        });
+        const queue = new PcmPlaybackQueue(
+          context,
+          (turnKey) => {
+            onTurnDrained(turnKey);
+            wrapper.current?.sync();
+          },
+          gain,
+        );
         wrapper.current = new SoundingSink(queue, deps.onSounding);
         return wrapper.current;
       },
@@ -180,4 +207,17 @@ export function createLanguagePairSession(deps: LanguagePairSessionDeps): LegRun
       ownsEchoMeasurement: true,
     }),
   );
+
+  return {
+    start: (options) => session.start(options),
+    stop: () => session.stop(),
+    noteEchoHeard: () => session.noteEchoHeard(),
+    reconfigure: (options) => session.reconfigure(options),
+    setVolume: (next) => {
+      volume = next;
+      // A closed context refuses scheduling; the leg is over by then anyway.
+      if (!gain || deps.context.state === 'closed') return;
+      gain.gain.setTargetAtTime(next, deps.context.currentTime, VOLUME_RAMP_S);
+    },
+  };
 }

@@ -1,7 +1,10 @@
 import type { Locale, Translate } from '@chatofy/i18n';
 import {
+  EXTENSION_INSTALL_STEPS,
+  EXTENSION_MANUAL_UPDATE_STEPS,
   EXTENSION_PERMISSIONS,
   EXTENSION_TROUBLE,
+  EXTENSION_USE_STEPS,
   popupLabels,
   releaseMetaLine,
 } from './extension-page-content';
@@ -76,22 +79,17 @@ export function extensionMarkdown(
     '',
     t('web.extensionPage.installBody'),
     '',
-    ...numbered([
-      t('web.extensionPage.installStepOne'),
-      t('web.extensionPage.installStepTwo'),
-      t('web.extensionPage.installStepThree'),
-      t('web.extensionPage.installStepFour'),
-      t('web.extensionPage.installStepFive'),
-    ]),
+    ...numbered(EXTENSION_INSTALL_STEPS.map((key) => t(key))),
     '',
     `## ${t('web.extensionPage.useTitle')}`,
     '',
-    ...numbered([
-      `${t('web.extensionPage.useStepOne')} [${t('web.extensionPage.useNoAccount')}](${url('/register')})`,
-      t('web.extensionPage.useStepTwo'),
-      t('web.extensionPage.useStepThree', labels),
-      t('web.extensionPage.useStepFour'),
-    ]),
+    ...numbered(
+      EXTENSION_USE_STEPS.map((key, i) =>
+        i === 0
+          ? `${t(key)} [${t('web.extensionPage.useNoAccount')}](${url('/register')})`
+          : t(key, labels),
+      ),
+    ),
     '',
     t('web.extensionPage.useFacebook'),
     '',
@@ -103,11 +101,13 @@ export function extensionMarkdown(
     '',
     `## ${t('web.extensionPage.updateTitle')}`,
     '',
-    ...numbered([
-      t('web.extensionPage.updateStepOne'),
-      t('web.extensionPage.updateStepTwo'),
-      t('web.extensionPage.updateStepThree'),
-    ]),
+    t('web.extensionPage.updateLead'),
+    '',
+    t('web.extensionPage.updateFirstVersion'),
+    '',
+    `### ${t('web.extensionPage.updateManualTitle')}`,
+    '',
+    ...numbered(EXTENSION_MANUAL_UPDATE_STEPS.map((key) => t(key))),
     '',
     t('web.extensionPage.updateSameFolder'),
     '',

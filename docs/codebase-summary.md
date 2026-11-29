@@ -116,6 +116,7 @@ the root layout, and it is the accepted price of one URL serving two languages �
 **API Endpoints:** the full route set is the `*.controller.ts` files under `apps/api/src/modules/`; Swagger at `/docs` lists them in dev. Not described below: `GET /` (service descriptor), `GET /translate/voices`, the rest of `/auth/*` (register, verify, password reset, login, Google, avatar), `/conversations/*` (history and recordings) and `/conversations/:conversationId/minutes`.
 
 - `POST /translate` — Turn-based audio translation between registered languages (request: `{ audioBase64, audioMimeType, languagePair?, voiceGender?, speed? }`, response: `{ sourceText, targetText, audioBase64, audioMimeType }`)
+- `POST /translate/voices/preview` — a short sample of one voice: `{ language, voice?, gender, speed? }` → `{ audioBase64, audioMimeType }` (`voicePreviewRequestSchema` in `packages/types/src/http/translate.ts`). The sentence is fixed per language on the server and the body is strict, so a caller cannot send its own text and it is not a free TTS route. Guarded, throttled per user (6/min), not charged; a stale voice token falls back to the gender voice as in a call, and a language the speech backend cannot speak is a `503` worded like the streaming path. Used by the extension's Settings › Audio sample button
 - `WS /ws/translate` — The turn-based cascade (STT → translate → TTS), opened by `client.session.start`, contract `clientEventSchema` / `serverEventSchema`. Continuous speech-to-speech is removed from the app; the gateway has no handler for `client.live.*`.
 - `POST /auth/refresh` — trades a rotating refresh token for a fresh pair. Public by
   necessity, like login: the access token it renews may already be expired. One-time-use —
@@ -160,11 +161,11 @@ Development uses ONE `.env` at the repo root (template `.env.example`), read by 
 
 Continuous speech-to-speech (Gemini Live) is retired from the app; it is measured only in `benchmarks/live-translate`, which dials it directly. There is no mode type: the cascade is the only path, and the extension drops a `mode` key an older build stored. No client offers a choice:
 
-| Client                 | Where the choice lives                                                                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| web                    | No choice: `cascade-panel.tsx` is the only path, and the live route that used to sit beside it is deleted                                     |
-| extension              | No choice either: the popup no longer offers one, and `loadSettings` (`apps/extension/src/settings.ts`) reads any stored mode back as cascade |
-| meetings (web, mobile) | No choice: the speaker leg (`packages/realtime-client/src/conference/`) runs the cascade                                                      |
+| Client                 | Where the choice lives                                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| web                    | No choice: `cascade-panel.tsx` is the only path, and the live route that used to sit beside it is deleted                                                         |
+| extension              | No choice either: neither the popup nor the Settings page offers one, and `loadSettings` (`apps/extension/src/settings.ts`) reads any stored mode back as cascade |
+| meetings (web, mobile) | No choice: the speaker leg (`packages/realtime-client/src/conference/`) runs the cascade                                                                          |
 
 The client live code is deleted: the realtime-client live session, live socket and `MicrophoneGraph`, the extension's `LiveLanguagePairSession`, and the meeting clients' own live wiring (web `conference-translate-wiring.ts` and `subtitle-turn-accumulator.ts`, mobile `translate-bridge-native.ts` and `conference-turn-accumulator.ts`). `createLanguagePairSession` in the extension returns a `ConversationSession` only.
 

@@ -10,6 +10,7 @@ import {
   type ConversationSummary,
   type ConversationTurn,
   type LanguageCode,
+  type SpeakerRole,
 } from '@chatofy/types';
 import { pickTranslation } from '../translate/turn-display.ts';
 
@@ -64,6 +65,8 @@ export interface DetailTurn {
   translationLanguage: LanguageCode | undefined;
   translation: string;
   speakerLabel: string | null;
+  /** Which side spoke, for naming a turn whose speaker was never labelled. */
+  speakerRole: SpeakerRole;
 }
 
 /** The turns of a stored conversation as lines to read, oldest first. */
@@ -80,6 +83,7 @@ export function detailTurns(turns: readonly ConversationTurn[]): DetailTurn[] {
         translationLanguage: picked?.language,
         translation: picked?.text ?? '',
         speakerLabel: turn.speakerLabel,
+        speakerRole: turn.speakerRole,
       };
     });
 }

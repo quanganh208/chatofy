@@ -19,6 +19,7 @@ import { PrimaryButton } from '@/ui/components/primary-button';
 
 import { useWorkspace } from '@/teams/workspace-provider';
 import { contextKey } from '@/teams/library-keys';
+import { canEditRow } from '@/teams/team-permissions';
 
 export default function AiContextListScreen() {
   const t = useT();
@@ -78,7 +79,7 @@ export default function AiContextListScreen() {
         <ListRow
           title={item.name}
           subtitle={
-            [item.topic, item.canEdit === false ? t('web.preferences.aiContext.viewOnly') : null]
+            [item.topic, canEditRow(item) ? null : t('web.preferences.aiContext.viewOnly')]
               .filter(Boolean)
               .join(' · ') || undefined
           }

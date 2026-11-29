@@ -122,3 +122,6 @@ export function createApiClient(config: ApiClientConfig) {
 
   return { apiFetch };
 }
+
+/** The client `createApiClient` returns, for helpers that call through it. */
+export type ApiClient = ReturnType<typeof createApiClient>;

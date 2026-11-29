@@ -18,8 +18,8 @@ import { AuthError, AuthStatus } from '@/components/auth/auth-notice';
 import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/auth-screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-
 import { useT } from '@/i18n/locale-provider';
+
 export default function ResetPasswordScreen() {
   const t = useT();
   const router = useRouter();

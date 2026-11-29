@@ -8,6 +8,7 @@
 
 import type { TextStyle, ViewStyle } from 'react-native';
 import { elevation, insetField, overlay, palettes, type Elevation } from '@chatofy/ui';
+import { useTheme } from '@/providers/theme-provider';
 
 /**
  * The scrim under a sheet: the dark ground at 40% in both themes, because a scrim
@@ -30,7 +31,6 @@ export const scanGround: ViewStyle = { backgroundColor: palettes.light.surface }
  */
 export const overVideo: ViewStyle = { backgroundColor: overlay.bg };
 export const onVideoText: TextStyle = { color: palettes.dark.text };
-import { useTheme } from '@/providers/theme-provider';
 
 /** `{ boxShadow }` for an object lifted off the surface: a control at `sm`, a sheet at `lg`. */
 export function useElevation(step: Elevation): ViewStyle {

@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { CreditLine } from './credit-line';
 import type { SettingsTabId } from '@/components/settings/settings-tab-ids';
 import { openSettingsDialog } from '@/components/settings/use-settings-dialog';
-import { SETTINGS_ENTRY } from './nav-items';
+import { EXTENSION_ENTRY, SETTINGS_ENTRY } from './nav-items';
 import { IdentityAvatar, useSessionIdentity } from './session-identity';
 import { PlanBadge, usePlan } from './plan-badge';
 import { SHEET_ROW_CLASS as ROW, TAB_CLASS } from './tab-bar-styles';
@@ -26,9 +26,9 @@ import { SHEET_ROW_CLASS as ROW, TAB_CLASS } from './tab-bar-styles';
 /**
  * The fourth tab: what the sidebar holds that the tab bar has no room for.
  *
- * Glossary and Settings, who you are with the credit line, and sign out — the same
- * identity hook and the same sign-out action the sidebar footer uses, so the two never
- * disagree about either. A bottom sheet rather than a page: none of it is a place you
+ * Glossary, the browser extension's page and Settings, who you are with the credit
+ * line, and sign out — the same identity hook and the same sign-out action the sidebar
+ * footer uses, so the two never disagree about either. A bottom sheet rather than a page: none of it is a place you
  * stay, and the sheet closes on any choice.
  *
  * On the route it covers (Glossary) the trigger carries `aria-current="page"` as the
@@ -91,6 +91,12 @@ export function MoreSheet({ active }: { active: boolean }) {
             <Link href="/glossary" className={ROW}>
               <BookOpen aria-hidden />
               {t('web.chrome.navGlossary')}
+            </Link>
+          </SheetClose>
+          <SheetClose asChild>
+            <Link href={EXTENSION_ENTRY.href} className={ROW}>
+              <EXTENSION_ENTRY.icon aria-hidden />
+              {t(EXTENSION_ENTRY.labelKey)}
             </Link>
           </SheetClose>
           <SheetClose asChild>

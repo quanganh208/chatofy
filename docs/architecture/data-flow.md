@@ -399,7 +399,7 @@ confidence, which the decision treats as unsure; see the sidecar's
 A saved **AI Context** is what the translator is told about a KIND of
 conversation before it hears any of it: a name, a subject, terms to expect,
 preferred renderings, and a register. It is authored in Settings › AI Context, picked
-per conversation on `/translate` and in the extension popup, and it reaches the
+per conversation on `/translate` and on the extension's Settings page, and it reaches the
 model as fenced DATA, never as instruction.
 
 The path, and the one thing about it that is not obvious:

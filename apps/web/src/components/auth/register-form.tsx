@@ -12,6 +12,7 @@ import { register } from '@/clients/api-client';
 import { useSubmittedNotice } from '@/hooks/use-submitted-notice';
 import { useLocale, useTranslate } from '@/i18n/provider';
 import { formText } from '@/lib/form-text';
+import { challengeFromNext, savePendingExtensionConnect } from '@/lib/pending-extension-connect';
 
 /**
  * Begins registration only — it does not finish it.
@@ -25,7 +26,12 @@ import { formText } from '@/lib/form-text';
  * form that read the response body still could not vary its wording even if it
  * wanted to, which is the point.
  */
-export function RegisterForm() {
+export function RegisterForm({
+  next,
+}: {
+  /** The page's `?next=`: where a sign-in after verifying should land. */
+  next?: string;
+} = {}) {
   const t = useTranslate();
   // Carried on the request because no row exists yet to store it on — the row is
   // what redeeming the mailed link creates, and the verification mail goes out
@@ -59,7 +65,13 @@ export function RegisterForm() {
             setSubmitting(true);
             setError(undefined);
             register({ email, password, name, locale })
-              .then(() => setSubmitted(true))
+              .then(() => {
+                // The verify mail cannot carry `next`, so a return to the extension
+                // connect page is kept on this device for `/verify-email` to read.
+                const challenge = challengeFromNext(next);
+                if (challenge) savePendingExtensionConnect(challenge);
+                setSubmitted(true);
+              })
               .catch((err: unknown) => {
                 setError(authErrorMessage(err, t, 'web.auth.createFailed'));
               })

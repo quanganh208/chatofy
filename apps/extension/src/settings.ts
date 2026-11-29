@@ -1,14 +1,14 @@
 import {
   DEFAULT_MIC_PROCESSING,
-  DEFAULT_VOICE_GENDER,
   languagePairOf,
   type LanguagePair,
   type MicProcessing,
 } from '@chatofy/types';
 import type { CaptureSettings } from './messages';
 import { readCachedPreferences } from './preferences-cache';
-import { syncedFieldsOf } from './preferences-mapping';
+import { captureVoicesOf, syncedFieldsOf } from './preferences-mapping';
 import { DEV_API_BASE_URL } from './api-host-permission';
+import { DEV_WEB_BASE_URL } from './web-origin';
 
 /**
  * What this machine remembers about its meetings, and the one-off consent flag.
@@ -46,13 +46,15 @@ const API_BASE_URL: string =
   (import.meta.env.WXT_API_BASE_URL as string | undefined) || DEFAULT_API_BASE_URL;
 
 /** The web app's development address, checked against `.env.example` the same way. */
-export const DEFAULT_WEB_BASE_URL = 'http://localhost:3001';
+export const DEFAULT_WEB_BASE_URL = DEV_WEB_BASE_URL;
 
 /**
  * Where the web app lives, decided at build time like the API: the popup asks it
- * whether a newer release exists and sends people there to download one. No host
- * permission covers it — the release route answers CORS for any origin — so,
- * unlike the API, nothing in the manifest has to agree with it. A trailing slash
+ * whether a newer release exists, sends people there to download one, and hands
+ * sign-in to it. No host permission covers it — the release route answers CORS
+ * for any origin — but the manifest's `externally_connectable` names its origin
+ * (`web-origin.ts`), and the worker accepts a sign-in only from that origin, so
+ * both are derived from this one variable. A trailing slash
  * is dropped so paths can be appended without doubling it.
  */
 export const WEB_BASE_URL: string = (
@@ -113,11 +115,13 @@ export async function loadSettings(): Promise<CaptureSettings> {
   // Signed out (or never synced) there is no account document, so a capture
   // opens on the extension's own defaults. The pair and the voice are never read
   // from the local value: values an older build kept there are not imported.
+  // The voices resolve over the same defaults a stored document's absent entry
+  // reads as, so signing in to an account that never chose a voice changes nothing.
   const synced = cached
     ? syncedFieldsOf(cached)
     : {
         languagePair: DEFAULT_CAPTURE_PAIR,
-        voiceGender: DEFAULT_VOICE_GENDER,
+        ...captureVoicesOf(null, DEFAULT_CAPTURE_PAIR),
         contextId: undefined,
       };
   return {
@@ -178,4 +182,16 @@ export async function recordingNoticeSeen(): Promise<boolean> {
 
 export async function markRecordingNoticeSeen(): Promise<void> {
   await chrome.storage.local.set({ [NOTICE_KEY]: true });
+}
+
+/**
+ * Calls `listener` when the recording notice is acknowledged. Returns the
+ * unsubscribe.
+ */
+export function watchRecordingNoticeSeen(listener: () => void): () => void {
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && changes[NOTICE_KEY]?.newValue === true) listener();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
 }

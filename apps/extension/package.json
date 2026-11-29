@@ -1,6 +1,6 @@
 {
   "name": "extension",
-  "version": "0.2.0",
+  "version": "0.6.1",
   "description": "Chatofy browser extension: two-way translation inside Google Meet, Zoom web and Facebook calls",
   "private": true,
   "type": "module",
@@ -25,6 +25,7 @@
     "@chatofy/realtime-client": "workspace:*",
     "@chatofy/types": "workspace:*",
     "@chatofy/ui": "workspace:*",
+    "fflate": "^0.8.3",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
