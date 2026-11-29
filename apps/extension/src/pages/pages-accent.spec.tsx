@@ -145,6 +145,7 @@ describe('accent budget on the extension pages', () => {
     act(() => document.getElementById('mic-allow')!.click());
     await until(() => document.querySelector('[role=alert]') !== null);
     expect(document.body.textContent).not.toContain(t('extension.welcome.microphoneLater'));
+    expect(document.getElementById('recover')).not.toBeNull();
     expect(filledControls().length).toBeLessThanOrEqual(1);
   });
 });

@@ -32,6 +32,7 @@ import { t } from '../src/i18n';
 import { loadSetupProgress, missingRequiredStep, openWelcome } from '../src/setup-progress';
 import { noticeAdmitsStart, unreadNoticeMessage } from '../src/recording-notice-refusal';
 import { startFailureTarget } from '../src/start-failure-target';
+import { runCaptureStart } from '../src/capture-start-sequence';
 import { readerMessage } from '../src/reader-facing-error';
 import { RelayFailureReporter } from '../src/relay-failure-reporter';
 
@@ -348,48 +349,47 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
     return;
   }
 
-  await offscreen.ensure();
-
-  // Single-use and short-lived, so it is minted just before being consumed. It
-  // also requires the extension to have been invoked on this tab, which is what
-  // `activeTab` grants and host permissions alone do not — and it is minted
-  // BEFORE any state below changes, so a start that cannot happen (a second
-  // meeting tab pressed from its overlay) leaves a running capture, and its
-  // recording indicator, exactly as they were.
-  const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
-
-  // The previous meeting's transcript must not appear in this one's overlay. Without
-  // this, capturing meeting A, stopping, and capturing meeting B in another tab renders
-  // A's lines in B's overlay — and `query` hands them to B's popup too.
-  publisher.reset({ reopening });
-  relayFailures.resetRelay();
-
-  // Tell the tab we are leaving that it is no longer being captured, before
-  // `activeTabId` moves. Otherwise its overlay keeps showing the recording indicator
-  // for a capture that has moved elsewhere.
-  if (activeTabId !== null && activeTabId !== tabId) {
-    renderTo(activeTabId, OverlayPublisher.blank());
-  }
-
-  const settings = await loadSettings();
-
-  setActiveTab(tabId);
-  // Awaited, not fired off. This is the only record of which tab is being
-  // captured that survives the worker, and the worker can be killed between here
-  // and the `begin` below — leaving a capture running that the next worker has no
-  // render target for, so its recording indicator would have nowhere to go.
-  await chrome.storage.session.set({ [ACTIVE_TAB_KEY]: tabId });
-  // Asked here rather than assumed, so the overlay's first render tells the
-  // truth about whether this page can carry the user's translated voice.
-  if (settings.outbound) await refreshPatched(tabId);
-
-  await chrome.runtime.sendMessage({
-    to: 'offscreen',
-    type: 'begin',
-    streamId,
-    tabId,
-    settings,
-    patched: patch.has(tabId),
+  // Everything that can refuse runs before anything the reader sees changes, and
+  // a failure after the hand-over stops the capture rather than leaving the tab
+  // being left recorded with a blank overlay (`src/capture-start-sequence.ts`).
+  await runCaptureStart(tabId, {
+    ensureOffscreen: () => offscreen.ensure(),
+    mintStreamId: (target) => chrome.tabCapture.getMediaStreamId({ targetTabId: target }),
+    loadSettings,
+    handOver: (target) => {
+      // The previous meeting's transcript must not appear in this one's overlay.
+      // Without this, capturing meeting A, stopping, and capturing meeting B in
+      // another tab renders A's lines in B's overlay — and `query` hands them to
+      // B's popup too.
+      publisher.reset({ reopening });
+      relayFailures.resetRelay();
+      // Tell the tab we are leaving that it is no longer being captured, before
+      // `activeTabId` moves. Otherwise its overlay keeps showing the recording
+      // indicator for a capture that has moved elsewhere.
+      if (activeTabId !== null && activeTabId !== target) {
+        renderTo(activeTabId, OverlayPublisher.blank());
+      }
+    },
+    recordTarget: async (target) => {
+      setActiveTab(target);
+      // Awaited, not fired off. This is the only record of which tab is being
+      // captured that survives the worker, and the worker can be killed between
+      // here and `begin` — leaving a capture running that the next worker has no
+      // render target for, so its recording indicator would have nowhere to go.
+      await chrome.storage.session.set({ [ACTIVE_TAB_KEY]: target });
+    },
+    refreshPatched,
+    begin: async (streamId, target, settings) => {
+      await chrome.runtime.sendMessage({
+        to: 'offscreen',
+        type: 'begin',
+        streamId,
+        tabId: target,
+        settings,
+        patched: patch.has(target),
+      });
+    },
+    stop: stopCapture,
   });
 }
 
@@ -688,12 +688,15 @@ export default defineBackground(() => {
 
   chrome.commands.onCommand.addListener((command, tab) => {
     if (command !== TOGGLE_COMMAND) return;
+    // The tab acted on, which is the one a failure is reported to.
+    let askedTabId = tab?.id;
     void (async () => {
       // Chrome usually supplies the tab. When it does not, the focused window's
       // active tab is the one the person just pressed the key in.
       const target = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+      askedTabId = target?.id;
       await toggleCaptureFor(target);
-    })().catch((err: unknown) => reportToggleFailure(err, tab?.id));
+    })().catch((err: unknown) => reportToggleFailure(err, askedTabId));
   });
 
   chrome.contextMenus.onClicked.addListener((info, tab) => {

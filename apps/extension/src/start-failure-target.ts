@@ -6,9 +6,11 @@
  * that fails for want of an `activeTab` grant leaves a running capture exactly as
  * it was. The report must then not say otherwise:
  *
- * - nothing is running: the failure replaces the captured state, as before;
- * - a capture is running and the failure came from another tab: that tab's own
- *   overlay is told, and the recorded tab is left alone;
+ * - the failure came from a tab other than the captured one: that tab's own
+ *   overlay is told, and the captured tab (recording, or a stale target from an
+ *   earlier capture) is left alone;
+ * - nothing is running and the failure is about the captured tab: the failure
+ *   replaces its state, as before;
  * - a capture is running and the failure is about it (or the asking tab is not
  *   known): the line is added to its overlay with the indicator kept.
  */
@@ -20,9 +22,8 @@ export function startFailureTarget(
   capturedTabId: number | null,
   askingTabId: number | undefined,
 ): StartFailureTarget {
-  if (!capturing) return { kind: 'replace' };
   if (askingTabId !== undefined && askingTabId !== capturedTabId) {
     return { kind: 'askingTab', tabId: askingTabId };
   }
-  return { kind: 'keepCapture' };
+  return capturing ? { kind: 'keepCapture' } : { kind: 'replace' };
 }
