@@ -14,6 +14,7 @@
 
 type Haptics = typeof import('expo-haptics');
 type Localization = typeof import('expo-localization');
+type ScreenOrientation = typeof import('expo-screen-orientation');
 
 function optional<T>(load: () => T): T | null {
   try {
@@ -28,6 +29,8 @@ function optional<T>(load: () => T): T | null {
 const haptics = optional<Haptics>(() => require('expo-haptics'));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const localization = optional<Localization>(() => require('expo-localization'));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const orientation = optional<ScreenOrientation>(() => require('expo-screen-orientation'));
 
 /** A light tick for a selection change (a tab, a segment). Silent when unavailable. */
 export function selectionTick(): void {
@@ -46,4 +49,16 @@ export function deviceLanguageTags(): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Holds the app upright. `app.json` leaves the orientation open (`default`) so one
+ * view can turn landscape later, and on iOS the orientation plugin's
+ * `initialOrientation` still starts portrait. That setting is iOS only: Android's
+ * manifest says `unspecified`, so without this lock every screen would rotate with
+ * the phone. A client built before the module was added keeps its portrait manifest,
+ * so there is nothing to lock there.
+ */
+export function lockPortrait(): void {
+  void orientation?.lockAsync(orientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
 }
