@@ -157,6 +157,8 @@ export const OVERLAY_STYLE = `
     touch-action: none;
     user-select: none;
     flex: none;
+    /* A size container, so the wordmark's text can yield below (see .title). */
+    container: header / inline-size;
   }
   /* While a gesture runs the pointer is captured, so the cursor it shows is
      whatever is under it; these hold the gesture's own cursor throughout. */
@@ -226,6 +228,13 @@ export const OVERLAY_STYLE = `
     flex: none;
   }
   .collapse:hover { color: ${color.text}; background: ${color.surfaceRaised}; }
+  /* "Đang ghi âm · 12:06" is the widest title-bar readout, and on a panel near
+     its 300 px minimum it pushed Collapse out past the panel's edge. The
+     wordmark's text yields first (the lotus stays): the recording chip is the
+     disclosure and Collapse is a control, so neither may be the one to go. */
+  @container header (width < 340px) {
+    .title { display: none; }
+  }
 
   /* One strip under the title bar for everything the reader should know about:
      a failing leg, the outbound state, the sign-in offer. It yields height before
