@@ -29,16 +29,66 @@ export function isValidPair(pair: SessionLanguagePair): boolean {
   return true;
 }
 
-/** The sources offered for a target: every other language, then Auto-detect where it can work. */
-export function sourceChoices(target: LanguageCode): SourceChoice[] {
+/**
+ * Whether turns may be in either language of the pair, as on web's two pages.
+ *
+ * `two-way` asks the server to decide each turn's language; `one-way` declares every
+ * turn to be in the source, or leaves it to auto-detection. The reader chooses,
+ * because the server cannot choose well: a short Vietnamese turn is heard as
+ * Vietnamese only about two times in three, so a conversation where nobody speaks the
+ * other language would still lose its short turns to it.
+ */
+export type ConversationMode = 'one-way' | 'two-way';
+
+/** Whether `pair` can run two-way at all: named, and a pair the server can tell apart. */
+export function canRunTwoWay(pair: SessionLanguagePair): boolean {
+  return pair.source !== AUTO_DETECT && canIdentify(pair, true);
+}
+
+/**
+ * The sources offered for a target. One-way: every other language, then Auto-detect
+ * where it can work. Two-way: only the languages it can run with, and never
+ * Auto-detect, since each turn is identified anyway.
+ */
+export function sourceChoices(
+  target: LanguageCode,
+  mode: ConversationMode = 'one-way',
+): SourceChoice[] {
   const named: SourceChoice[] = LANGUAGE_CODES.filter((code) => code !== target);
+  if (mode === 'two-way') return named.filter((source) => canRunTwoWay({ source, target }));
   const detect: SessionLanguagePair = { source: AUTO_DETECT, target };
   return canIdentify(detect, false) ? [...named, AUTO_DETECT] : named;
 }
 
-/** Whether a start in `pair` asks the server for a two-way conversation. */
-export function asksTwoWay(pair: SessionLanguagePair): boolean {
-  return pair.source !== AUTO_DETECT && canIdentify(pair, true);
+/** The targets offered in `mode`: in two-way, only those some source can run with. */
+export function targetChoices(mode: ConversationMode = 'one-way'): LanguageCode[] {
+  return mode === 'two-way'
+    ? LANGUAGE_CODES.filter((target) => sourceChoices(target, 'two-way').length > 0)
+    : [...LANGUAGE_CODES];
+}
+
+/** Whether a start in `pair` on `mode` asks the server for a two-way conversation. */
+export function asksTwoWay(pair: SessionLanguagePair, mode: ConversationMode): boolean {
+  return mode === 'two-way' && canRunTwoWay(pair);
+}
+
+/**
+ * The pair a switch to `mode` starts in. One-way keeps any valid pair. Two-way keeps a
+ * pair it can run; otherwise it keeps the output language when some source runs with
+ * it, and falls back to the first pair that runs.
+ */
+export function pairForMode(
+  pair: SessionLanguagePair,
+  mode: ConversationMode,
+): SessionLanguagePair {
+  if (mode === 'one-way' || canRunTwoWay(pair)) return normalizePair(pair);
+  const keepTarget = sourceChoices(pair.target, 'two-way')[0];
+  if (keepTarget !== undefined) return { source: keepTarget, target: pair.target };
+  for (const target of LANGUAGE_CODES) {
+    const source = sourceChoices(target, 'two-way')[0];
+    if (source !== undefined) return { source, target };
+  }
+  return normalizePair(pair);
 }
 
 /** The pair after the user picks a source; the target is kept. */

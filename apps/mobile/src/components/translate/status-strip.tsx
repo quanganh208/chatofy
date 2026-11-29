@@ -1,14 +1,20 @@
 /**
- * Everything the screen has to say that is not the transcript: what the session is
- * doing, that a two-way start is running one way, an error, and whether the finished
- * conversation was saved. Lines of text on the ground, never cards.
+ * What the conversation is doing, said in the page: the status line with the
+ * microphone level while it listens, and the notices that hold while they are true —
+ * a two-way start run one way, a failure, a low balance, and the save.
+ *
+ * A saved conversation offers a way to open it, so finishing one leads somewhere.
  */
 
-import { StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/text';
+import { Pressable, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { Check } from 'lucide-react-native';
 import type { ConversationStatus } from '@chatofy/realtime-client';
-import { space, fontSize } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
+import type { Translate } from '@chatofy/i18n';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { useLocale, useT } from '@/i18n/locale-provider';
+import { cn } from '@/lib/utils';
 import type { SaveState } from '@/translate/use-save-conversation';
 import {
   languageNameKey,
@@ -23,8 +29,6 @@ import type {
 } from '@/translate/use-translate-conversation';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
-import type { Translate } from '@chatofy/i18n';
-import { useLocale, useT } from '@/i18n/locale-provider';
 
 /** The error's words; a credit amount is translated first, then filled into its sentence. */
 function errorText(t: Translate, error: TranslateError): string {
@@ -54,36 +58,34 @@ export function StatusStrip({
 }: StatusStripProps) {
   const t = useT();
   const { locale } = useLocale();
-  const { colors } = useTheme();
+  const router = useRouter();
   const notice = identity
     ? oneWayNotice(identity.pair, identity.askedTwoWay, languageMode?.mode ?? null)
     : null;
   const listening = status === 'listening' || status === 'hearing-speech';
+  const percent = Math.round(Math.min(1, Math.max(0, level)) * 100);
 
   return (
-    <View style={styles.box}>
-      <Text
-        style={[styles.status, { color: colors.textSecondary }]}
-        accessibilityLiveRegion="polite"
-      >
-        {t(statusKey(status))}
-      </Text>
-      {listening ? (
+    <View className="gap-2">
+      <View className="min-h-6 flex-row items-center gap-2">
         <View
-          style={[styles.track, { backgroundColor: colors.border }]}
-          accessibilityLabel={t('web.translate.micLevel')}
-        >
+          className={cn(
+            'h-2 w-2 rounded-full',
+            listening ? 'bg-speaking' : status === 'paused' ? 'bg-warning' : 'bg-border-strong',
+          )}
+        />
+        <Text className="text-sm text-prose" accessibilityLiveRegion="polite">
+          {t(statusKey(status))}
+        </Text>
+        {listening ? (
           <View
-            style={[
-              styles.fill,
-              {
-                backgroundColor: colors.accent,
-                width: `${Math.round(Math.min(1, Math.max(0, level)) * 100)}%`,
-              },
-            ]}
-          />
-        </View>
-      ) : null}
+            className="ml-2 h-1 flex-1 overflow-hidden rounded-full bg-border"
+            accessibilityLabel={t('web.translate.micLevel')}
+          >
+            <View className="h-1 rounded-full bg-foreground" style={{ width: `${percent}%` }} />
+          </View>
+        ) : null}
+      </View>
 
       {notice ? (
         <InlineNotice
@@ -101,6 +103,19 @@ export function StatusStrip({
       ) : null}
 
       {save.phase === 'saving' ? <InlineNotice message={t('web.translate.saving')} /> : null}
+      {save.phase === 'saved' && identity ? (
+        <Pressable
+          onPress={() => router.push(`/history/${encodeURIComponent(identity.id)}` as Href)}
+          accessibilityRole="link"
+          className="min-h-12 flex-row items-center gap-2 rounded-md border border-border bg-card px-4 active:bg-muted"
+        >
+          <Icon as={Check} size={16} className="text-speaking" />
+          <Text className="flex-1 text-sm">{t('mobile.translate.saved')}</Text>
+          <Text className="text-sm font-medium text-accent-text underline">
+            {t('mobile.translate.openSaved')}
+          </Text>
+        </Pressable>
+      ) : null}
       {save.phase === 'failed' ? (
         <>
           <InlineNotice
@@ -123,10 +138,3 @@ export function StatusStrip({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  box: { gap: space.sm },
-  status: { fontSize: fontSize.sm },
-  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  fill: { height: 4 },
-});

@@ -39,7 +39,7 @@ import { NativeAudioCapture } from '@/conference/native-audio-capture';
 import { TRANSLATE_WS_URL } from '@/conference/conference-config';
 import { micLock } from './mic-lock';
 import { NativeTranslateAudioSink } from './native-translate-audio-sink';
-import { asksTwoWay } from './translate-mode';
+import { asksTwoWay, type ConversationMode } from './translate-mode';
 import type { CreditMessage } from '@/billing/credit-amount';
 import { creditErrorCopy, startFailureKey } from './translate-refusal';
 import type { TranslateSettings } from './translate-settings';
@@ -130,7 +130,8 @@ export interface UseTranslateConversation {
   languageMode: LanguageModeAnswer | null;
   identity: ConversationIdentity | null;
   pauses: readonly PauseInterval[];
-  start: (settings: TranslateSettings) => Promise<void>;
+  /** Starts in `mode`: two-way asks the server to identify each turn, where the pair allows. */
+  start: (settings: TranslateSettings, mode: ConversationMode) => Promise<void>;
   /** Stops now. Turns still being translated are lost. */
   stop: () => void;
   /** Lets turns in flight finish and be spoken, then stops. */
@@ -273,7 +274,7 @@ export function useTranslateConversation(): UseTranslateConversation {
   );
 
   const start = useCallback(
-    async (settings: TranslateSettings) => {
+    async (settings: TranslateSettings, mode: ConversationMode) => {
       if (session.isRunning) return;
       if (!micLock.acquire('translate')) {
         setError({ key: 'mobile.translate.micInUse' });
@@ -295,7 +296,7 @@ export function useTranslateConversation(): UseTranslateConversation {
       if (live.stops !== stopsBefore) return;
 
       const { pair } = settings;
-      const askedTwoWay = asksTwoWay(pair);
+      const askedTwoWay = asksTwoWay(pair, mode);
       // Before `session.start`, which dispatches the reset: the id and the
       // transcript it names must change together.
       const id = globalThis.crypto.randomUUID();

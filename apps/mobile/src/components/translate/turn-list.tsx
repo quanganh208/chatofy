@@ -1,29 +1,39 @@
 /**
- * The conversation so far: each turn's translation as the largest thing on it,
- * its source underneath in the secondary colour, with a short language tag. The
- * newest line stays in view while the user has not scrolled away from the end.
+ * The conversation as it is read: one block per turn, newest at the bottom, following
+ * the end of the list until the reader drags away from it.
+ *
+ * The translation is the largest thing on the screen (`md`, weight 500) — it is what
+ * the listener reads — with the words as spoken under it in `prose`. A line still
+ * being spoken or translated is drawn in `prose` until it settles. Each turn names the
+ * language it was spoken in, in the interface language: a code such as "VI" is never
+ * shown to a reader (design guidelines, "Copy register").
+ *
+ * Before the first turn, the lotus stands above the first step, as on web's empty
+ * source pane: above the sentence, never behind it.
  */
 
 import { useRef } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, View } from 'react-native';
+import { BrandMark } from '@/components/brand/brand-mark';
 import { Text } from '@/components/ui/text';
-import { space, fontSize, fontWeight } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
-import { languageNameKey } from '@/translate/status-text';
-import type { TurnRow } from '@/translate/turn-display';
 import { useT } from '@/i18n/locale-provider';
+import { cn } from '@/lib/utils';
+import { languageNameKey } from '@/translate/status-text';
+import { READING_CLASSES, type ReadingSize } from '@/translate/reading-size';
+import type { TurnRow } from '@/translate/turn-display';
 
-/** How near the end still counts as at it, in points. */
 const AT_END_SLOP = 48;
 
 interface TurnListProps {
   rows: TurnRow[];
   emptyText: string;
+  /** The reader's chosen size; the translation stays the larger line at every step. */
+  size?: ReadingSize;
 }
 
-export function TurnList({ rows, emptyText }: TurnListProps) {
+export function TurnList({ rows, emptyText, size = 'regular' }: TurnListProps) {
   const t = useT();
-  const { colors } = useTheme();
+  const reading = READING_CLASSES[size];
   const listRef = useRef<FlatList<TurnRow>>(null);
   // Only a drag unpins: the list's own scroll to the end lags new content, and must not.
   const pinnedRef = useRef(true);
@@ -46,51 +56,47 @@ export function TurnList({ rows, emptyText }: TurnListProps) {
         if (bottom >= contentSize.height - AT_END_SLOP) pinnedRef.current = true;
       }}
       scrollEventThrottle={100}
-      contentContainerStyle={rows.length === 0 ? styles.emptyBox : styles.list}
+      contentContainerClassName={rows.length === 0 ? 'grow justify-center' : 'pb-4'}
       ListEmptyComponent={
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>{emptyText}</Text>
-      }
-      renderItem={({ item }) => (
-        <View style={[styles.turn, { borderBottomColor: colors.border }]}>
-          {item.sourceLanguage ? (
-            <Text
-              style={[styles.tag, { color: colors.textSecondary }]}
-              accessibilityLabel={t('web.translate.turnLanguage', {
-                language: t(languageNameKey(item.sourceLanguage)),
-              })}
-            >
-              {item.sourceLanguage.toUpperCase()}
-            </Text>
-          ) : null}
-          {item.translation ? (
-            <Text
-              style={[
-                styles.translation,
-                { color: item.live ? colors.textSecondary : colors.text },
-              ]}
-            >
-              {item.translation}
-            </Text>
-          ) : null}
-          <Text style={[styles.source, { color: colors.textSecondary }]}>{item.sourceText}</Text>
-          {item.unheard ? (
-            <Text style={[styles.unheard, { color: colors.textSecondary }]}>
-              {t('mobile.translate.unheard')}
-            </Text>
-          ) : null}
+        <View className="items-center gap-4 px-6">
+          <BrandMark size={56} />
+          <Text className="text-center text-base text-prose">{emptyText}</Text>
         </View>
-      )}
+      }
+      renderItem={({ item }) => {
+        const language = item.sourceLanguage ? t(languageNameKey(item.sourceLanguage)) : null;
+        return (
+          <View className="gap-2 border-b border-border py-4">
+            {language ? (
+              <View className="self-start rounded-full bg-muted px-2 py-1">
+                <Text
+                  className="text-xs font-medium text-muted-foreground"
+                  accessibilityLabel={t('web.translate.turnLanguage', { language })}
+                >
+                  {language}
+                </Text>
+              </View>
+            ) : null}
+            {item.translation ? (
+              <Text
+                className={cn(
+                  'font-medium',
+                  reading.translation,
+                  item.live ? 'text-prose' : 'text-foreground',
+                )}
+              >
+                {item.translation}
+              </Text>
+            ) : null}
+            <Text className={cn('text-prose', reading.source)}>{item.sourceText}</Text>
+            {item.unheard ? (
+              <Text className="text-sm italic text-muted-foreground">
+                {t('mobile.translate.unheard')}
+              </Text>
+            ) : null}
+          </View>
+        );
+      }}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  list: { paddingBottom: space.md },
-  emptyBox: { flexGrow: 1, justifyContent: 'center' },
-  empty: { textAlign: 'center', fontSize: fontSize.base, paddingHorizontal: space.lg },
-  turn: { paddingVertical: space.md, gap: space.xs, borderBottomWidth: StyleSheet.hairlineWidth },
-  tag: { fontSize: fontSize.xs, fontWeight: fontWeight.medium },
-  translation: { fontSize: fontSize.md, fontWeight: fontWeight.medium },
-  source: { fontSize: fontSize.base },
-  unheard: { fontSize: fontSize.sm, fontStyle: 'italic' },
-});
