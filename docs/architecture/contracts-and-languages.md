@@ -408,6 +408,41 @@ socket per user and `MAX_LID_SOCKETS` in the process. Over the cap a two-way
 start runs declared with `modeReason: 'lid_capacity'`, and a detect start is
 refused with `detail: 'lid_capacity'`.
 
+**Wrong-pair hint.** A declared session never identifies its turns, so a
+client capturing someone else's speech on a pair picked in advance (the
+extension, on a meeting tab) cannot tell a wrong pick from bad translations.
+`sessionOptions.languageMismatchHint: true` asks the server to watch for it,
+and `server.language.mismatch` — `{ detected, languagePair }`, connection-level,
+no turn ids — is the answer. `LanguageMismatchWatch`
+(`session/language-mismatch-watch.ts`) runs it:
+
+- **Who is watched.** Only a start that asked, admitted `declared`, not
+  `twoWay`, with both sides in `IDENTIFIABLE_LANGUAGES` (`watchedPair`). Detect
+  and two-way sessions already identify every turn; a zh pair cannot be told
+  apart reliably. Web and mobile never ask, so they never receive the event.
+- **Off the turn's path.** After a turn's line is out, the service hands its
+  audio to the watch and does not wait. The watch runs its own recognition
+  (`pipeline.transcribe` with both languages as `candidates` and a Silero
+  floor), whose text is thrown away; the turn's declared decode, translation
+  and speech are unchanged.
+- **What counts.** Turns with at least `MISMATCH_MIN_SPEECH_MS` (2 s) of audio
+  and of the identifier's own `lidSpeechMs`. Under 1.5 s Vietnamese is
+  identified right ~62% of the time, at or over it ~98%
+  (`benchmarks/lid/results/conv-r4-v5`). `MISMATCH_STREAK` (3) consecutive
+  turns identified as the pair's target at `LID_CONFIDENT_AT` (0.9) or above
+  send the hint; a turn identified as the source, or the target below that
+  confidence, resets the run. An unidentified answer (sidecar busy, under the
+  floor) counts for nothing.
+- **Bounds.** At most once per connection and declared pair (a reconnect
+  carries the state over in `adoptConversation`; a new pair starts afresh). One
+  check per connection and `MISMATCH_MAX_IN_FLIGHT` (1) in the process at a
+  time, so the hint never holds more than one sidecar lane; a turn that finds
+  the slot taken is not checked. The watch stops after `MISMATCH_MAX_CHECKS`
+  (20) identified turns without a hint, and skips every turn while the engine
+  cannot identify both languages.
+
+The server never changes the pair: what to do with the hint is the client's.
+
 **Other transports.** REST `POST /translate` keeps `languagePairSchema`, so a
 detect source is a 400.
 
@@ -455,7 +490,8 @@ parses: `sessionOptions.twoWay`, `sessionOptions.voices`,
 `sessionOptions.voiceByLanguage`,
 `server.session.ready.mode`/`modeReason` (absent reads as `declared`),
 `language` on `server.transcript.partial`/`.delta` (present only once a decided
-turn has locked), and `server.error.detail`. The sidecar side (`candidates`,
+turn has locked), `server.error.detail`, and the opt-in pair
+`sessionOptions.languageMismatchHint` / `server.language.mismatch`. The sidecar side (`candidates`,
 `languageConfidence`, `lidSpeechMs`, the `400`/`409` rules, `lidLanguages` on
 `/healthz`) is documented in
 [`services/local-stt/README.md`](../../services/local-stt/README.md#candidates).
