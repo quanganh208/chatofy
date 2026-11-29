@@ -2018,6 +2018,101 @@ export const en = {
   // Accessible names of the panel's move grip and resize corner.
   'extension.overlay.move': 'Move the Chatofy panel. Use the arrow keys.',
   'extension.overlay.resize': 'Resize the Chatofy panel. Use the arrow keys.',
+  // ---- extension: interface language, from the account ----
+  // Signed in, the extension speaks the account's language and the picker writes it
+  // back, so web and extension switch together. Signed out it follows the browser.
+  'extension.settings.interfaceLanguage': 'Interface language',
+  'extension.settings.interfaceLanguageAccount':
+    'Follows your Chatofy account, here and on the web.',
+  'extension.settings.interfaceLanguageBrowser': 'Follows your browser. Sign in to choose.',
+  'extension.settings.interfaceLanguageFailed': 'Couldn’t change the language. Try again.',
+  // ---- extension: auto-detect the call's language ----
+  // The source option in every pair picker. `pairOptionDetect` is the overlay menu's
+  // option and `detectShort` its compact face beside the target code.
+  'extension.languagePair.autoDetect': 'Auto-detect',
+  'extension.overlay.pairOptionDetect': 'Auto-detect into {target}',
+  'extension.overlay.detectShort': 'Auto',
+  // ---- extension: the reading voice, per language, shared with the account ----
+  // `voiceFor` titles the group; {language} is the mid-sentence language name.
+  // `voiceDefaultGender` names the default voice of one gender in a voice list;
+  // {gender} is `voiceFemale` or `voiceMale`.
+  'extension.settings.voiceFor': 'Voice for {language}',
+  'extension.settings.speak': 'Read aloud',
+  'extension.settings.voiceDefault': 'Default',
+  'extension.settings.voiceDefaultGender': 'Default · {gender}',
+  'extension.settings.voiceListFailed':
+    'Couldn’t load the voices. Check your connection and try again.',
+  'extension.settings.speed': 'Speed',
+  // One speed preset, e.g. "1.25×". {speed} arrives already formatted for the locale.
+  'extension.settings.speedValue': '{speed}×',
+  'extension.settings.volume': 'Volume',
+  'extension.settings.voiceSynced': 'Saved to your account, so the web uses it too.',
+  'extension.settings.voiceSignIn': 'Sign in to choose a voice.',
+  // The sample is a fixed sentence the server speaks; nothing the reader typed.
+  // `voicePreviewLabel` is the button's accessible name; {voice} is the voice's
+  // label as the list shows it. A language the server cannot speak right now is
+  // worded by `common.realtime.languageUnavailable`.
+  'extension.settings.voicePreview': 'Play sample',
+  'extension.settings.voicePreviewLabel': 'Play a sample of {voice}',
+  'extension.settings.voicePreviewStop': 'Stop sample',
+  'extension.settings.voicePreviewPlaying': 'Playing sample…',
+  'extension.settings.voicePreviewFailed': 'Couldn’t play the sample. Try again.',
+  // Shown while "Also translate what I say" is on: the voice the other people in
+  // the call hear your words in. It always speaks, so it has no read-aloud switch.
+  // {language} is the mid-sentence name of the language they hear.
+  'extension.settings.outboundVoice': 'Voice the other people hear',
+  'extension.settings.outboundVoiceNote':
+    'They hear what you say in {language}, read in this voice. It’s always read aloud.',
+  // ---- extension: how the panel shows the transcript, stored in this browser ----
+  'extension.options.display': 'Display',
+  'extension.display.textSize': 'Text size',
+  // Visible faces of the text-size steps, and the names a screen reader says.
+  'extension.display.textSize.sm': 'S',
+  'extension.display.textSize.md': 'M',
+  'extension.display.textSize.lg': 'L',
+  'extension.display.textSize.xl': 'XL',
+  'extension.display.textSize.smName': 'Small',
+  'extension.display.textSize.mdName': 'Medium',
+  'extension.display.textSize.lgName': 'Large',
+  'extension.display.textSize.xlName': 'Extra large',
+  'extension.display.translationOnly': 'Show only the translation',
+  'extension.display.speakerLabels': 'Show who spoke',
+  'extension.display.timestamps': 'Show the time',
+  'extension.display.order': 'Newest line',
+  'extension.display.orderBottom': 'At the bottom',
+  'extension.display.orderTop': 'At the top',
+  'extension.display.backgroundOpacity': 'Panel background',
+  'extension.display.localNote': 'Saved in this browser only.',
+  // ---- extension: what lives on the web, each opening in a new tab ----
+  'extension.options.web': 'On the web',
+  'extension.web.aiContext': 'AI Context',
+  'extension.web.aiContextDetail': 'Create and edit your contexts.',
+  'extension.web.glossary': 'Glossary',
+  'extension.web.glossaryDetail': 'Terms translated the way you want.',
+  // Calls translated here are not saved, so History holds only web conversations.
+  'extension.web.history': 'History',
+  'extension.web.historyDetail': 'Conversations you translated on the web.',
+  'extension.web.team': 'Team and shared libraries',
+  'extension.web.teamDetail': 'Invite people and share contexts.',
+  'extension.web.billing': 'Credits and plans',
+  'extension.web.billingDetail': 'Top up or change your plan.',
+  'extension.web.profile': 'Profile and password',
+  'extension.web.profileDetail': 'Your name, photo and password.',
+  'extension.web.open': 'Open',
+  // Accessible name of each row's Open button; {label} is the row's label.
+  'extension.web.opensInNewTab': '{label}, opens in a new tab',
+  'extension.web.editContexts': 'Create or edit on the web',
+  'extension.web.topUp': 'Top up',
+  'extension.popup.openWeb': 'Open Chatofy web',
+  // ---- extension: the overlay's quick settings ----
+  'extension.overlay.quickSettings': 'Quick settings',
+  'extension.overlay.speak': 'Read aloud',
+  'extension.overlay.speed': 'Speed',
+  'extension.overlay.volume': 'Volume',
+  'extension.overlay.textSize': 'Text size',
+  'extension.overlay.textSmaller': 'Smaller text',
+  'extension.overlay.textLarger': 'Larger text',
+  'extension.overlay.allSettings': 'All settings',
 } as const;
 
 /** Every key any locale must carry. Derived, so a locale cannot drift from it. */
