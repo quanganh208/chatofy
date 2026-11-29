@@ -607,12 +607,35 @@ try {
         ] ?? [],
     );
   await welcome.waitForSelector('#welcome-continue', { timeout: 3_000 }).catch(() => {});
+  // Settled before it is judged or pictured: the step can paint a frame before
+  // its last state lands, and a reference image of a primary caught then shows
+  // it grey, as if disabled.
+  await welcome
+    .waitForFunction(
+      () =>
+        document.getAnimations().every((animation) => animation.playState !== 'running') &&
+        document.querySelector('#welcome-continue:not(:disabled)') !== null,
+      null,
+      { timeout: 3_000 },
+    )
+    .catch(() => {});
+  const continueLook = await welcome.evaluate(() => {
+    const button = document.getElementById('welcome-continue');
+    if (!button) return null;
+    const style = getComputedStyle(button);
+    return { disabled: button.disabled, opacity: style.opacity };
+  });
   check(
     'with the microphone already granted, the step says so and offers Continue, not Allow',
     (await welcome.$('#welcome-continue')) !== null &&
       (await welcome.$('#mic-allow')) === null &&
       (await welcomeText()).includes(copy('extension.welcome.microphoneAllowed')),
     welcome.url(),
+  );
+  check(
+    'that Continue is enabled and fully opaque, not a disabled primary',
+    continueLook?.disabled === false && continueLook.opacity === '1',
+    JSON.stringify(continueLook),
   );
   await save(welcome, 'welcome', 'microphone-granted', { fullPage: true });
 
@@ -1830,7 +1853,9 @@ try {
     ['panel-idle-empty', idle],
     ['panel-recording-empty', { ...idle, capturing: true }],
     ['panel-with-turns', { ...idle, capturing: true, lines: turns }],
-    ['error-capture', { ...idle, errors: { capture: 'This tab cannot be captured.' } }],
+    // Errors as the extension words them (`reader-facing-error.ts`), not
+    // stand-in literals, so the pictures show the rows a reader would see.
+    ['error-capture', { ...idle, errors: { capture: copy('extension.error.tabCaptureFailed') } }],
     ['panel-signed-out', { ...idle, signedIn: false }],
     [
       'error-both-legs',
@@ -1838,7 +1863,10 @@ try {
         ...idle,
         capturing: true,
         lines: turns.slice(0, 1),
-        errors: { inbound: 'connection lost', outbound: 'connection lost' },
+        errors: {
+          inbound: copy('common.realtime.connectionLost'),
+          outbound: copy('extension.error.microphoneFailed'),
+        },
       },
     ],
     ['outbound-sending', { ...idle, capturing: true, lines: turns, outbound: 'sending' }],
@@ -2177,6 +2205,9 @@ try {
       sites = { enabled: true, disabledSites: [] },
       consentSeen = true,
       signedIn = true,
+      // The tab the worker records as captured; the popup words a capture by
+      // whether it is the tab under it.
+      capturedTabId,
       afterLoad,
     } = options;
 
@@ -2192,8 +2223,10 @@ try {
         if (seed.signedIn)
           await chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' });
         await chrome.storage.session.remove('pendingWebSignIn');
+        if (seed.capturedTabId !== undefined)
+          await chrome.storage.session.set({ 'chatofy.activeTabId': seed.capturedTabId });
       },
-      { settings, sites, consentSeen, signedIn },
+      { settings, sites, consentSeen, signedIn, capturedTabId },
     );
 
     const p = await openPopup(name, { tab: { id: 1, url: tabUrl }, overlay, permission });
@@ -2268,6 +2301,9 @@ try {
 
     const file = await save(p, 'popup', name, { fullPage: true });
     await p.close();
+    // Not left for the worker to find on its next wake: no capture runs here.
+    if (capturedTabId !== undefined)
+      await worker.evaluate(() => chrome.storage.session.remove('chatofy.activeTabId'));
     return file;
   };
 
@@ -2280,6 +2316,7 @@ try {
   // worker's `capturingSince`: the same mm:ss the overlay shows.
   await popupShot('capturing-timer', {
     expect: 'capturing',
+    capturedTabId: 1,
     overlay: {
       capturing: true,
       capturingSince: Date.now() - 65_000,
@@ -2310,7 +2347,20 @@ try {
   await popupShot('capturing-from-another-tab', {
     expect: 'capturing',
     tabUrl: 'https://example.com/',
+    capturedTabId: 42,
     overlay: { capturing: true, lines: [], outbound: 'off', errors: {}, patched: true },
+    afterLoad: async (p) => {
+      const shown = await p.evaluate(() => ({
+        detail: document.getElementById('capture-detail')?.textContent ?? null,
+        button: document.getElementById('show-panel')?.textContent ?? null,
+      }));
+      check(
+        'over another tab, the popup says the call is elsewhere and offers to go there',
+        shown.detail === copy('extension.status.capturingElsewhere') &&
+          shown.button === copy('extension.popup.goToCall'),
+        JSON.stringify(shown),
+      );
+    },
   });
   await popupShot('not-meeting', { expect: 'unavailable', tabUrl: 'https://example.com/' });
   await popupShot('zoom-desktop', {
