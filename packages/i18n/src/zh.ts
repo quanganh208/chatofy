@@ -1641,6 +1641,7 @@ export const zh: Messages = {
   'extension.overlay.directionMeOff': '你：不翻译',
   'extension.overlay.speakerIn': '{who} · {language}',
   'extension.overlay.mismatch': '对方好像在说{language}。',
+  'extension.overlay.mismatchDetect': '对方好像也在说{language}。要改为自动识别吗？',
   'extension.overlay.mismatchSwitch': '切换',
   'extension.overlay.mismatchDismiss': '忽略',
   'extension.overlay.pillOpen': '打开',

@@ -196,12 +196,12 @@ export function compactDirectionsOf(
 
 /** "You speak Vietnamese, they speak English": the pair in one phrase, for a menu or a name. */
 export function speakerSummaryOf(pair: SessionLanguagePair, t: Translate, locale: Locale): string {
-  const { me, other } = speakersOf(pair);
-  return t('extension.languagePair.summary', {
-    me: languageNameForSentence(t, locale, me),
-    other:
-      other === AUTO_DETECT
-        ? t('extension.languagePair.autoDetect')
-        : languageNameForSentence(t, locale, other),
-  });
+  const { me } = speakersOf(pair);
+  const name = (code: LanguageCode) => languageNameForSentence(t, locale, code);
+  // Auto-detect is said as the languages it hears ("Vietnamese or English"), the
+  // way the direction lines say it, never as "they speak Auto-detect".
+  const other = callDirectionsOf(pair, false)
+    .inbound.heard.map(name)
+    .reduce((first, second) => t('extension.languagePair.either', { first, second }));
+  return t('extension.languagePair.summary', { me: name(me), other });
 }

@@ -161,7 +161,7 @@ describe('the two directions', () => {
       'Bạn nói tiếng Việt, người kia nói tiếng Anh',
     );
     expect(speakerSummaryOf(DETECT_TO_VI, ten, 'en')).toBe(
-      'You speak Vietnamese, they speak Auto-detect',
+      'You speak Vietnamese, they speak Vietnamese or English',
     );
   });
 });

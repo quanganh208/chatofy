@@ -40,10 +40,10 @@ describe('overlay language options in Vietnamese', () => {
 describe('overlay auto-detect options', () => {
   it('offers detect for each identifiable language, and round-trips it', async () => {
     const { overlay, root, options, decodePairOption } = await mountIn(['en-US']);
-    expect(options()).toContain('You speak Vietnamese, they speak Auto-detect');
-    expect(options()).toContain('You speak English, they speak Auto-detect');
+    expect(options()).toContain('You speak Vietnamese, they speak Vietnamese or English');
+    expect(options()).toContain('You speak English, they speak Vietnamese or English');
     // Chinese cannot be told apart by the shipped identification.
-    expect(options().filter((o) => o?.endsWith('Auto-detect'))).toHaveLength(2);
+    expect(options().filter((o) => o?.endsWith('Vietnamese or English'))).toHaveLength(2);
 
     // A stored detect pair shows as one, by its directions and its full name.
     overlay.render({
@@ -60,7 +60,7 @@ describe('overlay auto-detect options', () => {
     const pair = root.querySelector<HTMLButtonElement>('.menu-button.directions')!;
     expect(pair.textContent).toContain('Them: VI or EN → EN · You: EN → VI');
     expect(pair.getAttribute('aria-label')).toBe(
-      'Languages: You speak English, they speak Auto-detect',
+      'Languages: You speak English, they speak Vietnamese or English',
     );
 
     expect(decodePairOption('detect:vi')).toEqual({ source: 'detect', target: 'vi' });

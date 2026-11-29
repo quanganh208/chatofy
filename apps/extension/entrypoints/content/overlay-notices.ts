@@ -3,7 +3,12 @@ import type { SessionLanguagePair } from '@chatofy/types';
 import type { LanguageMismatchHint, OverlayState } from '../../src/messages';
 import { locale, t } from '../../src/i18n';
 import { offersSignIn } from '../../src/overlay-sign-in';
-import { speakerSummaryOf, withOtherLanguage } from '../../src/speaker-languages';
+import {
+  canDetectOtherFor,
+  speakersOf,
+  speakerSummaryOf,
+  withOtherLanguage,
+} from '../../src/speaker-languages';
 
 type Tone = 'error' | 'warning' | 'info';
 
@@ -222,7 +227,12 @@ export class OverlayNotices {
     }
     const key = hintKey(hint);
     if (key === this.answeredHint) return undefined;
-    const next = withOtherLanguage(hint.languagePair, hint.detected);
+    // The server hints only when their audio is in the pair's target — the
+    // reader's own language. Making that their language would swap both sides
+    // and take the reader's language away, so they move to auto-detect, which
+    // keeps the reader's side and follows them in either language.
+    const detect = canDetectOtherFor(speakersOf(hint.languagePair).me);
+    const next = withOtherLanguage(hint.languagePair, detect ? 'detect' : hint.detected);
     const answer = (run: () => void) => () => {
       this.answeredHint = key;
       if (this.last) this.render(this.last);
@@ -230,7 +240,7 @@ export class OverlayNotices {
     };
     return {
       tone: 'info',
-      text: t('extension.overlay.mismatch', {
+      text: t(detect ? 'extension.overlay.mismatchDetect' : 'extension.overlay.mismatch', {
         language: languageNameForSentence(t, locale, hint.detected),
       }),
       actions: [

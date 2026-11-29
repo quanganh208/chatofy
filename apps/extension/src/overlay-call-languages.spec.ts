@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AUTO_DETECT } from '@chatofy/types';
 import { Overlay } from '../entrypoints/content/overlay';
 import type { OverlayState, TranscriptLine } from './messages';
 import { ROOM_MEMORY_KEY } from './room-language-memory';
@@ -211,10 +212,12 @@ describe('the language-mismatch hint', () => {
     const { overlay, root } = mount();
     overlay.render(hinted);
     const [notice] = notices(root);
-    expect(notice?.text).toBe('They seem to be speaking Vietnamese.');
+    expect(notice?.text).toBe(
+      'They seem to be speaking Vietnamese too. Switch them to auto-detect?',
+    );
     expect(notice?.actions.map((a) => a.textContent)).toEqual(['Switch', 'Dismiss']);
     expect(notice?.actions[0]?.getAttribute('aria-label')).toBe(
-      'Switch: You speak English, they speak Vietnamese',
+      'Switch: You speak Vietnamese, they speak Vietnamese or English',
     );
     // Stop is the recording red, so Switch is the panel's one accent.
     expect(accents(root)).toHaveLength(1);
@@ -222,7 +225,9 @@ describe('the language-mismatch hint', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
-  it('switches the other side’s language through the same path a pick takes', () => {
+  // The hint means their audio is in the reader's own language: they move to
+  // auto-detect and the reader's side stays, rather than both sides swapping.
+  it('moves the other side to auto-detect through the same path a pick takes', () => {
     const { overlay, root } = mount();
     overlay.render(hinted);
     notices(root)[0]!.actions[0]!.click();
@@ -230,7 +235,7 @@ describe('the language-mismatch hint', () => {
     expect(sendMessage).toHaveBeenCalledWith({
       to: 'worker',
       type: 'callPair',
-      languagePair: { source: 'vi', target: 'en' },
+      languagePair: { source: AUTO_DETECT, target: 'vi' },
     });
     // Gone at once, and stays gone through renders still carrying it.
     expect(notices(root)).toEqual([]);

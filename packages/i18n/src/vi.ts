@@ -1722,6 +1722,8 @@ export const vi: Messages = {
   'extension.overlay.directionMeOff': 'Bạn: không dịch',
   'extension.overlay.speakerIn': '{who} · {language}',
   'extension.overlay.mismatch': 'Hình như người kia đang nói {language}.',
+  'extension.overlay.mismatchDetect':
+    'Hình như người kia cũng đang nói {language}. Chuyển họ sang Tự nhận diện?',
   'extension.overlay.mismatchSwitch': 'Đổi',
   'extension.overlay.mismatchDismiss': 'Bỏ qua',
   'extension.overlay.pillOpen': 'Mở',

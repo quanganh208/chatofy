@@ -2085,6 +2085,8 @@ export const en = {
   // The hint that the other side seems to speak the reader's language instead.
   // {language} is the mid-sentence language name. Never switches by itself.
   'extension.overlay.mismatch': 'They seem to be speaking {language}.',
+  'extension.overlay.mismatchDetect':
+    'They seem to be speaking {language} too. Switch them to auto-detect?',
   'extension.overlay.mismatchSwitch': 'Switch',
   'extension.overlay.mismatchDismiss': 'Dismiss',
   // The action on the collapsed pill while capturing.
