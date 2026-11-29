@@ -76,13 +76,22 @@ export function WelcomePage() {
   }, []);
 
   // A required step that came undone while a later one was showing: go back to it.
+  //
+  // The account is read from the sign-in hook once it has answered, not from the
+  // stored record alone: the two hear about a new session through separate storage
+  // events, and judging by a record that has not been re-read yet sent the page
+  // straight back to the sign-in step it had just left. The hook also knows when
+  // the API refused a stored token, which the record cannot.
   useEffect(() => {
     if (!progress || !view) return;
-    const missing = missingRequiredStep(progress);
+    const missing = missingRequiredStep({
+      ...progress,
+      signedIn: signIn.signedIn ?? progress.signedIn,
+    });
     if (missing && (view === 'done' || SETUP_STEPS.indexOf(view) > SETUP_STEPS.indexOf(missing))) {
       go(missing);
     }
-  }, [progress, view, go]);
+  }, [progress, signIn.signedIn, view, go]);
 
   // The web sign-in finished while the sign-in step was showing: move on.
   const wasSignedIn = useRef(signIn.signedIn);
