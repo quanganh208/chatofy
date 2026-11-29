@@ -3,7 +3,7 @@ import {
   canStart,
   missingRequiredStep,
   type SetupProgress,
-  type SetupStep,
+  type RequiredSetupStep,
 } from '../../src/setup-progress';
 import { runsOn, type SiteEnablement } from '../../src/site-enablement';
 import type { MeetingSite, MeetingSupport } from '../../src/supported-meeting-url';
@@ -34,7 +34,7 @@ export type UnavailableReason = 'notMeeting' | 'zoomDesktop' | 'siteOff';
 
 export type PopupView =
   | { kind: 'pending' }
-  | { kind: 'setup'; step: SetupStep }
+  | { kind: 'setup'; step: RequiredSetupStep }
   | { kind: 'capturing'; failure?: string }
   | { kind: 'ready'; site: MeetingSite | undefined; failure?: string }
   | {

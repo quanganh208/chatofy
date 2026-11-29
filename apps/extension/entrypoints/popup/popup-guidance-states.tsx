@@ -2,7 +2,7 @@ import { Alert, AlertDescription, Button } from '@chatofy/ui/react';
 import type { MessageKey } from '@chatofy/i18n';
 import { t } from '../../src/i18n';
 import { OPTIONS_PAGE, openExtensionPage } from '../../src/extension-page-tab';
-import { openWelcome, type SetupStep } from '../../src/setup-progress';
+import { openWelcome, type RequiredSetupStep } from '../../src/setup-progress';
 import {
   SUPPORTED_MEETINGS,
   meetingSiteName,
@@ -112,11 +112,9 @@ export function UnavailableState({
 }
 
 /** The step's name as it reads mid-sentence: "1 more step before you can start: sign in." */
-const STEP_NAME: Record<SetupStep, MessageKey> = {
+const STEP_NAME: Record<RequiredSetupStep, MessageKey> = {
   notice: 'extension.popup.setupStepNotice',
   signIn: 'extension.popup.setupStepSignIn',
-  microphone: 'extension.popup.setupStepMicrophone',
-  defaults: 'extension.popup.setupStepDefaults',
 };
 
 /**
@@ -126,7 +124,7 @@ const STEP_NAME: Record<SetupStep, MessageKey> = {
  * both live on the welcome page now, and a capture before either is exactly
  * what this state exists to prevent.
  */
-export function SetupState({ step }: { step: SetupStep }) {
+export function SetupState({ step }: { step: RequiredSetupStep }) {
   return (
     <>
       <Alert id="setup-remaining" variant="warning" className="py-2.5">

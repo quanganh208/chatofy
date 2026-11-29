@@ -1583,8 +1583,6 @@ export const vi: Messages = {
   'extension.popup.setupRemaining': 'Còn 1 bước nữa để bắt đầu: {step}.',
   'extension.popup.setupStepNotice': 'đọc lưu ý về ghi âm',
   'extension.popup.setupStepSignIn': 'đăng nhập',
-  'extension.popup.setupStepMicrophone': 'cấp quyền micro',
-  'extension.popup.setupStepDefaults': 'chọn ngôn ngữ',
   'extension.popup.continueSetup': 'Tiếp tục thiết lập',
   'extension.popup.continueSetupHint': 'Mở lại trang Chào mừng ở đúng bước còn thiếu.',
   'extension.popup.creditsLeft': 'Còn {credits}',

@@ -1917,8 +1917,6 @@ export const en = {
   'extension.popup.setupRemaining': '1 more step before you can start: {step}.',
   'extension.popup.setupStepNotice': 'read how recording works',
   'extension.popup.setupStepSignIn': 'sign in',
-  'extension.popup.setupStepMicrophone': 'set up your microphone',
-  'extension.popup.setupStepDefaults': 'pick your languages',
   'extension.popup.continueSetup': 'Continue setup',
   'extension.popup.continueSetupHint': 'Opens the welcome page at the step that’s left.',
   'extension.popup.creditsLeft': '{credits} left',

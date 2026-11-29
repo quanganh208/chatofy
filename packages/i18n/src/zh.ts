@@ -1513,8 +1513,6 @@ export const zh: Messages = {
   'extension.popup.setupRemaining': '还差 1 步即可开始：{step}。',
   'extension.popup.setupStepNotice': '阅读录音说明',
   'extension.popup.setupStepSignIn': '登录',
-  'extension.popup.setupStepMicrophone': '设置麦克风',
-  'extension.popup.setupStepDefaults': '选择语言',
   'extension.popup.continueSetup': '继续设置',
   'extension.popup.continueSetupHint': '在欢迎页面打开还没完成的那一步。',
   'extension.popup.creditsLeft': '剩余 {credits}',

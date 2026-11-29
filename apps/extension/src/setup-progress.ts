@@ -19,6 +19,9 @@ import { openExtensionPage, WELCOME_PAGE } from './extension-page-tab';
 
 export type SetupStep = 'notice' | 'signIn' | 'microphone' | 'defaults';
 
+/** The steps that block Start; the others are offers. */
+export type RequiredSetupStep = Extract<SetupStep, 'notice' | 'signIn'>;
+
 /** In the order the welcome page walks them. */
 export const SETUP_STEPS: readonly SetupStep[] = ['notice', 'signIn', 'microphone', 'defaults'];
 
@@ -39,7 +42,7 @@ export function canStart(progress: SetupProgress): boolean {
 }
 
 /** The first REQUIRED step still missing, or null once capture may start. */
-export function missingRequiredStep(progress: SetupProgress): SetupStep | null {
+export function missingRequiredStep(progress: SetupProgress): RequiredSetupStep | null {
   if (!progress.noticeSeen) return 'notice';
   if (!progress.signedIn) return 'signIn';
   return null;
