@@ -1,5 +1,12 @@
 import type { OverlayState } from '../../src/messages';
 import { intlLocale, t } from '../../src/i18n';
+import {
+  DEFAULT_OVERLAY_DISPLAY,
+  TEXT_SIZES,
+  followOverlayDisplay,
+  loadOverlayDisplay,
+  type OverlayDisplay,
+} from '../../src/overlay-display';
 import { formatElapsed } from '../../src/overlay-elapsed';
 import { visibleOverlayPart } from '../../src/site-enablement';
 import { OverlayControls } from './overlay-controls';
@@ -7,7 +14,7 @@ import { lotusMark } from './overlay-lotus-mark';
 import { OverlayNotices } from './overlay-notices';
 import { PanelFrame, chromeFrameStorage } from './overlay-panel-frame';
 import { OverlayPill } from './overlay-pill';
-import { OVERLAY_STYLE } from './overlay-styles';
+import { OVERLAY_STYLE, panelBackground } from './overlay-styles';
 import { OverlayTranscript } from './overlay-transcript';
 
 /**
@@ -88,6 +95,7 @@ export class Overlay {
   private readonly controls: OverlayControls;
   private readonly frame: PanelFrame;
   private ticker: ReturnType<typeof setInterval> | undefined;
+  private readonly stopFollowingDisplay: () => void;
 
   /**
    * Collapsed until asked otherwise.
@@ -206,7 +214,42 @@ export class Overlay {
       onInteract: () => this.controls.closeMenus(),
     });
 
+    // Today's look until the stored display arrives, then whatever the reader
+    // chose, followed live: Settings in another tab, or another meeting tab's
+    // size buttons, restyle this one without a reload — reloading a meeting tab
+    // drops the grant capture needs.
+    //
+    // Skipped where the script has no storage — a page whose extension was
+    // reloaded under it, as `chromeFrameStorage` notes — and a read that fails
+    // leaves the defaults, which is the overlay as it always was.
+    this.applyDisplay(DEFAULT_OVERLAY_DISPLAY);
+    const storage = typeof chrome === 'undefined' ? undefined : chrome.storage;
+    if (storage?.local && storage.onChanged) {
+      this.stopFollowingDisplay = followOverlayDisplay((display) => this.applyDisplay(display));
+      loadOverlayDisplay().then(
+        (display) => this.applyDisplay(display),
+        () => undefined,
+      );
+    } else {
+      this.stopFollowingDisplay = () => undefined;
+    }
+
     this.render(this.state);
+  }
+
+  /**
+   * The reader's display settings, onto the panel. The text size is a class
+   * choosing a literal scale in the sheet, and the opacity an inline background
+   * from a clamped number: nothing here becomes a custom property the page could
+   * reach (see `overlay-styles.ts`).
+   */
+  private applyDisplay(display: OverlayDisplay): void {
+    for (const size of TEXT_SIZES) {
+      this.container.classList.toggle(`text-${size}`, size === display.textSize);
+    }
+    this.panel.style.background = panelBackground(display.backgroundOpacity);
+    this.transcript.setDisplay(display);
+    this.transcript.render(this.state);
   }
 
   /**
@@ -220,6 +263,7 @@ export class Overlay {
    */
   destroy(): void {
     this.stopTicker();
+    this.stopFollowingDisplay();
     this.frame.destroy();
     this.controls.destroy();
     this.host.remove();
