@@ -47,28 +47,33 @@ describe('offersSignIn', () => {
 });
 
 describe('overlay, signed out', () => {
-  it('replaces Start, the settings and the shortcut hint with a sign-in prompt', () => {
+  const notice = (root: ShadowRoot) => root.querySelector('.strip .notice');
+
+  it('replaces Start, the settings and the shortcut hint with a sign-in notice', () => {
     const { overlay, root } = mount();
 
     overlay.render({ ...idle, signedIn: false, shortcut: 'Alt+Shift+C' });
 
     // Literal English, not `t(key)`: against a stale dictionary build `t` hands
     // back the key itself, and comparing key with key would pass.
-    expect(root.querySelector('.toggle')?.textContent).toBe('Sign in on the web');
-    expect(shown(root, '.prompt')).toBe(true);
-    expect(root.querySelector('.prompt')?.textContent).toBe('Sign in to translate this call');
-    expect(shown(root, '.settings-row')).toBe(false);
-    expect(shown(root, '.check')).toBe(false);
-    expect(shown(root, '.hint')).toBe(false);
+    expect(shown(root, '.strip')).toBe(true);
+    expect(notice(root)?.querySelector('.notice-text')?.textContent).toBe(
+      'Sign in to translate this call',
+    );
+    expect(notice(root)?.querySelector('.notice-action')?.textContent).toBe('Sign in on the web');
+    // The footer — Start, both menus, the outbound switch, the hint — is for a
+    // capture that cannot start yet.
+    expect(shown(root, '.controls')).toBe(false);
   });
 
   it('asks the worker to open the web sign-in rather than to toggle', () => {
     const { overlay, root } = mount();
     overlay.render({ ...idle, signedIn: false });
 
-    root.querySelector<HTMLButtonElement>('.toggle')?.click();
+    root.querySelector<HTMLButtonElement>('.notice-action')?.click();
 
     expect(sendMessage).toHaveBeenCalledWith({ to: 'worker', type: 'signIn' });
+    expect(sendMessage).not.toHaveBeenCalledWith({ to: 'worker', type: 'toggle' });
   });
 
   it('flips back to Start, with its settings, once signed in', () => {
@@ -78,8 +83,9 @@ describe('overlay, signed out', () => {
     overlay.render({ ...idle, signedIn: true });
 
     expect(root.querySelector('.toggle')?.textContent).toBe(t('extension.capture.start'));
-    expect(shown(root, '.prompt')).toBe(false);
-    expect(shown(root, '.settings-row')).toBe(true);
+    expect(shown(root, '.strip')).toBe(false);
+    expect(shown(root, '.controls')).toBe(true);
+    expect(root.querySelectorAll('.controls .menu-button')).toHaveLength(2);
     expect(shown(root, '.hint')).toBe(true);
     root.querySelector<HTMLButtonElement>('.toggle')?.click();
     expect(sendMessage).toHaveBeenCalledWith({ to: 'worker', type: 'toggle' });
@@ -91,8 +97,9 @@ describe('overlay, signed out', () => {
     overlay.render({ ...idle, capturing: true, signedIn: false });
 
     expect(shown(root, '.indicator')).toBe(true);
+    expect(shown(root, '.controls')).toBe(true);
     expect(root.querySelector('.toggle')?.textContent).toBe(t('extension.capture.stop'));
-    expect(shown(root, '.prompt')).toBe(false);
+    expect(root.querySelector('.notice-action')).toBeNull();
     root.querySelector<HTMLButtonElement>('.toggle')?.click();
     expect(sendMessage).toHaveBeenCalledWith({ to: 'worker', type: 'toggle' });
   });
@@ -103,12 +110,12 @@ describe('overlay, signed out', () => {
     expect(signInFirst).toBe('Sign in to Chatofy first');
 
     overlay.render({ ...idle, signedIn: false, errors: { capture: signInFirst } });
-    expect(shown(root, '.error')).toBe(false);
-    expect(shown(root, '.prompt')).toBe(true);
+    expect(root.querySelectorAll('.strip .notice')).toHaveLength(1);
+    expect(root.querySelector('.notice.error')).toBeNull();
 
     // Any other capture failure is still said.
     overlay.render({ ...idle, signedIn: false, errors: { capture: 'Tab gone' } });
-    expect(shown(root, '.error')).toBe(true);
+    expect(root.querySelector('.notice.error .notice-text')?.textContent).toBe('Tab gone');
   });
 
   it('opens the panel when the worker asks it to', () => {

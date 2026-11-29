@@ -22,7 +22,10 @@ describe('overlay language-pair options in Vietnamese', () => {
     const root = spy.mock.results[0]?.value as ShadowRoot;
     spy.mockRestore();
 
-    const options = [...root.querySelectorAll('option')].map((o) => o.textContent);
+    // The label span, not the option: the option also holds the selected check.
+    const options = [...root.querySelectorAll('[role="option"] span:last-child')].map(
+      (o) => o.textContent,
+    );
     expect(options).toContain('Tiếng Việt sang tiếng Anh');
     expect(options).toContain('Tiếng Anh sang tiếng Việt');
     vi.unstubAllGlobals();
