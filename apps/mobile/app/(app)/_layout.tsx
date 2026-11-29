@@ -36,19 +36,31 @@ function tabIcon(Glyph: LucideIcon) {
   return TabIcon;
 }
 
-/** The label under a tab icon, bolder while selected. */
-function tabLabel(text: string) {
-  const TabLabel = ({ color, focused }: { color: ColorValue; focused: boolean }) => (
+/**
+ * The label under a tab icon, bolder while selected. Its words arrive as `children`
+ * (the tab's translated `title`), never captured in a closure: React Navigation calls
+ * this as a plain function inside its tab item, so the React Compiler's cache here
+ * belongs to that item and tracks only the arguments. Words held in a closure were
+ * not among them, and the bar kept the first interface language.
+ */
+function TabLabel({
+  color,
+  focused,
+  children,
+}: {
+  color: ColorValue;
+  focused: boolean;
+  children: string;
+}) {
+  return (
     <Text
       className={focused ? 'text-xs font-semibold' : 'text-xs font-medium'}
       style={{ color }}
       numberOfLines={1}
     >
-      {text}
+      {children}
     </Text>
   );
-  TabLabel.displayName = `TabLabel(${text})`;
-  return TabLabel;
 }
 
 const TABS: { name: string; label: MessageKey; icon: LucideIcon; ownHeader?: boolean }[] = [
@@ -107,7 +119,7 @@ export default function AppLayout() {
                   title: t(tab.label),
                   headerShown: !tab.ownHeader,
                   tabBarIcon: TAB_ICONS.get(tab.name),
-                  tabBarLabel: tabLabel(t(tab.label)),
+                  tabBarLabel: TabLabel,
                 }
               : {}),
             tabBarActiveTintColor: bar.activeTint,
