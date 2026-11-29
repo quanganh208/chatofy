@@ -19,6 +19,52 @@ import { nearestPreset, SPEED_PRESETS } from '../../src/voice-speed-presets';
 import { OverlayMenu } from './overlay-menu';
 import { OverlayPopover, createOverlaySwitch, overlayButton, toWorker } from './overlay-popover';
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** How long a change of the reader's outranks the worker's renders. */
+const PENDING_MS = 1500;
+
+/**
+ * Three slider tracks with their knobs, drawn node by node: the overlay never
+ * parses a string into markup. Decorative; the button's label names it.
+ */
+function slidersIcon(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  for (const [name, value] of Object.entries({
+    viewBox: '0 0 24 24',
+    width: '16',
+    height: '16',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2',
+    'stroke-linecap': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  })) {
+    svg.setAttribute(name, value);
+  }
+  const segments: Array<[number, number, number, number]> = [
+    [21, 4, 14, 4],
+    [10, 4, 3, 4],
+    [21, 12, 12, 12],
+    [8, 12, 3, 12],
+    [21, 20, 16, 20],
+    [12, 20, 3, 20],
+    [14, 2, 14, 6],
+    [8, 10, 8, 14],
+    [16, 18, 16, 22],
+  ];
+  for (const [x1, y1, x2, y2] of segments) {
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('x1', String(x1));
+    line.setAttribute('y1', String(y1));
+    line.setAttribute('x2', String(x2));
+    line.setAttribute('y2', String(y2));
+    svg.append(line);
+  }
+  return svg;
+}
+
 /** A labelled row of the panel: the name, then its control. */
 function row(label: string, ...controls: HTMLElement[]): HTMLDivElement {
   const element = document.createElement('div');
@@ -31,7 +77,7 @@ function row(label: string, ...controls: HTMLElement[]): HTMLDivElement {
 }
 
 /**
- * The footer's `⋯` panel: how the meeting's translation is read (aloud or not,
+ * The footer's quick settings panel: how the meeting's translation is read (aloud or not,
  * which voice, how fast, how loud) and how big the transcript is, without
  * leaving the call. A call in its own window has no toolbar, so this is the
  * only place these are reachable mid-call; "All settings" opens the rest.
@@ -71,11 +117,21 @@ export class OverlayQuickSettings {
   private textSize: OverlayTextSize = DEFAULT_OVERLAY_DISPLAY.textSize;
   /** Between a drag's first `input` and its `change`, so a render does not yank the thumb. */
   private dragging = false;
+  /**
+   * The reader's latest change and when it was made. Renders keep arriving
+   * several times a second with the transcript, and one published before the
+   * worker recorded the change would flip the switch back for a frame; so for a
+   * moment the change is laid over what the worker sends.
+   */
+  private pending: { patch: CaptureVoicePatch; at: number } | null = null;
 
-  constructor(layer: HTMLElement, host: HTMLElement) {
+  constructor(layer: HTMLElement, host: HTMLElement, frame?: HTMLElement) {
     this.popover = new OverlayPopover({
       label: t('extension.overlay.quickSettings'),
-      face: '⋯',
+      // Sliders rather than "⋯": a bare ellipsis beside the pair picker did not
+      // say that voice, speed, volume and text size are behind it.
+      face: slidersIcon(),
+      frame,
       id: 'quick-panel',
       layer,
       host,
@@ -87,6 +143,9 @@ export class OverlayQuickSettings {
       onClose: () => {
         this.voiceMenu.close();
         this.speedMenu.close();
+        // A drag cut short by the panel closing never sends its `change`; left
+        // set, the thumb would stop following the worker for good.
+        this.dragging = false;
       },
     });
 
@@ -188,8 +247,11 @@ export class OverlayQuickSettings {
       this.close();
       return;
     }
+    if (settings.languagePair.target !== this.language) this.pending = null;
     this.language = settings.languagePair.target;
-    this.voice = settings.voice;
+    const pending = this.pending;
+    if (pending && Date.now() - pending.at > PENDING_MS) this.pending = null;
+    this.voice = this.pending ? withVoicePatch(settings.voice, this.pending.patch) : settings.voice;
     // A pair changed while the panel is open asks for the new target's voices.
     if (this.popover.isOpen) this.askCatalog();
     this.paint();
@@ -234,6 +296,11 @@ export class OverlayQuickSettings {
   private change(patch: CaptureVoicePatch, persist = true): void {
     if (!this.language) return;
     this.voice = withVoicePatch(this.voice, patch);
+    const earlier = this.pending && Date.now() - this.pending.at <= PENDING_MS;
+    this.pending = {
+      patch: earlier && this.pending ? { ...this.pending.patch, ...patch } : patch,
+      at: Date.now(),
+    };
     this.paint();
     // The language named, so a pair changed elsewhere meanwhile cannot move
     // this choice onto another language's voice.

@@ -578,8 +578,8 @@ export const OVERLAY_STYLE = `
   .menu-option:hover { background: ${color.surfaceRaised}; }
   .menu-check { width: 12px; color: ${color.text}; flex: none; }
 
-  /* The quick settings: drawn in the layer like the menus and placed by the
-     same code, beside the footer's ⋯ button. 264 px leaves the panel's 300 px
+  /* The quick settings: drawn in the layer like the menus, and opened over the
+     footer it belongs to. 264 px leaves the panel's 300 px
      minimum room on either side, and every row is label then control, so the
      longest label (Vietnamese "Đọc bản dịch") and a voice name share one line.
      Nothing in it takes the accent: Start is the overlay's one filled control,
@@ -693,7 +693,17 @@ export const OVERLAY_STYLE = `
   }
   .quick-step:not(:disabled):hover,
   .quick-link:hover { color: ${color.text}; background: ${color.surfaceRaised}; }
-  .quick-button { padding: 3px 9px; font-size: ${fontSize.base}px; line-height: 1; }
+  /* An icon button, 28 px square: above the 24 px least target, and the same
+     height as the pair picker beside it. */
+  .quick-button {
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: ${color.textSecondary};
+  }
+  .quick-button:hover,
+  .quick-button[aria-expanded='true'] { color: ${color.text}; }
 
   /* Visible focus matters more than usual: these controls sit on someone else's
      page, where no surrounding style system guarantees one. */

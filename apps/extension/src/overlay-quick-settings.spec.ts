@@ -2,12 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TtsVoiceCatalog } from '@chatofy/types';
 import { Overlay } from '../entrypoints/content/overlay';
+import { placeOver } from '../entrypoints/content/overlay-popover';
 import { t } from './i18n';
 import type { CaptureVoice, OverlayState } from './messages';
 import { voiceMenuOptions, voiceMenuValue, voicePatchOf } from './overlay-voice-options';
 
 /**
- * The overlay's `⋯` panel on the built DOM: how it opens and closes from the
+ * The overlay's quick settings panel on the built DOM: how it opens and closes from the
  * keyboard, and that each control sends the one message it should — a voice
  * change to the worker with the pair target named, a display change to the
  * local store — and nothing that would reopen a running capture.
@@ -100,6 +101,40 @@ describe('the quick settings button', () => {
     // The footer holds the pair menu and this, no second menu button.
     expect(root.querySelectorAll('.controls .menu-button')).toHaveLength(2);
     expect(root.textContent).not.toContain(t('extension.overlay.voiceFemale'));
+  });
+
+  it('is an icon button with a name, not a bare ellipsis', () => {
+    const { button } = mount();
+    expect(button.textContent).toBe('');
+    expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(button.title).toBe(t('extension.overlay.quickSettings'));
+  });
+
+  it('opens over the footer, on its inner right edge, clear of the row', () => {
+    const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    const height = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(720);
+    try {
+      const frame = document.createElement('div');
+      frame.style.paddingRight = '12px';
+      frame.getBoundingClientRect = () =>
+        ({ top: 620, bottom: 700, left: 905, right: 1263 }) as DOMRect;
+      const element = document.createElement('div');
+      Object.defineProperty(element, 'offsetWidth', { value: 264 });
+      Object.defineProperty(element, 'offsetHeight', { value: 240 });
+      document.body.append(frame, element);
+
+      placeOver(frame, element);
+      expect(element.style.left).toBe(`${1263 - 12 - 264}px`);
+      expect(element.style.top).toBe(`${620 - 8 - 240}px`);
+
+      // A narrow viewport keeps it inside, whatever the frame says.
+      width.mockReturnValue(200);
+      placeOver(frame, element);
+      expect(element.style.left).toBe('4px');
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+    }
   });
 
   it('waits for the stored settings before it opens', () => {
@@ -310,6 +345,16 @@ describe('each quick setting', () => {
     ]);
     expect(panel.hidden).toBe(true);
     expect(root.activeElement).toBe(button);
+  });
+
+  it('keeps a change on screen through a render sent before the worker recorded it', () => {
+    const { overlay, button, panel, state } = mount();
+    button.click();
+    const speak = panel.querySelector<HTMLButtonElement>('[role="switch"]')!;
+    speak.click();
+    // The transcript's next render still carries the old value.
+    overlay.render(state);
+    expect(speak.getAttribute('aria-checked')).toBe('false');
   });
 
   it('follows a voice changed elsewhere', () => {

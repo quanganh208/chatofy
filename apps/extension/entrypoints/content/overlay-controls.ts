@@ -105,7 +105,7 @@ export class OverlayControls {
       onChoose: () => this.sendSettings(),
     });
 
-    this.quick = new OverlayQuickSettings(layer, host);
+    this.quick = new OverlayQuickSettings(layer, host, this.element);
 
     // Translating the user's own speech is a separate choice from translating the
     // meeting, because it opens their microphone and speaks for them. A switch,

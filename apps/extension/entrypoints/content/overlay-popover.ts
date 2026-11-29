@@ -1,6 +1,37 @@
 import { opensMenu } from '../../src/overlay-menu-keys';
 import { placeBeside } from './overlay-menu';
 
+/** Space kept between an opened panel and the frame it opens over. */
+const FRAME_GAP = 8;
+/** The least distance a panel keeps from the viewport's edge. */
+const VIEWPORT_GAP = 4;
+
+/**
+ * Open `element` over `frame`, its right edge on the frame's inner right edge
+ * and its bottom {@link FRAME_GAP} above the frame, inside the viewport.
+ *
+ * Anchored at the button alone, the quick settings panel ran past the overlay's
+ * right edge (and further on a narrow overlay) and its bottom sat on the Stop
+ * button beside it. Aligning to the footer keeps it inside the overlay and off
+ * the row it was opened from. Falls back to below the frame when there is no
+ * room above.
+ */
+export function placeOver(frame: HTMLElement, element: HTMLElement): void {
+  const rect = frame.getBoundingClientRect();
+  const inset = Number.parseFloat(getComputedStyle(frame).paddingRight) || 0;
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+  const maxLeft = Math.max(VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP);
+  const left = Math.min(Math.max(VIEWPORT_GAP, rect.right - inset - width), maxLeft);
+  const above = rect.top - FRAME_GAP - height;
+  const top =
+    above >= VIEWPORT_GAP
+      ? above
+      : Math.min(rect.bottom + FRAME_GAP, window.innerHeight - height - VIEWPORT_GAP);
+  element.style.left = `${left}px`;
+  element.style.top = `${Math.max(VIEWPORT_GAP, top)}px`;
+}
+
 /**
  * A message to the worker, answered or not. Never rejects into the page: a
  * worker restarting is normal, and the overlay reads "no answer" as such.
@@ -43,8 +74,13 @@ export function createOverlaySwitch(label: string): HTMLButtonElement {
 export interface OverlayPopoverOptions {
   /** The accessible name of the button and of the panel it opens. */
   label: string;
-  /** What the closed button shows. */
-  face: string;
+  /** What the closed button shows: text, or an icon the label names. */
+  face: string | Element;
+  /**
+   * The row the button sits in. When given, the panel opens over it (see
+   * {@link placeOver}) instead of beside the button.
+   */
+  frame?: HTMLElement;
   /** The panel's id, unique inside the shadow root. */
   id: string;
   /** Where the panel is drawn: inside the shadow root, outside the overlay panel. */
@@ -78,7 +114,9 @@ export class OverlayPopover {
   readonly panel: HTMLDivElement;
 
   constructor(private readonly config: OverlayPopoverOptions) {
-    this.button = overlayButton('menu-button quick-button', config.face, config.label);
+    const text = typeof config.face === 'string' ? config.face : '';
+    this.button = overlayButton('menu-button quick-button', text, config.label);
+    if (typeof config.face !== 'string') this.button.append(config.face);
     this.button.title = config.label;
     this.button.setAttribute('aria-haspopup', 'dialog');
     this.button.setAttribute('aria-expanded', 'false');
@@ -128,7 +166,8 @@ export class OverlayPopover {
     this.config.onOpen();
     this.panel.hidden = false;
     this.button.setAttribute('aria-expanded', 'true');
-    placeBeside(this.button, this.panel);
+    if (this.config.frame) placeOver(this.config.frame, this.panel);
+    else placeBeside(this.button, this.panel);
     this.focusable()[0]?.focus();
     window.addEventListener('pointerdown', this.onPagePointer, true);
     this.config.layer.addEventListener('pointerdown', this.onOverlayPointer);
