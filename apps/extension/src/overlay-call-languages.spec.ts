@@ -173,6 +173,19 @@ describe('the directions row', () => {
 });
 
 describe('the panel after a pushState navigation', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('stops looking at the URL once destroyed', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { overlay } = mount();
+    expect(vi.getTimerCount()).toBe(1);
+    overlay.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('finds the new room within a second, with no event to announce it', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     stored.set(ROOM_MEMORY_KEY, {
@@ -196,8 +209,6 @@ describe('the panel after a pushState navigation', () => {
     await flush();
     expect(directions(root)?.textContent).toContain('Them: ZH → VI');
     overlay.destroy();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
   });
 });
 
