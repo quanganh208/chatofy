@@ -69,6 +69,8 @@ export class PanelFrame {
   private gesture: Gesture | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private destroyed = false;
+  /** Set once the reader moves or resizes the panel, by pointer or keyboard. */
+  private chosen = false;
 
   constructor(private readonly parts: PanelFrameParts) {
     parts.header.addEventListener('pointerdown', (event) => this.begin(event, 'move'));
@@ -86,8 +88,9 @@ export class PanelFrame {
     this.apply();
     if (parts.storage) {
       void loadFrame(parts.storage, parts.host).then((frame) => {
-        // A drag that began before storage answered is the reader's newer choice.
-        if (this.destroyed || this.gesture) return;
+        // A drag running, or a move already made by pointer or arrow key, before
+        // storage answered is the reader's newer choice.
+        if (this.destroyed || this.gesture || this.chosen) return;
         this.frame = frame;
         this.apply();
       });
@@ -230,6 +233,7 @@ export class PanelFrame {
   }
 
   private commit(frame: OverlayFrame, immediately: boolean): void {
+    this.chosen = true;
     this.frame = frame;
     this.apply();
     if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);

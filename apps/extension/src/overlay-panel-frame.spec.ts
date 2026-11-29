@@ -115,6 +115,31 @@ describe('overlay panel frame', () => {
     expect(stored()?.height).not.toBeNull();
   });
 
+  it('keeps an arrow-key move made before the stored frame arrives', async () => {
+    data[OVERLAY_FRAMES_KEY] = {
+      [host]: { horizontal: 'left', vertical: 'top', x: 40, y: 40, width: 420, height: 380 },
+    };
+    let answer: (value: Record<string, unknown>) => void = () => undefined;
+    local.get.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { root } = mount();
+    const grip = root.querySelector<HTMLButtonElement>('.grip');
+    grip?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }),
+    );
+
+    answer({ [OVERLAY_FRAMES_KEY]: data[OVERLAY_FRAMES_KEY] });
+    await settle();
+
+    const container = root.querySelector<HTMLElement>('.root');
+    expect(container?.classList.contains('anchor-left')).toBe(false);
+    expect(container?.style.right).toBe(`${DEFAULT_FRAME.x + FRAME_LIMITS.keyStep}px`);
+  });
+
   it('keeps working without storage', () => {
     vi.stubGlobal('chrome', { runtime: { sendMessage: vi.fn(() => Promise.resolve()) } });
     expect(() => mount()).not.toThrow();
