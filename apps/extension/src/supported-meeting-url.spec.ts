@@ -37,14 +37,14 @@ describe('SUPPORTED_MEETINGS', () => {
   it('gives every platform a name and the qualification a prose list loses', () => {
     for (const meeting of SUPPORTED_MEETINGS) {
       expect(meeting.name).not.toBe('');
-      expect(meeting.detail).not.toBe('');
+      expect(meeting.detail()).not.toBe('');
     }
     // The two that were buried in the sentence this replaced.
     const zoom = SUPPORTED_MEETINGS.find((m) => m.name === 'Zoom');
-    expect(zoom?.detail).toBe(t('extension.settings.zoomDetail'));
+    expect(zoom?.detail()).toBe(t('extension.settings.zoomDetail'));
     expect(en['extension.settings.zoomDetail']).toMatch(/web client/i);
     const facebook = SUPPORTED_MEETINGS.find((m) => m.name === 'Facebook');
-    expect(facebook?.detail).toBe(t('extension.settings.facebookDetail'));
+    expect(facebook?.detail()).toBe(t('extension.settings.facebookDetail'));
     expect(en['extension.settings.facebookDetail']).toMatch(/messenger/i);
   });
 });

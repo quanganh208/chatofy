@@ -24,8 +24,8 @@ import { useAuth } from '@/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-
 import { useT } from '@/i18n/locale-provider';
+
 // Lets the browser sheet hand control back to the app on platforms that need it.
 WebBrowser.maybeCompleteAuthSession();
 

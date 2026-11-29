@@ -4,6 +4,7 @@ import {
   BookOpen,
   History,
   Mic,
+  Puzzle,
   Settings,
   Video,
   type LucideIcon,
@@ -84,6 +85,19 @@ const GROUPS: readonly NavGroup[] = [
 export const SETTINGS_ENTRY: Pick<NavItem, 'labelKey' | 'icon'> = {
   labelKey: 'common.nav.settings',
   icon: Settings,
+};
+
+/**
+ * The footer's link to the browser extension's public page.
+ *
+ * Not in a group: `/extension` is a marketing page outside the app frame, so it is never
+ * the page you are on and has no place in the breadcrumb. It is listed for the people
+ * whose calls happen in Google Meet or Zoom rather than here.
+ */
+export const EXTENSION_ENTRY: NavItem = {
+  href: '/extension',
+  labelKey: 'web.extensionPage.navLabel',
+  icon: Puzzle,
 };
 
 /** The groups the sidebar draws. Settings is not among them; see `SETTINGS_ENTRY`. */

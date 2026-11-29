@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="extension.welcome.pageTitle">Welcome to Chatofy</title>
+    <!--
+      Only the ground colour, to stop a white flash before the stylesheet arrives.
+      Both grounds, because the reader's choice lives in chrome.storage and cannot be
+      read synchronously. Every other value comes from the token module.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        background: light-dark(#f5f5f4, #0c0a09);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Trash2 } from 'lucide-react-native';
@@ -40,6 +40,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { ConfirmSheet } from '@/ui/components/confirm-sheet';
+import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
@@ -54,6 +55,7 @@ const STYLE_LABEL = {
 } as const;
 
 export default function AiContextEditorScreen() {
+  const t = useT();
   const { contextId } = useLocalSearchParams<{ contextId: string }>();
   const { teamId } = useWorkspace();
   const contexts = useQuery({
@@ -63,7 +65,21 @@ export default function AiContextEditorScreen() {
   const stored = contexts.data?.contexts.find((c) => c.id === contextId) ?? null;
 
   if (contextId !== 'new' && !stored) {
-    return <View className="flex-1 bg-background" />;
+    // Loaded without it: the moment between a delete and the screen leaving, which
+    // must not navigate on its own, or Back after the delete would pop one too many.
+    if (contexts.isSuccess) return <View className="flex-1 bg-background" />;
+    return (
+      <View className="flex-1 gap-4 bg-background px-4 pt-4">
+        {contexts.isError ? (
+          <>
+            <InlineNotice tone="error" message={t('web.preferences.aiContext.loadFailed')} />
+            <GhostButton label={t('web.history.retry')} onPress={() => void contexts.refetch()} />
+          </>
+        ) : (
+          <ActivityIndicator className="mt-8 text-muted-foreground" />
+        )}
+      </View>
+    );
   }
   // Keyed, so the form starts from the stored context once it has loaded.
   return (

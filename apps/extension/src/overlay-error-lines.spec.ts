@@ -24,15 +24,16 @@ function mount(): { overlay: Overlay; root: ShadowRoot } {
   return { overlay, root };
 }
 
+// Outbound off, so the strip holds only error lines and its visibility is theirs.
 const live = (errors: OverlayState['errors']): OverlayState => ({
   capturing: true,
   lines: [],
-  outbound: 'sending',
+  outbound: 'off',
   errors,
 });
 
 const errorLines = (root: ShadowRoot) =>
-  [...root.querySelectorAll('.error span')].map((line) => line.textContent);
+  [...root.querySelectorAll('.strip .notice.error .notice-text')].map((line) => line.textContent);
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -44,7 +45,7 @@ describe('overlay error lines', () => {
 
     overlay.render(live({ relay: 'tab lost' }));
 
-    expect(root.querySelector<HTMLElement>('.error')?.hidden).toBe(false);
+    expect(root.querySelector<HTMLElement>('.strip')?.hidden).toBe(false);
     expect(errorLines(root)).toEqual([
       t('extension.status.microphoneError', { error: 'tab lost' }),
     ]);
@@ -67,7 +68,7 @@ describe('overlay error lines', () => {
 
     overlay.render(live({}));
 
-    expect(root.querySelector<HTMLElement>('.error')?.hidden).toBe(true);
+    expect(root.querySelector<HTMLElement>('.strip')?.hidden).toBe(true);
     expect(errorLines(root)).toEqual([]);
   });
 });

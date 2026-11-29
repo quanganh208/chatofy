@@ -13,7 +13,11 @@ import type { DetailTurn } from './history-format';
 export function transcriptText(title: string, turns: readonly DetailTurn[], t: Translate): string {
   const lines = [title, ''];
   for (const turn of turns) {
-    lines.push(turn.speakerLabel ?? t('web.history.speakerA'));
+    // Web's fallback: Speaker A or B by side, so a two-way transcript keeps two voices.
+    lines.push(
+      turn.speakerLabel ??
+        t(turn.speakerRole === 'speaker_a' ? 'web.history.speakerA' : 'web.history.speakerB'),
+    );
     lines.push(turn.sourceText);
     // Every line of a translation carries the arrow, so a multi-line one still reads as
     // one rendering rather than as a translation followed by source text.

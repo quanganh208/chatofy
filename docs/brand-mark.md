@@ -8,7 +8,7 @@ Lotus **5a, "Ba cánh"**: two side petals turned ±42° about a shared base, and
 centre petal in front. The geometry is data in `packages/ui/src/brand-mark.ts` — a
 64-unit square, the two petal paths, the angle, the base, the gap widths and the
 gradient stops — and every surface builds its own drawing from it: `BrandMark` in
-`@chatofy/ui/react` for web and the popup, `createElementNS` in the overlay (which
+`@chatofy/ui/react` for web, the popup and the extension pages, `createElementNS` in the overlay (which
 parses no markup), the out-of-tree exporter for rasters, and `apps/web/app/icon.svg` as
 inlined literals.
 
@@ -35,7 +35,7 @@ then the toolbar icon reads as a blob on a non-HiDPI display.
 The size rule exists because the dawn centre petal disappears when small.
 
 - **Wordmark.** "chatofy", lowercase, Newsreader 500. Web sets it as live text so it
-  selects and scales. Surfaces without Newsreader — the popup, and every raster — use
+  selects and scales. Surfaces without Newsreader — the popup, the extension pages, and every raster — use
   the outlined path in `packages/ui/src/brand-wordmark.ts`, generated from a sha-pinned
   Newsreader at wght 500, opsz 24. **Auth mail is the exception**: its wordmark is live
   text in Georgia (Newsreader first, for the rare reader who has it), because an image

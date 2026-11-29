@@ -8,9 +8,13 @@
  * (404) when there is none, and sends `Access-Control-Allow-Origin: *`, so no
  * host permission is needed to read it.
  *
- * The answer is cached for a day in `chrome.storage.local`. A popup opens many
- * times an hour and a release is rare, so asking every time would only add a
- * request to every open.
+ * The answer is cached in `chrome.storage.local`. A popup opens many times an
+ * hour and a release is rare, so asking every time would only add a request to
+ * every open. How long depends on what the answer said. One naming a newer
+ * release is kept a day: the notice is already showing, and asking again changes
+ * nothing until the person installs it. One saying "nothing newer" is kept an
+ * hour only, because a release published just after it was cached would
+ * otherwise go unseen for up to a day — the very case this notice exists for.
  *
  * Nothing here throws. Offline, a 5xx, a body that is not the expected shape, a
  * version that does not parse, or storage failing: each is "no notice", because a
@@ -30,7 +34,10 @@ interface CachedCheck {
 }
 
 export const UPDATE_CHECK_KEY = 'chatofy.updateCheck';
+/** How long an answer naming a release newer than the installed one is kept. */
 export const UPDATE_CHECK_TTL_MS = 24 * 60 * 60 * 1000;
+/** How long an answer with nothing newer than the installed version is kept. */
+export const UPDATE_CHECK_NOTHING_NEWER_TTL_MS = 60 * 60 * 1000;
 /** A popup lives seconds; a check that has not answered by then never will in time. */
 const FETCH_TIMEOUT_MS = 5000;
 
@@ -86,16 +93,27 @@ function parseLatest(body: unknown): AvailableUpdate | null | undefined {
   return url === null ? undefined : { version, downloadUrl: url };
 }
 
-async function readCache(now: number): Promise<CachedCheck | undefined> {
+/**
+ * The cached answer while it is still fresh for `installedVersion`.
+ *
+ * Freshness is judged against the version installed NOW, not the one installed
+ * when the answer was cached: an answer naming 0.3.0 is "newer" to 0.2.0 and
+ * kept a day, but once 0.3.0 is installed the same answer says nothing newer
+ * and is kept only an hour, so the release after it is found within the hour.
+ */
+async function readCache(now: number, installedVersion: string): Promise<CachedCheck | undefined> {
   try {
     const stored = await chrome.storage.local.get(UPDATE_CHECK_KEY);
     const value = stored[UPDATE_CHECK_KEY] as Partial<CachedCheck> | undefined;
     if (typeof value?.checkedAt !== 'number') return undefined;
+    const latest = value.latest === null ? null : parseLatest(value.latest);
+    if (latest === undefined) return undefined;
+    const newer = latest !== null && isNewerVersion(latest.version, installedVersion);
+    const ttl = newer ? UPDATE_CHECK_TTL_MS : UPDATE_CHECK_NOTHING_NEWER_TTL_MS;
     // A clock moved backwards reads as stale, not as fresh forever.
     const age = now - value.checkedAt;
-    if (age < 0 || age >= UPDATE_CHECK_TTL_MS) return undefined;
-    const latest = value.latest === null ? null : parseLatest(value.latest);
-    return latest === undefined ? undefined : { checkedAt: value.checkedAt, latest };
+    if (age < 0 || age >= ttl) return undefined;
+    return { checkedAt: value.checkedAt, latest };
   } catch {
     return undefined;
   }
@@ -120,7 +138,7 @@ async function fetchLatest(webBaseUrl: string): Promise<AvailableUpdate | null |
  * or the question could not be answered.
  *
  * Only a real answer is cached — a release, or the route saying there is none. A
- * failure is not, so a popup opened offline does not suppress the notice for a day.
+ * failure is not, so a popup opened offline does not suppress the notice at all.
  * The comparison runs after the cache, so the notice goes away as soon as the new
  * version is installed, without waiting for the cache to expire.
  */
@@ -133,7 +151,7 @@ export async function checkForUpdate({
   installedVersion: string;
   now?: number;
 }): Promise<AvailableUpdate | null> {
-  let latest = (await readCache(now))?.latest;
+  let latest = (await readCache(now, installedVersion))?.latest;
   if (latest === undefined) {
     latest = await fetchLatest(webBaseUrl);
     if (latest === undefined) return null;

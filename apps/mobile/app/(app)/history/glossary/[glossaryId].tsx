@@ -75,10 +75,12 @@ export default function GlossaryDetailScreen() {
 
   const remove = useMutation({
     mutationFn: () => deleteGlossary(glossaryId, teamId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: glossaryKey(teamId), exact: true });
+    onSuccess: () => {
+      // Leave first: once the refreshed list drops this glossary, the screen would
+      // otherwise draw its not-found notice for the frames before Back lands.
       setConfirmDelete(false);
       router.back();
+      void queryClient.invalidateQueries({ queryKey: glossaryKey(teamId), exact: true });
     },
   });
 

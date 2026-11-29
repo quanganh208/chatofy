@@ -51,8 +51,10 @@ export const DEFAULT_NEXT = '/translate/one-way';
  * the checks, over a value already known to be a path on this origin, and there
  * is exactly one of it.
  */
-export function sameOriginPath(next: string | null | undefined): Route {
-  if (!next) return DEFAULT_NEXT;
+export function sameOriginPath(next: string | string[] | null | undefined): Route {
+  // A repeated `?next=` reaches a server page as an array. Which copy was meant is
+  // not knowable, so neither is followed.
+  if (!next || typeof next !== 'string') return DEFAULT_NEXT;
 
   // Normalise before inspecting, or the checks below read a different string
   // than the browser will. Both slashes, and any amount of leading whitespace,
@@ -76,4 +78,19 @@ export function sameOriginPath(next: string | null | undefined): Route {
   // tried. `typecheck` runs the same typegen so it checks against real routes too,
   // and CI's Lint job fails if `--fix` ever rewrites this again.
   return candidate as Route;
+}
+
+/**
+ * `/login` or `/register` carrying a `?next=` on to the other, clamped on the way.
+ *
+ * The two pages link to each other, and someone sent to sign in from a deep link may
+ * create an account instead; without this the destination is dropped at that hop.
+ * No `next` gives the bare page, as before.
+ */
+export function authPathWithNext(
+  path: '/login' | '/register',
+  next: string | string[] | null | undefined,
+): Route {
+  if (!next || typeof next !== 'string') return path;
+  return `${path}?next=${encodeURIComponent(sameOriginPath(next))}`;
 }

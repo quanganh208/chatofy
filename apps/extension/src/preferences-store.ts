@@ -2,7 +2,7 @@ import { combinePreferencePatches, mergePreferences } from '@chatofy/types';
 import { createPreferencesSync, type PendingSlot, type PreferencesSync } from '@chatofy/api-client';
 import { loadAccessToken } from './token-storage';
 import { extensionDefaults, preferencesCache, readCachedPreferences } from './preferences-cache';
-import { patchFromSynced, type SyncedCaptureFields } from './preferences-mapping';
+import { patchFromSynced, type SyncedChange } from './preferences-mapping';
 import { createPreferencesTransport } from './preferences-transport';
 
 /**
@@ -24,8 +24,6 @@ export function createExtensionPreferences(apiBaseUrl: string): PreferencesSync 
     debounceMs: 250,
   });
 }
-
-type SyncedChange = Partial<SyncedCaptureFields> & { contextId?: string | null };
 
 /** This worker's entry in the shared pending slot. */
 const WORKER_CONTEXT = 'worker';

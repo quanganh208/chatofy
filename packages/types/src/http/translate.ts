@@ -2,8 +2,9 @@
 // POST → response) voice translation. Audio travels as base64 inside the standard
 // ApiResponse<T> envelope. Language pairs come from the language registry.
 import { z } from 'zod';
-import { languagePairSchema } from '../domain/languages.js';
+import { languageCodeSchema, languagePairSchema } from '../domain/languages.js';
 import { voiceGenderSchema, DEFAULT_VOICE_GENDER } from '../domain/transcript.js';
+import { PREFERENCES_LIMITS } from './preferences.js';
 
 /** POST /translate request body. */
 export const translateRequestSchema = z.object({
@@ -67,3 +68,73 @@ export const translateResponseSchema = z.object({
   audioMimeType: z.string(),
 });
 export type TranslateResponse = z.infer<typeof translateResponseSchema>;
+
+/**
+ * One voice the running speech backend offers.
+ *
+ * `token` is opaque — an integer id to one engine, a preset name to another — and
+ * is only ever echoed back to the server. Nothing here may interpret it.
+ */
+export const ttsVoiceSchema = z.object({
+  token: z.string(),
+  label: z.string(),
+  gender: voiceGenderSchema,
+});
+export type TtsVoice = z.infer<typeof ttsVoiceSchema>;
+
+/** `GET /translate/voices?language=xx` success payload. */
+export const ttsVoiceCatalogSchema = z.object({
+  voices: z.array(ttsVoiceSchema),
+  // OPTIONAL, not defaulted. Absent means an API build that predates this
+  // field, which a client cannot read as either `true` or `false` — that
+  // would be asserting a capability nobody reported. A client treats absent as
+  // "unknown" and keeps the rate control visible, rather than hiding one on an
+  // engine that has honoured it the whole time.
+  speedAdjustable: z.boolean().optional(),
+});
+export type TtsVoiceCatalog = z.infer<typeof ttsVoiceCatalogSchema>;
+
+/**
+ * `POST /translate/voices/preview` request body: hear a voice before choosing it.
+ *
+ * Carries no text on purpose. The server speaks a fixed sample sentence it owns
+ * for each language, so this route cannot be used as a free speech synthesizer
+ * for arbitrary input — which is what lets it stay uncharged.
+ *
+ * Strict, so a caller that tries to send `text` is told so instead of silently
+ * hearing the sample.
+ */
+export const voicePreviewRequestSchema = z
+  .object({
+    /** The language the sample is spoken in. */
+    language: languageCodeSchema,
+    /** A token from the voice catalog; absent means the gender's default voice. */
+    // Capped like the stored voice: a preview only ever plays a token the
+    // reader could then save.
+    voice: z.string().min(1).max(PREFERENCES_LIMITS.MAX_VOICE_TOKEN_CHARS).optional(),
+    gender: voiceGenderSchema,
+    /**
+     * Speaking rate, 0.5–2. Validated rather than clamped, unlike a turn: a
+     * preview mirrors a value the picker just offered, so anything outside the
+     * range is a caller's bug worth surfacing.
+     */
+    speed: z
+      .number()
+      .min(PREFERENCES_LIMITS.MIN_SPEED)
+      .max(PREFERENCES_LIMITS.MAX_SPEED)
+      .optional(),
+  })
+  .strict();
+export type VoicePreviewRequest = z.infer<typeof voicePreviewRequestSchema>;
+
+/**
+ * `POST /translate/voices/preview` success payload. Field names match
+ * {@link translateResponseSchema}, so a client plays both through one path.
+ */
+export const voicePreviewResponseSchema = z.object({
+  /** Base64-encoded synthesized sample (no data-url prefix). */
+  audioBase64: z.string().min(1),
+  /** MIME type of the returned audio, e.g. "audio/wav". */
+  audioMimeType: z.string().min(1),
+});
+export type VoicePreviewResponse = z.infer<typeof voicePreviewResponseSchema>;

@@ -1,7 +1,11 @@
+import { readdir, writeFile } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
 import { en, vi, zh, type MessageKey, type Messages } from '@chatofy/i18n';
 import { apiHostPermission } from './src/api-host-permission';
+import { INVENTORY_PATH, serializeInventory } from './src/build-inventory';
+import { webConnectableMatch } from './src/web-origin';
 
 /**
  * The manifest's own words, localised the way Chrome localises a manifest: each
@@ -27,6 +31,14 @@ const CHROME_LOCALES: Record<string, Messages> = { en, vi, zh_CN: zh, zh_TW: zh 
 const EXTENSION_PUBLIC_KEY =
   'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0CtI1fUeHBwnIWOxR4H//wndRZirTiXJO9zmErHzK9H6byHc4P/ZU4poAWArRbvOjC5RcOosrRKRRsNASQbLO1p35eQCiI55DpZQt4Z9t/HK61OqMRUIstqbZULILKL6bUuTwL1EA/ozU/pQ7hQp0UZ/Y+Ilcbi2tDARdCTAE2a2gCFnWxvmFnQszH9YJJq0hdn8i5IrktHnqLCoubptNh/8soH8C0exYWCPZ1hHGSe1eur2OeaLAo7L1IP8ZhiS+oEfP/mSLDSTJaZFFjhzqtfNxqJDM7qOxaTn5Y0adYZqMtXMGoqWOA1DBTW1s8AVYEOFv6m1F/2vmtra+dvguwIDAQAB';
 
+/** Every file under `dir`, as `/`-separated paths relative to it. */
+async function filesUnder(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'));
+}
+
 function manifestMessages(messages: Messages): string {
   const entries = Object.entries(MANIFEST_MESSAGES).map(([name, key]) => [
     name,
@@ -38,9 +50,10 @@ function manifestMessages(messages: Messages): string {
 /**
  * Chrome MV3 build for the meeting translator.
  *
- * React and Tailwind reach the popup, and stop there. The constraint that once
- * kept them out of the whole extension was never about the popup: it is about the
- * overlay, which lives in a closed shadow root that a generated stylesheet does
+ * React and Tailwind reach the popup and the extension's own tab pages — welcome,
+ * options (Chrome's "Extension options", picked up from `entrypoints/options/`),
+ * update and microphone — and stop there. The constraint that once kept them out of
+ * the whole extension was never about those pages: it is about the overlay, which lives in a closed shadow root that a generated stylesheet does
  * not reach without being injected as a string. That surface is one status line
  * plus a transcript list, and its hand-written CSS stays hand-written.
  *
@@ -67,7 +80,7 @@ function manifestMessages(messages: Messages): string {
  */
 export default defineConfig({
   srcDir: '.',
-  // The popup, and only the popup, is a React surface. WXT's module rewrites the
+  // The extension's HTML pages are the React surfaces. WXT's module rewrites the
   // Vite config for every HTML entrypoint; the content script is not one, so
   // nothing here puts React or Tailwind on a meeting page.
   modules: ['@wxt-dev/module-react'],
@@ -83,6 +96,13 @@ export default defineConfig({
     server: { port: 3010 },
   },
   hooks: {
+    // The list of files this build emitted, which the updater deletes by and by nothing
+    // else (`src/build-inventory.ts`). Written once everything else is in the output
+    // folder, which `wxt zip` then packs whole, so the release zip carries it too.
+    'build:done': async (wxt) => {
+      const outDir = wxt.config.outDir;
+      await writeFile(join(outDir, INVENTORY_PATH), serializeInventory(await filesUnder(outDir)));
+    },
     'build:publicAssets': (_wxt, files) => {
       for (const [folder, messages] of Object.entries(CHROME_LOCALES)) {
         files.push({
@@ -152,6 +172,16 @@ export default defineConfig({
       // and the popup reports an API that is up as unreachable.
       apiHostPermission(process.env.WXT_API_BASE_URL),
     ],
+    // The web app, and nothing else, may message the worker — to hand over a
+    // sign-in code once the person has signed in there (`src/web-sign-in.ts`).
+    // Not a permission and not a prompt: it only lets that origin call
+    // `chrome.runtime.sendMessage(<this id>, …)`, which is why the id is fixed by
+    // `key` above. Left out, the web page's call fails as "no such extension"
+    // and sign-in can never finish. Derived from `WXT_WEB_BASE_URL` like the
+    // origin the worker checks, so the two always name the same site.
+    externally_connectable: {
+      matches: [webConnectableMatch(process.env.WXT_WEB_BASE_URL)],
+    },
     // The only two ways to invoke this extension in a window that has no toolbar.
     //
     // Facebook opens a call in a `type: "popup"` window: no tab strip, no extension

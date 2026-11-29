@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { languagePairSchema } from '../domain/languages.js';
 import {
   combinePreferencePatches,
   defaultUserPreferences,
@@ -6,6 +7,7 @@ import {
   parseUserPreferences,
   preferencesReadResponseSchema,
   preferencesResponseSchema,
+  updatePreferencesRequestSchema,
   userPreferencesPatchSchema,
   userPreferencesSchema,
 } from './preferences.js';
@@ -149,5 +151,53 @@ describe('preferencesReadResponseSchema', () => {
     const read = preferencesReadResponseSchema.parse({ preferences: newer, updatedAt: 'v1' });
     const parsed = parseUserPreferences(read.preferences, defaultUserPreferences('en'));
     expect(parsed.theme).toBe('system');
+  });
+});
+
+describe('an auto-detected extension pair', () => {
+  const detect = { source: 'detect', target: 'vi' } as const;
+
+  it('is stored, read back and survives a merge', () => {
+    const doc = {
+      ...defaultUserPreferences('vi'),
+      pairs: { ...defaultUserPreferences('vi').pairs, extension: detect },
+    };
+    expect(userPreferencesSchema.parse(doc).pairs.extension).toEqual(detect);
+    expect(
+      parseUserPreferences(JSON.parse(JSON.stringify(doc)), defaultUserPreferences('en')).pairs
+        .extension,
+    ).toEqual(detect);
+    const merged = mergePreferences(defaultUserPreferences('vi'), { pairs: { extension: detect } });
+    expect(userPreferencesSchema.safeParse(merged).success).toBe(true);
+    expect(merged.pairs.extension).toEqual(detect);
+  });
+
+  it('accepts a target detection cannot serve, since that is a client rule', () => {
+    // Same as `webOneWay`: representability is decided by `representablePair`
+    // on read and on every pick, never by the stored shape.
+    const parsed = userPreferencesSchema.shape.pairs.shape.extension.safeParse({
+      source: 'detect',
+      target: 'zh',
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it('passes the PATCH body schema', () => {
+    expect(
+      updatePreferencesRequestSchema.safeParse({ preferences: { pairs: { extension: detect } } })
+        .success,
+    ).toBe(true);
+  });
+
+  it('falls back to the default pair in a build that reads the declared-only shape', () => {
+    // The 0.5.0 extension picks `pairs.extension` through `languagePairSchema`
+    // with its default as the fallback, field by field like `parseUserPreferences`.
+    const fallback = defaultUserPreferences('en').pairs.extension;
+    const oldRead = (value: unknown) => {
+      const parsed = languagePairSchema.safeParse(value);
+      return parsed.success ? parsed.data : fallback;
+    };
+    expect(oldRead(detect)).toEqual(fallback);
+    expect(oldRead({ source: 'en', target: 'vi' })).toEqual({ source: 'en', target: 'vi' });
   });
 });

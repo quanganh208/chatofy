@@ -2,59 +2,25 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title data-i18n="extension.microphone.pageTitle">Chatofy — microphone access</title>
+    <!--
+      Only the ground colour, to stop a white flash before the stylesheet arrives.
+      Both grounds, because the reader's choice lives in chrome.storage and cannot be
+      read synchronously. Every other value comes from the token module.
+    -->
     <style>
-      :root { color-scheme: light dark; }
+      :root {
+        color-scheme: light dark;
+      }
       body {
         margin: 0;
-        padding: 40px 24px;
-        font: 15px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: light-dark(#f5f5f4, #0c0a09);
       }
-      main { max-width: 34em; margin: 0 auto; }
-      h1 { margin: 0 0 12px; font-size: 20px; }
-      p { margin: 0 0 12px; }
-      button {
-        margin-top: 8px;
-        padding: 9px 18px;
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      #outcome { margin-top: 20px; padding: 12px; border-radius: 6px; }
-      #outcome.ok { background: #14532d; color: #dcfce7; }
-      #outcome.bad { background: #7f1d1d; color: #fee2e2; }
-      code { font-size: 0.92em; }
-      [hidden] { display: none !important; }
     </style>
   </head>
   <body>
-    <main>
-      <h1 data-i18n="extension.microphone.title">Chatofy needs your microphone</h1>
-      <p>
-        <span data-i18n="extension.microphone.whyBefore">This is what lets Chatofy translate </span><strong
-          data-i18n="extension.microphone.whyEmphasis">what you say</strong><span
-          data-i18n="extension.microphone.whyAfter"> into the call. Translating what others say doesn’t need it.</span>
-      </p>
-      <!-- Said here because Chrome's prompt cannot say it. The grant is given to the
-           extension once and reused by every call after this, which is a larger
-           thing to agree to than a single page asking. -->
-      <p data-i18n="extension.microphone.askOnce">
-        Chrome asks once and remembers the answer for Chatofy, not for one call. The
-        microphone is only on while a capture is running.
-      </p>
-
-      <button id="ask" type="button" data-i18n="extension.settings.allowMicrophone">Allow microphone</button>
-
-      <div id="outcome" hidden></div>
-
-      <!-- Chrome refuses navigation to chrome:// from an extension page, and a link
-           that does nothing when clicked is worse than a path to copy. -->
-      <p id="recover" hidden>
-        <span data-i18n="extension.microphone.recoverBefore">Chrome remembers an earlier refusal, so it won’t ask again. Paste </span><code>chrome://settings/content/microphone</code><span
-          data-i18n="extension.microphone.recoverAfter"> into the address bar, find Chatofy in the blocked list, and remove it. Then reopen this page.</span>
-      </p>
-    </main>
-
-    <script type="module" src="./main.ts"></script>
+    <div id="app"></div>
+    <script type="module" src="./main.tsx"></script>
   </body>
 </html>
