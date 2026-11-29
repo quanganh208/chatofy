@@ -6,8 +6,8 @@
 // rather than a class. The light and dark halves are different shapes on purpose —
 // see `elevation` in packages/ui/src/tokens.ts.
 
-import type { ViewStyle } from 'react-native';
-import { elevation, insetField, palettes, type Elevation } from '@chatofy/ui';
+import type { TextStyle, ViewStyle } from 'react-native';
+import { elevation, insetField, overlay, palettes, type Elevation } from '@chatofy/ui';
 import { useTheme } from '@/providers/theme-provider';
 
 /**
@@ -23,6 +23,14 @@ export const scrim: ViewStyle = { backgroundColor: palettes.dark.bg, opacity: 0.
  * `scrim`: a class follows the theme, and this must not.
  */
 export const scanGround: ViewStyle = { backgroundColor: palettes.light.surface };
+
+/**
+ * A label or caption laid over live video: the shared dark `overlay` ground with the
+ * dark palette's text on it, in both themes, because the picture under it is never
+ * the theme's. The pair is the one web's captions are solved against.
+ */
+export const overVideo: ViewStyle = { backgroundColor: overlay.bg };
+export const onVideoText: TextStyle = { color: palettes.dark.text };
 
 /** `{ boxShadow }` for an object lifted off the surface: a control at `sm`, a sheet at `lg`. */
 export function useElevation(step: Elevation): ViewStyle {

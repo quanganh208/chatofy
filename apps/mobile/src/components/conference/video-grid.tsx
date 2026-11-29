@@ -1,14 +1,16 @@
 /**
- * The grid of video tiles: the local preview first, then one tile per remote peer.
- * A simple two-column flex wrap — one tile fills the width when alone, two per row
- * once a peer joins.
+ * Everyone's video, filling the space between the room's top bar and its captions:
+ * the reader first, then each peer, laid out by `gridShape` (one fills the screen,
+ * two stack, up to six tile 2×n; past six the grid scrolls). Tapping a tile focuses
+ * it — it alone fills the stage — and tapping it again brings the grid back.
  */
 
-import { View, StyleSheet } from 'react-native';
-import { type MediaStream } from 'react-native-webrtc';
-import { space } from '@chatofy/ui';
-import { ParticipantTile } from './participant-tile';
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import type { MediaStream } from 'react-native-webrtc';
 import type { PeerState } from '@/conference/use-conference-native';
+import { gridShape, rowsOf } from '@/conference/grid-shape';
+import { ParticipantTile } from './participant-tile';
 
 interface VideoGridProps {
   localStream: MediaStream;
@@ -16,11 +18,15 @@ interface VideoGridProps {
   localMuted: boolean;
   localVideoEnabled: boolean;
   peers: Map<string, PeerState>;
-  /** Show the `translating…` badge on the local tile ([T1]→[T2] window). */
+  /** Show the `translating…` badge on the local tile. */
   localTranslating?: boolean;
-  /** Localised badge text shown while `localTranslating` is true. */
   translatingLabel?: string;
+  /** Read after a tile's name: what a tap does. */
+  focusLabel: string;
 }
+
+const LOCAL = 'local';
+const FILL = { flex: 1 } as const;
 
 export function VideoGrid({
   localStream,
@@ -30,15 +36,15 @@ export function VideoGrid({
   peers,
   localTranslating = false,
   translatingLabel = '',
+  focusLabel,
 }: VideoGridProps) {
-  const peerEntries = [...peers.entries()];
-  // One tile alone spans the row; two or more share it half-and-half.
-  const single = peerEntries.length === 0;
-  const basis = single ? '100%' : '48%';
+  const [focused, setFocused] = useState<string | null>(null);
+  const toggle = (id: string) => setFocused((current) => (current === id ? null : id));
 
-  return (
-    <View style={styles.grid}>
-      <View style={{ flexBasis: basis }}>
+  const tiles = [
+    {
+      id: LOCAL,
+      node: (fixedAspect: boolean) => (
         <ParticipantTile
           stream={localStream}
           label={localLabel}
@@ -47,27 +53,50 @@ export function VideoGrid({
           videoEnabled={localVideoEnabled}
           translating={localTranslating}
           translatingLabel={translatingLabel}
+          fixedAspect={fixedAspect}
+          onPress={() => toggle(LOCAL)}
+          focusLabel={focusLabel}
         />
-      </View>
-      {peerEntries.map(([socketId, peer]) => (
-        <View key={socketId} style={{ flexBasis: '48%' }}>
-          <ParticipantTile
-            stream={peer.stream}
-            label={peer.displayName}
-            muted={peer.muted}
-            videoEnabled={peer.videoEnabled}
-            subtitle={peer.subtitle}
-          />
+      ),
+    },
+    ...[...peers.entries()].map(([socketId, peer]) => ({
+      id: socketId,
+      node: (fixedAspect: boolean) => (
+        <ParticipantTile
+          stream={peer.stream}
+          label={peer.displayName}
+          muted={peer.muted}
+          videoEnabled={peer.videoEnabled}
+          speaking={Boolean(peer.subtitle)}
+          fixedAspect={fixedAspect}
+          onPress={() => toggle(socketId)}
+          focusLabel={focusLabel}
+        />
+      ),
+    })),
+  ];
+
+  // A focused peer who has left releases the focus.
+  const focus = tiles.find((tile) => tile.id === focused);
+  if (focus) return <View className="flex-1 p-2">{focus.node(false)}</View>;
+
+  const shape = gridShape(tiles.length);
+  const rows = rowsOf(tiles, shape.columns);
+  const grid = rows.map((row) => (
+    <View key={row[0]?.id} className={shape.scrolls ? 'flex-row gap-2' : 'flex-1 flex-row gap-2'}>
+      {row.map((tile) => (
+        <View key={tile.id} style={FILL}>
+          {tile.node(shape.scrolls)}
         </View>
       ))}
+      {/* A short last row keeps its tiles the width of the others. */}
+      {row.length < shape.columns ? <View style={FILL} /> : null}
     </View>
+  ));
+
+  return shape.scrolls ? (
+    <ScrollView contentContainerClassName="gap-2 p-2">{grid}</ScrollView>
+  ) : (
+    <View className="flex-1 gap-2 p-2">{grid}</View>
   );
 }
-
-const styles = StyleSheet.create({
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
-  },
-});

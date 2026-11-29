@@ -193,6 +193,7 @@ export default function ConversationDetailScreen() {
               onGenerate={() => generate.mutate()}
               emptyText={t('web.translate.minutesEmpty')}
               generatingText={t('web.translate.minutesGenerating')}
+              title={title}
             />
           )}
         </ScrollView>

@@ -1,40 +1,51 @@
 /**
- * Conference call view. Reads the room + display name from the route, drives
- * `useConferenceNative`, and renders the call-lifecycle state machine: connecting,
- * waiting (joined, alone), in-call, reconnecting, and the error/disconnected
- * dead-ends. The only accent control on this screen is Leave.
+ * A call, laid out like a video-call app: the room's code and a way to invite at the
+ * top, everyone's video filling the screen, captions in the reader's language under
+ * it, and the controls in thumb reach. Reads the room, name, language and voice from
+ * the route, drives `useConferenceNative`, and renders the call's states: connecting,
+ * waiting alone, in the call, reconnecting, and the dead ends (refused, not found,
+ * ended, disconnected), each of which leads back to the lobby.
  *
- * Translation UX: a subtitle overlay on each speaking tile, a transcript sheet
- * accumulating the call's turns, the source language (chosen in the lobby and
- * shown locked here — the hook reads it at join and has no mid-call setter), and
- * the `translating…` badge on the local tile bound to `localTranslating`.
+ * The tab bar hides and the screen stays awake while the room is open. The language
+ * spoken is fixed at join (the hook has no mid-call setter), so it is a readout here.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import { Text } from '@/components/ui/text';
+import { ActivityIndicator, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
+import { Share2, VideoOff } from 'lucide-react-native';
+import { CaptionBand } from '@/components/conference/caption-band';
+import { HeaderAction } from '@/components/ui/header-action';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { WEB_BASE_URL } from '@/config/web-base-url';
+import { useImmersiveChrome } from '@/navigation/use-immersive-chrome';
+import { setKeepAwake } from '@/native/optional-native';
+import { useAuth } from '@/providers/auth-provider';
+import { languageNameKey } from '@/translate/status-text';
+import { PrimaryButton } from '@/ui/components/primary-button';
+
 import { toLanguageCode } from '@chatofy/types/domain';
-import { useTheme } from '@/providers/theme-provider';
 import { useConferenceNative, type PeerState } from '@/conference/use-conference-native';
 import { VideoGrid } from '@/components/conference/video-grid';
 import { CallControlBar } from '@/components/conference/call-control-bar';
 import { ParticipantSheet } from '@/components/conference/participant-sheet';
 import { TranscriptSheet, type TranscriptEntry } from '@/components/conference/transcript-sheet';
 import { ChatPanel } from '@/components/conference/chat-panel';
-import { LanguagePicker, type SourceLanguage } from '@/components/conference/language-picker';
+import type { SourceLanguage } from '@/components/conference/language-picker';
 import { getConferenceToken } from '@/conference/conference-token';
 import { parseVoiceGenderParam } from '@/conference/conference-voice-param';
 import { useHoldAccountPreferences } from '@/preferences/use-hold-account-preferences';
-import { useImmersiveChrome } from '@/navigation/use-immersive-chrome';
 import { useTranslateSettings } from '@/translate/use-translate-settings';
 import {
   startMeetingForegroundService,
   stopMeetingForegroundService,
 } from '../../../modules/meeting-foreground-service';
+
 import { useT } from '@/i18n/locale-provider';
+
+const FILL = { flex: 1 } as const;
 
 /** Per-speaker accumulation state: the open entry and its turn, or null once it closes. */
 type OpenEntries = Map<string, { id: string; turnId: string | undefined } | null>;
@@ -89,9 +100,7 @@ function foldTranscript(
 
 export default function ConferenceCallScreen() {
   const t = useT();
-  // The tab bar would sit over the video and the call controls.
-  useImmersiveChrome(true);
-  const { colors } = useTheme();
+  const { session } = useAuth();
   const router = useRouter();
   const params = useLocalSearchParams<{
     roomId: string;
@@ -104,7 +113,7 @@ export default function ConferenceCallScreen() {
   const displayName =
     typeof params.displayName === 'string' && params.displayName.length > 0
       ? params.displayName
-      : 'mobile-user';
+      : session?.user.name?.trim() || session?.user.email || 'Chatofy';
   const initialLang: SourceLanguage =
     toLanguageCode(typeof params.lang === 'string' ? params.lang : '') ?? 'vi';
   // Chosen in the lobby; the speaker leg is built with it at join.
@@ -113,7 +122,8 @@ export default function ConferenceCallScreen() {
   const [sheetVisible, setSheetVisible] = useState(false);
   const [transcriptVisible, setTranscriptVisible] = useState(false);
   const [chatVisible, setChatVisible] = useState(false);
-  const [sourceLanguage, setSourceLanguage] = useState<SourceLanguage>(initialLang);
+  // Fixed at join: the hook reads it once.
+  const [sourceLanguage] = useState<SourceLanguage>(initialLang);
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
   const joinedRef = useRef(false);
   // Per-speaker open-entry id (null = closed), so partials of one turn collapse
@@ -188,8 +198,12 @@ export default function ConferenceCallScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peers]);
 
-  // The language is fixed once a join is in flight; the picker is pre-join only.
-  const languageLocked = status !== 'idle';
+  // The room has the whole screen, and the phone must not sleep mid-sentence.
+  useImmersiveChrome(true);
+  useEffect(() => {
+    setKeepAwake(true);
+    return () => setKeepAwake(false);
+  }, []);
 
   // While a call is live, a foreground service keeps the microphone open in the
   // background (Android silences a backgrounded app's recordings otherwise). It
@@ -214,8 +228,8 @@ export default function ConferenceCallScreen() {
   // Leaving a call, or the owner ending it, lands on the end screen: the
   // meeting's summary and its minutes. `replace`, so Back does not re-enter it.
   const showEndScreen = useCallback(() => {
-    router.replace({ pathname: '/conference/ended', params: { roomId, lang: sourceLanguage } });
-  }, [router, roomId, sourceLanguage]);
+    router.replace({ pathname: '/conference/ended', params: { roomId } });
+  }, [router, roomId]);
 
   const onLeave = useCallback(() => {
     leave();
@@ -258,64 +272,80 @@ export default function ConferenceCallScreen() {
     const hint =
       errorReason === 'permission-denied'
         ? t('mobile.conference.permissionDeniedHint')
-        : status === 'disconnected'
-          ? t('common.conference.disconnectedHint')
-          : undefined;
+        : errorReason === 'room-not-found'
+          ? t('web.conference.roomGoneHint')
+          : status === 'disconnected'
+            ? t('common.conference.disconnectedHint')
+            : undefined;
 
     return (
-      <SafeAreaView
-        edges={['left', 'right']}
-        style={[styles.container, styles.centered, { backgroundColor: colors.background }]}
-      >
-        <Text style={[styles.errorTitle, { color: colors.text }]}>{title}</Text>
-        {hint ? (
-          <Text style={[styles.errorHint, { color: colors.textSecondary }]}>{hint}</Text>
-        ) : null}
-        <TouchableOpacity
-          style={[styles.backToLobby, { backgroundColor: colors.primary }]}
-          onPress={onBackToLobby}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.backToLobbyText, { color: colors.primaryForeground }]}>
-            {t('common.conference.backToLobby')}
-          </Text>
-        </TouchableOpacity>
-      </SafeAreaView>
+      <View className="flex-1 bg-background">
+        <SafeAreaView style={FILL}>
+          <View className="flex-1 items-center justify-center gap-4 px-6">
+            <Icon as={VideoOff} size={32} className="text-muted-foreground" />
+            <Text accessibilityRole="header" className="text-center text-lg font-semibold">
+              {title}
+            </Text>
+            {hint ? <Text className="text-center text-base text-prose">{hint}</Text> : null}
+            <View className="w-full pt-2">
+              <PrimaryButton label={t('common.conference.backToLobby')} onPress={onBackToLobby} />
+            </View>
+          </View>
+        </SafeAreaView>
+      </View>
     );
   }
 
-  return (
-    <SafeAreaView
-      edges={['left', 'right']}
-      style={[styles.container, { backgroundColor: colors.background }]}
-    >
-      {banner ? (
-        <Text style={[styles.banner, { color: colors.textSecondary }]}>{banner}</Text>
-      ) : null}
-      {/* Translation ended for good: a readout in the banner's quiet style, no
-          control — the call itself goes on untranslated. */}
-      {translationEnded ? (
-        <Text
-          style={[styles.banner, { color: colors.textSecondary }]}
-          accessibilityRole="text"
-          accessibilityLiveRegion="polite"
-        >
-          {t(
-            translationEnded === 'credits_exhausted'
-              ? 'common.conference.translationEndedNoCredits'
-              : 'common.conference.translationEnded',
-          )}
-        </Text>
-      ) : null}
+  const shareInvite = () => {
+    void Share.share({ message: `${WEB_BASE_URL}/conference/${roomId}` }).catch(() => undefined);
+  };
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <LanguagePicker
-          t={t}
-          value={sourceLanguage}
-          onChange={setSourceLanguage}
-          locked={languageLocked}
-        />
+  return (
+    <View className="flex-1 bg-background">
+      <SafeAreaView style={FILL}>
+        {/* The room: its code, the language this person speaks, and a way to invite. */}
+        <View className="flex-row items-center gap-2 border-b border-border px-4 py-2">
+          <View className="flex-1 gap-1">
+            <Text className="text-xs font-semibold uppercase text-muted-foreground">
+              {t('web.conference.meetingCode')}
+            </Text>
+            <Text className="text-sm font-medium" numberOfLines={1} selectable>
+              {roomId}
+            </Text>
+          </View>
+          <View className="rounded-full border border-border px-2 py-1">
+            <Text className="text-xs font-medium text-prose">
+              {t(languageNameKey(sourceLanguage))}
+            </Text>
+          </View>
+          <HeaderAction
+            icon={Share2}
+            label={t('mobile.conference.shareInvite')}
+            onPress={shareInvite}
+          />
+        </View>
+
+        {banner ? (
+          <Text
+            className="px-4 py-2 text-center text-sm text-prose"
+            accessibilityLiveRegion="polite"
+          >
+            {banner}
+          </Text>
+        ) : null}
+        {/* Translation ended for good: a readout; the call goes on untranslated. */}
+        {translationEnded ? (
+          <Text
+            className="px-4 py-2 text-center text-sm text-prose"
+            accessibilityLiveRegion="polite"
+          >
+            {t(
+              translationEnded === 'credits_exhausted'
+                ? 'common.conference.translationEndedNoCredits'
+                : 'common.conference.translationEnded',
+            )}
+          </Text>
+        ) : null}
 
         {localStream ? (
           <VideoGrid
@@ -326,48 +356,30 @@ export default function ConferenceCallScreen() {
             localTranslating={localTranslating}
             translatingLabel={t('common.conference.translating')}
             peers={peers}
+            focusLabel={t('mobile.conference.tapToFocus')}
           />
         ) : (
-          <View style={styles.centered}>
-            <Text style={{ color: colors.textSecondary }}>{t('common.conference.connecting')}</Text>
+          <View className="flex-1 items-center justify-center gap-2">
+            <ActivityIndicator className="text-muted-foreground" />
+            <Text className="text-base text-prose">{t('common.conference.connecting')}</Text>
           </View>
         )}
-      </ScrollView>
 
-      <CallControlBar
-        t={t}
-        muted={localMuted}
-        videoEnabled={localVideoEnabled}
-        participantCount={peers.size + 1}
-        onToggleMute={toggleMute}
-        onToggleVideo={toggleVideo}
-        onShowParticipants={() => setSheetVisible(true)}
-        onLeave={onLeave}
-      />
+        <CaptionBand peers={peers} />
 
-      <View style={styles.sheetButtons}>
-        <TouchableOpacity
-          style={[styles.sheetButton, { borderColor: colors.border }]}
-          onPress={() => setTranscriptVisible(true)}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.sheetButtonText, { color: colors.text }]}>
-            {t('mobile.conference.showTranscript')}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.sheetButton, { borderColor: colors.border }]}
-          onPress={() => setChatVisible(true)}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.sheetButtonText, { color: colors.text }]}>
-            {t('mobile.conference.showChat')}
-          </Text>
-        </TouchableOpacity>
-      </View>
+        <CallControlBar
+          t={t}
+          muted={localMuted}
+          videoEnabled={localVideoEnabled}
+          participantCount={peers.size + 1}
+          onToggleMute={toggleMute}
+          onToggleVideo={toggleVideo}
+          onShowChat={() => setChatVisible(true)}
+          onShowTranscript={() => setTranscriptVisible(true)}
+          onShowParticipants={() => setSheetVisible(true)}
+          onLeave={onLeave}
+        />
+      </SafeAreaView>
 
       <ParticipantSheet
         t={t}
@@ -378,14 +390,12 @@ export default function ConferenceCallScreen() {
         peers={peers}
         onClose={() => setSheetVisible(false)}
       />
-
       <TranscriptSheet
         t={t}
         visible={transcriptVisible}
         entries={transcript}
         onClose={() => setTranscriptVisible(false)}
       />
-
       <ChatPanel
         t={t}
         visible={chatVisible}
@@ -395,65 +405,6 @@ export default function ConferenceCallScreen() {
         notice={chatNotice}
         onClose={() => setChatVisible(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centered: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexGrow: 1,
-    gap: space.md,
-    padding: space.lg,
-  },
-  banner: {
-    textAlign: 'center',
-    fontSize: fontSize.sm,
-    paddingVertical: space.sm,
-  },
-  scroll: {
-    padding: space.md,
-    flexGrow: 1,
-    gap: space.md,
-  },
-  sheetButtons: {
-    flexDirection: 'row',
-    gap: space.sm,
-    marginHorizontal: space.md,
-    marginBottom: space.sm,
-  },
-  sheetButton: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingVertical: space.sm,
-    alignItems: 'center',
-  },
-  sheetButtonText: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.medium,
-  },
-  errorTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-    textAlign: 'center',
-  },
-  errorHint: {
-    fontSize: fontSize.base,
-    textAlign: 'center',
-  },
-  backToLobby: {
-    borderRadius: radius.sm,
-    paddingVertical: space.md,
-    paddingHorizontal: space.xl,
-    alignItems: 'center',
-  },
-  backToLobbyText: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.semibold,
-  },
-});

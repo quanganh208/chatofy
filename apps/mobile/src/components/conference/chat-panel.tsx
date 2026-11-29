@@ -1,22 +1,21 @@
 /**
- * A modal sheet for in-meeting chat — a scrollable message list (newest last)
- * plus a text composer. Pure readout + input, no accent: the send control is a
- * ghost/outline button so the call screen's single accent control stays Leave.
- * Mirrors the transcript-sheet pattern (Modal + bottom sheet).
- *
- * Each message arrives already in this client's chosen language (the gateway
- * translates per recipient). Own messages are distinguished by `mySocketId`.
- * This component renders what it is given and sends drafts back via `onSend`;
- * it owns no chat state beyond the in-progress draft.
+ * The meeting's chat, as a sheet: messages newest last — each already in the reader's
+ * language, since the gateway translates per recipient — and a composer held above
+ * the keyboard. The reader's own messages sit on the right in a muted bubble; others
+ * on the left under their name. Send is an icon button, never the accent.
  */
 
 import { useState } from 'react';
-import { Modal, View, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import { Text } from '@/components/ui/text';
-import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
+import { Pressable, TextInput, View } from 'react-native';
+import { SendHorizontal } from 'lucide-react-native';
 import type { Translate } from '@chatofy/i18n';
 import type { ConferenceChatMessage } from '@chatofy/types/events';
-import { useTheme } from '@/providers/theme-provider';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
+import { BottomSheet } from '@/ui/components/bottom-sheet';
+import { InlineNotice } from '@/ui/components/inline-notice';
+import { useFieldRecess } from '@/ui/elevation';
 
 interface ChatPanelProps {
   t: Translate;
@@ -38,185 +37,96 @@ export function ChatPanel({
   onClose,
   notice,
 }: ChatPanelProps) {
-  const { colors } = useTheme();
+  const recess = useFieldRecess();
   const [draft, setDraft] = useState('');
+  const canSend = draft.trim().length > 0;
 
-  function submit() {
+  const submit = () => {
     const text = draft.trim();
     if (!text) return;
     onSend(text);
     setDraft('');
-  }
+  };
 
-  const canSend = draft.trim().length > 0;
+  const composer = (
+    <View className="gap-2">
+      {notice ? (
+        <InlineNotice
+          tone="error"
+          message={
+            notice === 'rate-limited'
+              ? t('common.conference.chatRateLimited')
+              : t('common.conference.chatNotSent')
+          }
+        />
+      ) : null}
+      <View
+        style={recess}
+        className="min-h-12 flex-row items-end gap-2 rounded-md border border-input bg-card pl-4 pr-1"
+      >
+        <TextInput
+          value={draft}
+          onChangeText={setDraft}
+          placeholder={t('common.conference.chatPlaceholder')}
+          accessibilityLabel={t('common.conference.chatPlaceholder')}
+          onSubmitEditing={submit}
+          returnKeyType="send"
+          submitBehavior="submit"
+          multiline
+          className="max-h-28 flex-1 py-3 font-sans text-md text-foreground placeholder:text-muted-foreground"
+        />
+        <Pressable
+          onPress={submit}
+          disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.conference.chatSend')}
+          accessibilityState={{ disabled: !canSend }}
+          className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
+        >
+          <Icon
+            as={SendHorizontal}
+            className={canSend ? 'text-foreground' : 'text-muted-foreground'}
+          />
+        </Pressable>
+      </View>
+    </View>
+  );
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View
-          style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <Text style={[styles.title, { color: colors.text }]}>
-            {t('common.conference.chatTitle')}
-          </Text>
-
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-            {messages.length === 0 ? (
-              <Text style={[styles.empty, { color: colors.textSecondary }]}>
-                {t('common.conference.chatEmpty')}
-              </Text>
-            ) : (
-              messages.map((m) => {
-                const isOwn = m.socketId === mySocketId;
-                return (
-                  <View key={m.id} style={styles.message}>
-                    <Text
-                      style={[styles.sender, { color: colors.textSecondary }]}
-                      numberOfLines={1}
-                    >
-                      {isOwn ? `${m.displayName} •` : m.displayName}
-                    </Text>
-                    <Text style={[styles.text, { color: colors.text }]}>{m.text}</Text>
-                  </View>
-                );
-              })
-            )}
-          </ScrollView>
-
-          {notice ? (
-            <Text
-              style={[styles.notice, { color: colors.textSecondary }]}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-            >
-              {notice === 'rate-limited'
-                ? t('common.conference.chatRateLimited')
-                : t('common.conference.chatNotSent')}
-            </Text>
-          ) : null}
-
-          <View style={styles.composer}>
-            <TextInput
-              className="font-sans"
-              style={[
-                styles.input,
-                { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface },
-              ]}
-              value={draft}
-              onChangeText={setDraft}
-              placeholder={t('common.conference.chatPlaceholder')}
-              placeholderTextColor={colors.muted}
-              onSubmitEditing={submit}
-              returnKeyType="send"
-              blurOnSubmit={false}
-            />
-            <TouchableOpacity
-              style={[styles.send, { borderColor: colors.border }, !canSend && styles.sendDisabled]}
-              onPress={submit}
-              disabled={!canSend}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.sendText, { color: colors.text }]}>
-                {t('common.conference.chatSend')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <TouchableOpacity
-            style={[styles.close, { borderColor: colors.border }]}
-            onPress={onClose}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.closeText, { color: colors.text }]}>
-              {t('mobile.conference.hideChat')}
-            </Text>
-          </TouchableOpacity>
+    <BottomSheet
+      visible={visible}
+      title={t('common.conference.chatTitle')}
+      closeLabel={t('mobile.conference.hideChat')}
+      onClose={onClose}
+      footer={composer}
+    >
+      {messages.length === 0 ? (
+        <View className="gap-1 py-4">
+          <Text className="text-base">{t('common.conference.chatEmpty')}</Text>
+          <Text className="text-sm text-prose">{t('web.conference.chatEmptyHint')}</Text>
         </View>
-      </View>
-    </Modal>
+      ) : (
+        messages.map((m) => {
+          const own = m.socketId === mySocketId;
+          return (
+            <View key={m.id} className={cn('max-w-[85%] gap-1', own ? 'self-end' : 'self-start')}>
+              {own ? null : (
+                <Text className="text-xs font-semibold text-muted-foreground" numberOfLines={1}>
+                  {m.displayName}
+                </Text>
+              )}
+              <View
+                className={cn(
+                  'rounded-lg px-4 py-2',
+                  own ? 'bg-muted' : 'border border-border bg-background',
+                )}
+              >
+                <Text className="text-base leading-6">{m.text}</Text>
+              </View>
+            </View>
+          );
+        })
+      )}
+    </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  notice: {
-    fontSize: fontSize.sm,
-  },
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderWidth: 1,
-    padding: space.lg,
-    maxHeight: '70%',
-  },
-  title: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-    marginBottom: space.md,
-  },
-  list: {
-    flexGrow: 0,
-  },
-  listContent: {
-    gap: space.md,
-  },
-  empty: {
-    fontSize: fontSize.base,
-    textAlign: 'center',
-    paddingVertical: space.lg,
-  },
-  message: {
-    gap: space.xs,
-  },
-  sender: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.medium,
-  },
-  text: {
-    fontSize: fontSize.base,
-  },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    marginTop: space.md,
-  },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    fontSize: fontSize.base,
-  },
-  send: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.md,
-    alignItems: 'center',
-  },
-  sendDisabled: {
-    opacity: 0.5,
-  },
-  sendText: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.medium,
-  },
-  close: {
-    marginTop: space.md,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingVertical: space.sm,
-    alignItems: 'center',
-  },
-  closeText: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.medium,
-  },
-});

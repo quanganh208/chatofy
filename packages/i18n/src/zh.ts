@@ -1303,6 +1303,13 @@ export const zh: Messages = {
   'mobile.team.inviteLink': '邀请链接',
   'mobile.team.pasteInviteHint': '收到了邮件邀请？把链接粘贴到这里，在应用中打开。',
   'mobile.team.openInvite': '打开邀请',
+  'mobile.conference.scanQr': '扫描二维码',
+  'mobile.conference.scanHint': '将相机对准另一块屏幕上的会议二维码。',
+  'mobile.conference.scanDenied': '请允许使用相机扫描，或直接输入会议代码。',
+  'mobile.conference.scanUnavailable': '扫描需要最新版本的应用。你也可以输入会议代码。',
+  'mobile.conference.shareInvite': '分享邀请链接',
+  'mobile.minutes.share': '分享',
+  'mobile.conference.tapToFocus': '点按放大',
 
   // ---- web.glossary ----
   'web.glossary.title': '术语表',

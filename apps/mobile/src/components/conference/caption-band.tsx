@@ -1,0 +1,42 @@
+/**
+ * Captions for the call, under the video and above the controls, the way a video
+ * app shows them: each person speaking now, their name and what they are saying in
+ * the reader's language. The hook owns each caption's life — partial frames replace
+ * it, a final frame or a timeout clears it — so this is a pure readout and a caption
+ * that never gets its final frame cannot stick.
+ *
+ * At most two speakers, the latest to join the call, so the band never pushes the
+ * video away.
+ * Nothing is drawn when nobody is speaking.
+ */
+
+import { View } from 'react-native';
+import type { PeerState } from '@/conference/use-conference-native';
+import { Text } from '@/components/ui/text';
+
+const MAX_SPEAKERS = 2;
+
+export function CaptionBand({ peers }: { peers: Map<string, PeerState> }) {
+  const speaking = [...peers.entries()]
+    .filter(([, peer]) => Boolean(peer.subtitle))
+    .slice(-MAX_SPEAKERS);
+  if (speaking.length === 0) return null;
+
+  return (
+    <View
+      className="gap-2 border-t border-border bg-card px-4 py-2"
+      accessibilityLiveRegion="polite"
+    >
+      {speaking.map(([socketId, peer]) => (
+        <View key={socketId} className="gap-1">
+          <Text className="text-xs font-semibold uppercase text-muted-foreground" numberOfLines={1}>
+            {peer.displayName}
+          </Text>
+          <Text className="text-md font-medium leading-6" numberOfLines={3}>
+            {peer.subtitle}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}

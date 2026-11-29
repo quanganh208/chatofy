@@ -1,22 +1,16 @@
 /**
- * A modal sheet showing the call's transcript — one line per captured turn,
- * newest last, scrollable. Pure readout, no accent; dismiss is a ghost control.
- * Mirrors the participant-sheet pattern (Modal + bottom sheet).
- *
- * The call view owns accumulation: subtitles in the hook are transient (replaced
- * on partial, cleared on final/timeout), so the view records each speaker's turn
- * into the `entries` list and passes it here. This component renders whatever it
- * is given and decides nothing about the pipeline.
+ * The call so far, as a sheet: one line per turn, newest last, each with who spoke.
+ * The call view accumulates the turns (captions in the hook are transient) and passes
+ * them here; this renders what it is given.
  */
 
-import { Modal, View, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import { Text } from '@/components/ui/text';
-import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
+import { View } from 'react-native';
 import type { Translate } from '@chatofy/i18n';
-import { useTheme } from '@/providers/theme-provider';
+import { Text } from '@/components/ui/text';
+import { BottomSheet } from '@/ui/components/bottom-sheet';
 
 export interface TranscriptEntry {
-  /** Stable key for the turn — `${speakerSocketId}:${turnId}` from the hook. */
+  /** Stable key for the turn — `${speakerSocketId}:${n}` from the call view. */
   id: string;
   speaker: string;
   text: string;
@@ -30,94 +24,28 @@ interface TranscriptSheetProps {
 }
 
 export function TranscriptSheet({ t, visible, entries, onClose }: TranscriptSheetProps) {
-  const { colors } = useTheme();
-
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View
-          style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <Text style={[styles.title, { color: colors.text }]}>{t('common.transcript')}</Text>
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-            {entries.length === 0 ? (
-              <Text style={[styles.empty, { color: colors.textSecondary }]}>
-                {t('mobile.conference.transcriptEmpty')}
-              </Text>
-            ) : (
-              entries.map((entry) => (
-                <View key={entry.id} style={styles.entry}>
-                  <Text style={[styles.speaker, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {entry.speaker}
-                  </Text>
-                  <Text style={[styles.text, { color: colors.text }]}>{entry.text}</Text>
-                </View>
-              ))
-            )}
-          </ScrollView>
-          <TouchableOpacity
-            style={[styles.close, { borderColor: colors.border }]}
-            onPress={onClose}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.closeText, { color: colors.text }]}>
-              {t('mobile.conference.hideTranscript')}
+    <BottomSheet
+      visible={visible}
+      title={t('common.transcript')}
+      closeLabel={t('mobile.conference.hideTranscript')}
+      onClose={onClose}
+    >
+      {entries.length === 0 ? (
+        <Text className="py-4 text-base text-prose">{t('mobile.conference.transcriptEmpty')}</Text>
+      ) : (
+        entries.map((entry) => (
+          <View key={entry.id} className="gap-1 py-2">
+            <Text
+              className="text-xs font-semibold uppercase text-muted-foreground"
+              numberOfLines={1}
+            >
+              {entry.speaker}
             </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Modal>
+            <Text className="text-base leading-6">{entry.text}</Text>
+          </View>
+        ))
+      )}
+    </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderWidth: 1,
-    padding: space.lg,
-    maxHeight: '70%',
-  },
-  title: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-    marginBottom: space.md,
-  },
-  list: {
-    flexGrow: 0,
-  },
-  listContent: {
-    gap: space.md,
-  },
-  empty: {
-    fontSize: fontSize.base,
-    textAlign: 'center',
-    paddingVertical: space.lg,
-  },
-  entry: {
-    gap: space.xs,
-  },
-  speaker: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.medium,
-  },
-  text: {
-    fontSize: fontSize.base,
-  },
-  close: {
-    marginTop: space.md,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingVertical: space.sm,
-    alignItems: 'center',
-  },
-  closeText: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.medium,
-  },
-});
