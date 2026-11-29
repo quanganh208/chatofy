@@ -350,8 +350,8 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
   }
 
   // Everything that can refuse runs before anything the reader sees changes, and
-  // a failure after the hand-over stops the capture rather than leaving the tab
-  // being left recorded with a blank overlay (`src/capture-start-sequence.ts`).
+  // a failure after the hand-over stops the capture rather than leaving the old
+  // tab recorded behind a blank overlay (`src/capture-start-sequence.ts`).
   await runCaptureStart(tabId, {
     ensureOffscreen: () => offscreen.ensure(),
     mintStreamId: (target) => chrome.tabCapture.getMediaStreamId({ targetTabId: target }),

@@ -43,13 +43,32 @@ describe('runCaptureStart', () => {
     expect(all.handOver).not.toHaveBeenCalled();
   });
 
-  it('stops the running capture when the start fails after the hand-over', async () => {
-    const { all, calls } = steps({
-      recordTarget: () => Promise.reject(new Error('session storage')),
+  it.each(['recordTarget', 'refreshPatched', 'begin'] as const)(
+    'stops the running capture once when %s fails after the hand-over',
+    async (failing) => {
+      const { all } = steps({ [failing]: () => Promise.reject(new Error(failing)) });
+      await expect(runCaptureStart(2, all)).rejects.toThrow(failing);
+      expect(all.handOver).toHaveBeenCalledTimes(1);
+      expect(all.stop).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('keeps the original error when the rollback stop also fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { all } = steps({
+      begin: () => Promise.reject(new Error('begin')),
+      stop: () => Promise.reject(new Error('stop')),
     });
-    await expect(runCaptureStart(2, all)).rejects.toThrow('session storage');
-    expect(calls).toEqual(['ensureOffscreen', 'mintStreamId', 'loadSettings', 'handOver', 'stop']);
-    expect(all.begin).not.toHaveBeenCalled();
+    await expect(runCaptureStart(2, all)).rejects.toThrow('begin');
+  });
+
+  it('does not ask about the microphone patch when the outbound leg is off', async () => {
+    const { all } = steps({
+      loadSettings: () => Promise.resolve({ outbound: false } as CaptureSettings),
+    });
+    await runCaptureStart(2, all);
+    expect(all.refreshPatched).not.toHaveBeenCalled();
+    expect(all.begin).toHaveBeenCalled();
   });
 
   it('runs in order and begins with the minted stream', async () => {

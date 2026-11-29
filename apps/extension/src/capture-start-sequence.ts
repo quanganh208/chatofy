@@ -42,7 +42,9 @@ export async function runCaptureStart(tabId: number, steps: CaptureStartSteps): 
     if (settings.outbound) await steps.refreshPatched(tabId);
     await steps.begin(streamId, tabId, settings);
   } catch (error) {
-    await steps.stop().catch(() => undefined);
+    await steps.stop().catch((stopError: unknown) => {
+      console.warn('[chatofy] could not stop after a failed start', stopError);
+    });
     throw error;
   }
 }
