@@ -1,5 +1,6 @@
 import { defaultUserPreferences, parseUserPreferences, type UserPreferences } from '@chatofy/types';
 import type { PendingSlot, PreferencesCache } from '@chatofy/api-client';
+import { locale } from './i18n';
 
 /**
  * Where the account's preferences are kept on this machine.
@@ -31,17 +32,14 @@ export const PREFERENCES_KEY = 'chatofy.preferences';
 export const PENDING_PREFERENCES_KEY = 'chatofy.preferences.pending';
 
 /**
- * What an empty cache means: exactly what the server would give a new account
- * with this browser's language. No client-side override, so the pair never flips
- * when the first fetch replaces the offline default with the stored document.
+ * What an empty cache, or a cached document missing a field, means: exactly what
+ * the server gives a new account in the interface language now in force — the
+ * account's once it has been read, the browser's before. No client-side
+ * override, so the pair never flips when the first fetch replaces the offline
+ * default with the stored document.
  */
 export function extensionDefaults(): UserPreferences {
-  return defaultUserPreferences(browserLanguage());
-}
-
-function browserLanguage(): string | null {
-  const tag = typeof navigator === 'undefined' ? '' : navigator.language;
-  return tag.split('-')[0] || null;
+  return defaultUserPreferences(locale);
 }
 
 /** The cached document, or null when nothing is cached (signed out, first run). */

@@ -3,25 +3,19 @@ import {
   Alert,
   AlertDescription,
   Button,
-  LanguagePairPicker,
   SegmentedControl,
   StatusIndicator,
 } from '@chatofy/ui/react';
-import { representablePair, type SessionLanguagePair } from '@chatofy/types';
 import { OPTIONS_PAGE, openExtensionPage } from '../../src/extension-page-tab';
-import { t } from '../../src/i18n';
+import { locale, t } from '../../src/i18n';
 import { microphonePermission } from '../../src/microphone-permission';
-import {
-  detectOption,
-  languageName,
-  pairLabels,
-  voiceOptions,
-} from '../../src/pages/capture-choice-labels';
+import { voiceOptions } from '../../src/pages/capture-choice-labels';
 import { MicrophoneRecover } from '../../src/pages/microphone-recover';
 import { Eyebrow, PageHeading, PageLead } from '../../src/pages/page-frame';
 import { requestMicrophone, type MicrophoneOutcome } from '../../src/pages/request-microphone';
+import { SpeakerLanguagePicker } from '../../src/pages/speaker-language-picker';
 import type { AccountSettings } from '../../src/pages/use-account-settings';
-import { DEFAULT_CAPTURE_PAIR } from '../../src/settings';
+import { firstRunPair } from '../../src/speaker-languages';
 import { markOptionalStep } from '../../src/setup-progress';
 import { SUPPORTED_MEETINGS, type MeetingSite } from '../../src/supported-meeting-url';
 import { StepLayout } from './step-layout';
@@ -127,9 +121,11 @@ export function MicrophoneStep({ onBack, onDone }: { onBack?: () => void; onDone
 }
 
 /**
- * The pair and the voice every call opens with. Saved as they change, through the
- * same account store and worker message the settings page uses — Finish only
- * records that the step is behind the reader.
+ * The languages and the voice every call opens with, asked as two questions —
+ * what you speak, what the people you call speak — with the first already
+ * answered by the guess (the interface language). Saved as they change, through
+ * the same account store and worker message the settings page uses — Finish
+ * only records that the step is behind the reader.
  */
 export function DefaultsStep({
   account,
@@ -154,15 +150,17 @@ export function DefaultsStep({
       }
     >
       <div className="flex flex-col gap-6">
-        <LanguagePairPicker<SessionLanguagePair>
-          value={settings?.languagePair ?? DEFAULT_CAPTURE_PAIR}
+        <SpeakerLanguagePicker
+          pair={settings?.languagePair ?? firstRunPair(locale)}
+          outbound={settings?.outbound ?? false}
           disabled={!settings}
-          labels={pairLabels()}
-          nameLanguage={languageName}
-          detectOption={detectOption((settings?.languagePair ?? DEFAULT_CAPTURE_PAIR).target)}
-          onChange={(languagePair) =>
-            account.change({ languagePair: representablePair(languagePair) })
-          }
+          labels={{
+            me: t('extension.welcome.meQuestion'),
+            other: t('extension.welcome.otherQuestion'),
+          }}
+          stacked
+          onChange={(languagePair) => account.change({ languagePair })}
+          className="max-w-sm"
         />
         <SegmentedControl
           label={t('extension.settings.voice')}

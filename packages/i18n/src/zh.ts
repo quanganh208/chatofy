@@ -1408,16 +1408,23 @@ export const zh: Messages = {
   'web.extensionConnect.failed': '未能连接扩展程序，请重试。',
 
   'extension.languagePair.label': '语言',
-  'extension.languagePair.source': '原文',
-  'extension.languagePair.translation': '译文',
-  'extension.languagePair.swap': '互换语言：把{from}译成{to}',
+  'extension.languagePair.me': '你说',
+  'extension.languagePair.other': '对方说',
+  'extension.languagePair.swapSpeakers': '互换：你说{me}，对方说{other}',
+  'extension.languagePair.swapUnavailable': '互换：对方为自动检测时不可用',
+  'extension.languagePair.summary': '你说{me}，对方说{other}',
+  'extension.languagePair.directions': '通话翻译方向',
+  'extension.languagePair.inbound': '对方说{from} → 你看{to}',
+  'extension.languagePair.outboundOn': '你说{from} → 对方听{to}',
+  'extension.languagePair.outboundOff': '你说{from} → 不翻译（已关闭）',
+  'extension.languagePair.either': '{first}或{second}',
 
   'extension.settings.context': 'AI 语境',
   'extension.settings.noContext': '不使用语境',
   'extension.settings.voice': '音色',
   'extension.settings.voiceFemale': '女声',
   'extension.settings.voiceMale': '男声',
-  'extension.settings.outbound': '也翻译我说的话',
+  'extension.settings.outbound': '把你说的话译进通话',
   'extension.settings.microphoneNeeded':
     'Chrome 还没允许 Chatofy 使用你的麦克风。没有麦克风，你说的话就无法翻译。',
   'extension.settings.allowMicrophone': '允许使用麦克风',
@@ -1512,6 +1519,8 @@ export const zh: Messages = {
   'extension.welcome.microphoneAllowed': '已允许使用麦克风。Chatofy 可以翻译你说的话了。',
   'extension.welcome.microphoneLater': '之后也可以在设置里允许。',
   'extension.welcome.defaultsTitle': '选择常用语言',
+  'extension.welcome.meQuestion': '你说哪种语言？',
+  'extension.welcome.otherQuestion': '你常通话的人说哪种语言？',
   'extension.welcome.defaultsBody': '每次通话都会先用这些设置。你可以在通话中或在设置里更改。',
   'extension.welcome.finish': '完成',
   'extension.welcome.doneTitle': '设置完成',
@@ -1564,8 +1573,10 @@ export const zh: Messages = {
   'extension.popup.settings': '设置',
   'extension.popup.zoomDesktop':
     '这个页面会打开 Zoom 桌面应用，Chatofy 听不到。请改选“Join from your browser”。',
-  'extension.popup.microphoneNeeded':
-    'Chrome 还没允许 Chatofy 使用麦克风，你说的话暂时不会被翻译。',
+  'extension.popup.roomPairRestored': '沿用你之前为这个通话选的语言。',
+  'extension.popup.roomPairRemembered': '已为这个通话记住，仅保存在这台电脑上。',
+  'extension.popup.allowMicrophone': '允许',
+  'extension.popup.microphoneNeeded': 'Chrome 还没允许使用麦克风。',
 
   'extension.support.noTab': '请先打开通话标签页。',
   'extension.support.notMeeting': '这个标签页里没有通话。',
@@ -1660,6 +1671,7 @@ export const zh: Messages = {
   'extension.settings.voicePreviewFailed': '没能播放试听，请重试。',
   'extension.settings.voicePreviewWait': '试听次数太多了，请等一分钟再试。',
   'extension.settings.outboundVoice': '别人听到的音色',
+  'extension.settings.outboundVoiceOff': '在“翻译”里打开“把你说的话译进通话”，就能选这个声音。',
   'extension.settings.outboundVoiceNote':
     '你说的话会译成{language}，用这个音色读给别人听。这段译文一定会朗读，不能关闭。',
   'extension.options.display': '显示',

@@ -1,12 +1,20 @@
-import { LanguagePairPicker } from '@chatofy/ui/react';
-import { representablePair, type SessionLanguagePair } from '@chatofy/types';
-import { DEFAULT_CAPTURE_PAIR } from '../settings';
-import { detectOption, languageName, pairLabels } from './capture-choice-labels';
+import { Alert, AlertDescription, Button, Switch } from '@chatofy/ui/react';
+import { locale, t } from '../i18n';
+import { openMicrophonePermissionPage } from '../microphone-permission';
+import { firstRunPair } from '../speaker-languages';
 import { ContextRow } from './settings-context-row';
-import { SettingsGroup } from './settings-group';
+import { SettingsGroup, SettingsRow } from './settings-group';
+import { SpeakerLanguagePicker } from './speaker-language-picker';
 import type { AccountSettings } from './use-account-settings';
 
-/** Which way a call is read, and which saved AI Context it runs under. */
+/**
+ * Who speaks what on a call, whether the user's own speech is translated into
+ * it, and which saved AI Context a call runs under.
+ *
+ * The switch sits right under the languages because it decides the second of
+ * the two direction lines the picker spells out: with it off, the others hear
+ * the user as they are.
+ */
 export function TranslationSection({
   account,
   signedIn,
@@ -17,20 +25,43 @@ export function TranslationSection({
   const { settings } = account;
   return (
     <SettingsGroup>
-      {/* The picker names itself ("Languages") above its two sides. */}
       <div className="py-3.5">
-        <LanguagePairPicker<SessionLanguagePair>
-          value={settings?.languagePair ?? DEFAULT_CAPTURE_PAIR}
+        <SpeakerLanguagePicker
+          pair={settings?.languagePair ?? firstRunPair(locale)}
+          outbound={settings?.outbound ?? false}
           disabled={!settings}
-          labels={pairLabels()}
-          nameLanguage={languageName}
-          detectOption={detectOption((settings?.languagePair ?? DEFAULT_CAPTURE_PAIR).target)}
-          // A pick the server cannot honour (detect into a language it cannot identify) becomes a declared pair.
-          onChange={(languagePair) =>
-            account.change({ languagePair: representablePair(languagePair) })
-          }
+          onChange={(languagePair) => account.change({ languagePair })}
+          // Fields as wide as a language name needs, not the whole sheet.
+          className="max-w-md"
         />
       </div>
+      {/* A separate choice from translating the call: this one opens the
+          microphone and translates the user's own speech into it. */}
+      <SettingsRow label={t('extension.settings.outbound')} htmlFor="outbound">
+        <Switch
+          id="outbound"
+          checked={settings?.outbound ?? false}
+          disabled={!settings}
+          onCheckedChange={(outbound) => account.change({ outbound })}
+        />
+      </SettingsRow>
+      {account.microphoneNeeded ? (
+        <div className="py-3.5">
+          <Alert variant="warning">
+            <AlertDescription className="flex flex-col items-start gap-2">
+              {t('extension.settings.microphoneNeeded')}
+              <Button
+                id="mic-allow"
+                size="sm"
+                variant="outline"
+                onClick={() => void openMicrophonePermissionPage()}
+              >
+                {t('extension.settings.allowMicrophone')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        </div>
+      ) : null}
       <ContextRow account={account} signedIn={signedIn} />
     </SettingsGroup>
   );

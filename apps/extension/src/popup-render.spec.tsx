@@ -53,6 +53,8 @@ interface Stubs {
   /** What the web app's `/extension/latest.json` answers. Unset answers 404. */
   latest?: unknown;
   installedVersion?: string;
+  /** The room memory, as stored under `chatofy.roomLanguages`. */
+  rooms?: unknown;
 }
 
 const sent: unknown[] = [];
@@ -85,6 +87,7 @@ function installChrome({
   balance,
   latest,
   installedVersion = '0.2.0',
+  rooms,
 }: Stubs) {
   storageListeners.clear();
   const store: Record<string, unknown> = {
@@ -98,6 +101,7 @@ function installChrome({
   };
   if (signedIn) store['chatofy.preferences'] = accountDoc;
   if (noticeSeen) store['chatofy.recordingNoticeSeen'] = true;
+  if (rooms !== undefined) store['chatofy.roomLanguages'] = rooms;
   if (signedIn) store['chatofy.accessToken'] = 'a-stored-access-token';
   const session: Record<string, unknown> = {};
   if (capturedTabId !== undefined) session['chatofy.activeTabId'] = capturedTabId;
@@ -292,11 +296,8 @@ describe('ready on a meeting tab', () => {
 
   it('sends a language pair change to the worker rather than writing it', async () => {
     await mount();
-    const swapPrefix = t('extension.languagePair.swap').split('{')[0]!;
-    const swap = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label]')].find(
-      (button) => button.getAttribute('aria-label')!.startsWith(swapPrefix),
-    );
-    expect(swap).toBeDefined();
+    const swap = byId('swap-speakers') as HTMLButtonElement | null;
+    expect(swap).not.toBeNull();
     await settle(() => swap?.click());
 
     const settings = sent.filter((m) => (m as { type: string }).type === 'settings');
@@ -329,6 +330,102 @@ describe('ready on a meeting tab', () => {
     });
     expect(byId('status')?.textContent).toBe('Tab closed.');
     expect(toggle()?.textContent).toBe(t('extension.popup.start'));
+  });
+});
+
+describe('who speaks what', () => {
+  const settingsSent = () => sent.filter((m) => (m as { type: string }).type === 'settings');
+  const lines = () => [
+    byId('direction-inbound')?.textContent,
+    byId('direction-outbound')?.textContent,
+  ];
+  const MEET_ROOM = 'meet:abc-defg-hij';
+
+  it('asks both rows and says both directions, the user’s leg off', async () => {
+    await mount();
+    const rows = [...document.querySelectorAll('[role=combobox]')].map((el) =>
+      el.getAttribute('aria-label'),
+    );
+    expect(rows).toEqual([t('extension.languagePair.me'), t('extension.languagePair.other')]);
+    expect(lines()).toEqual([
+      'They speak English → you read Vietnamese',
+      'You speak Vietnamese → not translated (off)',
+    ]);
+    expect(byId('room-hint')).toBeNull();
+    expect(settingsSent()).toEqual([]);
+  });
+
+  it('turns the user’s leg on from the popup and says where it goes', async () => {
+    await mount({ permission: 'prompt' });
+    const outbound = byId('outbound') as HTMLButtonElement;
+    expect(outbound.getAttribute('aria-checked')).toBe('false');
+    expect(byId('mic-allow')).toBeNull();
+
+    await settle(() => outbound.click());
+    expect(settingsSent()).toHaveLength(1);
+    expect(settingsSent()[0]).toMatchObject({
+      outbound: true,
+      languagePair: { source: 'en', target: 'vi' },
+    });
+    expect(lines()[1]).toBe('You speak Vietnamese → they hear English');
+    // Chrome has not granted the microphone: said before Start, with a way to allow it.
+    expect(byId('mic-allow')).not.toBeNull();
+    // A switch is a readout: Start is still the one filled control.
+    expect(accentFilled().map((el) => el.id)).toEqual(['toggle']);
+  });
+
+  it('opens a remembered room on its pair, says so, and writes it through the account', async () => {
+    await mount({
+      rooms: { [MEET_ROOM]: { pair: { source: 'zh', target: 'vi' }, at: Date.now() } },
+    });
+    await until(() => byId('room-hint') !== null);
+    expect(byId('room-hint')?.textContent).toBe(t('extension.popup.roomPairRestored'));
+    await until(() => settingsSent().length > 0);
+    expect(settingsSent()[0]).toMatchObject({ languagePair: { source: 'zh', target: 'vi' } });
+    expect(lines()[0]).toBe('They speak Chinese → you read Vietnamese');
+  });
+
+  it('says so without a write when the account already holds the room’s pair', async () => {
+    await mount({
+      rooms: { [MEET_ROOM]: { pair: { source: 'en', target: 'vi' }, at: Date.now() } },
+    });
+    await until(() => byId('room-hint') !== null);
+    expect(settingsSent()).toEqual([]);
+  });
+
+  it('ignores a room memory older than 90 days', async () => {
+    const old = Date.now() - 91 * 24 * 60 * 60 * 1000;
+    await mount({ rooms: { [MEET_ROOM]: { pair: { source: 'zh', target: 'vi' }, at: old } } });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(byId('room-hint')).toBeNull();
+    expect(lines()[0]).toBe('They speak English → you read Vietnamese');
+  });
+
+  it('does not reopen a running capture on a remembered pair', async () => {
+    await mount({
+      overlay: { capturing: true, lines: [], outbound: 'off', errors: {} },
+      rooms: { [MEET_ROOM]: { pair: { source: 'zh', target: 'vi' }, at: Date.now() } },
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(settingsSent()).toEqual([]);
+  });
+
+  it('remembers a change made on a room, for that room', async () => {
+    await mount();
+    await settle(() => (byId('swap-speakers') as HTMLButtonElement).click());
+    await until(() => byId('room-hint') !== null);
+    expect(byId('room-hint')?.textContent).toBe(t('extension.popup.roomPairRemembered'));
+    expect(written['chatofy.roomLanguages']).toMatchObject({
+      [MEET_ROOM]: { pair: { source: 'vi', target: 'en' } },
+    });
+  });
+
+  it('remembers the pair a Start used on the room', async () => {
+    await mount();
+    await settle(() => toggle()?.click());
+    expect(written['chatofy.roomLanguages']).toMatchObject({
+      [MEET_ROOM]: { pair: { source: 'en', target: 'vi' } },
+    });
   });
 });
 
@@ -602,10 +699,7 @@ describe('in Vietnamese', () => {
   /** Language names are lower case inside a sentence, so the swap button's name is too. */
   it('writes language names in lower case inside the swap button name', async () => {
     await mount({ languages: ['vi'] });
-    const swapPrefix = tvi('extension.languagePair.swap').split('{')[0]!;
-    const swap = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label]')].find(
-      (button) => button.getAttribute('aria-label')!.startsWith(swapPrefix),
-    );
+    const swap = byId('swap-speakers');
     const name = swap?.getAttribute('aria-label') ?? '';
     expect(name).toMatch(/tiếng (Việt|Anh|Trung)/);
     expect(name).not.toMatch(/Tiếng/);

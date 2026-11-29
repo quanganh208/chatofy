@@ -20,6 +20,7 @@ import {
   type SetupProgress,
 } from '../../src/setup-progress';
 import { meetingSiteOf, supportOf } from '../../src/supported-meeting-url';
+import { readRoomPair, rememberRoomPair } from '../../src/room-language-memory';
 import { popupView, type PopupViewInput } from './popup-view';
 import { readCapturedTabId } from './show-translation-panel';
 import { t } from '../../src/i18n';
@@ -59,6 +60,14 @@ export function usePopup() {
   const [micGranted, setMicGranted] = useState(true);
   /** Set only by a Start that found no tab; cleared by the next action. */
   const [transient, setTransient] = useState<string>();
+  /**
+   * What the room memory did on this call, for the one hint line: the pair was
+   * picked up from it, or a change here was just written to it.
+   */
+  const [roomHint, setRoomHint] = useState<'restored' | 'remembered'>();
+  /** Set once the account store exists, so a remembered pair is written through it. */
+  const [storeReady, setStoreReady] = useState(false);
+  const restoreTriedRef = useRef(false);
   /** The account store for this popup's lifetime, present only while signed in. */
   const storeRef = useRef<PreferencesSync>(null);
   const heldRef = useRef(false);
@@ -169,8 +178,10 @@ export function usePopup() {
     void dropLegacyTheme();
     void dropLegacySyncedSettings();
     void store.start();
+    setStoreReady(true);
 
     return () => {
+      setStoreReady(false);
       chrome.storage.onChanged.removeListener(onCacheChanged);
       unsubscribe();
       void store.flush().finally(() => store.dispose());
@@ -181,11 +192,27 @@ export function usePopup() {
   useEffect(() => syncHold(capturing), [capturing, syncHold]);
 
   /**
+   * The worker's copy of the settings it owns: it reopens a running capture on
+   * them, and records the pair to the account and `outbound` to this machine.
+   */
+  const sendToWorker = useCallback((next: CaptureSettings) => {
+    void chrome.runtime
+      .sendMessage({
+        to: 'worker',
+        type: 'settings',
+        languagePair: next.languagePair,
+        outbound: next.outbound,
+        micProcessing: next.micProcessing,
+      })
+      .catch(() => undefined);
+  }, []);
+
+  /**
    * A new pair: written to the account through the store, and sent to the worker,
    * which reopens a running capture on it. The voices follow the new pair's
    * languages' stored voices.
    */
-  const changePair = useCallback(
+  const applyPair = useCallback(
     (languagePair: SessionLanguagePair) => {
       const store = storeRef.current;
       if (store) {
@@ -202,18 +229,31 @@ export function usePopup() {
           Object.assign(merged, captureVoicesOf(store.getState().preferences, languagePair));
         return merged;
       });
-      if (!next) return;
-      void chrome.runtime
-        .sendMessage({
-          to: 'worker',
-          type: 'settings',
-          languagePair: next.languagePair,
-          outbound: next.outbound,
-          micProcessing: next.micProcessing,
-        })
-        .catch(() => undefined);
+      if (next) sendToWorker(next);
     },
-    [setSettings],
+    [setSettings, sendToWorker],
+  );
+
+  /** The reader's pick: applied, and remembered for the room this tab is in. */
+  const changePair = useCallback(
+    (languagePair: SessionLanguagePair) => {
+      applyPair(languagePair);
+      void rememberRoomPair(url, languagePair)
+        .then((remembered) => setRoomHint(remembered ? 'remembered' : undefined))
+        .catch((error: unknown) =>
+          console.warn('[chatofy] could not remember the languages for this call', error),
+        );
+    },
+    [applyPair, url],
+  );
+
+  /** Whether the user's own speech is translated into the call. This machine's, not the account's. */
+  const setOutbound = useCallback(
+    (outbound: boolean) => {
+      const next = setSettings((current) => (current ? { ...current, outbound } : current));
+      if (next) sendToWorker(next);
+    },
+    [setSettings, sendToWorker],
   );
 
   const toggleCapture = useCallback(() => {
@@ -234,6 +274,13 @@ export function usePopup() {
       if (active?.id === undefined) {
         setTransient(t('extension.status.noTab'));
         return;
+      }
+      // The pair this room is translated with, kept fresh for the next visit. A
+      // failed write costs only that, so it never holds up the Start.
+      if (settings) {
+        void rememberRoomPair(active.url, settings.languagePair).catch((error: unknown) =>
+          console.warn('[chatofy] could not remember the languages for this call', error),
+        );
       }
       await chrome.runtime
         .sendMessage({ to: 'worker', type: 'start', tabId: active.id })
@@ -259,6 +306,27 @@ export function usePopup() {
     captureElsewhere,
   });
 
+  /**
+   * A room this machine remembers opens on its pair, once, when the popup is
+   * ready to start there — never over a running capture, which keeps the pair
+   * it runs on. Written through the account store like a pick, because the
+   * worker starts a capture on the account's pair.
+   */
+  const settingsLoaded = settings !== undefined;
+  const currentPair = settings?.languagePair;
+  useEffect(() => {
+    if (restoreTriedRef.current || view.kind !== 'ready' || !settingsLoaded || !storeReady) return;
+    restoreTriedRef.current = true;
+    void readRoomPair(url).then((remembered) => {
+      if (!remembered) return;
+      setRoomHint('restored');
+      const shown = currentPair;
+      if (shown?.source !== remembered.source || shown?.target !== remembered.target) {
+        applyPair(remembered);
+      }
+    });
+  }, [view.kind, settingsLoaded, storeReady, url, currentPair, applyPair]);
+
   return {
     view,
     signedIn,
@@ -266,11 +334,13 @@ export function usePopup() {
     url,
     overlay,
     transient,
-    // Only while the outbound leg is on (switched in Settings): Chrome grants the
+    roomHint,
+    // Only while the outbound leg is on: Chrome grants the
     // microphone to the extension, and nobody else needs to be asked for it.
     microphoneNeeded: Boolean(settings?.outbound) && !micGranted,
     actions: {
       changePair,
+      setOutbound,
       toggleCapture,
       // Opens a tab, which closes this popup; the grant page reports the outcome.
       allowMicrophone: () => void openMicrophonePermissionPage(),

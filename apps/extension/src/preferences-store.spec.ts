@@ -209,10 +209,12 @@ describe('loadTheme', () => {
 });
 
 describe('extensionDefaults', () => {
-  it('equals the server default for the browser language', async () => {
-    vi.stubGlobal('navigator', { language: 'vi-VN' });
+  it('equals the server default for the interface language in force', async () => {
+    const { applyLocale } = await import('./i18n');
     const { extensionDefaults } = await import('./preferences-cache');
-    expect(extensionDefaults()).toEqual(defaultUserPreferences('vi'));
-    vi.unstubAllGlobals();
+    for (const language of ['vi', 'en', 'zh'] as const) {
+      applyLocale(language);
+      expect(extensionDefaults()).toEqual(defaultUserPreferences(language));
+    }
   });
 });
