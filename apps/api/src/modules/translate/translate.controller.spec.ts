@@ -290,6 +290,19 @@ describe('TranslateController.previewVoice', () => {
     expect((await ledger.balance(USER_ID)).available).toBe(0);
   });
 
+  it('answers a repeated request from the last synthesis', async () => {
+    const { controller, synthesize } = controllerWith(null);
+
+    const first = await controller.previewVoice(PREVIEW);
+    await expect(controller.previewVoice({ ...PREVIEW })).resolves.toEqual(
+      first,
+    );
+    expect(synthesize).toHaveBeenCalledOnce();
+
+    await controller.previewVoice({ ...PREVIEW, speed: 0.5 });
+    expect(synthesize).toHaveBeenCalledTimes(2);
+  });
+
   it('is throttled per account at its own, lower limit', () => {
     const handler = routeHandler('previewVoice');
     const guards = Reflect.getMetadata(GUARDS_METADATA, handler) as unknown[];
