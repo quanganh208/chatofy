@@ -1827,6 +1827,66 @@ export const en = {
   // extension: hence "try again now".
   'extension.update.errorWrite':
     'Couldn’t write all the new files, even after a second try. Chatofy’s folder now has a mix of old and new files, so it may not work properly. Try again now, or update by hand.',
+  // The frame every extension tab page shares: its header names the page.
+  'extension.page.welcome': 'Welcome',
+  'extension.page.settings': 'Settings',
+  'extension.page.update': 'Update',
+  'extension.page.microphone': 'Microphone',
+  // {version} is the extension's own number, e.g. 0.5.0.
+  'extension.page.version': 'Version {version}',
+  // The update page's three steps and the state beside each.
+  'extension.page.updateNew': 'New version',
+  'extension.page.updateCurrent': 'Installed version',
+  // Read out for the heading that shows the two numbers side by side.
+  'extension.page.updateFromTo': 'From version {from} to {to}',
+  'extension.page.updateStepDownload': 'Download the new version',
+  'extension.page.updateStepCopy': 'Copy it into the folder',
+  'extension.page.updateStepRestart': 'Restart Chatofy',
+  'extension.page.stepWaiting': 'Waiting',
+  'extension.page.stepActive': 'In progress',
+  'extension.page.stepDone': 'Done',
+  'extension.page.stepFailed': 'Didn’t finish',
+  'extension.page.tryAgain': 'Try again',
+  // The welcome page: first-run setup in four steps. Opened once, on install.
+  'extension.welcome.pageTitle': 'Welcome to Chatofy',
+  // {step} and {total} are numbers: 1 and 4.
+  'extension.welcome.stepCount': 'Step {step} of {total}',
+  'extension.welcome.progress': 'Setup progress',
+  'extension.welcome.required': 'Required',
+  'extension.welcome.optional': 'Optional',
+  'extension.welcome.back': 'Back',
+  'extension.welcome.continue': 'Continue',
+  'extension.welcome.skip': 'Skip',
+  'extension.welcome.signInTitle': 'Sign in to Chatofy',
+  'extension.welcome.signedIn': 'You’re signed in.',
+  'extension.welcome.microphoneTitle': 'Translate what you say too?',
+  'extension.welcome.microphoneBody':
+    'To translate what you say into the call, Chatofy needs your microphone. If you only want to understand the others, skip this.',
+  'extension.welcome.microphoneAllowed': 'Microphone allowed. Chatofy can translate what you say.',
+  'extension.welcome.microphoneLater': 'You can allow it later in Settings.',
+  'extension.welcome.defaultsTitle': 'Choose your usual languages',
+  'extension.welcome.defaultsBody':
+    'Every call starts with these. You can change them during a call or in Settings.',
+  'extension.welcome.finish': 'Finish',
+  'extension.welcome.doneTitle': 'You’re all set',
+  'extension.welcome.doneBody':
+    'Open a call, then click the Chatofy icon in the toolbar to start translating.',
+  // {name} is a platform's own name: Google Meet, Zoom, Facebook.
+  'extension.welcome.openMeeting': 'Open {name}',
+  'extension.welcome.openSettings': 'Open settings',
+  // The settings page, which the popup links to and Chrome lists as the extension's options.
+  'extension.options.pageTitle': 'Chatofy settings',
+  'extension.options.sections': 'Settings sections',
+  'extension.options.translation': 'Translation',
+  'extension.options.audio': 'Audio',
+  'extension.options.sites': 'Sites',
+  'extension.options.account': 'Account and credits',
+  'extension.options.about': 'About and updates',
+  'extension.options.noContexts':
+    'You have no AI Context yet. Create one on the Chatofy website, then choose it here.',
+  'extension.options.contextsSignIn': 'Sign in to choose an AI Context.',
+  'extension.options.checking': 'Checking for a new version…',
+  'extension.options.noUpdate': 'No newer version found.',
 
   // The popup footer's one line about this tab.
   'extension.status.ready': 'Ready.',

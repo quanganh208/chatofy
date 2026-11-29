@@ -50,9 +50,10 @@ function manifestMessages(messages: Messages): string {
 /**
  * Chrome MV3 build for the meeting translator.
  *
- * React and Tailwind reach the popup, and stop there. The constraint that once
- * kept them out of the whole extension was never about the popup: it is about the
- * overlay, which lives in a closed shadow root that a generated stylesheet does
+ * React and Tailwind reach the popup and the extension's own tab pages — welcome,
+ * options (Chrome's "Extension options", picked up from `entrypoints/options/`),
+ * update and microphone — and stop there. The constraint that once kept them out of
+ * the whole extension was never about those pages: it is about the overlay, which lives in a closed shadow root that a generated stylesheet does
  * not reach without being injected as a string. That surface is one status line
  * plus a transcript list, and its hand-written CSS stays hand-written.
  *
@@ -79,7 +80,7 @@ function manifestMessages(messages: Messages): string {
  */
 export default defineConfig({
   srcDir: '.',
-  // The popup, and only the popup, is a React surface. WXT's module rewrites the
+  // The extension's HTML pages are the React surfaces. WXT's module rewrites the
   // Vite config for every HTML entrypoint; the content script is not one, so
   // nothing here puts React or Tailwind on a meeting page.
   modules: ['@wxt-dev/module-react'],

@@ -5,17 +5,18 @@ import {
   formatSignedCredits,
   loadCredits,
   type CreditsResult,
-} from '../../src/credits';
-import { intlLocale, t } from '../../src/i18n';
+} from '../credits';
+import { intlLocale, t } from '../i18n';
+import { SettingsGroup, SettingsRow } from './settings-group';
 
 /**
- * The account's credits inside the settings pane: what is left and where it
- * comes from, the plan, and the newest five usage rows.
+ * The account's credits on the settings page: what is left and where it comes
+ * from, the plan, and the newest usage rows.
  *
  * A readout, not a control: nothing here is bought or changed. Buying happens on
  * the web, so an account let in to checkout is pointed there in words and every
- * other account reads why buying is closed. Read once each time the pane is
- * shown signed in — a popup lives seconds, so there is nothing to keep fresh.
+ * other account reads why buying is closed. Read each time the section is shown
+ * signed in, which is also how a reader refreshes it.
  */
 
 const DAY = new Intl.DateTimeFormat(intlLocale, {
@@ -29,11 +30,11 @@ function day(iso: string): string {
   return Number.isNaN(at) ? iso : DAY.format(at);
 }
 
-export function CreditsPane({ apiBaseUrl, active }: { apiBaseUrl?: string; active: boolean }) {
+export function CreditsPane({ apiBaseUrl }: { apiBaseUrl?: string }) {
   const [result, setResult] = useState<CreditsResult>();
 
   useEffect(() => {
-    if (!active || apiBaseUrl === undefined) return;
+    if (apiBaseUrl === undefined) return;
     let current = true;
     // `loadCredits` never throws; a failure arrives as `message`.
     void loadCredits(apiBaseUrl).then((loaded) => {
@@ -42,108 +43,92 @@ export function CreditsPane({ apiBaseUrl, active }: { apiBaseUrl?: string; activ
     return () => {
       current = false;
     };
-  }, [active, apiBaseUrl]);
+  }, [apiBaseUrl]);
 
   const balance = result?.balance ?? null;
 
   return (
-    <fieldset
-      id="credits"
-      className="border-hairline flex min-w-0 flex-col gap-2 border-0 border-t pt-3"
-    >
-      <legend className="text-muted-foreground text-label font-semibold tracking-wide uppercase">
-        {t('common.billing.title')}
-      </legend>
-
-      {result === undefined ? (
-        <p className="text-muted-foreground text-hint">{t('extension.credits.loading')}</p>
-      ) : null}
-      {result?.message ? (
-        <p role="status" className="text-muted-foreground text-hint">
-          {result.message}
-        </p>
-      ) : null}
-
-      {balance ? (
-        <>
-          <Line
-            label={t('common.billing.totalCredits')}
-            value={formatCredits(balance.totalCredits)}
-            detail={t('extension.credits.plan', {
-              plan: t(
-                balance.plan === 'pro' ? 'common.billing.planPro' : 'common.billing.planFree',
-              ),
-            })}
-            strong
-          />
-          <Line
-            label={t('common.billing.planCredits')}
-            value={formatCredits(balance.planCredits)}
-            detail={
-              balance.planResetsAt
-                ? t('common.billing.planResetsOn', { date: day(balance.planResetsAt) })
-                : undefined
-            }
-          />
-          <Line
-            label={t('common.billing.topupCredits')}
-            value={formatCredits(balance.topupCredits)}
-            detail={t('common.billing.topupNeverExpire')}
-          />
-          <p className="text-muted-foreground text-hint">
-            {balance.checkoutAllowed
+    <div id="credits" className="flex flex-col gap-6">
+      <SettingsGroup
+        title={t('common.billing.title')}
+        note={
+          balance
+            ? balance.checkoutAllowed
               ? t('extension.credits.buyOnWeb')
-              : t('common.billing.checkoutClosed')}
-          </p>
-        </>
-      ) : null}
+              : t('common.billing.checkoutClosed')
+            : undefined
+        }
+      >
+        {result === undefined ? <SettingsRow label={t('extension.credits.loading')} /> : null}
+        {result?.message ? (
+          <div role="status" className="text-muted-foreground text-hint py-3.5">
+            {result.message}
+          </div>
+        ) : null}
+        {balance ? (
+          <>
+            <SettingsRow
+              label={t('common.billing.totalCredits')}
+              note={t('extension.credits.plan', {
+                plan: t(
+                  balance.plan === 'pro' ? 'common.billing.planPro' : 'common.billing.planFree',
+                ),
+              })}
+            >
+              <Amount value={formatCredits(balance.totalCredits)} strong />
+            </SettingsRow>
+            <SettingsRow
+              label={t('common.billing.planCredits')}
+              note={
+                balance.planResetsAt
+                  ? t('common.billing.planResetsOn', { date: day(balance.planResetsAt) })
+                  : undefined
+              }
+            >
+              <Amount value={formatCredits(balance.planCredits)} />
+            </SettingsRow>
+            <SettingsRow
+              label={t('common.billing.topupCredits')}
+              note={t('common.billing.topupNeverExpire')}
+            >
+              <Amount value={formatCredits(balance.topupCredits)} />
+            </SettingsRow>
+          </>
+        ) : null}
+      </SettingsGroup>
 
       {result && balance ? (
-        result.usage.length === 0 ? (
-          <p className="text-muted-foreground text-hint">{t('common.billing.usageEmpty')}</p>
-        ) : (
-          <ul id="credit-usage" className="flex flex-col">
-            {result.usage.map((entry) => (
-              <li
-                key={entry.id}
-                className="border-hairline flex items-baseline justify-between gap-2 border-b py-1 last:border-b-0"
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-prose truncate">{USAGE_KIND_LABEL[entry.kind]}</span>
-                  <span className="text-muted-foreground text-hint">{day(entry.at)}</span>
-                </span>
-                <span className="text-prose shrink-0 tabular-nums">
-                  {formatSignedCredits(entry.credits)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )
+        <SettingsGroup title={t('common.billing.usageTitle')}>
+          {result.usage.length === 0 ? (
+            <SettingsRow label={t('common.billing.usageEmpty')} />
+          ) : (
+            <ul
+              id="credit-usage"
+              className="divide-hairline m-0 flex list-none flex-col divide-y p-0"
+            >
+              {result.usage.map((entry) => (
+                <li key={entry.id} className="flex items-baseline justify-between gap-4 py-3">
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-body truncate">{USAGE_KIND_LABEL[entry.kind]}</span>
+                    <span className="text-muted-foreground text-hint">{day(entry.at)}</span>
+                  </span>
+                  <span className="text-body shrink-0 tabular-nums">
+                    {formatSignedCredits(entry.credits)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SettingsGroup>
       ) : null}
-    </fieldset>
+    </div>
   );
 }
 
-function Line({
-  label,
-  value,
-  detail,
-  strong = false,
-}: {
-  label: string;
-  value: string;
-  detail?: string;
-  strong?: boolean;
-}) {
+function Amount({ value, strong = false }: { value: string; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-2">
-      <span className="flex min-w-0 flex-col">
-        <span className="text-prose">{label}</span>
-        {detail ? <span className="text-muted-foreground text-hint">{detail}</span> : null}
-      </span>
-      <span className={`text-prose shrink-0 tabular-nums${strong ? ' font-semibold' : ''}`}>
-        {value}
-      </span>
-    </div>
+    <span className={`text-body tabular-nums${strong ? ' font-semibold' : ' text-prose'}`}>
+      {value}
+    </span>
   );
 }
