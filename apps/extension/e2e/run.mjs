@@ -1612,6 +1612,7 @@ try {
           tabId,
           signedIn: message.state?.signedIn,
           expand: message.state?.expand,
+          capture: message.state?.errors?.capture,
         });
       }
       return send(tabId, message, ...rest);
@@ -1681,6 +1682,106 @@ try {
     `${tabsBefore} tabs before, ${tabsAfter} after`,
   );
   await asker.close();
+
+  // Nor before the recording notice has been read, by any route. The popup
+  // withholds Start in that state, but the keyboard shortcut, the context menu
+  // and the overlay's own Start reach the worker without it. A key sent into
+  // the page through the DevTools protocol never reaches Chrome's command
+  // handling, so the shortcut is fired by dispatching `onCommand` inside the
+  // worker: the listener it runs is the shortcut's own. Signed in for this, so
+  // the notice is
+  // the only gate left to refuse: without a session the sign-in gate would
+  // refuse on its own and these checks would pass with the notice gate deleted.
+  await worker.evaluate(() =>
+    Promise.all([
+      chrome.storage.local.remove('chatofy.recordingNoticeSeen'),
+      chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' }),
+    ]),
+  );
+  await page.waitForTimeout(500);
+  const noticeRefusal = () =>
+    worker.evaluate(
+      (tabId) => self.__renders.filter((r) => r.tabId === tabId && r.expand === true).at(-1),
+      meetTabId,
+    );
+  const noticeLine = copy('extension.error.readNoticeFirst');
+  const noticeTabOpen = () =>
+    context.pages().some((p) => isWelcome(p) && p.url().endsWith('#notice'));
+  const noticeRoutes = [
+    {
+      name: 'the keyboard shortcut',
+      run: () =>
+        worker.evaluate(async (tabId) => {
+          chrome.commands.onCommand.dispatch('toggle-capture', await chrome.tabs.get(tabId));
+        }, meetTabId),
+    },
+    {
+      // The message the popup's Start sends, from an extension page.
+      name: 'a start sent to the worker',
+      run: async () => {
+        const sender = await context.newPage();
+        await sender.goto(`chrome-extension://${extensionId}/popup.html`);
+        await sender.waitForTimeout(300);
+        await sender.evaluate(
+          (tabId) => chrome.runtime.sendMessage({ to: 'worker', type: 'start', tabId }),
+          meetTabId,
+        );
+        await sender.close();
+      },
+    },
+    {
+      // The exact message the overlay's Start sends, from the content script's
+      // own world on the meeting tab, so the worker sees the same sender.
+      name: "the overlay's Start",
+      run: () =>
+        worker.evaluate(async (tabId) => {
+          await chrome.scripting.executeScript({
+            target: { tabId },
+            world: 'ISOLATED',
+            func: () =>
+              chrome.runtime
+                .sendMessage({ to: 'worker', type: 'toggle' })
+                .then(() => true)
+                .catch(() => true),
+          });
+        }, meetTabId),
+    },
+  ];
+  for (const route of noticeRoutes) {
+    await worker.evaluate(() => {
+      self.__renders = [];
+    });
+    for (const p of context.pages().filter(isWelcome)) await p.close();
+    await route.run();
+    await page.waitForTimeout(900);
+    check(
+      `${route.name} starts no capture before the recording notice has been read`,
+      (await worker.evaluate(() => chrome.offscreen.hasDocument())) === false,
+    );
+    const refused = await noticeRefusal();
+    check(
+      `${route.name}, refused for the notice, opens the overlay on why and the notice itself`,
+      refused?.capture === noticeLine && noticeTabOpen(),
+      `${JSON.stringify(refused)}; notice tab open: ${noticeTabOpen()}`,
+    );
+  }
+  for (const p of context.pages().filter(isWelcome)) await p.close();
+  await worker.evaluate(() => {
+    self.__renders = [];
+  });
+  await worker.evaluate(() => chrome.storage.local.set({ 'chatofy.recordingNoticeSeen': true }));
+  await page.waitForTimeout(600);
+  const afterRead = await worker.evaluate(
+    (tabId) => self.__renders.filter((r) => r.tabId === tabId).at(-1),
+    meetTabId,
+  );
+  check(
+    'reading the notice takes the line saying it must be read off the overlay',
+    afterRead !== undefined && afterRead.capture === undefined,
+    JSON.stringify(afterRead),
+  );
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.accessToken'));
+  await page.waitForTimeout(300);
 
   // ------------------------------------------------------ the screenshot set
   /*

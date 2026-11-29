@@ -1937,6 +1937,8 @@ export const en = {
   // Failures a capture reports, shown in the popup and the overlay.
   'extension.error.unreachable': 'Can’t reach {origin}. Check your connection and try again.',
   'extension.error.signInFirst': 'Sign in to Chatofy first',
+  'extension.error.readNoticeFirst':
+    'Read how recording works before you start. It’s open in another tab.',
   'extension.error.tabClosed': 'The call tab was reloaded or closed. Start Chatofy on it again.',
   'extension.error.microphoneFailed': 'Couldn’t translate what you say. Try again.',
   'extension.error.tabCaptureFailed': 'Couldn’t translate this call. Try again.',

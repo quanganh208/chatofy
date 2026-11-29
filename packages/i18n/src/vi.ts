@@ -1602,6 +1602,8 @@ export const vi: Messages = {
   'extension.error.unreachable':
     'Chưa kết nối được tới {origin}. Bạn kiểm tra kết nối rồi thử lại nhé.',
   'extension.error.signInFirst': 'Bạn đăng nhập Chatofy trước nhé',
+  'extension.error.readNoticeFirst':
+    'Bạn đọc lưu ý về ghi âm trước khi bắt đầu nhé. Lưu ý đã mở ở một thẻ khác.',
   'extension.error.tabClosed':
     'Thẻ cuộc gọi đã tải lại hoặc đã đóng. Bạn bật lại Chatofy trên thẻ đó nhé.',
   'extension.error.microphoneFailed': 'Chưa dịch được lời bạn nói. Bạn thử lại nhé.',

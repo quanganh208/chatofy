@@ -237,6 +237,15 @@ describe('OverlayPublisher', () => {
   });
 
   describe('publishError', () => {
+    it('opens the panel on that render only when asked to', () => {
+      const h = harness();
+      h.publisher.setTarget(1);
+
+      h.publisher.publishError('capture', 'read the notice', { expand: true });
+      expect(h.last()!.expand).toBe(true);
+      expect(h.publisher.current.expand).toBeUndefined();
+    });
+
     it('merges into the errors already showing', () => {
       const h = harness();
       h.publisher.setTarget(1);

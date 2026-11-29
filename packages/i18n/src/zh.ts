@@ -1531,6 +1531,7 @@ export const zh: Messages = {
 
   'extension.error.unreachable': '连不上 {origin}，请检查网络后重试。',
   'extension.error.signInFirst': '请先登录 Chatofy',
+  'extension.error.readNoticeFirst': '开始前请先阅读录音说明，说明已在另一个标签页中打开。',
   'extension.error.tabClosed': '通话标签页已刷新或关闭，请在这个标签页上重新启动 Chatofy。',
   'extension.error.microphoneFailed': '没能翻译你说的话，请重试。',
   'extension.error.tabCaptureFailed': '没能翻译这个通话，请重试。',

@@ -5,7 +5,13 @@ import { OffscreenHost } from '../src/offscreen-host';
 import { answerOffscreenRequest } from '../src/offscreen-request-handler';
 import { OverlayPublisher } from '../src/overlay-publisher';
 import { recordSyncedFields, sendPendingPreferences } from '../src/preferences-store';
-import { loadSettings, saveSettings, WEB_BASE_URL } from '../src/settings';
+import {
+  loadSettings,
+  recordingNoticeSeen,
+  saveSettings,
+  watchRecordingNoticeSeen,
+  WEB_BASE_URL,
+} from '../src/settings';
 import { completeWebSignIn, openWebSignIn, webSignInCodeOf } from '../src/web-sign-in';
 import { isOverlaySender, rebroadcastOverlays, refuseSignedOutStart } from '../src/overlay-sign-in';
 import { loadAccessToken, onSignedInChanged } from '../src/token-storage';
@@ -23,7 +29,8 @@ import {
   supportOf,
 } from '../src/supported-meeting-url';
 import { t } from '../src/i18n';
-import { openWelcome } from '../src/setup-progress';
+import { loadSetupProgress, missingRequiredStep, openWelcome } from '../src/setup-progress';
+import { noticeAdmitsStart, unreadNoticeMessage } from '../src/recording-notice-refusal';
 import { readerMessage } from '../src/reader-facing-error';
 import { RelayFailureReporter } from '../src/relay-failure-reporter';
 
@@ -302,6 +309,20 @@ async function startCapture(tabId: number): Promise<void> {
   // have left both able to record on a platform the user had switched off.
   if (!(await runsOnTab(tabId))) return;
 
+  // Nothing is captured before the recording notice has been read, from any
+  // route: the popup withholds Start, but the shortcut, the menu, the overlay
+  // and a settings reopen all arrive here without it. A read that fails throws
+  // to the caller's failure report, so the gate fails closed.
+  const noticeAdmits = await noticeAdmitsStart(tabId, {
+    noticeSeen: recordingNoticeSeen,
+    capturedTabId: activeTabId,
+    publishCaptureError: (message, once) => publisher.publishError('capture', message, once),
+    render: renderTo,
+    idleState: idleOverlayState,
+    openNotice: () => openWelcome('notice'),
+  });
+  if (!noticeAdmits) return;
+
   // Signed out, nothing is captured at all. Checked here and not left to the
   // offscreen document, which does refuse without a token — but only after this
   // tab's audio has been taken and the offscreen document opened, for a capture
@@ -556,6 +577,21 @@ export default defineBackground(() => {
       .catch(() => undefined);
   });
 
+  // Once the notice is read, the line saying it must be is no longer true:
+  // taken off the captured tab's overlay and every other meeting tab's.
+  watchRecordingNoticeSeen(() => {
+    if (publisher.current.errors.capture === unreadNoticeMessage()) {
+      publisher.clearError('capture');
+    }
+    void rebroadcastOverlays({
+      meetingTabIds,
+      capturedTabId: activeTabId,
+      republish: () => publisher.republish(),
+      render: renderTo,
+      idleState: idleOverlayState,
+    });
+  });
+
   // Signing in or out flips every overlay between Start and Sign in, without a
   // reload. Only on a flip: a refresh renewing the session changes nothing shown.
   onSignedInChanged((signedIn) => {
@@ -576,10 +612,15 @@ export default defineBackground(() => {
     // fires this, and someone who already has the extension set up must not be
     // handed the welcome page again; a reader who upgraded from a build without it
     // finishes any open step from the popup instead.
+    // A reinstall by hand that kept this profile's storage is an `install` too,
+    // and a reader whose required steps are all done must not be sent through
+    // setup again.
     if (details.reason === 'install') {
-      void openWelcome().catch((error: unknown) =>
-        console.warn('[chatofy] could not open the welcome page', error),
-      );
+      void loadSetupProgress()
+        .then((progress) => (missingRequiredStep(progress) === null ? undefined : openWelcome()))
+        .catch((error: unknown) =>
+          console.warn('[chatofy] could not open the welcome page', error),
+        );
     }
     chrome.contextMenus.removeAll(() => {
       chrome.contextMenus.create({

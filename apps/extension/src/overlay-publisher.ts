@@ -224,8 +224,12 @@ export class OverlayPublisher {
   }
 
   /** Merge an error into one of the worker's own slots, keeping the rest. */
-  publishError(slot: WorkerErrorSlot, message: string): void {
-    this.publish({ ...this.state, errors: { ...this.state.errors, [slot]: message } });
+  publishError(
+    slot: WorkerErrorSlot,
+    message: string,
+    once: Pick<OverlayState, 'expand'> = {},
+  ): void {
+    this.publish({ ...this.state, errors: { ...this.state.errors, [slot]: message } }, once);
   }
 
   /**
