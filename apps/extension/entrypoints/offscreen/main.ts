@@ -4,6 +4,7 @@ import { applyLocale } from '../../src/i18n';
 import { createLanguagePairSession } from '../../src/language-pair-session';
 import { EchoMonitor } from '../../src/echo-monitor';
 import { MeetingCapture } from '../../src/meeting-capture';
+import { beginCapture } from '../../src/offscreen-begin';
 import { openGatedMicrophone } from '../../src/outbound-mic';
 import {
   requestCaptureToken,
@@ -14,7 +15,6 @@ import { openTabAudio } from '../../src/tab-audio-source';
 import { VoiceHold } from '../../src/outbound-voice-lease';
 import { forContext } from '../../src/messages';
 import type { OutboundCommand } from '../../src/outbound-channel';
-import { readerMessage } from '../../src/reader-facing-error';
 
 /**
  * The offscreen document: the browser half of the audio graph.
@@ -98,15 +98,8 @@ chrome.runtime.onMessage.addListener((message) => {
     // it speaks; applied before anything is said, and kept for the whole capture.
     const language = asLocale(forOffscreen.locale);
     if (language) applyLocale(language);
-    capture
-      .begin(forOffscreen.streamId, forOffscreen.settings, forOffscreen.patched)
-      .catch((err: unknown) => {
-        // Kept for whoever reads this document's console; the reader is told in
-        // their own language, never in the English the error may carry.
-        console.warn('[chatofy] capture failed to start', err);
-        capture.noteStartFailure(readerMessage(err, 'common.realtime.startFailed'));
-        void capture.end().then(() => capture.reportStatus());
-      });
+    // Failures are reported inside, as a status and a failed `capture.started`.
+    void beginCapture(capture, forOffscreen, send);
     return;
   }
 

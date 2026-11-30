@@ -250,6 +250,11 @@ export type ExtensionMessage =
        * over because an offscreen document has no `chrome.storage` to read it.
        */
       locale: Locale;
+      /**
+       * Names this start, so the `capture.started` answering it can be told
+       * from one answering an earlier start (`capture-start-window.ts`).
+       */
+      startId: number;
     }
   /**
    * Worker → offscreen: the running capture's voices changed. Both legs, so the
@@ -314,6 +319,13 @@ export type ExtensionMessage =
   | { to: 'worker'; type: 'languageMismatch'; hint: LanguageMismatchHint }
   /** Offscreen → worker: how it is going, forwarded to popup and overlay. */
   | { to: 'worker'; type: 'status'; status: CaptureStatus }
+  /**
+   * Offscreen → worker: the start `begin` named by `startId` finished, running
+   * (`ok`) or failed. Sent once per `begin`, unlike `status`, which any live
+   * capture sends whenever something changes — including the capture a start
+   * is replacing.
+   */
+  | { to: 'worker'; type: 'capture.started'; startId: number; ok: boolean }
   /**
    * Offscreen → worker → content: the whole transcript for the overlay.
    *
