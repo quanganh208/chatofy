@@ -47,4 +47,9 @@ export class UsersService {
   findAuthStateById(id: string): Promise<UserAuthState | null> {
     return this.userRepo.findAuthStateById(id);
   }
+
+  /** Ends every access token issued before `at`; see the repository. */
+  revokeAllSessions(id: string, at: Date): Promise<Date | null> {
+    return this.userRepo.revokeAllSessions(id, at);
+  }
 }

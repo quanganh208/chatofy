@@ -31,9 +31,11 @@
  */
 export function isRevokedByPasswordChange(
   issuedAtSeconds: unknown,
-  passwordChangedAt: Date | null,
+  passwordChangedAt: Date | null | undefined,
 ): boolean {
-  if (passwordChangedAt === null) return false;
+  // Absent is "never", like null: an identity older than a stamp's column
+  // answers without the field.
+  if (passwordChangedAt == null) return false;
 
   // A credential that cannot say when it was issued cannot be shown to postdate
   // the change, so it is refused rather than given the benefit of the doubt.
@@ -49,3 +51,40 @@ export function isRevokedByPasswordChange(
   const changedAt = Math.floor(passwordChangedAt.getTime() / 1000);
   return Math.floor(issuedAtSeconds) < changedAt;
 }
+
+/**
+ * When a user's sessions were last ended at once, or null if never.
+ *
+ * Written by identity when a refresh token is presented twice (reuse): that
+ * revokes the stolen family, and this stamp makes every access token issued
+ * before it fail too, so a thief's already-minted token dies with the family
+ * and a socket it reopens is refused at the upgrade. Ceiled to the next second
+ * and only ever moved forward, like `passwordChangedAt`, and compared with the
+ * same rule. Refresh families are deliberately NOT checked against it: reuse
+ * proves possession of one family, and the user's other devices keep theirs,
+ * renewing their access token once.
+ */
+export function isRevokedBySessionsRevoke(
+  issuedAtSeconds: unknown,
+  sessionsRevokedAt: Date | null | undefined,
+): boolean {
+  return isRevokedByPasswordChange(issuedAtSeconds, sessionsRevokedAt);
+}
+
+/** Every rule that can revoke a live ACCESS token, in one place. */
+export function isAccessTokenRevoked(
+  issuedAtSeconds: unknown,
+  state: {
+    passwordChangedAt: Date | null;
+    sessionsRevokedAt?: Date | null;
+  },
+): boolean {
+  return (
+    isRevokedByPasswordChange(issuedAtSeconds, state.passwordChangedAt) ||
+    isRevokedBySessionsRevoke(issuedAtSeconds, state.sessionsRevokedAt)
+  );
+}
+
+/** The whole second a revocation stamp written now must carry (see above). */
+export const revocationStampNow = (): Date =>
+  new Date(Math.ceil(Date.now() / 1000) * 1000);

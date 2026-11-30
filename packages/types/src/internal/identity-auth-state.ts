@@ -13,8 +13,8 @@ export const identityAuthStateSchema = z.object({
   /** When the password last changed; a token issued before it is revoked. */
   passwordChangedAt: instantSchema,
   /**
-   * When every session was ended at once; a token issued before it is
-   * revoked. Always null until identity records a revoke-all instant.
+   * When every session was ended at once (refresh-token reuse); an access
+   * token issued before it is revoked.
    */
   sessionsRevokedAt: instantSchema,
 });

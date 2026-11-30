@@ -8,11 +8,13 @@ import {
   checkAccessTokenClaims,
   type AccessTokenSignatureVerifier,
 } from './access-token-claims';
-import { isRevokedByPasswordChange } from './password-change-revocation';
+import { isAccessTokenRevoked } from './password-change-revocation';
 
 /** The two facts about a user that can revoke a live access token. */
 export interface TokenRevocationState {
   passwordChangedAt: Date | null;
+  /** When every session was ended at once; see `isRevokedBySessionsRevoke`. */
+  sessionsRevokedAt: Date | null;
 }
 
 /**
@@ -91,7 +93,7 @@ export async function verifyAccessToken(
   // `SessionRefreshService`, which applies the same rule to a refresh
   // family's `issuedAt`. Two copies of this comparison drifting apart is a
   // silent revocation hole.
-  if (isRevokedByPasswordChange(claims.iat, state.passwordChangedAt)) {
+  if (isAccessTokenRevoked(claims.iat, state)) {
     throw new UnauthorizedException('Invalid token');
   }
 
