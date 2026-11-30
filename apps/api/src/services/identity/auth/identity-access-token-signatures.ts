@@ -21,8 +21,8 @@ const HS256_REPORT_INTERVAL_MS = 10 * 60_000;
  * public key, `none`, HS384 under the same secret) fails in the branch it
  * picked. Only identity runs this; every other service accepts EdDSA alone.
  *
- * The HS256 branch is temporary and logs how much it is still used, so the
- * change that removes it can point at a window with none.
+ * The HS256 branch is temporary; `noteAccepted` logs how much it is still
+ * used, so the change that removes it can point at a window with none.
  */
 export class IdentityAccessTokenSignatures implements AccessTokenSignatureVerifier {
   private readonly logger = new Logger('AccessTokenVerify');
@@ -49,13 +49,22 @@ export class IdentityAccessTokenSignatures implements AccessTokenSignatureVerifi
         algorithms: ['HS256'],
         ignoreExpiration: true,
       });
-      this.countHs256();
       return payload;
     }
     throw new Error('unsupported alg');
   }
 
-  private countHs256(): void {
+  /**
+   * Called once a token has passed EVERYTHING (signature, claims,
+   * revocation), so the count is of HS256 tokens identity really let in —
+   * the number the change removing HS256 has to see reach zero. Silent while
+   * identity still signs HS256: then every token is HS256 and the count says
+   * nothing.
+   */
+  noteAccepted(token: string): void {
+    if (this.keyring.signAlg !== 'EdDSA' || claimedAlg(token) !== 'HS256') {
+      return;
+    }
     this.hs256Accepted += 1;
     const now = Date.now();
     if (now - this.hs256ReportedAt < HS256_REPORT_INTERVAL_MS) return;

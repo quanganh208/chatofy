@@ -46,10 +46,12 @@ export class JwtAuthAdapter implements AuthAdapter {
    * itself is `verifyAccessToken`, shared with every other service.
    * `JwtAuthGuard` and the gateways' upgrade check both route through here.
    */
-  verifyToken(token: string): Promise<AuthClaims> {
-    return verifyAccessToken(this.signatures, token, (id) =>
+  async verifyToken(token: string): Promise<AuthClaims> {
+    const claims = await verifyAccessToken(this.signatures, token, (id) =>
       this.users.findAuthStateById(id),
     );
+    this.signatures.noteAccepted(token);
+    return claims;
   }
 
   /**

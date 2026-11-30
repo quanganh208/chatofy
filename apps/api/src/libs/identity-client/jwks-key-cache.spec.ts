@@ -11,6 +11,7 @@ import { loadAccessTokenSigningKey } from '../auth-guard/access-token-keys';
 import { IdentityUnavailableError } from './identity-unavailable.error';
 import type { IdentityClientPort } from './identity-client.port';
 import {
+  JWKS_COLD_RETRY_MS,
   JWKS_REFRESH_MS,
   JWKS_UNKNOWN_KID_COOLDOWN_MS,
   JwksKeyCache,
@@ -46,6 +47,22 @@ describe('JwksKeyCache', () => {
     await expect(cache.keyFor(key.kid)).rejects.toBeInstanceOf(
       IdentityUnavailableError,
     );
+  });
+
+  it('remembers a failed cold read for 2 s instead of asking identity per request', async () => {
+    const c = clock();
+    const source = vi.fn().mockRejectedValue(new Error('refused'));
+    const cache = new JwksKeyCache(source, c.now);
+    for (let i = 0; i < 3; i += 1) {
+      await expect(cache.keyFor(key.kid)).rejects.toBeInstanceOf(
+        IdentityUnavailableError,
+      );
+    }
+    expect(source).toHaveBeenCalledTimes(1);
+    c.advance(JWKS_COLD_RETRY_MS);
+    source.mockResolvedValue({ keys: [key.jwk] });
+    expect(await cache.keyFor(key.kid)).not.toBeNull();
+    expect(source).toHaveBeenCalledTimes(2);
   });
 
   it('reads an EMPTY key set as an outage too', async () => {
@@ -93,6 +110,20 @@ describe('JwksKeyCache', () => {
     );
     expect(found.every((k) => k !== null)).toBe(true);
     expect(source).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers an unknown kid as an outage when the re-read fails', async () => {
+    const c = clock();
+    const source = vi.fn().mockResolvedValueOnce({ keys: [key.jwk] });
+    const cache = new JwksKeyCache(source, c.now);
+    await cache.keyFor(key.kid);
+    source.mockRejectedValue(new Error('down'));
+    c.advance(JWKS_UNKNOWN_KID_COOLDOWN_MS);
+    await expect(cache.keyFor('new-kid')).rejects.toBeInstanceOf(
+      IdentityUnavailableError,
+    );
+    // The key already held is still served.
+    expect(await cache.keyFor(key.kid)).not.toBeNull();
   });
 
   it('does not re-read for unknown kids inside the cooldown', async () => {

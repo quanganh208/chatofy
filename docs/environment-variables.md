@@ -119,8 +119,11 @@ the container:
 
 ```bash
 pnpm --filter api exec tsx scripts/generate-jwt-keypair.mts >> prod.env
-AUTH_JWT_PRIVATE_KEY=... pnpm --filter api exec tsx scripts/generate-jwt-keypair.mts --check
+pnpm --filter api exec tsx scripts/generate-jwt-keypair.mts --check prod.env
 ```
+
+`--check` reads the key line from the file you name and prints only its `kid`,
+so the key never passes through a terminal or shell history.
 
 The key is one line of base64 PKCS8 DER; a PEM also reads. The api loads and
 self-tests it at boot and refuses to start on a key it cannot use. While the

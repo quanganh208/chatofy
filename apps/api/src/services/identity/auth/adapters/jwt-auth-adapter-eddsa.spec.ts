@@ -1,6 +1,6 @@
 import { createHmac, generateKeyPairSync } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
-import { UnauthorizedException } from '@nestjs/common';
+import { Logger, UnauthorizedException } from '@nestjs/common';
 import { CompactSign, decodeProtectedHeader } from 'jose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -174,6 +174,24 @@ describe('JwtAuthAdapter with an Ed25519 key', () => {
     await expect(rolledBack.verifyToken(issued)).resolves.toMatchObject({
       sub: 'user_1',
     });
+  });
+
+  it('counts only HS256 tokens it fully accepted, and only once it signs EdDSA', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+    const counted = () =>
+      log.mock.calls.filter(([m]) => String(m).includes('HS256 access token'));
+    // Signing HS256 (prod before the key): every token is HS256, so silent.
+    const keyless = adapterWith(new AccessTokenKeyring(null, 'HS256'));
+    await keyless.verifyToken(await keyless.issueToken('user_1'));
+    expect(counted()).toHaveLength(0);
+    // Signing EdDSA: an expired HS256 token is refused and not counted...
+    const expired = await jwt.signAsync({ sub: 'user_1' }, { expiresIn: -1 });
+    await expect(adapter.verifyToken(expired)).rejects.toThrow();
+    expect(counted()).toHaveLength(0);
+    // ...and a live one is.
+    await adapter.verifyToken(await jwt.signAsync({ sub: 'user_1' }));
+    expect(counted()).toHaveLength(1);
+    log.mockRestore();
   });
 
   it('refuses EdDSA tokens when no key is configured', async () => {
