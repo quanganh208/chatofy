@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { USER_REPOSITORY } from './interfaces/user-repository.interface';
 import { PrismaUserRepository } from './repositories/prisma-user.repository';
 import { UsersService } from './users.service';
+import { IdentityPrismaModule } from '../prisma/identity-prisma.module';
 
 /**
  * Users module — binds USER_REPOSITORY token to PrismaUserRepository.
@@ -13,6 +14,7 @@ import { UsersService } from './users.service';
  * service every module can inject.
  */
 @Module({
+  imports: [IdentityPrismaModule],
   providers: [
     UsersService,
     {

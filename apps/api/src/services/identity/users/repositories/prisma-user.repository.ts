@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { IdentityPrismaService } from '../../prisma/identity-prisma.service';
 import {
   CreateUserDto,
   UniqueUserField,
@@ -123,11 +123,11 @@ function uniqueViolationField(err: unknown): UniqueUserField | null {
  *
  * Every method selects RECORD_SELECT except findCredentialsByEmail, which is the
  * single sanctioned reader of `passwordHash`.
- * PrismaService is injected via the global PrismaModule.
+ * IdentityPrismaService is injected via the global PrismaModule.
  */
 @Injectable()
 export class PrismaUserRepository implements UserRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: IdentityPrismaService) {}
 
   async findById(id: string): Promise<UserRecord | null> {
     const row = await this.prisma.user.findUnique({

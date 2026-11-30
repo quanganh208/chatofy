@@ -47,7 +47,7 @@ const LEDGER_HTTP = {
  * contain, or — worse — answer from a database that is not its own.
  */
 export const SPLIT_REQUIREMENTS: Record<SplitService, SplitRequirements> = {
-  identity: { http: [], tokens: ANSWERS_ALL },
+  identity: { http: [], tokens: ANSWERS_ALL, database: 'identity' },
   billing: {
     http: [IDENTITY_HTTP],
     tokens: ['billing', 'workspace', 'conference', 'realtime-translate'],
