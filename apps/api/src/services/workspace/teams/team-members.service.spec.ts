@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConfigService } from '@nestjs/config';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { WorkspacePrismaService } from '../prisma/workspace-prisma.service';
 import { mintTeamScope } from '../../../libs/common/library-scope/library-scope';
 import type { IdentityClientPort } from '../../../libs/identity-client/identity-client.port';
 import type { TeamAccessService } from './team-access.service';
@@ -28,7 +28,7 @@ function makeService() {
         },
       ]),
     },
-  } as unknown as PrismaService;
+  } as unknown as WorkspacePrismaService;
   const config = {
     get: vi.fn(() => 'https://cdn.example.com/'),
   } as unknown as ConfigService<never, true>;

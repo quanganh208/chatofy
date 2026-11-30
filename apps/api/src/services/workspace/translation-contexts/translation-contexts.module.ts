@@ -5,6 +5,7 @@ import { PrismaTranslationContextStore } from './stores/prisma-translation-conte
 import { TranslationContextsController } from './translation-contexts.controller';
 import { TeamTranslationContextsController } from './team-translation-contexts.controller';
 import { TranslationContextsService } from './translation-contexts.service';
+import { WorkspacePrismaModule } from '../prisma/workspace-prisma.module';
 
 /**
  * The AI Context library — what the translator is told about a kind of
@@ -22,7 +23,7 @@ import { TranslationContextsService } from './translation-contexts.service';
  * once per conversation — so the translate path never looks a context id up.
  */
 @Module({
-  imports: [TeamsModule],
+  imports: [WorkspacePrismaModule, TeamsModule],
   controllers: [
     TranslationContextsController,
     TeamTranslationContextsController,

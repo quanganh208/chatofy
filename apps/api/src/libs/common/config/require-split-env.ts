@@ -52,7 +52,11 @@ export const SPLIT_REQUIREMENTS: Record<SplitService, SplitRequirements> = {
     http: [IDENTITY_HTTP],
     tokens: ['billing', 'workspace', 'conference', 'realtime-translate'],
   },
-  workspace: { http: [IDENTITY_HTTP, LEDGER_HTTP], tokens: ['workspace'] },
+  workspace: {
+    http: [IDENTITY_HTTP, LEDGER_HTTP],
+    tokens: ['workspace'],
+    database: 'workspace',
+  },
   conference: {
     http: [IDENTITY_HTTP, LEDGER_HTTP],
     tokens: ['conference'],

@@ -11,8 +11,8 @@ import {
   type LanguageCode,
   type SpeakerRole,
 } from '@chatofy/types';
-import type { Prisma } from '@prisma/client';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import type { Prisma } from '../../generated/prisma/client';
+import { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import {
   isRetryableConflict,
   pause,
@@ -173,7 +173,7 @@ const SUMMARY_SELECT = {
 export class PrismaConversationStore implements ConversationStore {
   private readonly logger = new Logger(PrismaConversationStore.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: WorkspacePrismaService) {}
 
   /**
    * Create or replace one conversation, in full.

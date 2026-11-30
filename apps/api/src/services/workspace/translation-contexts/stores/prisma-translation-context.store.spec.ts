@@ -5,7 +5,7 @@ import {
   CONTEXT_LIMITS,
   type SaveTranslationContextRequest,
 } from '@chatofy/types';
-import type { PrismaService } from '../../../../prisma/prisma.service';
+import type { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import { PrismaTranslationContextStore } from './prisma-translation-context.store';
 import {
   mintTeamScope,
@@ -190,7 +190,7 @@ function fakePrisma(
     $transaction:
       options.transaction ??
       vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
-  } as unknown as PrismaService;
+  } as unknown as WorkspacePrismaService;
 
   return {
     store: new PrismaTranslationContextStore(prisma),

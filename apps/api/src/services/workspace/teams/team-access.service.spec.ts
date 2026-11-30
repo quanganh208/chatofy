@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { WorkspacePrismaService } from '../prisma/workspace-prisma.service';
 import { TeamAccessService } from './team-access.service';
 
 function makeService() {
@@ -8,7 +8,7 @@ function makeService() {
   const findMany = vi.fn();
   const prisma = {
     teamMember: { findUnique, findMany },
-  } as unknown as PrismaService;
+  } as unknown as WorkspacePrismaService;
   return { service: new TeamAccessService(prisma), findUnique, findMany };
 }
 

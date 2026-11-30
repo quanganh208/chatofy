@@ -8,7 +8,7 @@ import {
   type GlossaryEntry,
   type TranslationContext,
 } from '@chatofy/types';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '../../generated/prisma/client';
 import {
   canEditRow,
   type LibraryScope,

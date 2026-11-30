@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import type { PrismaService } from '../../../../prisma/prisma.service';
+import type { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import { PrismaConversationStore } from './prisma-conversation.store';
 import type { ConversationWrite } from '../interfaces/conversation-store.interface';
 
@@ -148,7 +148,9 @@ function fakePrisma(
     },
   );
 
-  const prisma = { $transaction: transaction } as unknown as PrismaService;
+  const prisma = {
+    $transaction: transaction,
+  } as unknown as WorkspacePrismaService;
 
   return {
     store: new PrismaConversationStore(prisma),
@@ -223,7 +225,7 @@ describe('PrismaConversationStore', () => {
       const updateMany = vi.fn().mockResolvedValue({ count });
       const prisma = {
         conversation: { updateMany },
-      } as unknown as PrismaService;
+      } as unknown as WorkspacePrismaService;
       return { store: new PrismaConversationStore(prisma), updateMany };
     }
 
@@ -276,7 +278,7 @@ describe('PrismaConversationStore', () => {
       const prisma = {
         conversation: { update },
         conversationTurn: { groupBy },
-      } as unknown as PrismaService;
+      } as unknown as WorkspacePrismaService;
       return { store: new PrismaConversationStore(prisma), update, groupBy };
     }
 
@@ -554,7 +556,7 @@ describe('PrismaConversationStore', () => {
       const prisma = {
         conversation: { findMany },
         conversationTurn: { groupBy },
-      } as unknown as PrismaService;
+      } as unknown as WorkspacePrismaService;
       return Object.assign(new PrismaConversationStore(prisma), {
         findMany,
         groupBy,
@@ -719,7 +721,7 @@ describe('PrismaConversationStore', () => {
       const findUnique = vi.fn().mockResolvedValue(found);
       const prisma = {
         conversation: { findUnique },
-      } as unknown as PrismaService;
+      } as unknown as WorkspacePrismaService;
       return new PrismaConversationStore(prisma);
     }
 

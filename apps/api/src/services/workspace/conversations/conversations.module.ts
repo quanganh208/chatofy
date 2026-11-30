@@ -5,6 +5,7 @@ import { CONVERSATION_STORE } from './interfaces/conversation-store.interface';
 import { PrismaConversationStore } from './stores/prisma-conversation.store';
 import { ConversationsController } from './conversations.controller';
 import { ConversationsService } from './conversations.service';
+import { WorkspacePrismaModule } from '../prisma/workspace-prisma.module';
 
 /**
  * Conversation history — the API's transcript.
@@ -23,7 +24,7 @@ import { ConversationsService } from './conversations.service';
   // decides whether R2 is configured, so importing it — rather than reading env
   // here — is what keeps the deployment question in one place.
   // SummarizationModule, not MinutesModule: that one imports this one.
-  imports: [StorageModule, SummarizationModule],
+  imports: [WorkspacePrismaModule, StorageModule, SummarizationModule],
   controllers: [ConversationsController],
   providers: [
     ConversationsService,

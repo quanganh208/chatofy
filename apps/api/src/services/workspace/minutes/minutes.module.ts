@@ -5,6 +5,7 @@ import { MINUTES_STORE } from './interfaces/minutes-store.interface';
 import { PrismaMinutesStore } from './stores/prisma-minutes.store';
 import { MinutesController } from './minutes.controller';
 import { MinutesService } from './minutes.service';
+import { WorkspacePrismaModule } from '../prisma/workspace-prisma.module';
 
 /**
  * Minutes module.
@@ -27,7 +28,7 @@ import { MinutesService } from './minutes.service';
  * it.
  */
 @Module({
-  imports: [ConversationsModule, SummarizationModule],
+  imports: [WorkspacePrismaModule, ConversationsModule, SummarizationModule],
   controllers: [MinutesController],
   providers: [
     { provide: MINUTES_STORE, useClass: PrismaMinutesStore },

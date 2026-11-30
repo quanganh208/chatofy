@@ -9,6 +9,7 @@ import { TeamInvitesController } from './invites/team-invites.controller';
 import { TeamInvitesService } from './invites/team-invites.service';
 import { TeamInviteAcceptanceController } from './invites/team-invite-acceptance.controller';
 import { TeamInviteAcceptanceService } from './invites/team-invite-acceptance.service';
+import { WorkspacePrismaModule } from '../prisma/workspace-prisma.module';
 
 /**
  * Teams, their members and roles.
@@ -19,7 +20,7 @@ import { TeamInviteAcceptanceService } from './invites/team-invite-acceptance.se
  * sends the invite mail.
  */
 @Module({
-  imports: [MailLinksModule],
+  imports: [WorkspacePrismaModule, MailLinksModule],
   controllers: [
     TeamsController,
     TeamMembersController,

@@ -413,9 +413,9 @@ the split deployment will migrate:
 
 Until the cutover the monolith chain stays authoritative.
 
-**Prisma clients at runtime.** Services move off the shared `PrismaService` one at a time; conference is the first.
+**Prisma clients at runtime.** Services move off the shared `PrismaService` one at a time; conference and workspace have moved.
 
-- A moved service injects its own generated client (`services/<svc>/prisma/<svc>-prisma.service.ts`), which knows only its own models.
+- A moved service injects its own generated client (`services/<svc>/prisma/<svc>-prisma.service.ts`), which knows only its own models. Each is built on `servicePrismaAdapter` (`libs/common/prisma/service-prisma-adapter.ts`).
 - `AppModule` binds `DatabaseModeModule.forRoot('monolith')`, so in the monolith every client uses `DATABASE_URL` and the `public` schema.
 - Unbound, a client is in split mode: it reads only `<SVC>_DATABASE_URL` and its own schema, and fails closed without it.
 - Pool sizes are fixed per client in `POOL_SIZE` (`libs/common/prisma/pool-budget.ts`). At bootstrap `PoolBudgetCheck` sums the clients the application holds, and refuses to start past `max_connections` minus 10.

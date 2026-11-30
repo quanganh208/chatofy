@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ConferencePrismaService } from '../../src/services/conference/prisma/conference-prisma.service';
+import { WorkspacePrismaService } from '../../src/services/workspace/prisma/workspace-prisma.service';
 
 /**
  * Every Prisma client `AppModule` builds. A suite without a database replaces
@@ -12,6 +13,7 @@ import { ConferencePrismaService } from '../../src/services/conference/prisma/co
 export const DATABASE_CLIENTS = [
   PrismaService,
   ConferencePrismaService,
+  WorkspacePrismaService,
 ] as const;
 
 /**

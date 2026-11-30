@@ -4,7 +4,7 @@ import {
   type SaveTranslationContextRequest,
   type TranslationContext,
 } from '@chatofy/types';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import {
   isRetryableConflict,
   pause,
@@ -85,7 +85,7 @@ const MAX_BACKOFF_MS = 25;
  */
 @Injectable()
 export class PrismaTranslationContextStore implements TranslationContextStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: WorkspacePrismaService) {}
 
   async list(scope: LibraryScope): Promise<TranslationContext[]> {
     const rows = await this.prisma.translationContext.findMany({
