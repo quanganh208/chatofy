@@ -82,7 +82,13 @@ export class TeamInvitesService {
     // held across a call to another service. Reading it early changes nothing
     // the locks protect — they are on the inviter and the team, and the
     // membership check below still runs under them.
-    const invitee = await this.identity.profileByEmail(email);
+    // The inviter's locale is read here too, not after the commit: once the
+    // invite row exists its token cannot be re-sent (only the hash is kept),
+    // so a failed read after the commit would lose the email for good.
+    const [invitee, inviter] = await Promise.all([
+      this.identity.profileByEmail(email),
+      profileById(this.identity, userId),
+    ]);
 
     const { row, token, inviteeLocale } = await this.prisma.$transaction(
       async (tx) => {
@@ -191,9 +197,6 @@ export class TeamInvitesService {
       },
     );
 
-    // After the commit: the inviter's locale is read from identity, which is
-    // safe only once no lock is held.
-    const inviter = await profileById(this.identity, userId);
     this.mailer.dispatch({
       to: email,
       purpose: MailPurpose.TeamInvite,
