@@ -16,7 +16,9 @@
 #     why, before connecting anywhere.
 #
 # Each run gets a clean environment (`env -i`), so nothing the caller exports
-# leaks in. The signing secret is generated per run and never printed.
+# leaks in. The CLI still loads the repo's root .env itself, so a local run
+# whose .env sets BILLING_DATABASE_URL fails the first check, as it should.
+# The signing secret is generated per run and never printed.
 set -euo pipefail
 
 : "${DATABASE_URL:?a local database the monolith chain has migrated}"
@@ -45,7 +47,10 @@ echo "$out"
 
 # An address nothing listens on: the refusal must come before any connection.
 split_url='postgresql://billing_svc:unused@127.0.0.1:9/chatofy?schema=billing'
-if out=$(cost_report BILLING_DATABASE_URL="$split_url" 2>&1); then
+# The monolith URL is dead too, so a refusal that came after connecting would
+# surface as a connection error instead of the message checked below.
+dead_url='postgresql://postgres:unused@127.0.0.1:9/chatofy'
+if out=$(cost_report BILLING_DATABASE_URL="$split_url" DATABASE_URL="$dead_url" 2>&1); then
   echo "credits:cost-report ran with BILLING_DATABASE_URL set:" >&2
   echo "$out" >&2
   exit 1

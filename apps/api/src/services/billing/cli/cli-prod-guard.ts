@@ -50,7 +50,7 @@ export function refuseSplitBilling(env: NodeJS.ProcessEnv): void {
     `Refusing: ${key} is set, so this looks like a split billing deployment. ` +
       "The credits CLI works only on the monolith's database: it reads and writes " +
       "billing's tables in `public` through DATABASE_URL, where a split billing " +
-      'service never looks, so its changes would be silently lost. ' +
+      'service never looks, so it would fail or its changes would be silently lost. ' +
       'Run it from the monolith (the API image) instead. If this shell is not a ' +
       `split deployment and ${key} is there only for a per-service migration, ` +
       'unset it (or remove it from the .env) and run again.',
