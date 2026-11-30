@@ -1,0 +1,31 @@
+# web: the Next.js app on its own hostname. The API origin is baked into the
+# image at build time, so the image is built per environment.
+name: web
+image:
+  repository: ghcr.io/quanganh208/chatofy-web
+
+port: 3001
+
+nodeSelector:
+  site: cloud
+
+envSecretName: web-env
+
+env:
+  NODE_ENV: production
+  HOSTNAME: 0.0.0.0
+  WEB_BASE_URL: https://chatofy-next.quanganh208.dev
+  # Auth.js's canonical origin; the same value as WEB_BASE_URL.
+  AUTH_URL: https://chatofy-next.quanganh208.dev
+
+# The page the image's own HEALTHCHECK fetches.
+probes:
+  path: /login
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi

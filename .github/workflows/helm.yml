@@ -1,0 +1,97 @@
+name: Helm
+
+# Lints and validates the k3s charts under deploy/helm without a cluster:
+# `helm lint` per chart and values file, kubeconform against the Kubernetes and
+# Traefik/k3s CRD schemas, and check-rendered-manifests.sh for what a schema
+# cannot see (no catch-all route, /internal never routed, the signing key on
+# identity alone, socket services single-replica, probes, limits, pinned
+# images). Nothing here deploys.
+
+on:
+  pull_request:
+    branches: [main]
+    # Not a required check, so a path filter cannot leave a merge waiting.
+    paths:
+      - deploy/helm/**
+      # The check compares the charts with these two contract tables.
+      - apps/api/src/libs/common/config/require-split-env.ts
+      - apps/api/src/libs/internal-http/internal-route-allowlist.ts
+      - .github/workflows/helm.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/helm/**
+      # The check compares the charts with these two contract tables.
+      - apps/api/src/libs/common/config/require-split-env.ts
+      - apps/api/src/libs/internal-http/internal-route-allowlist.ts
+      - .github/workflows/helm.yml
+
+concurrency:
+  group: helm-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  HELM_VERSION: v4.3.2
+  HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+  KUBECONFORM_VERSION: v0.8.0
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+  # The Kubernetes schema version to validate against, and the CRDs-catalog
+  # commit the Traefik (traefik.io) and k3s (helm.cattle.io) schemas come from;
+  # pinned so a catalog change cannot turn this red on its own.
+  KUBERNETES_VERSION: 1.34.12
+  CRDS_CATALOG_REF: b50f3fbc45169a14b6d2d3f767b32fd96ef4a3fa
+  # Any commit-shaped tag: images are named, never pulled.
+  RENDER_TAG: 0123456789abcdef0123456789abcdef01234567
+
+jobs:
+  charts:
+    name: Lint and validate charts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin" "$RUNNER_TEMP/dl"
+          cd "$RUNNER_TEMP/dl"
+          curl -fsSLo helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  helm.tgz" | sha256sum -c -
+          tar -xzf helm.tgz linux-amd64/helm
+          mv linux-amd64/helm "$bin/"
+          curl -fsSLo kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tgz" | sha256sum -c -
+          tar -xzf kubeconform.tgz kubeconform
+          mv kubeconform "$bin/"
+          echo "$bin" >> "$GITHUB_PATH"
+          python -m pip install --quiet pyyaml==6.0.2
+
+      - name: Lint
+        run: |
+          set -euo pipefail
+          for values in deploy/helm/values/*.yaml; do
+            echo "::group::chatofy-service with $values"
+            helm lint --strict deploy/helm/chatofy-service -f "$values" --set image.tag="$RENDER_TAG"
+            echo "::endgroup::"
+          done
+          helm lint --strict deploy/helm/chatofy-routing
+
+      - name: Check rendered manifests
+        run: deploy/helm/check-rendered-manifests.sh "$RUNNER_TEMP/rendered"
+
+      - name: Validate schemas
+        run: |
+          kubeconform -strict -summary \
+            -kubernetes-version "$KUBERNETES_VERSION" \
+            -schema-location default \
+            -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRDS_CATALOG_REF}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
+            "$RUNNER_TEMP"/rendered/*.yaml

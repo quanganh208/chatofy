@@ -764,6 +764,30 @@ copy and keeps sign-in and settings, as does unzipping over the loaded folder an
 reloading. The matching private key was discarded: it
 only signs a CRX.
 
+## Split services on k3s (charts only, not deployed)
+
+The split API services also have Helm charts under `deploy/helm/`, for a
+k3s cluster with a cloud node (`site=cloud`) and the on-prem desktop
+(`site=onprem`, tainted `NoSchedule`). Nothing uses them in production yet.
+Prod is the compose stack above.
+
+- `chatofy-service` is one release per service, configured by
+  `deploy/helm/values/<svc>.yaml`. The image is pinned by SHA. Each pod gets
+  its own `<svc>-env` Secret, and only identity reads the signing key. The four
+  schema owners run a `chatofy-migrate` hook before each install and upgrade.
+  Conference and realtime-translate each run one pod with `Recreate`.
+- `chatofy-routing` holds the Traefik routes and the NetworkPolicies (default-deny
+  ingress, per-caller allows). It also makes Traefik ClusterIP-only, trusting
+  forwarded headers from cloudflared's node alone. Each
+  public path is listed explicitly, and the root route is an exact `Path('/')`.
+  There is no catch-all, and `/internal` in any spelling answers 404.
+- `.github/workflows/helm.yml` lints, renders and validates both charts on
+  every change, and runs `deploy/helm/check-rendered-manifests.sh` without a
+  cluster.
+
+[`deploy/helm/README.md`](../deploy/helm/README.md) covers install order,
+the Secret layout, and what must be true before the first install.
+
 ## Known gaps
 
 - **Chinese speech has limits that are known and not fixed.** Kokoro spells Latin acronyms letter by letter ("ChatGPT"); `℃` and `¥` are not verbalized before synthesis; nobody has yet listened to the zh voices (47 `zf_xiaoxiao`, 51 `zm_yunxia`) for naturalness — they were chosen by round-trip intelligibility. Traditional-script output and Cantonese are out of scope.

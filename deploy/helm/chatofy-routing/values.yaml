@@ -1,0 +1,144 @@
+hosts:
+  api: chatofy-next-api.quanganh208.dev
+  web: chatofy-next.quanganh208.dev
+
+# cloudflared reaches Traefik over plain HTTP inside the cluster; TLS ends at
+# Cloudflare's edge.
+entryPoints:
+  - web
+
+# Every public API path, by the service that answers it. Each prefix is a
+# Traefik PathPrefix and each exactPath a Path. There is deliberately no
+# catch-all: a path not listed here gets Traefik's own 404, which is what keeps
+# /internal (and every service's /docs, /health of a non-identity service, and
+# anything added later) off the public hostname. "/" is refused as a prefix;
+# the root meta route is the exact Path `/`.
+apiRoutes:
+  - service: identity
+    port: 3000
+    exactPaths:
+      - /
+    prefixes:
+      - /health
+      - /auth
+      - /me/preferences
+  - service: workspace
+    port: 3000
+    prefixes:
+      - /conversations
+      - /translation-contexts
+      - /glossaries
+      - /teams
+      - /team-invites
+  - service: billing
+    port: 3000
+    prefixes:
+      - /billing
+  - service: conference
+    port: 3000
+    prefixes:
+      - /conference
+      - /ws/conference
+  - service: realtime-translate
+    port: 3000
+    prefixes:
+      - /translate
+      - /ws/translate
+
+# The web hostname is the Next.js app's alone, so every path on it goes there.
+web:
+  service: web
+  port: 3001
+
+# Where blocked /internal requests are sent, rewritten to a path no service
+# serves, so they answer 404 like any unknown path. Traefik has no built-in
+# "respond 404" (its noop service answers 418).
+blockedPath:
+  service: identity
+  port: 3000
+  rewriteTo: /__not-found
+
+# Who may open a connection to each service's port. /internal shares the port
+# with the public routes, so the policy is per caller, not per path: Traefik
+# for the public routes plus the callers the internal route allowlist admits.
+# The internal token and the routing above protect the path itself.
+networkPolicies:
+  - service: identity
+    port: 3000
+    fromTraefik: true
+    callers: [workspace, billing, conference, realtime-translate]
+  - service: billing
+    port: 3000
+    fromTraefik: true
+    callers: [workspace, conference, realtime-translate]
+  - service: workspace
+    port: 3000
+    fromTraefik: true
+    callers: []
+  - service: conference
+    port: 3000
+    fromTraefik: true
+    callers: []
+  - service: realtime-translate
+    port: 3000
+    fromTraefik: true
+    callers: []
+  - service: web
+    port: 3001
+    fromTraefik: true
+    callers: []
+  - service: local-stt
+    port: 8002
+    fromTraefik: false
+    callers: [realtime-translate]
+  - service: local-tts
+    port: 8003
+    fromTraefik: false
+    callers: [realtime-translate]
+
+# Every pod in this namespace refuses ingress unless a policy above (or the
+# infra chart's Postgres/Redis policies) admits it. kubelet probes still reach
+# the pods: kube-router, k3s's policy engine, accepts traffic whose source is
+# the pod's own node (an `addrtype --src-type LOCAL` ACCEPT ahead of every
+# pod's policy chain). Confirm on the cluster that probes pass with this on;
+# turn it off only to diagnose.
+defaultDenyIngress: true
+
+# k3s's bundled Traefik.
+traefik:
+  namespace: kube-system
+  podLabels:
+    app.kubernetes.io/name: traefik
+  # The entry path is Cloudflare -> cloudflared (a Deployment in this
+  # namespace, pinned to the cloud node) -> traefik.kube-system:80. Traefik
+  # keeps an incoming X-Forwarded-For only from trustedIPs and overwrites it
+  # from anyone else, which is what makes the services' TRUST_PROXY_HOPS
+  # count safe. A pod IP is not stable, so trust is the cloud node's pod CIDR
+  # (where cloudflared runs), not the whole cluster's 10.42.0.0/16: the on-prem
+  # node's pods are outside it. Set it to
+  #   kubectl get node -l site=cloud -o jsonpath='{.items[0].spec.podCIDR}'
+  # k3s hands the first node (the server, i.e. the cloud VM) 10.42.0.0/24.
+  trustedIPs:
+    - 10.42.0.0/24
+  # Traefik's Service type. ClusterIP, never LoadBalancer: k3s's ServiceLB
+  # would publish :80 on every node, and its forwarding pods sit in the pod
+  # network, so a client reaching a node directly would arrive from a trusted
+  # 10.42.x address and could forge X-Forwarded-For. Only cloudflared needs
+  # to reach Traefik, over the ClusterIP.
+  serviceType: ClusterIP
+  # Writes kube-system/traefik's HelmChartConfig (service type and trusted
+  # IPs). Needs cluster-admin; turn it off for an install that may only touch
+  # the chatofy namespace.
+  manageConfig: true
+  # A NetworkPolicy in kube-system letting only cloudflared reach Traefik's
+  # web entrypoint, so no other pod in the trusted CIDR can hand Traefik a
+  # forged X-Forwarded-For. Every other Traefik port stays open as before (its
+  # own probes, metrics). Fails closed: if cloudflared does not carry
+  # cloudflaredPodLabels, the public site is unreachable, not unprotected.
+  restrictWebEntrypoint: true
+  # The container port of the `web` entrypoint in k3s's Traefik chart (the
+  # Service maps :80 to it).
+  webContainerPort: 8000
+  cloudflaredNamespace: chatofy
+  cloudflaredPodLabels:
+    app.kubernetes.io/name: cloudflared
