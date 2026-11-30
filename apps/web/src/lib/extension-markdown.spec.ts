@@ -1,6 +1,7 @@
 import { createTranslator, en } from '@chatofy/i18n';
 import { describe, expect, it } from 'vitest';
 import { extensionMarkdown } from './extension-markdown';
+import { popupLabels } from './extension-page-content';
 
 const ORIGIN = 'https://chatofy.example';
 const t = createTranslator(en);
@@ -43,7 +44,6 @@ describe('extensionMarkdown', () => {
       'web.extensionPage.updateFirstVersion',
       'web.extensionPage.updateStepOne',
       'web.extensionPage.updateStepTwo',
-      'web.extensionPage.updateSameFolder',
       'web.extensionPage.permTabCapture',
       'web.extensionPage.troubleDeveloperModeAnswer',
       'web.extensionPage.privacySignIn',
@@ -51,7 +51,14 @@ describe('extensionMarkdown', () => {
       expect(md).toContain(en[key]);
     }
     expect(md).toContain(`“${en['extension.settings.outbound']}”`);
-    expect(md).not.toMatch(/\{(setting|action|settingsPage|sites|start)\}/);
+    expect(md).toContain(`“${en['extension.options.translation']}”`);
+    expect(md).toContain(`“${en['extension.popup.allowMicrophone']}”`);
+    expect(md).toContain(`“${en['extension.popup.start']}”`);
+    expect(md).toContain(`“${en['extension.update.reload']}”`);
+    expect(md).toContain(t('web.extensionPage.updateSameFolder', popupLabels(t)));
+    expect(md).not.toMatch(
+      /\{(setting|action|settingsPage|popupAllow|translation|sites|about|restart|start)\}/,
+    );
   });
 
   it('links absolutely, so an agent can follow it without the page', () => {

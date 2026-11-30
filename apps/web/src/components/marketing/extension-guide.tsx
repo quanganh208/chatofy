@@ -166,7 +166,7 @@ export async function ExtensionGuide() {
               <AccordionContent forceMount className="flex flex-col gap-6 pb-6">
                 <Steps steps={EXTENSION_MANUAL_UPDATE_STEPS.map((key) => t(key))} />
                 <p className="text-prose text-body max-w-prose">
-                  {t('web.extensionPage.updateSameFolder')}
+                  {t('web.extensionPage.updateSameFolder', popupLabels)}
                 </p>
               </AccordionContent>
             </AccordionItem>

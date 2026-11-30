@@ -109,7 +109,7 @@ export function extensionMarkdown(
     '',
     ...numbered(EXTENSION_MANUAL_UPDATE_STEPS.map((key) => t(key))),
     '',
-    t('web.extensionPage.updateSameFolder'),
+    t('web.extensionPage.updateSameFolder', labels),
     '',
     `## ${t('web.extensionPage.permissionsTitle')}`,
     '',

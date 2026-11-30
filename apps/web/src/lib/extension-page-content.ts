@@ -55,16 +55,21 @@ export const EXTENSION_TROUBLE = [
 ] as const;
 
 /**
- * The popup's own labels, which the page quotes so a step names the button exactly as
+ * The extension's own labels (popup and settings page), which the page quotes so a step names the button exactly as
  * the reader will see it in the extension.
  */
 export function popupLabels(t: Translate) {
   return {
     setting: t('extension.settings.outbound'),
+    // The settings page's own button; the popup's reads `popupAllow`.
     action: t('extension.settings.allowMicrophone'),
+    popupAllow: t('extension.popup.allowMicrophone'),
     settingsPage: t('extension.popup.settings'),
+    translation: t('extension.options.translation'),
     sites: t('extension.options.sites'),
-    start: t('extension.capture.start'),
+    about: t('extension.options.about'),
+    restart: t('extension.update.reload'),
+    start: t('extension.popup.start'),
   };
 }
 

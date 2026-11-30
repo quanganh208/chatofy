@@ -997,7 +997,7 @@ export const zh: Messages = {
     'Facebook 通话会在没有工具栏的窗口里打开，没有图标可以点。在那里请用 Alt+Shift+C 或右键菜单启动 Chatofy。',
   'web.extensionPage.useVoiceTitle': '让对方听到你的译文',
   'web.extensionPage.useVoiceBody':
-    '在弹出窗口里勾选“{setting}”。Chatofy 会打开一个页面，浏览器在那里请求使用麦克风，只问一次。第一次开启这个选项时，先刷新通话页面，再用 Alt+Shift+C 或右键菜单重新启动。运行期间，对方听到的是朗读译文的声音，而不是你本人的声音。',
+    '在通话标签页上的弹出窗口里打开“{setting}”。也可以随时到扩展程序的设置里（点击弹出窗口里的“{settingsPage}”），在“{translation}”里打开。如果 Chrome 还没允许使用麦克风，点击“{popupAllow}”（在设置里是“{action}”）：Chatofy 会打开一个页面，浏览器在那里请求，只问一次。第一次开启这个选项时，先刷新通话页面，再用 Alt+Shift+C 或右键菜单重新启动。运行期间，对方听到的是朗读译文的声音，而不是你本人的声音。',
   'web.extensionPage.useCredits':
     '翻译通话会使用你 Chatofy 账号里的点数，和在网站上一样。弹出窗口会显示还剩多少点数。',
   'web.extensionPage.usePricing': '查看价格',
@@ -1012,7 +1012,7 @@ export const zh: Messages = {
   'web.extensionPage.updateStepTwo':
     '在 chrome://extensions 里点击“加载未打包的扩展程序”，选择这个新文件夹。新版本会替换旧版本，登录状态和设置都会保留。之后可以删除旧文件夹。',
   'web.extensionPage.updateSameFolder':
-    '如果你是解压覆盖到 Chrome 正在使用的那个文件夹，只需在 chrome://extensions 里点击 Chatofy 上的刷新箭头，或点击弹出窗口里的“重新加载”。不要点“移除”，那会清除登录状态和设置。',
+    '如果你是解压覆盖到 Chrome 正在使用的那个文件夹，只需在 chrome://extensions 里点击 Chatofy 上的刷新箭头，或在扩展程序的设置里打开“{about}”，点击“{restart}”。不要点“移除”，那会清除登录状态和设置。',
   'web.extensionPage.permissionsTitle': '它向浏览器要了哪些权限',
   'web.extensionPage.permissionsBody':
     'Chrome 会在 chrome://extensions 的“详情”里列出 Chatofy 能访问的内容。下面说明每项权限的用途。',
@@ -1040,7 +1040,7 @@ export const zh: Messages = {
   'web.extensionPage.permServer': '连接你的 Chatofy 账号，用来翻译和显示剩余点数。',
   'web.extensionPage.permMicrophoneLabel': '麦克风',
   'web.extensionPage.permMicrophone':
-    '扩展程序没法在添加时就申请这项权限。如果你打开“{setting}”，Chatofy 会打开自己的页面，浏览器在那里问你一次。',
+    '扩展程序没法在添加时就申请这项权限。打开“{setting}”后，如果 Chrome 还没允许使用麦克风，点击“{popupAllow}”（在扩展程序的设置里是“{action}”），Chatofy 会打开自己的页面，浏览器在那里问你一次。',
   'web.extensionPage.permissionsOff':
     '你可以在扩展程序的设置里为这三个网站分别关闭 Chatofy：点击弹出窗口里的“{settingsPage}”，再打开“{sites}”。想彻底收回它的权限，可以在 chrome://extensions 里点击 Chatofy 的“详情”，调整“有权访问的网站”。',
   'web.extensionPage.troubleTitle': '遇到问题时',
@@ -1049,7 +1049,7 @@ export const zh: Messages = {
     '可能有别的扩展程序占用了这个组合键，浏览器就没给 Chatofy 分配快捷键。可以在 chrome://extensions/shortcuts 里设置一个，或者用右键菜单。',
   'web.extensionPage.troubleMicrophoneQuestion': '对方听不到我的译文',
   'web.extensionPage.troubleMicrophoneAnswer':
-    '先确认“{setting}”已经打开，并且刷新过通话页面。如果浏览器之前拦截过麦克风，它不会再问：打开 chrome://settings/content/microphone，把 Chatofy 从已拦截列表中移除，再在弹出窗口里点击“{action}”。',
+    '先确认“{setting}”已经打开，并且刷新过通话页面。如果浏览器之前拦截过麦克风，它不会再问：打开 chrome://settings/content/microphone，把 Chatofy 从已拦截列表中移除，再在通话标签页上的弹出窗口里点击“{popupAllow}”，或在扩展程序的设置里打开“{translation}”，点击“{action}”。',
   'web.extensionPage.troubleZoomQuestion': '在 Zoom 里没有反应',
   'web.extensionPage.troubleZoomAnswer':
     'Zoom 桌面应用不是浏览器标签页，Chatofy 用不了。打开会议链接，选择从浏览器加入。',
