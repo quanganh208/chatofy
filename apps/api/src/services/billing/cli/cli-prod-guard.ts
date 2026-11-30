@@ -8,6 +8,11 @@
 // never fire there. Any non-local database needs `--prod`; a command that
 // writes also needs the operator to type the subject (an email or an id) back,
 // which cannot happen without a terminal.
+//
+// Before any of that, the CLI refuses to run in a split billing deployment at
+// all: see `refuseSplitBilling`.
+
+import { serviceDatabaseUrlKey } from '../../../libs/common/prisma/service-database';
 
 export interface CliDatabase {
   host: string;
@@ -25,6 +30,31 @@ export class CliRefusal extends Error {
     super(message);
     this.name = 'CliRefusal';
   }
+}
+
+/**
+ * Refuses when the environment belongs to a split billing deployment.
+ *
+ * The CLI is bound to the monolith's database mode: its ledger client and its
+ * `User` lookup both go through `DATABASE_URL` and the `public` schema. A split
+ * billing process reads `BILLING_DATABASE_URL` and the `billing` schema
+ * instead, and its container still carries a `DATABASE_URL` (the env schema
+ * requires one). Run there, a grant would land in `public`, where the split
+ * service never reads it, and nothing would fail. The presence of the split
+ * key is what tells the two apart, so it is the one thing checked.
+ */
+export function refuseSplitBilling(env: NodeJS.ProcessEnv): void {
+  const key = serviceDatabaseUrlKey('billing');
+  if (!env[key]) return;
+  throw new CliRefusal(
+    `Refusing: ${key} is set, so this looks like a split billing deployment. ` +
+      "The credits CLI works only on the monolith's database: it reads and writes " +
+      "billing's tables in `public` through DATABASE_URL, where a split billing " +
+      'service never looks, so it would fail or its changes would be silently lost. ' +
+      'Run it from the monolith (the API image) instead. If this shell is not a ' +
+      `split deployment and ${key} is there only for a per-service migration, ` +
+      'unset it (or remove it from the .env) and run again.',
+  );
 }
 
 export function describeDatabase(databaseUrl: string): CliDatabase {
