@@ -15,7 +15,7 @@ import { HISTORY_LIMITS } from '@chatofy/types';
  * the only way these two responses agree with the rest of the API.
  *
  * `requestId` falls back to `'unknown'` for the same reason
- * `AllExceptionsFilter` does: `main.ts` mounts `requestIdMiddleware` AFTER
+ * `AllExceptionsFilter` does: `create-service-app.ts` mounts `requestIdMiddleware` AFTER
  * this file's registrations, so a request refused here may not have one yet.
  */
 export function sendEnvelopeError(
@@ -288,7 +288,7 @@ export function registerNarrowBodyLimits(app: INestApplication): void {
   // registration order.
   //
   // What makes the route possible at all is an ABSENCE: before this line nothing
-  // in the app parsed a non-JSON body (`main.ts` registers only `json`, and there
+  // in the app parsed a non-JSON body (`create-service-app.ts` registers only `json`, and there
   // is no multipart middleware anywhere), so `req.body` on an audio PUT was
   // `undefined`. This is the parser that reads it.
   //

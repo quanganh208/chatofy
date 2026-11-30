@@ -7,7 +7,7 @@ import { TransformInterceptor } from './interceptors/transform.interceptor';
 
 /**
  * Registers the cross-cutting HTTP pipeline as DI providers (NOT imperatively
- * in main.ts) so they also load in module-based e2e tests.
+ * in create-service-app.ts) so they also load in module-based e2e tests.
  *
  * Interceptor order = execution order: LoggingInterceptor is outermost (measures
  * full duration), TransformInterceptor is innermost (wraps the raw payload).

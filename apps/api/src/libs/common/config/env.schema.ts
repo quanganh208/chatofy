@@ -14,9 +14,10 @@ const emptyStringAsUndefined = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema);
 
 /**
- * The port `apps/web` actually runs on in dev. Exported so main.ts's
- * production boot check compares WEB_BASE_URL against the exact same string
- * this schema defaults it to, rather than repeating the literal.
+ * The port `apps/web` actually runs on in dev. Exported so the production
+ * boot check (production-boot-check.ts) compares WEB_BASE_URL against the
+ * exact same string this schema defaults it to, rather than repeating the
+ * literal.
  */
 export const DEFAULT_WEB_BASE_URL = 'http://localhost:3001';
 
@@ -132,7 +133,7 @@ export const envSchema = z.object({
   // "you already have an account" notice. NEVER derive this from a request's
   // Host header instead: that turns a wrong or attacker-supplied Host into
   // host-header link poisoning baked into a signed, mailed URL. The default
-  // fixes local dev; it does not fix production, where main.ts's boot check
+  // fixes local dev; it does not fix production, where the production boot check
   // refuses to start if this is still the default (see DEFAULT_WEB_BASE_URL).
   WEB_BASE_URL: z.string().url().default(DEFAULT_WEB_BASE_URL),
 

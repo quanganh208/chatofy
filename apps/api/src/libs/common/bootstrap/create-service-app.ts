@@ -3,22 +3,15 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { WsAdapter } from '@nestjs/platform-ws';
-import { DEFAULT_WEB_BASE_URL, type Env } from '../config/env.schema';
+import type { Env } from '../config/env.schema';
 import { applyServiceEdge } from '../../internal-http/apply-service-edge';
 import { requestIdMiddleware } from '../middleware/request-id.middleware';
 import { registerNarrowBodyLimits } from '../middleware/narrow-body-limits';
-import { getSmtpConfig } from '../../mail/mail.module';
-import { getR2Config } from '../../storage/storage.module';
+import { MAIL_SENDER } from '../../mail/interfaces/mail-sender.interface';
+import { AVATAR_STORAGE } from '../../storage/interfaces/avatar-storage.interface';
+import { CONVERSATION_AUDIO_STORAGE } from '../../storage/interfaces/conversation-audio-storage.interface';
 import { setupSwagger } from '../swagger/setup-swagger';
-
-export interface ServiceAppOptions {
-  /**
-   * Whether this application mails users (verification, reset, invites). In
-   * production one that does refuses to boot without SMTP or with the default
-   * WEB_BASE_URL; one that never sends mail is not held to either.
-   */
-  sendsMail: boolean;
-}
+import { checkProductionBoot } from './production-boot-check';
 
 /**
  * Creates, configures and starts one HTTP + WebSocket application: the
@@ -28,7 +21,6 @@ export interface ServiceAppOptions {
  */
 export async function createServiceApp(
   rootModule: Type<unknown>,
-  options: ServiceAppOptions,
 ): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(rootModule, {
     // Basic logger levels; swap for nestjs-pino integration later
@@ -52,24 +44,21 @@ export async function createServiceApp(
   // from here too, so a key absent from the schema is readable by nothing.
   const config = app.get(ConfigService<Env, true>);
 
-  if (config.get('NODE_ENV', { infer: true }) === 'production') {
-    if (options.sendsMail) refuseProductionBootWithoutMail(config);
-
-    // Avatars, by contrast, WARN rather than refuse. Deliberately asymmetric with
-    // the mail gate: mail is how an account is verified and recovered, so a
-    // deployment that cannot send it is broken; an avatar is a P2 decoration, and
-    // refusing to boot over one would block an unrelated hotfix. The endpoints
-    // report the cause themselves with a 4xx whose message survives the error
-    // filter — this line is what makes the misconfiguration findable in a log
-    // instead of only through a user complaint.
-    if (getR2Config(config) === undefined) {
-      new Logger('bootstrap').warn(
-        'Avatar storage is not configured — R2_ACCOUNT_ID/R2_ACCESS_KEY_ID/' +
-          'R2_SECRET_ACCESS_KEY/R2_BUCKET/R2_PUBLIC_BASE_URL must all be set. ' +
-          'Avatar upload and removal will be refused; everything else works.',
-      );
-    }
+  // Which production rules apply follows from what the module graph holds, not
+  // from a flag each main would have to keep true by hand: an application
+  // that binds the mail sender is held to SMTP, one that binds storage gets
+  // the R2 warning.
+  const boot = checkProductionBoot(config, {
+    sendsMail: binds(app, MAIL_SENDER),
+    storesFiles:
+      binds(app, AVATAR_STORAGE) || binds(app, CONVERSATION_AUDIO_STORAGE),
+  });
+  if (boot.refuse.length > 0) {
+    throw new Error(
+      `Refusing to boot in production: ${boot.refuse.join(' and ')}`,
+    );
   }
+  for (const warning of boot.warn) new Logger('bootstrap').warn(warning);
 
   // Before anything reads an IP. The auth routes are rate limited per client
   // address, and Express decides what "client address" means from this: with it
@@ -122,30 +111,12 @@ export async function createServiceApp(
   return app;
 }
 
-/**
- * Both SMTP and WEB_BASE_URL are OPTIONAL at the schema level — a deployment
- * that never sends mail should not be stopped from booting over either — but
- * "never sends mail" is not true of an application that mails users. Left
- * unenforced, a missing SMTP config silently drops every verification/reset
- * mail (see NoopMailSender), and a default WEB_BASE_URL mails a
- * plausible-looking but wrong link — a broken link a user can report is safer
- * than one that looks right and isn't. Refuse to boot rather than warn: this
- * mirrors the auth keys, where there is no "auth off" mode to fall back to.
- */
-function refuseProductionBootWithoutMail(config: ConfigService<Env, true>) {
-  const smtpMissing = getSmtpConfig(config) === undefined;
-  const webBaseUrlIsDefault =
-    config.get('WEB_BASE_URL', { infer: true }) === DEFAULT_WEB_BASE_URL;
-  if (smtpMissing || webBaseUrlIsDefault) {
-    throw new Error(
-      'Refusing to boot in production: ' +
-        [
-          smtpMissing && 'SMTP_USER/SMTP_PASS are not both set',
-          webBaseUrlIsDefault &&
-            `WEB_BASE_URL is still the default (${DEFAULT_WEB_BASE_URL})`,
-        ]
-          .filter(Boolean)
-          .join(' and '),
-    );
+/** Whether any module in the application provides `token`. */
+function binds(app: NestExpressApplication, token: symbol): boolean {
+  try {
+    app.get(token, { strict: false });
+    return true;
+  } catch {
+    return false;
   }
 }

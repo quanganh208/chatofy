@@ -25,7 +25,7 @@ const ledger = new InMemoryCreditLedger();
  * Boots the full AppModule so the APP_* providers (TransformInterceptor,
  * AllExceptionsFilter, ZodValidationPipe) are exercised. PrismaService is mocked
  * (no DB). The bootstrap-level request-id middleware is replicated via app.use,
- * mirroring main.ts.
+ * mirroring create-service-app.ts.
  */
 describe('Response envelope (e2e)', () => {
   let app: INestApplication<App>;

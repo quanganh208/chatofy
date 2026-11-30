@@ -18,7 +18,7 @@ import { CONVERSATION_AUDIO_STORAGE } from './interfaces/conversation-audio-stor
  * the base URL is required here too, even though it is the response mapper that
  * reads it, because storing bytes nobody can fetch is not a working feature.
  *
- * Exported so main.ts can report the unconfigured case at boot without
+ * Exported so the production boot check can report the unconfigured case at boot without
  * constructing a client.
  */
 export function getR2Config(
