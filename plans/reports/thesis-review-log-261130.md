@@ -127,3 +127,13 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Thêm tài liệu [36] Expo; đánh lại [36]–[48] thành [37]–[49]; Bảng 1.3 trích [28]–[36].
 - Lời cảm ơn: bỏ 'dùng thử sản phẩm', giữ 'ghi âm hội thoại và góp ý', khớp với Bảng 4.5.
 - Build lại BCĐATN.docx: 96 trang, 25/25 ảnh.
+
+## Vòng 13 (20:11–21:30, 30/11/2026): nâng chương 2 từ 7,4 lên 8,6 điểm
+
+- Sửa sai so với code: F02 không có đăng xuất mọi thiết bị; đăng nhập Google không tự liên kết tài khoản có mật khẩu (409); quản trị nhóm không đổi tên, không đổi vai trò; xem trước lời mời cần đăng nhập; 'session' trên giao thức là một lượt.
+- Tác nhân 'Dịch vụ AI đám mây' thay 'Dịch vụ AI'; Hình 2.1–2.4 vẽ lại (Chủ phòng họp kế thừa Người tham gia họp, thêm Khách xem giới thiệu, quyền nhóm đúng).
+- Thêm Bảng 2.8 (tiện ích Chrome), 2.9 (mua credit), 2.18 (quyền vai trò nhóm), 2.19 (ma trận truy vết); Hình 2.10 (trạng thái lượt dịch). Đánh lại Bảng 2.8–2.15 thành 2.10–2.17, Hình 2.10–2.11 thành 2.11–2.12.
+- Bảng 2.3 có cách đo (MQM, WCAG 4,5:1), thêm tải đồng thời và riêng tư; Bảng 4.5 dòng chất lượng dịch đổi theo.
+- Mục 2.6 giải thích ownerId không có khoá ngoại, translations dạng JSON, bảy nhóm bảng, danh sách cho phép thanh toán.
+- Bảng 2.17 thêm chiều Server → Client của /ws/conference; mục 2.8 thêm phân quyền, giới hạn tần suất, token WebSocket qua Sec-WebSocket-Protocol, bản ghi âm trong bucket đọc công khai.
+- Hình 2.5 thêm Google và SMTP; Hình 2.7 thêm bước cấp phép và server.session.ended. Build: 107 trang, 26/26 ảnh.

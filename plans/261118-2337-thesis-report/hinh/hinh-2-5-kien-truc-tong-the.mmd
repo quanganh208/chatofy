@@ -1,9 +1,10 @@
 flowchart TB
-  subgraph Clients["Ứng dụng phía người dùng — dùng chung packages/: types (zod), realtime-client, api-client, ui, i18n"]
+  subgraph Clients["Ứng dụng phía người dùng"]
     direction LR
     web["apps/web<br/>Next.js"]
     ext["apps/extension<br/>Chrome MV3"]
     mob["apps/mobile<br/>Expo React Native"]
+    pk["packages/ dùng chung<br/>types (zod) · realtime-client<br/>api-client · ui · i18n"]
   end
 
   subgraph Server["Máy chủ tự quản (Docker Compose)"]
@@ -27,6 +28,8 @@ flowchart TB
     sfu["Cloudflare<br/>Realtime SFU"]
     r2[("Cloudflare R2<br/>ảnh, ghi âm")]
     payg["Polar · SePay"]
+    gg["Google<br/>(đăng nhập)"]
+    mail["Máy chủ SMTP<br/>(email xác thực, lời mời)"]
   end
 
   Clients -- "HTTPS / WebSocket" --> api
@@ -38,4 +41,6 @@ flowchart TB
   api -- "HTTPS (điều khiển)" --> sfu
   api --> r2
   payg -- webhook --> api
+  api -- "xác minh ID token" --> gg
+  api -- SMTP --> mail
   Clients <-. "WebRTC media" .-> sfu
