@@ -1040,7 +1040,7 @@ export const vi: Messages = {
     'Cuộc gọi Facebook mở trong cửa sổ không có thanh công cụ, nên không có biểu tượng để bấm. Ở đó, bạn bật Chatofy bằng Alt+Shift+C hoặc menu chuột phải.',
   'web.extensionPage.useVoiceTitle': 'Cho người khác nghe bản dịch lời bạn',
   'web.extensionPage.useVoiceBody':
-    'Bật “{setting}” trong cửa sổ Chatofy. Chatofy mở một trang để trình duyệt hỏi bạn có cho dùng micro không, và chỉ hỏi một lần. Lần đầu bật tuỳ chọn này, bạn tải lại trang cuộc gọi rồi bật lại Chatofy bằng Alt+Shift+C hoặc menu chuột phải. Khi Chatofy chạy, người khác nghe giọng đọc bản dịch thay cho giọng thật của bạn.',
+    'Bật “{setting}” trong trang cài đặt: bấm “{settingsPage}” trong cửa sổ Chatofy rồi mở mục “{translation}”. Chatofy mở một trang để trình duyệt hỏi bạn có cho dùng micro không, và chỉ hỏi một lần. Lần đầu bật tuỳ chọn này, bạn tải lại trang cuộc gọi rồi bật lại Chatofy bằng Alt+Shift+C hoặc menu chuột phải. Khi Chatofy chạy, người khác nghe giọng đọc bản dịch thay cho giọng thật của bạn.',
   'web.extensionPage.useCredits':
     'Dịch cuộc gọi cũng trừ điểm trong tài khoản Chatofy, như khi dùng trên web. Cửa sổ Chatofy cho biết bạn còn bao nhiêu điểm.',
   'web.extensionPage.usePricing': 'Xem bảng giá',
@@ -1055,7 +1055,7 @@ export const vi: Messages = {
   'web.extensionPage.updateStepTwo':
     'Mở chrome://extensions, bấm “Tải tiện ích đã giải nén” rồi chọn thư mục mới này. Bản mới sẽ thay bản cũ, bạn không phải đăng nhập lại và cài đặt vẫn giữ nguyên. Sau đó bạn có thể xoá thư mục cũ.',
   'web.extensionPage.updateSameFolder':
-    'Nếu bạn giải nén đè lên đúng thư mục Chrome đang dùng, chỉ cần bấm mũi tên tải lại ở mục Chatofy trong chrome://extensions, hoặc bấm “Tải lại” trong cửa sổ Chatofy. Đừng bấm “Xoá” ở mục Chatofy, vì khi đó bạn sẽ phải đăng nhập và cài đặt lại từ đầu.',
+    'Nếu bạn giải nén đè lên đúng thư mục Chrome đang dùng, chỉ cần bấm mũi tên tải lại ở mục Chatofy trong chrome://extensions, hoặc bấm “{restart}” trong cài đặt của tiện ích, ở mục “{about}”. Đừng bấm “Xoá” ở mục Chatofy, vì khi đó bạn sẽ phải đăng nhập và cài đặt lại từ đầu.',
   'web.extensionPage.permissionsTitle': 'Chatofy cần những quyền nào',
   'web.extensionPage.permissionsBody':
     'Chrome liệt kê những gì Chatofy được truy cập ở mục “Chi tiết” trong chrome://extensions. Dưới đây là lý do Chatofy cần từng quyền.',
@@ -1094,7 +1094,7 @@ export const vi: Messages = {
     'Có thể tiện ích khác đã dùng tổ hợp phím này, nên trình duyệt không gán cho Chatofy nữa. Bạn tự đặt phím tắt ở chrome://extensions/shortcuts, hoặc dùng menu chuột phải.',
   'web.extensionPage.troubleMicrophoneQuestion': 'Người khác không nghe được bản dịch lời tôi nói',
   'web.extensionPage.troubleMicrophoneAnswer':
-    'Bạn kiểm tra xem đã bật “{setting}” và đã tải lại trang cuộc gọi chưa. Nếu trước đó trình duyệt đã chặn micro thì sẽ không hỏi lại nữa. Khi đó, bạn mở chrome://settings/content/microphone, gỡ Chatofy khỏi danh sách bị chặn, rồi bấm “{action}” trong cửa sổ Chatofy.',
+    'Bạn kiểm tra xem đã bật “{setting}” và đã tải lại trang cuộc gọi chưa. Nếu trước đó trình duyệt đã chặn micro thì sẽ không hỏi lại nữa. Khi đó, bạn mở chrome://settings/content/microphone, gỡ Chatofy khỏi danh sách bị chặn, rồi bấm “{action}” trong trang cài đặt, ở mục “{translation}”.',
   'web.extensionPage.troubleZoomQuestion': 'Trên Zoom không có gì xảy ra',
   'web.extensionPage.troubleZoomAnswer':
     'Ứng dụng Zoom trên máy tính không phải thẻ trình duyệt, nên Chatofy không dùng được ở đó. Bạn mở liên kết cuộc gọi Zoom và chọn tham gia từ trình duyệt.',

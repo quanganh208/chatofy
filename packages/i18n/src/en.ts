@@ -1262,10 +1262,13 @@ export const en = {
   // `wxt.config.ts`, the microphone to `entrypoints/microphone/`, sign-in staying on
   // the computer to `src/token-storage.ts`, the recording notice to the popup's consent
   // step, and the reload-then-restart step to the README's "Translating what you say".
-  // {setting}, {action} and {start} are the popup's own labels (`extension.settings.*`);
-  // {settingsPage} and {sites} are the popup's Settings button and the settings page's
-  // Sites section (`extension.popup.settings`, `extension.options.sites`). All of them
-  // are passed in so the page quotes each label exactly as the reader will see it.
+  // {setting}, {action} and {start} are the extension's own labels (`extension.settings.*`,
+  // `extension.capture.start`); {settingsPage} is the popup's Settings button
+  // (`extension.popup.settings`); {translation}, {sites} and {about} are sections of the
+  // settings page it opens (`extension.options.*`), and {restart} is the button under
+  // About (`extension.update.reload`). The outbound-voice switch and Allow microphone
+  // live on that page, not in the popup. All of them are passed in so the page quotes
+  // each label exactly as the reader will see it.
   // Chrome's own button names (Developer mode, Load unpacked) are quoted as Chrome
   // shows them in each language.
   'web.extensionPage.title': 'Translation inside your calls',
@@ -1314,7 +1317,7 @@ export const en = {
     'A Facebook call opens in a window with no toolbar, so there’s no icon to click. Start Chatofy there with Alt+Shift+C or the right-click menu.',
   'web.extensionPage.useVoiceTitle': 'Let the others hear you translated',
   'web.extensionPage.useVoiceBody':
-    'Turn on “{setting}” in the popup. Chatofy opens a page where your browser asks for your microphone, just once. The first time, reload the call page, then start Chatofy again with Alt+Shift+C or the right-click menu. While it runs, the others hear your translation read aloud instead of your own voice.',
+    'Turn on “{setting}” on the Settings page: click “{settingsPage}” in the popup and open “{translation}”. Chatofy opens a page where your browser asks for your microphone, just once. The first time, reload the call page, then start Chatofy again with Alt+Shift+C or the right-click menu. While it runs, the others hear your translation read aloud instead of your own voice.',
   'web.extensionPage.useCredits':
     'Translating a call uses credits from your Chatofy account, just like the website. The popup shows how many you have left.',
   'web.extensionPage.usePricing': 'See pricing',
@@ -1329,7 +1332,7 @@ export const en = {
   'web.extensionPage.updateStepTwo':
     'At chrome://extensions, click “Load unpacked” and choose that new folder. It replaces the old version. You stay signed in and your settings are kept. You can then delete the old folder.',
   'web.extensionPage.updateSameFolder':
-    'If you unzipped over the folder Chrome already uses, just click the reload arrow on Chatofy at chrome://extensions, or “Reload” in the Chatofy popup. Don’t click “Remove”: that erases your sign-in and settings.',
+    'If you unzipped over the folder Chrome already uses, just click the reload arrow on Chatofy at chrome://extensions, or “{restart}” in the extension’s Settings, under “{about}”. Don’t click “Remove”: that erases your sign-in and settings.',
   'web.extensionPage.permissionsTitle': 'The permissions it asks for',
   'web.extensionPage.permissionsBody':
     'Chrome lists what Chatofy can access under “Details” at chrome://extensions. Here’s what each permission is for.',
@@ -1368,7 +1371,7 @@ export const en = {
     'Another extension may already use it, so your browser didn’t give it to Chatofy. Set a shortcut at chrome://extensions/shortcuts, or use the right-click menu.',
   'web.extensionPage.troubleMicrophoneQuestion': 'The others don’t hear my translation',
   'web.extensionPage.troubleMicrophoneAnswer':
-    'Check that “{setting}” is on and that you reloaded the call page. If your browser blocked the microphone earlier, it won’t ask again: open chrome://settings/content/microphone, remove Chatofy from the blocked list, then click “{action}” in the popup.',
+    'Check that “{setting}” is on and that you reloaded the call page. If your browser blocked the microphone earlier, it won’t ask again: open chrome://settings/content/microphone, remove Chatofy from the blocked list, then click “{action}” on the Settings page, under “{translation}”.',
   'web.extensionPage.troubleZoomQuestion': 'Nothing happens in Zoom',
   'web.extensionPage.troubleZoomAnswer':
     'Zoom’s desktop app isn’t a browser tab, so Chatofy can’t reach it. Open the Zoom link and choose “Join from your browser”.',
