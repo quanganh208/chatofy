@@ -7,7 +7,7 @@ import {
 import { InMemoryConferencePrisma } from '../../../../test/utils/in-memory-conference-prisma';
 import type { AuthAdapter } from '../../../libs/auth-guard/auth-adapter.interface';
 import { SessionTerminator } from '../../identity/auth/session-terminator';
-import type { PipelineTranslatorService } from '../../realtime-translate/translate/services/pipeline-translator.service';
+import type { TextTranslationService } from '../../../libs/text-translation/text-translation.service';
 import { VERIFIED_USER_ID } from '../../../libs/auth-guard/ws-auth';
 import type { CloudflareRealtimeClient } from './cloudflare-realtime.client';
 import { ConferenceGateway } from './conference.gateway';
@@ -103,7 +103,7 @@ function buildHarness() {
       Promise.resolve(
         Object.fromEntries(targets.map((t) => [t, `[${t}] ${text}`])),
       ),
-  } as unknown as PipelineTranslatorService;
+  } as unknown as TextTranslationService;
   const auth = {
     verifyToken: vi.fn().mockResolvedValue({ sub: 'unused' }),
   } as unknown as AuthAdapter;

@@ -6,7 +6,7 @@ import type {
 } from '@chatofy/ai-providers';
 import { mergeHotwords } from '../session/conversation-context';
 import type { TurnAudio } from '../session/turn-audio';
-import type { ScriptRetry } from './foreign-script-retry';
+import type { ScriptRetry } from '../../../../libs/text-translation/foreign-script-retry';
 import type { Span } from '../session/speaker-change-split';
 import {
   settleCorrections,

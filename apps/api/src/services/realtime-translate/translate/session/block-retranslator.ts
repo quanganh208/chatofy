@@ -12,7 +12,7 @@ import { wordsLostAtSeam } from './seam-word-repair';
 import type { StreamSocket } from './stream-socket';
 import { FINAL_MODELS } from './translation-model-policy';
 import type { TranslationMap } from './turn-language-plan';
-import type { ScriptRetry } from '../services/foreign-script-retry';
+import type { ScriptRetry } from '../../../../libs/text-translation/foreign-script-retry';
 
 /**
  * Translates a run of a connection's finished segments again, as one text, and

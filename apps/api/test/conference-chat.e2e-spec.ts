@@ -55,7 +55,7 @@ describe('/ws/conference chat translation (e2e)', () => {
 
   /**
    * The crux. The gateway's chat handler calls
-   * PipelineTranslatorService.translateAll, which reaches
+   * TextTranslationService.translateAll, which reaches
    * trio.translation.translate({ text, sourceLanguage, targetLanguage, ... })
    * and reads back `{ text, model }`. This fake returns deterministically, so
    * the delivered text names the target it was translated for.
