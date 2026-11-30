@@ -137,6 +137,15 @@ export class PrismaUserRepository implements UserRepository {
     return row ? toRecord(row) : null;
   }
 
+  async findManyByIds(ids: readonly string[]): Promise<UserRecord[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: [...ids] } },
+      select: RECORD_SELECT,
+    });
+    return rows.map(toRecord);
+  }
+
   async findByEmail(email: string): Promise<UserRecord | null> {
     const row = await this.prisma.user.findUnique({
       where: { email },

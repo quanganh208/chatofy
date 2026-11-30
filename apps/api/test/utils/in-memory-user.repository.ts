@@ -51,6 +51,13 @@ export class InMemoryUserRepository implements UserRepository {
     return row ? InMemoryUserRepository.toRecord(row) : null;
   }
 
+  async findManyByIds(ids: readonly string[]): Promise<UserRecord[]> {
+    return ids.flatMap((id) => {
+      const row = this.rows.get(id);
+      return row ? [InMemoryUserRepository.toRecord(row)] : [];
+    });
+  }
+
   async findByEmail(email: string): Promise<UserRecord | null> {
     const row = this.find((r) => r.email === email);
     return row ? InMemoryUserRepository.toRecord(row) : null;

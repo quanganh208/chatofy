@@ -13,6 +13,7 @@ import {
   TranslationMeter,
   type CreditStopReason,
 } from './translation-meter';
+import { requestCredential } from '../../../libs/credit-ledger-client/request-credential';
 
 /** Lets the in-memory ledger's promise chains run to completion. */
 const flush = async () => {
@@ -106,6 +107,23 @@ describe('TranslationMeter', () => {
         code: 'credits_exhausted',
       });
       expect(openLease).not.toHaveBeenCalled();
+    });
+
+    it('opens the lease on behalf of the token the socket was opened with', async () => {
+      const { meter, ledger, userId } = harness(100);
+      const socket = { send: vi.fn() } satisfies StreamSocket;
+      meter.attach(socket, userId, () => {}, 'upgrade-token');
+      const seen: (string | undefined)[] = [];
+      vi.spyOn(ledger, 'openLease').mockImplementation(async (user, want) => {
+        seen.push(requestCredential.current()?.accessToken);
+        return InMemoryCreditLedger.prototype.openLease.call(
+          ledger,
+          user,
+          want,
+        );
+      });
+      await meter.admit(socket, 2);
+      expect(seen).toEqual(['upgrade-token']);
     });
 
     it('holds a lease shrunk to the balance when the balance is short of one', async () => {

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { Env } from '../../../libs/common/config/env.schema';
+import { MailLinksModule } from '../../../libs/mail/mail-links.module';
 import { MailModule } from '../../../libs/mail/mail.module';
 import { StorageModule } from '../../../libs/storage/storage.module';
 import { UsersModule } from '../users/users.module';
@@ -14,7 +15,6 @@ import { ExtensionSignInService } from './extension-sign-in.service';
 import { ExtensionSignInCodeStore } from './extension-sign-in-code.store';
 import { PasswordChangeService } from './password-change.service';
 import { AuthService } from './auth.service';
-import { AuthMailer } from './auth-mailer';
 import { PasswordHasher } from './password-hasher';
 import { RegistrationService } from './registration.service';
 import { PasswordResetService } from './password-reset.service';
@@ -48,6 +48,8 @@ import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
     // only thing MailModule exports — the cooldown and the send budget live
     // inside the instance bound to it, so there is no unguarded sender to reach.
     MailModule,
+    // AuthMailer: the link builder and detached dispatch the flows mail through.
+    MailLinksModule,
     // For AVATAR_STORAGE, the only thing StorageModule exports. Which
     // implementation binds — R2 or the disabled one — is decided there from
     // configuration, so nothing in this module branches on whether R2 is set up.
@@ -91,7 +93,6 @@ import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
     // Not exported, for the same reason: only the flow may spend a code.
     ExtensionSignInCodeStore,
     PasswordHasher,
-    AuthMailer,
     GoogleTokenVerifier,
     PurposeTokenService,
     // Exported so a transport can register with it. AuthService injects it to
@@ -107,8 +108,6 @@ import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
     // the composition root with this module as its adapter.
     { provide: AUTH_ADAPTER, useClass: JwtAuthAdapter },
   ],
-  // AuthMailer: the team invite mail reuses the configured-origin link
-  // builder. Never build mail links from request headers.
-  exports: [AUTH_ADAPTER, AuthService, SessionTerminator, AuthMailer],
+  exports: [AUTH_ADAPTER, AuthService, SessionTerminator],
 })
 export class AuthModule {}

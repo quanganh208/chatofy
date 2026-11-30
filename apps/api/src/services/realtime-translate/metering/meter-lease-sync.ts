@@ -1,7 +1,8 @@
+import { requestCredential } from '../../../libs/credit-ledger-client/request-credential';
 import type {
-  CreditLedgerPort,
+  CreditLedgerClientPort,
   LeaseState,
-} from '../../billing/credits/credit-ledger.port';
+} from '../../../libs/credit-ledger-client/credit-ledger-client.port';
 import {
   clearRetry,
   leaseTouched,
@@ -19,7 +20,7 @@ import type { UserLedgerGate } from './user-ledger-gate';
  */
 export class MeterLeaseSync {
   constructor(
-    private readonly ledger: CreditLedgerPort,
+    private readonly ledger: CreditLedgerClientPort,
     private readonly gate: UserLedgerGate,
   ) {}
 
@@ -65,7 +66,11 @@ export class MeterLeaseSync {
     }
     conn.reopening = (async () => {
       const lease = await this.gate.run(conn.userId, () =>
-        this.ledger.openLease(conn.userId, want),
+        conn.accessToken === undefined
+          ? this.ledger.openLease(conn.userId, want)
+          : requestCredential.run({ accessToken: conn.accessToken }, () =>
+              this.ledger.openLease(conn.userId, want),
+            ),
       );
       conn.leaseId = lease.leaseId;
       leaseTouched(conn);

@@ -1,9 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { StreamSocket } from '../translate/session/stream-socket';
 import {
-  CREDIT_LEDGER,
-  type CreditLedgerPort,
-} from '../../billing/credits/credit-ledger.port';
+  CREDIT_LEDGER_CLIENT,
+  type CreditLedgerClientPort,
+} from '../../../libs/credit-ledger-client/credit-ledger-client.port';
 import {
   LEASE_AUDIO_SECONDS,
   START_MIN_CREDIT_SECONDS,
@@ -82,7 +82,7 @@ export class TranslationMeter {
   private readonly sync: MeterLeaseSync;
   private readonly running: MeterRunningChecks;
 
-  constructor(@Inject(CREDIT_LEDGER) ledger: CreditLedgerPort) {
+  constructor(@Inject(CREDIT_LEDGER_CLIENT) ledger: CreditLedgerClientPort) {
     this.sync = new MeterLeaseSync(
       ledger,
       new UserLedgerGate(MAX_LEDGER_CALLS_PER_USER),
@@ -95,13 +95,18 @@ export class TranslationMeter {
     return this.turnSockets.size;
   }
 
-  /** A verified socket connected; `onStop` ends its turns when credit runs out. */
+  /**
+   * A verified socket connected; `onStop` ends its turns when credit runs out.
+   * `accessToken` is the token it was verified with, which its leases are
+   * opened on behalf of.
+   */
   attach(
     socket: StreamSocket,
     userId: string,
     onStop: (reason: CreditStopReason) => void,
+    accessToken?: string,
   ): void {
-    this.connections.set(socket, newConnection(userId, onStop));
+    this.connections.set(socket, newConnection(userId, onStop, accessToken));
   }
 
   /**

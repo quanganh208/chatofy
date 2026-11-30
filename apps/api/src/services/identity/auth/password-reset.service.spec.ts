@@ -11,7 +11,7 @@ import { forgotPasswordRequestSchema } from '@chatofy/types';
 import { PasswordResetService } from './password-reset.service';
 import { SessionTerminator } from './session-terminator';
 import type { PurposeTokenService } from './purpose-token';
-import type { AuthMailer } from './auth-mailer';
+import type { AuthMailer } from '../../../libs/mail/auth-mailer';
 import type { PasswordHasher } from './password-hasher';
 import type { UserRepository } from '../users/interfaces/user-repository.interface';
 import {

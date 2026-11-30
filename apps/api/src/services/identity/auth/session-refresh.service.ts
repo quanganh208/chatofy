@@ -12,7 +12,7 @@ import {
   type AuthAdapter,
 } from '../../../libs/auth-guard/auth-adapter.interface';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.service';
-import { isRevokedByPasswordChange } from './password-change-revocation';
+import { isRevokedByPasswordChange } from '../../../libs/auth-guard/password-change-revocation';
 import { RefreshTokenStore } from './refresh/refresh-token.store';
 import { SessionTerminator } from './session-terminator';
 

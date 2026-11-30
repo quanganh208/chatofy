@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../../identity/auth/auth.module';
-import { CreditsModule } from '../../billing/credits/credits.module';
-import { MinutesModule } from '../../workspace/minutes/minutes.module';
+import { SummarizationModule } from '../../../libs/minutes-core/summarization.module';
 import { TextTranslationModule } from '../../../libs/text-translation/text-translation.module';
 import { ConferenceMinutesController } from './conference-minutes.controller';
 import { ConferenceMinutesService } from './services/conference-minutes.service';
@@ -25,10 +24,11 @@ import { ConferenceTranslationRouter } from './services/conference-translation-r
  * and the `/conference` REST routes. Always imported by AppModule.
  */
 @Module({
-  // MinutesModule for its MinutesSummarizer: a room's minutes run the same
-  // resolved provider the conversation minutes do. TextTranslationModule for
-  // the chat's per-recipient translation.
-  imports: [AuthModule, TextTranslationModule, MinutesModule, CreditsModule],
+  // SummarizationModule for its MinutesSummarizer: a room's minutes run the
+  // same resolved provider the conversation minutes do (one module instance
+  // per process, so one cached provider). TextTranslationModule for the
+  // chat's per-recipient translation.
+  imports: [AuthModule, TextTranslationModule, SummarizationModule],
   controllers: [ConferenceController, ConferenceMinutesController],
   providers: [
     PrismaConferenceMinutesStore,

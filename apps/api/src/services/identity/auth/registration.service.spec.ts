@@ -8,7 +8,7 @@ import {
 import { registerRequestSchema } from '@chatofy/types';
 import { RegistrationService } from './registration.service';
 import type { PendingRegistration, PurposeTokenService } from './purpose-token';
-import type { AuthMailer } from './auth-mailer';
+import type { AuthMailer } from '../../../libs/mail/auth-mailer';
 import type { PasswordHasher } from './password-hasher';
 import type { UserRepository } from '../users/interfaces/user-repository.interface';
 import { UserAlreadyExistsError } from '../users/interfaces/user-repository.interface';

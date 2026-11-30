@@ -136,6 +136,8 @@ export interface CreateUserDto {
  */
 export interface UserRepository {
   findById(id: string): Promise<UserRecord | null>;
+  /** The rows that exist among `ids`, in no particular order; absent ids are skipped. */
+  findManyByIds(ids: readonly string[]): Promise<UserRecord[]>;
   findByEmail(email: string): Promise<UserRecord | null>;
   /**
    * Inserts a new user.

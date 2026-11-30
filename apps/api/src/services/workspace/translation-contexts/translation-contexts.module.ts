@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../../identity/auth/auth.module';
 import { TeamsModule } from '../teams/teams.module';
 import { TRANSLATION_CONTEXT_STORE } from './interfaces/translation-context-store.interface';
 import { PrismaTranslationContextStore } from './stores/prisma-translation-context.store';
@@ -23,7 +22,7 @@ import { TranslationContextsService } from './translation-contexts.service';
  * once per conversation — so the translate path never looks a context id up.
  */
 @Module({
-  imports: [AuthModule, TeamsModule],
+  imports: [TeamsModule],
   controllers: [
     TranslationContextsController,
     TeamTranslationContextsController,

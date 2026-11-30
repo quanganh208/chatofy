@@ -20,12 +20,17 @@ export interface AuthGuardModuleOptions {
  * "auth off" mode to fall back to. Import this once per composition root — the
  * monolith's `AppModule` today, each service's own app root once services
  * boot alone. A process without it would serve every route unauthenticated.
+ *
+ * Global, and it re-exports the adapter module, so `AUTH_ADAPTER` reaches every
+ * module that verifies a token itself (the socket gateways) without any of them
+ * importing identity.
  */
 @Module({})
 export class AuthGuardModule {
   static forRoot(options: AuthGuardModuleOptions): DynamicModule {
     return {
       module: AuthGuardModule,
+      global: true,
       imports: [
         options.adapter,
         // Registered without a global guard: the throttle applies only where a
@@ -47,6 +52,7 @@ export class AuthGuardModule {
         }),
       ],
       providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
+      exports: [options.adapter],
     };
   }
 }

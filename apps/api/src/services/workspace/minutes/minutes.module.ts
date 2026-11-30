@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../../identity/auth/auth.module';
-import { CreditsModule } from '../../billing/credits/credits.module';
 import { ConversationsModule } from '../conversations/conversations.module';
-import { SummarizationModule } from '../summarization/summarization.module';
+import { SummarizationModule } from '../../../libs/minutes-core/summarization.module';
 import { MINUTES_STORE } from './interfaces/minutes-store.interface';
 import { PrismaMinutesStore } from './stores/prisma-minutes.store';
 import { MinutesController } from './minutes.controller';
@@ -29,20 +27,11 @@ import { MinutesService } from './minutes.service';
  * it.
  */
 @Module({
-  imports: [
-    AuthModule,
-    ConversationsModule,
-    SummarizationModule,
-    // A run is paid for in credits, and refunded when it fails.
-    CreditsModule,
-  ],
+  imports: [ConversationsModule, SummarizationModule],
   controllers: [MinutesController],
   providers: [
     { provide: MINUTES_STORE, useClass: PrismaMinutesStore },
     MinutesService,
   ],
-  // The conference module summarizes its rooms with the same resolved
-  // provider, rather than building a second registry and a second cache.
-  exports: [SummarizationModule],
 })
 export class MinutesModule {}

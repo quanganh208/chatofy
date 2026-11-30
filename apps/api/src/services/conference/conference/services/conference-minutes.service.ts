@@ -16,9 +16,9 @@ import {
   runMinutesPass,
 } from '../../../../libs/minutes-core/minutes-pass';
 import {
-  CREDIT_LEDGER,
-  type CreditLedgerPort,
-} from '../../../billing/credits/credit-ledger.port';
+  CREDIT_LEDGER_CLIENT,
+  type CreditLedgerClientPort,
+} from '../../../../libs/credit-ledger-client/credit-ledger-client.port';
 import { MinutesSummarizer } from '../../../../libs/minutes-core/minutes-summarizer.service';
 import { visibleToCaller } from '../conference-access';
 import { llmCallScope } from '../../../../libs/llm-usage/llm-call-scope';
@@ -55,7 +55,8 @@ export class ConferenceMinutesService {
     private readonly summarizer: MinutesSummarizer,
     @Inject(PrismaConferenceMinutesStore)
     private readonly store: ConferenceMinutesStore,
-    @Inject(CREDIT_LEDGER) private readonly ledger: CreditLedgerPort,
+    @Inject(CREDIT_LEDGER_CLIENT)
+    private readonly ledger: CreditLedgerClientPort,
   ) {}
 
   /** The room's minutes, or null when nobody has generated them yet. */

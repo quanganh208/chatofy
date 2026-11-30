@@ -18,7 +18,7 @@ import { HISTORY_LIMITS } from '@chatofy/types';
  * `AllExceptionsFilter` does: `main.ts` mounts `requestIdMiddleware` AFTER
  * this file's registrations, so a request refused here may not have one yet.
  */
-function sendEnvelopeError(
+export function sendEnvelopeError(
   req: Request,
   res: Response,
   status: number,

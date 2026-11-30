@@ -14,7 +14,7 @@ import {
   type TeamInvite,
 } from '@chatofy/types';
 import { PrismaService } from '../../../../prisma/prisma.service';
-import { AuthMailer } from '../../../identity/auth/auth-mailer';
+import { AuthMailer } from '../../../../libs/mail/auth-mailer';
 import { normalizeEmail } from '../../../../libs/auth-guard/normalize-email';
 import {
   MailBudgetClass,

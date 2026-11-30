@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProviderRegistry } from '@chatofy/ai-providers';
-import { MinutesSummarizer } from '../../../libs/minutes-core/minutes-summarizer.service';
-import { registerDefaultProviders } from '../../../libs/ai-provider-registry/register-default-providers';
+import { MinutesSummarizer } from './minutes-summarizer.service';
+import { registerDefaultProviders } from '../ai-provider-registry/register-default-providers';
 
 /**
  * The one summarizer, for minutes and for conversation titles.

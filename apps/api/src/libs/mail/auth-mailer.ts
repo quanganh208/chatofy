@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../../libs/common/config/env.schema';
+import type { Env } from '../common/config/env.schema';
 import {
   MAIL_SENDER,
   type MailDispatch,
   type MailSender,
-} from '../../../libs/mail/interfaces/mail-sender.interface';
+} from './interfaces/mail-sender.interface';
 
 /**
  * How the auth flows send mail: one link builder, one detached dispatch.

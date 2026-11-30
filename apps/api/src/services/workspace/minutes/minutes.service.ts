@@ -25,9 +25,9 @@ import {
   runMinutesPass,
 } from '../../../libs/minutes-core/minutes-pass';
 import {
-  CREDIT_LEDGER,
-  type CreditLedgerPort,
-} from '../../billing/credits/credit-ledger.port';
+  CREDIT_LEDGER_CLIENT,
+  type CreditLedgerClientPort,
+} from '../../../libs/credit-ledger-client/credit-ledger-client.port';
 import { llmCallScope } from '../../../libs/llm-usage/llm-call-scope';
 
 /**
@@ -62,7 +62,8 @@ export class MinutesService {
     @Inject(MINUTES_STORE) private readonly store: MinutesStore,
     @Inject(CONVERSATION_STORE)
     private readonly conversations: ConversationStore,
-    @Inject(CREDIT_LEDGER) private readonly ledger: CreditLedgerPort,
+    @Inject(CREDIT_LEDGER_CLIENT)
+    private readonly ledger: CreditLedgerClientPort,
   ) {}
 
   /**

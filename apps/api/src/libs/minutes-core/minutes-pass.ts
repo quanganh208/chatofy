@@ -23,8 +23,8 @@ import type { MinutesSummarizer } from './minutes-summarizer.service';
 import { CodedHttpException } from '../common/exceptions/coded-http.exception';
 import {
   LedgerUnavailableError,
-  type CreditLedgerPort,
-} from '../../services/billing/credits/credit-ledger.port';
+  type CreditLedgerClientPort,
+} from '../credit-ledger-client/credit-ledger-client.port';
 import { MINUTES_RUN_CREDITS } from '../credit-pricing/credit-pricing';
 
 /**
@@ -80,7 +80,7 @@ export interface MinutesPass<T> {
  * grant), since no tool replays a refund.
  */
 export function chargeMinutesRun(
-  ledger: CreditLedgerPort,
+  ledger: CreditLedgerClientPort,
   userId: string,
   logger: Logger,
   conversationId?: string,

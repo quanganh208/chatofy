@@ -99,7 +99,7 @@ export class SepayWebhookHandler {
       return 'review_unknown_code';
     }
 
-    const allowlisted = await this.allowlist.allowsUser(order.userId, tx);
+    const allowlisted = await this.allowlist.allowsUser(order.userId);
     const decision = decideTransfer(order, transfer, allowlisted, now);
     if (decision.action === 'review') {
       await this.review(tx, order, transfer, ref, now, decision.reason);

@@ -9,7 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { ACCESS_TOKEN_TTL_SECONDS, AuthService } from './auth.service';
 import { JwtAuthAdapter } from './adapters/jwt-auth.adapter';
-import { isRevokedByPasswordChange } from './password-change-revocation';
+import { isRevokedByPasswordChange } from '../../../libs/auth-guard/password-change-revocation';
 import { PasswordChangeService } from './password-change.service';
 import { SessionTerminator } from './session-terminator';
 import type { PasswordHasher } from './password-hasher';

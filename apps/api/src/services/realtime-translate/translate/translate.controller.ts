@@ -34,10 +34,10 @@ import { CodedHttpException } from '../../../libs/common/exceptions/coded-http.e
 import { LanguageUnavailableException } from '../../../libs/common/exceptions/language-unavailable.exception';
 import { UserThrottlerGuard } from '../../../libs/auth-guard/user-throttler.guard';
 import {
-  CREDIT_LEDGER,
+  CREDIT_LEDGER_CLIENT,
   LedgerUnavailableError,
-  type CreditLedgerPort,
-} from '../../billing/credits/credit-ledger.port';
+  type CreditLedgerClientPort,
+} from '../../../libs/credit-ledger-client/credit-ledger-client.port';
 import { START_MIN_CREDIT_SECONDS } from '../../../libs/credit-pricing/credit-pricing';
 import { TranslateRequestDto, TranslateResponseDto } from './dto/translate.dto';
 import {
@@ -103,7 +103,8 @@ export class TranslateController {
     private readonly languageSupport: SpeechLanguageSupport,
     @Inject(LANGUAGE_IDENTIFIER)
     private readonly identifier: LanguageIdentifier,
-    @Inject(CREDIT_LEDGER) private readonly ledger: CreditLedgerPort,
+    @Inject(CREDIT_LEDGER_CLIENT)
+    private readonly ledger: CreditLedgerClientPort,
   ) {}
 
   /**

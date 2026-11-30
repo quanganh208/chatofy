@@ -8,6 +8,10 @@
 // instead (an amount no plan costs grants none). `dismiss` only closes the review.
 import { normalizeEmail } from '../../../libs/auth-guard/normalize-email';
 import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  IDENTITY_CLIENT,
+  type IdentityClientPort,
+} from '../../../libs/identity-client/identity-client.port';
 import { CliRefusal } from './cli-prod-guard';
 import { runCreditsCli } from './credits-cli.module';
 
@@ -73,10 +77,9 @@ runCreditsCli(OPTIONS, USAGE, {
     let userId: string | undefined;
     if (typeof values.user === 'string') {
       const email = normalizeEmail(values.user);
-      const user = await prisma.user.findUnique({
-        where: { email },
-        select: { id: true },
-      });
+      const user = await app
+        .get<IdentityClientPort>(IDENTITY_CLIENT)
+        .profileByEmail(email);
       if (!user) throw new CliRefusal(`No account with email ${email}.`);
       userId = user.id;
     }

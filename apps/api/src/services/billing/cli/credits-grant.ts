@@ -7,7 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { CREDIT_SECONDS_PER_CREDIT } from '@chatofy/types';
 import { normalizeEmail } from '../../../libs/auth-guard/normalize-email';
 import { CLI_GRANT_MAX_CREDITS } from '../../../libs/credit-pricing/credit-pricing';
-import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  IDENTITY_CLIENT,
+  type IdentityClientPort,
+} from '../../../libs/identity-client/identity-client.port';
 import { CliRefusal } from './cli-prod-guard';
 import { runCreditsCli } from './credits-cli.module';
 
@@ -51,8 +54,8 @@ runCreditsCli({}, USAGE, {
   async run({ app, ledger, positionals, print }) {
     const { email, credits, reason } = parse(positionals);
     const user = await app
-      .get(PrismaService)
-      .user.findUnique({ where: { email }, select: { id: true } });
+      .get<IdentityClientPort>(IDENTITY_CLIENT)
+      .profileByEmail(email);
     if (!user) throw new CliRefusal(`No account with email ${email}.`);
     const result = await ledger.grant({
       userId: user.id,

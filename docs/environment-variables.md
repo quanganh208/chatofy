@@ -16,7 +16,7 @@ reasoning that does not fit in a template comment. The templates themselves
 A variable already set in the real environment always wins over the file, in
 every loader. How each dev reader finds the root file:
 
-- api: `ConfigModule.forRoot({ envFilePath })` in `apps/api/src/config/app-config.module.ts`, resolved from the module's own directory, so `src/` and `dist/` agree and the cwd does not matter. Absent in the images, where the module skips the missing file.
+- api: `ConfigModule.forRoot({ envFilePath })` in `apps/api/src/libs/common/config/app-config.module.ts`, resolved from the module's own directory, so `src/` and `dist/` agree and the cwd does not matter. Absent in the images, where the module skips the missing file.
 - prisma: `apps/api/prisma.config.ts` calls dotenv with the root path.
 - web: `apps/web/load-root-env.ts`, imported first by `next.config.ts`. Next has already loaded `apps/web` and caches that result, so the loader passes `forceReload`.
 - benchmarks: each key helper reads the environment first, then the root `.env` (`readApiKey` in `benchmarks/translation-providers.mjs`).
@@ -359,6 +359,22 @@ In prod compose, `CHATOFY_ENV_FILE`, `STT_MODELS_DIR` and `TTS_MODELS_DIR` defau
 under `$HOME`. Override them only with absolute paths: compose does not expand
 `~`, and a relative path resolves against the CD runner's empty checkout, so the
 sidecars come up with no weights.
+
+## Split services
+
+Keys that only a service running as its own process reads. Production runs the
+monolith, which binds every cross-service port in-process and reads none of
+them, so they are in neither template. They are read from the raw environment,
+not `envSchema`, and `requireSplitEnv(service)` in
+`apps/api/src/libs/common/config/require-split-env.ts` refuses to boot a split
+service that lacks one or leaves a selection on its in-process value.
+
+| Key                                       | Meaning                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SERVICE_NAME`                            | Which service this process is: `identity`, `workspace`, `billing`, `conference` or `realtime-translate`. It names the caller on every internal request.                                                                                                                                                                        |
+| `IDENTITY_CLIENT`, `IDENTITY_SERVICE_URL` | `http` and identity's base URL. Every split service except identity.                                                                                                                                                                                                                                                           |
+| `CREDIT_LEDGER`, `BILLING_SERVICE_URL`    | `http` and billing's base URL. Workspace, conference and realtime-translate.                                                                                                                                                                                                                                                   |
+| `INTERNAL_TOKEN_<CALLER>`                 | One random token of at least 32 characters per calling service (`WORKSPACE`, `BILLING`, `CONFERENCE`, `REALTIME_TRANSLATE`). A caller holds only its own; identity and billing hold the tokens of the callers they answer. Which caller may call which route is `apps/api/src/libs/internal-http/internal-route-allowlist.ts`. |
 
 ## Known risks
 

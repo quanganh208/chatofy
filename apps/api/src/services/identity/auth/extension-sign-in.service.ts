@@ -9,7 +9,7 @@ import type { AuthSession, ExtensionCode } from '@chatofy/types';
 import { CodedHttpException } from '../../../libs/common/exceptions/coded-http.exception';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
-import { isRevokedByPasswordChange } from './password-change-revocation';
+import { isRevokedByPasswordChange } from '../../../libs/auth-guard/password-change-revocation';
 import { isPrimarySignInFresh } from '../../../libs/auth-guard/primary-sign-in-freshness';
 import {
   type ExtensionCodeEntry,

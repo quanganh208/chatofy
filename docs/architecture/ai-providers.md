@@ -53,7 +53,7 @@ Chinese is always rendered Simplified (`toTargetScript`, OpenCC t2s via
 `opencc-js`, on every streamed chunk and the final text), and a FINAL translation
 into Vietnamese that keeps more Han than its source can explain is retried once
 against the translation budget (`leaksForeignScript`; `ScriptRetry` in
-`apps/api/src/modules/translate/services/foreign-script-retry.ts`) — measured on
+`apps/api/src/libs/text-translation/foreign-script-retry.ts`) — measured on
 recorded DeepSeek output: 3 Traditional outputs in 1,200 and 3 zh→vi leaks in
 600, 0 in every other direction. Kokoro speaks zh from the instance it holds for
 en, with both lexicons and **no rule FSTs**: all three zh FSTs rewrite English

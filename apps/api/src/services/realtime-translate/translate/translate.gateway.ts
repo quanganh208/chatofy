@@ -514,8 +514,11 @@ export class TranslateGateway
     // Before the lease opens, so a superseded socket's turns, ceiling slots and
     // lease are already free when this socket's first start is admitted.
     this.resumeIfReconnect(client, userId, args[0]);
-    this.meter.attach(client, userId, (reason) =>
-      this.stopForCredits(client, reason),
+    this.meter.attach(
+      client,
+      userId,
+      (reason) => this.stopForCredits(client, reason),
+      tokenFromUpgradeRequest(args[0]) ?? undefined,
     );
 
     this.closeIfRevokedSinceUpgrade(client, userId, args[0]);

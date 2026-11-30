@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../../identity/auth/auth.module';
-import { CreditsModule } from '../../billing/credits/credits.module';
 import { TranslationMeter } from '../metering/translation-meter';
 import { TextTranslationModule } from '../../../libs/text-translation/text-translation.module';
 import { SpeechLanguageSupport } from './providers/speech-language-support';
@@ -29,7 +28,7 @@ import { TranslateGateway } from './translate.gateway';
  *   pipeline.
  */
 @Module({
-  imports: [AuthModule, CreditsModule, TextTranslationModule],
+  imports: [AuthModule, TextTranslationModule],
   controllers: [TranslateController],
   providers: [
     TranslateGateway,
@@ -44,6 +43,5 @@ import { TranslateGateway } from './translate.gateway';
     // one-line change here, not a rewire of the callers that use the token.
     { provide: LANGUAGE_IDENTIFIER, useClass: DeclaredLanguageIdentifier },
   ],
-  exports: [PipelineTranslatorService],
 })
 export class TranslateModule {}

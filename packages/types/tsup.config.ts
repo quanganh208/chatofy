@@ -10,6 +10,7 @@ export default defineConfig({
     'domain/index': 'src/domain/index.ts',
     'http/index': 'src/http/index.ts',
     'events/index': 'src/events/index.ts',
+    'internal/index': 'src/internal/index.ts',
   },
   format: ['esm', 'cjs'],
   // Non-composite tsconfig — tsconfig.json stays composite for project-reference consumers.

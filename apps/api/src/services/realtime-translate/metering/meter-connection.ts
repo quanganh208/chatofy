@@ -46,6 +46,15 @@ export interface SettleJob {
 /** One socket's credit, for the socket's lifetime. Nothing here is shared across users. */
 export interface ConnectionCredit {
   userId: string;
+  /**
+   * The access token the socket was opened with. Every lease this connection
+   * opens is made on its behalf, including from timers and after the socket
+   * closes, long after the HTTP-style request scope is gone, so the token is
+   * held here and the ledger client forwards it. It may be past its `exp`:
+   * billing checks its signature, subject and revocation, not its age, for an
+   * `open-lease`.
+   */
+  accessToken?: string;
   onStop: (reason: CreditStopReason) => void;
   leaseId?: string;
   /**
@@ -94,9 +103,11 @@ export interface ConnectionCredit {
 export function newConnection(
   userId: string,
   onStop: (reason: CreditStopReason) => void,
+  accessToken?: string,
 ): ConnectionCredit {
   return {
     userId,
+    ...(accessToken === undefined ? {} : { accessToken }),
     onStop,
     leaseExpiresAt: 0,
     held: 0,
