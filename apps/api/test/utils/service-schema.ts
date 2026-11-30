@@ -32,6 +32,8 @@ function prisma(service: DatabaseService, args: string[], input?: string) {
     {
       cwd: API_ROOT,
       encoding: 'utf8',
+      // spawnSync blocks the event loop, so the hook timeout cannot cut a hung CLI.
+      timeout: 120_000,
       input,
       env: {
         ...process.env,

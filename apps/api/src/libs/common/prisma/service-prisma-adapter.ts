@@ -21,6 +21,19 @@ import {
  * unqualified `"User"` to `public` without any error. The monolith connection
  * is left exactly as it was.
  */
+/**
+ * Each split service's search_path, exactly as
+ * deploy/db-split/01-roles-and-schemas.sql sets it on the role. Only workspace
+ * reaches into `public`, for pg_trgm; for the others a table missing from their
+ * own schema must fail, not fall through to the monolith's copy.
+ */
+export const SPLIT_SEARCH_PATH: Record<DatabaseService, string> = {
+  identity: 'identity',
+  workspace: 'workspace, public',
+  billing: 'billing',
+  conference: 'conference',
+};
+
 export function servicePrismaAdapter(
   service: DatabaseService,
   mode: DatabaseMode | null,
@@ -32,11 +45,22 @@ export function servicePrismaAdapter(
     split ? 'split' : 'monolith',
     monolithUrl,
   );
+  // pg lets the URL's own parameters win over the config, so a URL carrying
+  // `options` would silently drop the search_path set here.
+  if (split && new URL(db.connectionString).searchParams.has('options')) {
+    throw new Error(
+      `${service}'s database URL must not set options: its search_path is fixed`,
+    );
+  }
   return new PrismaPg(
     {
       connectionString: db.connectionString,
       max: POOL_SIZE[service],
-      ...(split ? { options: `-c search_path=${db.schema},public` } : {}),
+      ...(split
+        ? {
+            options: `-c search_path=${SPLIT_SEARCH_PATH[service].replace(' ', '')}`,
+          }
+        : {}),
     },
     { schema: db.schema },
   );

@@ -123,7 +123,7 @@ function uniqueViolationField(err: unknown): UniqueUserField | null {
  *
  * Every method selects RECORD_SELECT except findCredentialsByEmail, which is the
  * single sanctioned reader of `passwordHash`.
- * IdentityPrismaService is injected via the global PrismaModule.
+ * IdentityPrismaService comes from IdentityPrismaModule, which only identity imports.
  */
 @Injectable()
 export class PrismaUserRepository implements UserRepository {

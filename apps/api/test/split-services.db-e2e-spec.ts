@@ -101,12 +101,15 @@ describe('split identity and billing (db-e2e)', () => {
   afterAll(async () => {
     await billing?.app.close();
     await identity?.app.close();
-    dropServiceSchema('identity');
-    for (const [key, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+    try {
+      dropServiceSchema('identity');
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      delete process.env.IDENTITY_SERVICE_URL;
     }
-    delete process.env.IDENTITY_SERVICE_URL;
   });
 
   describe("identity's internal API", () => {
