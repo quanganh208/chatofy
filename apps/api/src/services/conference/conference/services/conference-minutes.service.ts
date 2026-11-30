@@ -10,7 +10,7 @@ import type {
   GenerateMinutesRequest,
   MinutesSourceTurn,
 } from '@chatofy/types';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { ConferencePrismaService } from '../../prisma/conference-prisma.service';
 import {
   chargeMinutesRun,
   runMinutesPass,
@@ -51,7 +51,7 @@ export class ConferenceMinutesService {
   private readonly logger = new Logger(ConferenceMinutesService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: ConferencePrismaService,
     private readonly summarizer: MinutesSummarizer,
     @Inject(PrismaConferenceMinutesStore)
     private readonly store: ConferenceMinutesStore,

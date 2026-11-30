@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ConferenceMinutes, MinutesStatus } from '@chatofy/types';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { ConferencePrismaService } from '../../prisma/conference-prisma.service';
 
 /**
  * Where a conference's one minutes copy is kept.
@@ -31,7 +31,7 @@ export interface ConferenceMinutesStore {
  */
 @Injectable()
 export class PrismaConferenceMinutesStore implements ConferenceMinutesStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: ConferencePrismaService) {}
 
   async get(conferenceId: string): Promise<ConferenceMinutes | null> {
     const row = await this.prisma.conferenceMinutes.findUnique({

@@ -4,6 +4,7 @@ import { SummarizationModule } from '../../../libs/minutes-core/summarization.mo
 import { TextTranslationModule } from '../../../libs/text-translation/text-translation.module';
 import { ConferenceMinutesController } from './conference-minutes.controller';
 import { ConferenceMinutesService } from './services/conference-minutes.service';
+import { ConferencePrismaModule } from '../prisma/conference-prisma.module';
 import { PrismaConferenceMinutesStore } from './stores/prisma-conference-minutes.store';
 import { CloudflareRealtimeClient } from './cloudflare-realtime.client';
 import { ConferenceController } from './conference.controller';
@@ -29,6 +30,7 @@ import { ConferenceTranslationRouter } from './services/conference-translation-r
   // per process, so one cached provider). TextTranslationModule for the
   // chat's per-recipient translation.
   imports: [
+    ConferencePrismaModule,
     SessionRevocationModule,
     TextTranslationModule,
     SummarizationModule,

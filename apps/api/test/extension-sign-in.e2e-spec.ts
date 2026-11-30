@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -9,13 +9,13 @@ import { App } from 'supertest/types';
 import { authSessionSchema, extensionCodeSchema } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
 import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
-import { PrismaService } from '../src/prisma/prisma.service';
 import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { PRIMARY_SIGN_IN_MAX_AGE_SECONDS } from '../src/libs/auth-guard/primary-sign-in-freshness';
 import { errorBody, successBody } from './utils/response-body';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 const verifier = () => randomBytes(32).toString('base64url');
 const challengeOf = (v: string) =>
@@ -34,11 +34,11 @@ describe('Extension sign-in (e2e)', () => {
   let identity: Identity;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PrismaService)
-      .useValue({ $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) })
+    const moduleFixture: TestingModule = await withDatabaseStubs(
+      Test.createTestingModule({
+        imports: [AppModule],
+      }),
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       .overrideProvider(CREDIT_LEDGER)

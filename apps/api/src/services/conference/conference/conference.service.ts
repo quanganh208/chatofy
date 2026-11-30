@@ -9,7 +9,7 @@ import type {
   ConferenceResponse,
   CreateConferenceRequest,
 } from '@chatofy/types';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { ConferencePrismaService } from '../prisma/conference-prisma.service';
 import { visibleToCaller } from './conference-access';
 import { ConferenceRoomRegistry } from './conference-room-registry.service';
 
@@ -23,7 +23,7 @@ const MAX_LIMIT = 100;
 @Injectable()
 export class ConferenceService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: ConferencePrismaService,
     private readonly rooms: ConferenceRoomRegistry,
   ) {}
 

@@ -411,7 +411,16 @@ the split deployment will migrate:
 2. Each service's chain applies as its own role, and is diffed against its schema.
 3. `scripts/check-service-schemas-match-monolith.mts` proves the four still describe exactly the monolith. It compares the model blocks, then the two databases' columns, indexes, constraints and extensions; column order is ignored.
 
-Until the cutover the monolith chain stays authoritative, and nothing at runtime uses the service clients yet.
+Until the cutover the monolith chain stays authoritative.
+
+**Prisma clients at runtime.** Services move off the shared `PrismaService` one at a time; conference is the first.
+
+- A moved service injects its own generated client (`services/<svc>/prisma/<svc>-prisma.service.ts`), which knows only its own models.
+- `AppModule` binds `DatabaseModeModule.forRoot('monolith')`, so in the monolith every client uses `DATABASE_URL` and the `public` schema.
+- Unbound, a client is in split mode: it reads only `<SVC>_DATABASE_URL` and its own schema, and fails closed without it.
+- Pool sizes are fixed per client in `POOL_SIZE` (`libs/common/prisma/pool-budget.ts`). At bootstrap `PoolBudgetCheck` sums the clients the application holds, and refuses to start past `max_connections` minus 10.
+- Suites without a database replace every client through `test/utils/database-client-stubs.ts`.
+- The `api-image` job builds the production image and loads each service's client inside it: the clients are compiled into the build output, not `node_modules`, so a missing one would only fail at boot.
 
 Deployed to production with `NODE_ENV=production` (disables Swagger `/docs`).
 

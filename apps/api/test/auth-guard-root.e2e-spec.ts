@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
@@ -6,11 +6,11 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { currentLlmCallSink } from '../src/libs/llm-usage/llm-call-sink.port';
-import { PrismaService } from '../src/prisma/prisma.service';
 import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 /** `POST /auth/login`'s own @Throttle limit per minute (auth.controller.ts). */
 const LOGIN_LIMIT = 10;
@@ -29,11 +29,11 @@ describe('Composition root wiring (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PrismaService)
-      .useValue({ $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) })
+    const moduleFixture: TestingModule = await withDatabaseStubs(
+      Test.createTestingModule({
+        imports: [AppModule],
+      }),
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       .overrideProvider(CREDIT_LEDGER)

@@ -49,6 +49,8 @@ afterEach(() => {
 describe('PrismaService shutdown', () => {
   it('disconnects only after every module has run its destroy hooks', async () => {
     vi.spyOn(PrismaService.prototype, '$connect').mockResolvedValue(undefined);
+    // The pool budget check reads it at bootstrap; there is no server here.
+    vi.spyOn(PrismaService.prototype, 'maxConnections').mockResolvedValue(100);
     vi.spyOn(PrismaService.prototype, '$disconnect').mockImplementation(
       async () => {
         order.push('disconnect');

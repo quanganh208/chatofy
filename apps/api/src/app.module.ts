@@ -5,6 +5,7 @@ import { AppConfigModule } from './libs/common/config/app-config.module';
 import { HealthModule } from './libs/health/health.module';
 import { MetaModule } from './libs/health/meta/meta.module';
 import { StorageModule } from './libs/storage/storage.module';
+import { DatabaseModeModule } from './libs/common/prisma/database-mode.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { BillingServiceModule } from './services/billing/billing-service.module';
 import { InProcessCreditLedgerClientModule } from './services/billing/credits/in-process-credit-ledger-client.module';
@@ -23,6 +24,8 @@ import { WorkspaceServiceModule } from './services/workspace/workspace-service.m
 @Module({
   imports: [
     AppConfigModule,
+    // Every service's Prisma client on DATABASE_URL, tables in `public`.
+    DatabaseModeModule.forRoot('monolith'),
     PrismaModule,
     CommonModule,
     // The global guard and the throttler root, verifying through identity's

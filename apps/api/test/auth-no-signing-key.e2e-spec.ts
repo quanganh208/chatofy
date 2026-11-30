@@ -6,11 +6,11 @@ import { decodeProtectedHeader } from 'jose';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
 import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { expiredTokenFor, registerAndLogin } from './utils/auth-fixture';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 // Production's configuration until the Ed25519 key is added: no
 // AUTH_JWT_PRIVATE_KEY, so identity signs HS256 exactly as before EdDSA
@@ -28,11 +28,11 @@ describe('auth with no signing key (production before EdDSA)', () => {
   let userId: string;
 
   beforeAll(async () => {
-    const moduleFixture = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PrismaService)
-      .useValue({ $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) })
+    const moduleFixture = await withDatabaseStubs(
+      Test.createTestingModule({
+        imports: [AppModule],
+      }),
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       .overrideProvider(AiProvidersFactory)

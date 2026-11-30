@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { LanguageCode } from '@chatofy/types';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { ConferencePrismaService } from '../../prisma/conference-prisma.service';
 
 export interface RecordTurnData {
   sourceLanguage: LanguageCode;
@@ -32,7 +32,7 @@ export class ConferencePersistenceService {
   /** Tail of the pending join/leave chain per (conference, user). */
   private readonly chains = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: ConferencePrismaService) {}
 
   /**
    * Upsert the caller's participant row and return its id.
