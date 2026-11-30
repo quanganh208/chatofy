@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { destroyTrackedOverlays, trackOverlay } from './overlay-test-support';
 import { Overlay } from '../entrypoints/content/overlay';
 import { formatElapsed } from './overlay-elapsed';
 import { isNearBottom, isNearTop } from './overlay-scroll';
@@ -39,7 +40,7 @@ function writeDisplay(display: Partial<OverlayDisplay>) {
 
 function mount(): { overlay: Overlay; root: ShadowRoot } {
   const spy = vi.spyOn(Element.prototype, 'attachShadow');
-  const overlay = new Overlay();
+  const overlay = trackOverlay(new Overlay());
   const root = spy.mock.results[0]?.value as ShadowRoot | undefined;
   spy.mockRestore();
   if (!root) throw new Error('the overlay attached no shadow root');
@@ -61,6 +62,7 @@ afterEach(() => {
   stored.clear();
   listeners.clear();
   vi.useRealTimers();
+  destroyTrackedOverlays();
   document.body.replaceChildren();
 });
 

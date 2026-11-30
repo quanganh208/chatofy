@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { destroyTrackedOverlays, trackOverlay } from './overlay-test-support';
 import { Overlay } from '../entrypoints/content/overlay';
 import { menuKeyAction, opensMenu } from './overlay-menu-keys';
 import type { OverlayState } from './messages';
@@ -45,7 +46,7 @@ vi.stubGlobal('chrome', { runtime: { sendMessage } });
 
 function mount(): ShadowRoot {
   const spy = vi.spyOn(Element.prototype, 'attachShadow');
-  const overlay = new Overlay();
+  const overlay = trackOverlay(new Overlay());
   const root = spy.mock.results[0]?.value as ShadowRoot | undefined;
   spy.mockRestore();
   if (!root) throw new Error('the overlay attached no shadow root');
@@ -71,7 +72,10 @@ const key = (target: Element, name: string) =>
 
 describe('the overlay pair menu', () => {
   beforeEach(() => sendMessage.mockClear());
-  afterEach(() => document.body.replaceChildren());
+  afterEach(() => {
+    destroyTrackedOverlays();
+    document.body.replaceChildren();
+  });
 
   const parts = (root: ShadowRoot) => {
     const pair = root.querySelector<HTMLButtonElement>('.menu-button.directions');

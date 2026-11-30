@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { destroyTrackedOverlays, trackOverlay } from './overlay-test-support';
 import { Overlay } from '../entrypoints/content/overlay';
 import type { OverlayState } from './messages';
 
@@ -18,7 +19,7 @@ function mount(): { overlay: Overlay; root: ShadowRoot } {
   // The root is closed, so the page — and this spec — cannot reach it afterwards.
   // Spying on the call that creates it (and letting it through) is the one way in.
   const spy = vi.spyOn(Element.prototype, 'attachShadow');
-  const overlay = new Overlay();
+  const overlay = trackOverlay(new Overlay());
   const root = spy.mock.results[0]?.value as ShadowRoot | undefined;
   spy.mockRestore();
   if (!root) throw new Error('the overlay attached no shadow root');
@@ -28,6 +29,7 @@ function mount(): { overlay: Overlay; root: ShadowRoot } {
 const idle: OverlayState = { capturing: false, lines: [], outbound: 'off', errors: {} };
 
 afterEach(() => {
+  destroyTrackedOverlays();
   document.body.replaceChildren();
 });
 

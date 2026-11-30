@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { destroyTrackedOverlays, trackOverlay } from './overlay-test-support';
 import { Overlay } from '../entrypoints/content/overlay';
 import type { OverlayState } from './messages';
 import {
@@ -33,6 +34,7 @@ function harness(capturedTabId: number | null, noticeSeen: () => Promise<boolean
 }
 
 afterEach(() => {
+  destroyTrackedOverlays();
   document.body.replaceChildren();
 });
 
@@ -92,7 +94,7 @@ describe('refuseUnreadNoticeStart', () => {
 
   it('draws as an opened panel with the line in its strip', () => {
     const spy = vi.spyOn(Element.prototype, 'attachShadow');
-    const overlay = new Overlay();
+    const overlay = trackOverlay(new Overlay());
     const root = spy.mock.results[0]?.value as ShadowRoot;
     spy.mockRestore();
     const h = harness(null, () => Promise.resolve(false));

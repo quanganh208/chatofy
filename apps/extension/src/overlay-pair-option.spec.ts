@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { destroyTrackedOverlays, trackOverlay } from './overlay-test-support';
 
 /**
  * The overlay's language menu lists each pair by who speaks what, as the popup
@@ -10,6 +11,11 @@ import { describe, expect, it, vi } from 'vitest';
  * The extension picks its dictionary once, from the browser's languages, when
  * `src/i18n` loads, so the browser is set before the overlay is imported.
  */
+afterEach(() => {
+  destroyTrackedOverlays();
+  document.body.replaceChildren();
+});
+
 async function mountIn(languages: string[]) {
   vi.stubGlobal('chrome', { runtime: { sendMessage: vi.fn(() => Promise.resolve()) } });
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
@@ -17,7 +23,7 @@ async function mountIn(languages: string[]) {
   const { Overlay } = await import('../entrypoints/content/overlay');
   const controls = await import('../entrypoints/content/overlay-controls');
   const spy = vi.spyOn(Element.prototype, 'attachShadow');
-  const overlay = new Overlay();
+  const overlay = trackOverlay(new Overlay());
   const root = spy.mock.results[0]?.value as ShadowRoot;
   spy.mockRestore();
   // The label span, not the option: the option also holds the selected check.
