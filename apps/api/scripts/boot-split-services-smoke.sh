@@ -178,6 +178,25 @@ for s in "${SERVICES[@]}"; do
 done
 echo 'ok: every split service booted with no DATABASE_URL'
 
+# A deployment that still carries the monolith's URL keeps booting and says to
+# remove it. The URL is dead, so a service that read it would fail instead.
+warned_port=$((BASE_PORT + ${#SERVICES[@]}))
+run_service identity "PORT=$warned_port" \
+  'DATABASE_URL=postgresql://nobody:unused@127.0.0.1:9/nothing' \
+  >"$LOG_DIR/identity-with-database-url.log" 2>&1 &
+PID[identity-with-database-url]=$!
+deadline=$((SECONDS + HEALTH_TIMEOUT_S))
+until [[ $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$warned_port/health") == 200 ]]; do
+  kill -0 "${PID[identity-with-database-url]}" 2>/dev/null ||
+    fail "identity with a DATABASE_URL set exited during boot"
+  ((SECONDS < deadline)) || fail "identity with a DATABASE_URL set: /health not 200 within ${HEALTH_TIMEOUT_S}s"
+  sleep 0.5
+done
+grep -q 'DATABASE_URL is set' "$LOG_DIR/identity-with-database-url.log" ||
+  fail "identity booted with a DATABASE_URL set but did not warn"
+kill -TERM "${PID[identity-with-database-url]}" 2>/dev/null || true
+echo 'ok: a split service with DATABASE_URL set boots and warns'
+
 # 3. A user in identity's schema, written as identity's role.
 email="split-smoke-$(random_token | cut -c1-12)@smoke.test"
 password=$(random_token)
