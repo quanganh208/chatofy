@@ -18,6 +18,9 @@ export type ServiceEventEnvelope = z.infer<typeof serviceEventEnvelopeSchema>;
  * One LLM call, as a row billing writes to `LlmCallRecord`. `id` is set by the
  * producer and is the row's primary key, so a redelivered entry inserts nothing.
  */
+/** Postgres `integer`: a value past it fails the insert, so it fails here first. */
+const int4 = z.number().int().min(-2_147_483_648).max(2_147_483_647);
+
 export const llmCallRecordedSchema = z.object({
   id: z.string().min(1),
   userId: z.string().nullable(),
@@ -26,11 +29,11 @@ export const llmCallRecordedSchema = z.object({
   purpose: z.string().nullable(),
   host: z.string(),
   model: z.string(),
-  ms: z.number().int().nonnegative(),
+  ms: int4.nonnegative(),
   ok: z.boolean(),
-  inputTokens: z.number().int().nullable(),
-  outputTokens: z.number().int().nullable(),
-  cachedInputTokens: z.number().int().nullable(),
+  inputTokens: int4.nullable(),
+  outputTokens: int4.nullable(),
+  cachedInputTokens: int4.nullable(),
   promptHash: z.string(),
 });
 export type LlmCallRecorded = z.infer<typeof llmCallRecordedSchema>;

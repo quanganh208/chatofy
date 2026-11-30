@@ -1,132 +1,37 @@
-import {
-  Injectable,
-  Logger,
-  type OnModuleDestroy,
-  type OnModuleInit,
-} from '@nestjs/common';
-import type { LlmCallEvent } from '@chatofy/ai-providers';
-import type { Prisma } from '@prisma/client';
+import { Injectable } from '@nestjs/common';
+import type { LlmCallRecorded } from '@chatofy/types/internal';
 
 import { PrismaService } from '../../../prisma/prisma.service';
-import type { LlmCallScope } from '../../../libs/llm-usage/llm-call-scope';
-import {
-  currentLlmCallSink,
-  setLlmCallSink,
-  type LlmCallSinkPort,
-} from '../../../libs/llm-usage/llm-call-sink.port';
-
-/** Rows are written at least this often while any are waiting. */
-export const LLM_CALL_FLUSH_INTERVAL_MS = 5_000;
-/** A batch this large is written at once instead of waiting for the timer. */
-export const LLM_CALL_FLUSH_BATCH = 200;
-/**
- * The most rows held while the database is slow or down. Prod runs about 2-5k
- * calls per conversation-hour, so this is minutes of backlog; past it the
- * oldest rows are dropped, and counted, rather than growing the heap.
- */
-export const LLM_CALL_BUFFER_CAP = 2_000;
-
-type LlmCallRow = Prisma.LlmCallRecordCreateManyInput;
+import { BufferedLlmCallSink } from '../../../libs/llm-usage/buffered-llm-call-sink';
 
 /**
- * Persists every `LlmCallEvent` as an `LlmCallRecord` row, attributed to the
- * scope it was emitted in.
- *
- * Writes are buffered and batched so recording a call never adds latency to the
- * request it describes, and nothing here can fail one: `record` only pushes to
- * an array, and a failed write is logged and its batch dropped.
- *
- * The providers reach it through `currentLlmCallSink` in `libs/llm-usage`,
- * which this class sets for its own lifetime; with no sink set, an event is
- * only logged.
+ * Writes LLM call rows straight to `LlmCallRecord`: the sink of the process
+ * that owns the table (the monolith, and split billing). A failed write is
+ * logged and its batch dropped; a database that rejects a batch would reject
+ * it again, and the log line already holds every call.
  */
 @Injectable()
-export class LlmCallSink
-  implements LlmCallSinkPort, OnModuleInit, OnModuleDestroy
-{
-  private readonly logger = new Logger(LlmCallSink.name);
-  private buffer: LlmCallRow[] = [];
-  private dropped = 0;
-  private flushing: Promise<void> | null = null;
-  private timer: NodeJS.Timeout | null = null;
-
-  constructor(private readonly prisma: PrismaService) {}
-
-  onModuleInit(): void {
-    this.timer = setInterval(() => {
-      void this.flush();
-    }, LLM_CALL_FLUSH_INTERVAL_MS);
-    // A metrics timer must never be what keeps the process alive.
-    this.timer.unref();
-    setLlmCallSink(this);
+export class LlmCallSink extends BufferedLlmCallSink {
+  constructor(private readonly prisma: PrismaService) {
+    super();
   }
 
-  async onModuleDestroy(): Promise<void> {
-    if (currentLlmCallSink() === this) setLlmCallSink(null);
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    await this.flush();
-  }
-
-  /** Queue one event. Synchronous and allocation-only; never throws on its own. */
-  record(event: LlmCallEvent, scope: LlmCallScope | undefined): void {
-    this.buffer.push({
-      userId: scope?.userId ?? null,
-      sessionId: scope?.sessionId ?? null,
-      kind: event.kind,
-      purpose: event.purpose ?? null,
-      host: event.host,
-      model: event.model,
-      ms: Math.round(event.ms),
-      ok: event.ok,
-      inputTokens: event.inputTokens ?? null,
-      outputTokens: event.outputTokens ?? null,
-      cachedInputTokens: event.cachedInputTokens ?? null,
-      promptHash: event.promptHash,
+  protected async write(batch: LlmCallRecorded[]): Promise<void> {
+    await this.prisma.llmCallRecord.createMany({
+      data: batch,
+      skipDuplicates: true,
     });
-    if (this.buffer.length > LLM_CALL_BUFFER_CAP) {
-      const over = this.buffer.length - LLM_CALL_BUFFER_CAP;
-      this.buffer.splice(0, over);
-      this.dropped += over;
-    }
-    if (this.buffer.length >= LLM_CALL_FLUSH_BATCH) void this.flush();
-  }
-
-  /**
-   * Write everything buffered, one batch at a time. A flush already running is
-   * joined rather than raced, so two writers never take the same rows. Resolves
-   * once the buffer is empty or a write failed; never rejects.
-   */
-  flush(): Promise<void> {
-    this.flushing ??= this.drain().finally(() => {
-      this.flushing = null;
-    });
-    return this.flushing;
-  }
-
-  private async drain(): Promise<void> {
-    if (this.dropped > 0) {
-      this.logger.warn(
-        `llm call buffer full; dropped ${this.dropped} oldest row(s)`,
-      );
-      this.dropped = 0;
-    }
-    while (this.buffer.length > 0) {
-      const batch = this.buffer.splice(0, LLM_CALL_FLUSH_BATCH);
-      try {
-        await this.prisma.llmCallRecord.createMany({ data: batch });
-      } catch (err) {
-        // Dropped, not re-queued: a database that rejects this batch would
-        // reject it again, and the log line already holds every call.
-        this.logger.warn(
-          `failed to write ${batch.length} llm call row(s): ${err instanceof Error ? err.message : String(err)}`,
-        );
-        return;
-      }
-    }
   }
 }
 
+export {
+  LLM_CALL_BUFFER_CAP,
+  LLM_CALL_FLUSH_BATCH,
+  LLM_CALL_FLUSH_INTERVAL_MS,
+} from '../../../libs/llm-usage/buffered-llm-call-sink';
 // The pointer the providers read lives with the port, so a service with no
 // billing code still compiles `recordLlmCall`; re-exported for the spec.
-export { currentLlmCallSink, setLlmCallSink };
+export {
+  currentLlmCallSink,
+  setLlmCallSink,
+} from '../../../libs/llm-usage/llm-call-sink.port';
