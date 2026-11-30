@@ -404,6 +404,15 @@ containers, applies migrations, checks the migration chain against
 `schema.prisma` for drift, and runs every `*.db-e2e-spec.ts` suite. They are split
 so the fast ones are not held behind a database.
 
+`api-e2e-db` also builds the four per-service schemas (`apps/api/prisma/<svc>/`)
+the split deployment will migrate:
+
+1. In a second database, `deploy/db-split/01-roles-and-schemas.sql` makes the roles and schemas.
+2. Each service's chain applies as its own role, and is diffed against its schema.
+3. `scripts/check-service-schemas-match-monolith.mts` proves the four still describe exactly the monolith. It compares the model blocks, then the two databases' columns, indexes, constraints and extensions; column order is ignored.
+
+Until the cutover the monolith chain stays authoritative, and nothing at runtime uses the service clients yet.
+
 Deployed to production with `NODE_ENV=production` (disables Swagger `/docs`).
 
 Production itself is a second Docker stack on the maintainer's machine, running

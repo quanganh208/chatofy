@@ -97,7 +97,8 @@ function boundaryBlocks() {
 
 export default tseslint.config(
   {
-    ignores: ['eslint.config.mjs'],
+    // Generated per-service Prisma clients (prisma/<svc>/schema.prisma).
+    ignores: ['eslint.config.mjs', 'src/services/*/generated/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
