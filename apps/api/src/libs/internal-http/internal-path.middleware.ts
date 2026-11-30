@@ -13,9 +13,20 @@ import type { InternalCaller } from './internal-route-allowlist';
  * The path exactly as a router might come to read it: percent-decoded,
  * lower-cased, with runs of slashes collapsed. `/Internal`, `/INTERNAL`,
  * `/%2Finternal` and `//internal` all land on `/internal`.
+ *
+ * An absolute-form request line (`GET http://host/internal/x HTTP/1.1`) is
+ * routed by express on its path, so that path is what is read here. `null`
+ * when the target cannot be read as a URL at all; the gate refuses those.
  */
-export function canonicalPath(rawUrl: string): string {
-  const path = rawUrl.split('?')[0] ?? '';
+export function canonicalPath(rawUrl: string): string | null {
+  let path = rawUrl.split('?')[0] ?? '';
+  if (!path.startsWith('/')) {
+    try {
+      path = new URL(rawUrl).pathname;
+    } catch {
+      return null;
+    }
+  }
   let decoded = path;
   // Decoded until stable, so a double-encoded `%252F` cannot slip past.
   for (let i = 0; i < 3; i += 1) {
@@ -45,6 +56,10 @@ export function createInternalPathMiddleware(
   return (req, res, next) => {
     const raw = req.originalUrl ?? req.url;
     const canonical = canonicalPath(raw);
+    if (canonical === null) {
+      sendEnvelopeError(req, res, 404, 'NOT_FOUND', 'Not Found');
+      return;
+    }
     if (!canonical.startsWith('/internal')) return next();
     const spelledCanonically = (raw.split('?')[0] ?? '') === canonical;
     const verdict = judgeInternalRequest(

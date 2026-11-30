@@ -34,15 +34,19 @@ describe('HttpIdentityClient', () => {
     );
   });
 
-  it('reads a 404 as a user who is gone', async () => {
+  it('reads a null state as a user who is gone', async () => {
     await expect(
-      client(vi.fn().mockResolvedValue(answer(404))).authState('u1'),
+      client(vi.fn().mockResolvedValue(answer(200, null))).authState('u1'),
     ).resolves.toBeNull();
   });
 
   it.each([
     ['a 5xx', () => Promise.resolve(answer(503))],
     ['a 403 from a misconfigured caller', () => Promise.resolve(answer(403))],
+    [
+      "the path gate's 404 to a bad caller token",
+      () => Promise.resolve(answer(404)),
+    ],
     [
       'a timeout',
       () => Promise.reject(new DOMException('timed out', 'TimeoutError')),

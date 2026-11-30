@@ -1,3 +1,4 @@
+import { isHttpUrl } from '../common/config/require-split-env';
 import {
   INTERNAL_CALLER_HEADER,
   INTERNAL_TOKEN_HEADER,
@@ -37,6 +38,21 @@ export function internalCallerFromEnv(
     );
   }
   return { caller, token };
+}
+
+/**
+ * A peer service's base URL from the raw environment. Throws at boot when it
+ * is missing or not http(s), rather than on every request after.
+ */
+export function requiredServiceUrl(
+  key: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const value = env[key];
+  if (value === undefined || !isHttpUrl(value)) {
+    throw new Error(`${key} must be an http(s) URL`);
+  }
+  return value;
 }
 
 /** The request never got an answer: timeout, refused, reset or unresolvable. */
@@ -115,7 +131,17 @@ export async function internalRequest(
         },
       );
     }
-    const text = await res.text();
+    let text: string;
+    try {
+      text = await res.text();
+    } catch (err) {
+      // The answer started and then broke off (timeout, reset): the server
+      // may have acted, so this is never retried here.
+      throw new InternalTransportError(
+        `${method} ${path} answer was cut off: ${String(err)}`,
+        { cause: err },
+      );
+    }
     let parsed: unknown = null;
     if (text) {
       try {

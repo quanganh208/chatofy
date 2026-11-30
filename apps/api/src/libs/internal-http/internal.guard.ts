@@ -28,8 +28,10 @@ export class InternalGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
+    const path = canonicalPath(req.originalUrl ?? req.url);
+    if (path === null) throw new NotFoundException();
     const verdict = judgeInternalRequest(
-      canonicalPath(req.originalUrl ?? req.url),
+      path,
       req.headers[INTERNAL_CALLER_HEADER],
       req.headers[INTERNAL_TOKEN_HEADER],
       this.tokens,

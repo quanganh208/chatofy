@@ -30,6 +30,12 @@ import {
 } from '../credits/credit-ledger.port';
 import { LedgerReplayCache } from './ledger-replay-cache';
 
+/**
+ * How old a socket's upgrade token may be and still open a lease: well past
+ * any session a person holds open, short of a token that leaked yesterday.
+ */
+export const OPEN_LEASE_TOKEN_MAX_AGE_SECONDS = 24 * 60 * 60;
+
 const isOperation = (value: string): value is LedgerOperation =>
   Object.hasOwn(LEDGER_OPERATIONS, value);
 
@@ -41,8 +47,8 @@ const isOperation = (value: string): value is LedgerOperation =>
  * - `debit` and `open-lease` take the acting user's access token in
  *   `x-user-token`, and are refused unless its subject is the body's
  *   `userId`. An `open-lease` token may be past its `exp` — the meter opens
- *   leases from timers on sockets that outlive the access TTL — but its
- *   signature and revocation are still checked.
+ *   leases from timers on sockets that outlive the access TTL — but not older
+ *   than a day, and its signature and revocation are still checked.
  * - `extend`, `settle` and `close` act on a lease by id, and the lease row
  *   carries the user it was opened for.
  *
@@ -95,23 +101,27 @@ export class BillingLedgerInternalController {
       }
       case 'debit': {
         const body = parse(ops.debit.request, raw);
-        await this.requireUser(userToken, body.userId, false);
+        await this.requireUser(userToken, body.userId, undefined);
         return this.ledger.debit(body);
       }
       case 'refund':
         return this.ledger.refund(parse(ops.refund.request, raw));
       case 'open-lease': {
         const body = parse(ops['open-lease'].request, raw);
-        await this.requireUser(userToken, body.userId, true);
+        await this.requireUser(userToken, body.userId, {
+          maxAgeSeconds: OPEN_LEASE_TOKEN_MAX_AGE_SECONDS,
+        });
+        // The key names the call it stands for, so a key reused with another
+        // user or amount is a different call, not a replay of the first.
         return this.replay.run(
-          `${caller}:open-lease:${body.idempotencyKey}`,
+          `${caller}:open-lease:${body.idempotencyKey}:${body.userId}:${body.want}`,
           () => this.ledger.openLease(body.userId, body.want),
         );
       }
       case 'extend-lease': {
         const body = parse(ops['extend-lease'].request, raw);
         return this.replay.run(
-          `${caller}:extend-lease:${body.idempotencyKey}`,
+          `${caller}:extend-lease:${body.idempotencyKey}:${body.leaseId}:${body.want}`,
           () => this.ledger.extendLease(body.leaseId, body.want),
         );
       }
@@ -132,12 +142,15 @@ export class BillingLedgerInternalController {
   private async requireUser(
     token: string | undefined,
     userId: string,
-    ignoreExpiration: boolean,
+    expiredUpTo: { maxAgeSeconds: number } | undefined,
   ): Promise<void> {
     if (!token) throw new ForbiddenException('No user token');
     let sub: string;
     try {
-      ({ sub } = await this.verifier.verify(token, { ignoreExpiration }));
+      ({ sub } = await this.verifier.verify(
+        token,
+        expiredUpTo ? { expiredUpTo } : {},
+      ));
     } catch (err) {
       if (err instanceof UnauthorizedException)
         throw new ForbiddenException('Invalid user token');

@@ -151,7 +151,7 @@ The superseded live-mode build measured 5.9 s warm and 9.2 s cold (#209).
   - Prevents user thinking something is wrong
 
 - ✅ **Live preview (exists in Chatofy today, for turns past three seconds)**
-  - Show partial translation while speaker continues (`server.translation.partial`, `apps/api/src/modules/translate/session/live-preview.ts`)
+  - Show partial translation while speaker continues (`server.translation.partial`, `apps/api/src/services/realtime-translate/translate/session/live-preview.ts`)
   - Viewers see SOMETHING within 1s (target)
   - Caveat: Preview may be incomplete/wrong, but at least keeps screen alive; today it is never synthesized to audio
 
@@ -169,7 +169,7 @@ The superseded live-mode build measured 5.9 s warm and 9.2 s cold (#209).
   - Aggregate by language pair (vi→en vs en→vi may differ)
 
 - 🎯 **Speculative translation (exists today)**
-  - Today: `client.turn.speculate` on a short silence, up to four guesses per turn (`MAX_SPECULATIONS_PER_TURN` in `apps/api/src/modules/translate/session/translation-model-policy.ts`); the 2s-mark variant below is proposed
+  - Today: `client.turn.speculate` on a short silence, up to four guesses per turn (`MAX_SPECULATIONS_PER_TURN` in `apps/api/src/services/realtime-translate/translate/session/translation-model-policy.ts`); the 2s-mark variant below is proposed
   - Translate partial audio at 2s mark (before silence)
   - If speaker continues, translation gets updated
   - If speaker stops, use the guess
@@ -567,7 +567,7 @@ But if:
   - Saves: ~$5-10 per meeting
 
 - ✅ **Cap speculative translations**
-  - Today the cap is 4 per turn (`MAX_SPECULATIONS_PER_TURN` in `apps/api/src/modules/translate/session/translation-model-policy.ts`); a conference could lower it
+  - Today the cap is 4 per turn (`MAX_SPECULATIONS_PER_TURN` in `apps/api/src/services/realtime-translate/translate/session/translation-model-policy.ts`); a conference could lower it
   - Past the cap the turn stops guessing and translates once at the end
 
 - ✅ **Bound live preview translation cost**

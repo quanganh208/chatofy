@@ -1,5 +1,5 @@
 import {
-  identityAuthStateSchema,
+  identityAuthStateResponseSchema,
   identityUserLookupResponseSchema,
   type IdentityUserProfile,
 } from '@chatofy/types/internal';
@@ -26,10 +26,11 @@ export interface HttpIdentityClientOptions {
 }
 
 /**
- * Identity over its internal API. 404 on the auth state is a user who is
- * gone (`null`); a timeout, a refused connection, a 5xx or an answer that
- * does not parse is `IdentityUnavailableError`, so an outage can never read
- * as a revocation.
+ * Identity over its internal API. A user who is gone is a 2xx whose data is
+ * `null`; EVERY non-2xx — a 404 from the path gate on a bad token included —
+ * a timeout, a refused connection or an answer that does not parse is
+ * `IdentityUnavailableError`, so neither an outage nor a misconfiguration can
+ * read as a revocation.
  */
 export class HttpIdentityClient implements IdentityClientPort {
   constructor(private readonly options: HttpIdentityClientOptions) {}
@@ -39,8 +40,8 @@ export class HttpIdentityClient implements IdentityClientPort {
       'GET',
       `/internal/identity/users/${encodeURIComponent(userId)}/auth-state`,
     );
-    if (res.status === 404) return null;
-    const state = this.parse(res, identityAuthStateSchema);
+    const state = this.parse(res, identityAuthStateResponseSchema);
+    if (state === null) return null;
     return {
       passwordChangedAt: state.passwordChangedAt
         ? new Date(state.passwordChangedAt)

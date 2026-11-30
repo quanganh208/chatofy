@@ -8,7 +8,11 @@ import {
   canonicalPath,
   createInternalPathMiddleware,
 } from './internal-path.middleware';
-import { internalRequest, InternalTransportError } from './internal-fetch';
+import {
+  internalRequest,
+  InternalTransportError,
+  requiredServiceUrl,
+} from './internal-fetch';
 
 const TOKEN = 'w'.repeat(40);
 const OTHER = 'r'.repeat(40);
@@ -76,6 +80,7 @@ describe('canonicalPath', () => {
     ['/%2Finternal/identity/jwks', '/internal/identity/jwks'],
     ['/%252Finternal/identity/jwks', '/internal/identity/jwks'],
     ['//internal/identity/jwks?x=1', '/internal/identity/jwks'],
+    ['http://host/Internal/identity/jwks', '/internal/identity/jwks'],
   ])('reads %s as %s', (raw, canonical) => {
     expect(canonicalPath(raw)).toBe(canonical);
   });
@@ -109,6 +114,17 @@ describe('the /internal path gate', () => {
     '/%2Finternal/identity/jwks',
   ])('answers 404 to %s without a token', (path) => {
     expect(run(path)).toEqual({ status: 404, passed: false });
+  });
+
+  it('answers 404 to an absolute-form target even with a valid token', () => {
+    expect(run('http://host/internal/identity/users/lookup', good)).toEqual({
+      status: 404,
+      passed: false,
+    });
+  });
+
+  it('answers 404 to a target it cannot read as a URL', () => {
+    expect(run('*')).toEqual({ status: 404, passed: false });
   });
 
   it('answers 404 to a non-canonical spelling even with a valid token', () => {
@@ -151,6 +167,30 @@ describe('internalRequest', () => {
       ),
     ).rejects.toBeInstanceOf(InternalTransportError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports an answer cut off mid-body as a transport error, without resending', async () => {
+    const broken = {
+      status: 200,
+      text: () => Promise.reject(new DOMException('timed out', 'TimeoutError')),
+    } as unknown as Response;
+    const fetchImpl = vi.fn().mockResolvedValue(broken);
+    await expect(
+      internalRequest(
+        { baseUrl: 'http://id', identity, timeoutMs: 100, fetchImpl },
+        'GET',
+        '/internal/x',
+      ),
+    ).rejects.toBeInstanceOf(InternalTransportError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a missing or non-http service URL at boot', () => {
+    expect(() => requiredServiceUrl('U', {})).toThrow(/U must be/);
+    expect(() => requiredServiceUrl('U', { U: 'billing:3000' })).toThrow();
+    expect(requiredServiceUrl('U', { U: 'http://billing:3000' })).toBe(
+      'http://billing:3000',
+    );
   });
 
   it('sends the caller and its token', async () => {

@@ -6,9 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
-import type { Server } from 'node:http';
+import { request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { JwtService } from '@nestjs/jwt';
 import { AppModule } from '../src/app.module';
+import { HttpIdentityClient } from '../src/libs/identity-client/http-identity-client';
+import { IdentityUnavailableError } from '../src/libs/identity-client/identity-unavailable.error';
 import { HttpCreditLedger } from '../src/libs/credit-ledger-client/http-credit-ledger';
 import { requestCredential } from '../src/libs/credit-ledger-client/request-credential';
 import { applyServiceEdge } from '../src/libs/internal-http/apply-service-edge';
@@ -45,6 +48,12 @@ async function boot(
   await app.listen(0, '127.0.0.1');
   const { port } = app.getHttpServer().address() as AddressInfo;
   return { app, url: `http://127.0.0.1:${port}` };
+}
+
+/** The success envelope's `data`, typed by the caller. */
+async function dataOf<T>(res: Response): Promise<T> {
+  const body = (await res.json()) as { data: T };
+  return body.data;
 }
 
 const as = (caller: string, token: string) => ({
@@ -94,17 +103,51 @@ describe('split identity and billing (db-e2e)', () => {
         headers: as('workspace', TOKENS.INTERNAL_TOKEN_WORKSPACE),
       });
       expect(res.status).toBe(200);
-      expect((await res.json()).data).toEqual({
+      expect(await dataOf<Record<string, unknown> | null>(res)).toEqual({
         passwordChangedAt: null,
         sessionsRevokedAt: null,
       });
     });
 
-    it('reads a user who does not exist as 404', async () => {
+    it('answers a user who does not exist with null, not a 404', async () => {
       const res = await fetch(identity.url + authState('no-such-user'), {
         headers: as('workspace', TOKENS.INTERNAL_TOKEN_WORKSPACE),
       });
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(200);
+      expect(await dataOf<Record<string, unknown> | null>(res)).toBeNull();
+    });
+
+    it('reads a wrong caller token as identity being unavailable, never as a gone user', async () => {
+      const misconfigured = new HttpIdentityClient({
+        baseUrl: identity.url,
+        identity: { caller: 'billing', token: 'x'.repeat(40) },
+      });
+      await expect(
+        misconfigured.authState(alice.userId),
+      ).rejects.toBeInstanceOf(IdentityUnavailableError);
+    });
+
+    it('answers 404 to an absolute-form request line, even with a valid token', async () => {
+      const { port } = new URL(identity.url);
+      const status = await new Promise<number | undefined>(
+        (resolve, reject) => {
+          const req = httpRequest(
+            {
+              host: '127.0.0.1',
+              port,
+              path: `http://127.0.0.1:${port}${authState(alice.userId)}`,
+              headers: as('workspace', TOKENS.INTERNAL_TOKEN_WORKSPACE),
+            },
+            (res) => {
+              res.resume();
+              resolve(res.statusCode);
+            },
+          );
+          req.on('error', reject);
+          req.end();
+        },
+      );
+      expect(status).toBe(404);
     });
 
     it.each([
@@ -157,7 +200,9 @@ describe('split identity and billing (db-e2e)', () => {
         },
       );
       expect(res.status).toBe(200);
-      const [user] = (await res.json()).data.users;
+      const { users } = await dataOf<{ users: Record<string, unknown>[] }>(res);
+      expect(users).toHaveLength(1);
+      const user = users[0] ?? {};
       expect(Object.keys(user).sort()).toEqual([
         'avatarKey',
         'email',
@@ -229,6 +274,42 @@ describe('split identity and billing (db-e2e)', () => {
       expect(res.status).toBe(200);
     });
 
+    it('refuses an open-lease token issued more than a day ago', async () => {
+      const issuedAt = Math.floor(Date.now() / 1000) - 25 * 60 * 60;
+      const stale = identity.app
+        .get(JwtService)
+        .sign({ sub: alice.userId, iat: issuedAt }, { expiresIn: '15m' });
+      const res = await openLeaseRaw(stale, alice.userId, `k-stale-${run}`);
+      expect(res.status).toBe(403);
+    });
+
+    it('answers a retried extend-lease with the first extension', async () => {
+      const opened = await openLeaseRaw(
+        alice.accessToken,
+        alice.userId,
+        `k-ext-open-${run}`,
+      );
+      const { leaseId } = await dataOf<{ leaseId: string }>(opened);
+      const extend = () =>
+        fetch(`${billing.url}/internal/billing/ledger/extend-lease`, {
+          method: 'POST',
+          headers: {
+            ...as(
+              'realtime-translate',
+              TOKENS.INTERNAL_TOKEN_REALTIME_TRANSLATE,
+            ),
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            leaseId,
+            want: 60,
+            idempotencyKey: `k-ext-${run}`,
+          }),
+        }).then((r) => dataOf<unknown>(r));
+      const [a, b] = await Promise.all([extend(), extend()]);
+      expect(b).toEqual(a);
+    });
+
     it('refuses an expired token for a debit', async () => {
       const expired = expiredTokenFor(identity.app, alice.userId);
       await expect(
@@ -248,8 +329,8 @@ describe('split identity and billing (db-e2e)', () => {
         openLeaseRaw(alice.accessToken, alice.userId, key),
         openLeaseRaw(alice.accessToken, alice.userId, key),
       ]);
-      const a = (await first.json()).data;
-      const b = (await retry.json()).data;
+      const a = await dataOf<{ leaseId: string }>(first);
+      const b = await dataOf<{ leaseId: string }>(retry);
       expect(a.leaseId).toEqual(expect.any(String));
       expect(b.leaseId).toBe(a.leaseId);
     });

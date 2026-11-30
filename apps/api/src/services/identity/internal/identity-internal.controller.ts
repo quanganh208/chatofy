@@ -4,7 +4,6 @@ import {
   Controller,
   Get,
   HttpCode,
-  NotFoundException,
   Param,
   Post,
   UseGuards,
@@ -33,9 +32,10 @@ export class IdentityInternalController {
 
   @Public()
   @Get('users/:id/auth-state')
-  async authState(@Param('id') id: string): Promise<IdentityAuthState> {
+  async authState(@Param('id') id: string): Promise<IdentityAuthState | null> {
     const state = await this.users.findAuthStateById(id);
-    if (!state) throw new NotFoundException();
+    // Absence is data, not a 404 — see the contract.
+    if (!state) return null;
     return {
       passwordChangedAt: state.passwordChangedAt?.toISOString() ?? null,
       sessionsRevokedAt: null,

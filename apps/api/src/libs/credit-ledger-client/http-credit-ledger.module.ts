@@ -1,6 +1,9 @@
 import { Global, Module } from '@nestjs/common';
 
-import { internalCallerFromEnv } from '../internal-http/internal-fetch';
+import {
+  internalCallerFromEnv,
+  requiredServiceUrl,
+} from '../internal-http/internal-fetch';
 import { CREDIT_LEDGER_CLIENT } from './credit-ledger-client.port';
 import { HttpCreditLedger } from './http-credit-ledger';
 
@@ -16,7 +19,7 @@ import { HttpCreditLedger } from './http-credit-ledger';
       provide: CREDIT_LEDGER_CLIENT,
       useFactory: () =>
         new HttpCreditLedger({
-          baseUrl: process.env.BILLING_SERVICE_URL ?? '',
+          baseUrl: requiredServiceUrl('BILLING_SERVICE_URL'),
           identity: internalCallerFromEnv(),
         }),
     },

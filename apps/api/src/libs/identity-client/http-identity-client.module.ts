@@ -1,6 +1,9 @@
 import { Global, Module } from '@nestjs/common';
 
-import { internalCallerFromEnv } from '../internal-http/internal-fetch';
+import {
+  internalCallerFromEnv,
+  requiredServiceUrl,
+} from '../internal-http/internal-fetch';
 import { HttpIdentityClient } from './http-identity-client';
 import { IDENTITY_CLIENT } from './identity-client.port';
 
@@ -16,7 +19,7 @@ import { IDENTITY_CLIENT } from './identity-client.port';
       provide: IDENTITY_CLIENT,
       useFactory: () =>
         new HttpIdentityClient({
-          baseUrl: process.env.IDENTITY_SERVICE_URL ?? '',
+          baseUrl: requiredServiceUrl('IDENTITY_SERVICE_URL'),
           identity: internalCallerFromEnv(),
         }),
     },

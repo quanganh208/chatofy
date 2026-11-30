@@ -51,7 +51,7 @@ export const SPLIT_REQUIREMENTS: Record<SplitService, SplitRequirements> = {
   },
 };
 
-function isHttpUrl(value: string | undefined): boolean {
+export function isHttpUrl(value: string | undefined): boolean {
   if (!value) return false;
   try {
     const url = new URL(value);

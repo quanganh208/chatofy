@@ -20,11 +20,13 @@ export type ReadRevocationState = (
 
 export interface VerifyAccessTokenOptions {
   /**
-   * Accept a token past its `exp`, checking signature, subject and revocation
-   * only. For a live connection's own lease, whose upgrade token outlives the
-   * access TTL by design; never for a request a user just made.
+   * Accept a token past its `exp`, but no older than `maxAgeSeconds` since it
+   * was issued, checking signature, subject and revocation as always. For a
+   * live connection's own lease, whose upgrade token outlives the access TTL
+   * by design; never for a request a user just made. The age bound keeps an
+   * old token, replayed by a compromised caller, from opening leases forever.
    */
-  ignoreExpiration?: boolean;
+  expiredUpTo?: { maxAgeSeconds: number };
 }
 
 /**
@@ -50,7 +52,13 @@ export async function verifyAccessToken(
   let claims: AuthClaims;
   try {
     const decoded = await jwt.verifyAsync<{ sub?: unknown }>(token, {
-      ...(options.ignoreExpiration ? { ignoreExpiration: true } : {}),
+      ...(options.expiredUpTo
+        ? {
+            ignoreExpiration: true,
+            // Checked against `iat`, and a token with no `iat` fails it.
+            maxAge: options.expiredUpTo.maxAgeSeconds,
+          }
+        : {}),
     });
     if (typeof decoded.sub !== 'string' || decoded.sub.length === 0) {
       throw new UnauthorizedException('Invalid token');
