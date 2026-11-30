@@ -16,8 +16,19 @@
 #
 # Traefik and local-path stay enabled (the routing and infra charts use them).
 #
+# Oracle's Ubuntu images ship iptables rules ending in `-j REJECT` on INPUT and
+# FORWARD, which silently breaks pod networking and the agent's join. When such
+# a rule is present, the script inserts ACCEPT rules above it, tagged
+# `chatofy-k3s`: 6443, 10250 and flannel's 8472/udp from tailscale0 only, and
+# the pod and service CIDRs. Everything else stays rejected, so the API server
+# is not reachable from the internet even if the security list were opened.
+# They are persisted into /etc/iptables/rules.v4 (what netfilter-persistent
+# restores at boot) by editing that file, not by `netfilter-persistent save`,
+# which would also freeze k3s's own KUBE-* chains into it.
+#
 # Usage: sudo deploy/k3s/install-server.sh [--dry-run]
-#   --dry-run  print the config it would write and exit; needs no root.
+#   --dry-run  print the config and firewall rules it would write and exit;
+#              needs no root.
 set -euo pipefail
 
 # shellcheck source=deploy/k3s/k3s-node-common.sh
@@ -42,6 +53,58 @@ require_commands tailscale ip curl sha256sum
 ts_ip="$(tailscale_ipv4)"
 node_name="$(hostname -s | tr '[:upper:]' '[:lower:]')"
 
+# k3s's default cluster and service CIDRs.
+readonly POD_CIDR=10.42.0.0/16
+readonly SERVICE_CIDR=10.43.0.0/16
+readonly RULES_V4=/etc/iptables/rules.v4
+# "<chain> <match...>"; each gets `-m comment --comment chatofy-k3s -j ACCEPT`.
+readonly FIREWALL_RULES=(
+  "INPUT -i $TS_IFACE -p tcp --dport 6443"
+  "INPUT -i $TS_IFACE -p tcp --dport 10250"
+  "INPUT -i $TS_IFACE -p udp --dport 8472"
+  "INPUT -s $POD_CIDR"
+  "INPUT -d $SERVICE_CIDR"
+  "FORWARD -s $POD_CIDR"
+  "FORWARD -d $POD_CIDR"
+)
+rule_args() { printf '%s -m comment --comment chatofy-k3s -j ACCEPT' "$1"; }
+
+# Inserts the rules live (top of the chain, so above the REJECT) and into
+# rules.v4 just above that chain's REJECT line. Idempotent both ways.
+open_firewall_for_k3s() {
+  if ! iptables -S INPUT | grep -q -- '-j REJECT' && ! iptables -S FORWARD | grep -q -- '-j REJECT'; then
+    log "no REJECT rule in INPUT or FORWARD; leaving iptables as it is"
+    return 0
+  fi
+  local rule chain args line tmp
+  local -a argv
+  for rule in "${FIREWALL_RULES[@]}"; do
+    chain="${rule%% *}"
+    args="$(rule_args "${rule#* }")"
+    read -ra argv <<<"$args"
+    if ! iptables -C "$chain" "${argv[@]}" 2>/dev/null; then
+      iptables -I "$chain" 1 "${argv[@]}"
+      log "iptables: inserted $chain $args"
+    fi
+    [[ -f $RULES_V4 ]] || continue
+    line="-A $chain $args"
+    grep -qxF -- "$line" "$RULES_V4" && continue
+    tmp="$(mktemp "$RULES_V4.XXXXXX")"
+    if awk -v chain="$chain" -v line="$line" '
+      !done && index($0, "-A " chain " ") == 1 && $0 ~ / -j REJECT/ { print line; done = 1 }
+      { print }
+      END { if (!done) exit 3 }' "$RULES_V4" >"$tmp"; then
+      chmod 0640 "$tmp"
+      mv -f "$tmp" "$RULES_V4"
+      log "$RULES_V4: added $line"
+    else
+      rm -f "$tmp"
+      log "warning: $RULES_V4 has no $chain REJECT line; $chain rule not persisted"
+    fi
+  done
+  [[ -f $RULES_V4 ]] || log "warning: no $RULES_V4; the rules last until reboot"
+}
+
 config="# Written by deploy/k3s/install-server.sh. Edit the script, not this file.
 node-name: \"$node_name\"
 node-ip: \"$ts_ip\"
@@ -58,6 +121,10 @@ write-kubeconfig-mode: \"0600\""
 
 if $dry_run; then
   printf '%s\n' "$config"
+  printf '\n# iptables ACCEPT rules, inserted only if INPUT/FORWARD end in REJECT:\n'
+  for rule in "${FIREWALL_RULES[@]}"; do
+    printf -- '-A %s %s\n' "${rule%% *}" "$(rule_args "${rule#* }")"
+  done
   exit 0
 fi
 
@@ -68,6 +135,10 @@ if systemctl list-unit-files k3s-agent.service >/dev/null 2>&1 &&
   systemctl is-enabled --quiet k3s-agent.service 2>/dev/null; then
   die "this host runs a k3s agent; the server belongs on the cloud node"
 fi
+
+require_commands iptables awk
+warn_advertised_routes
+open_firewall_for_k3s
 
 config_changed=false
 if write_if_changed "$K3S_CONFIG" "$config"; then

@@ -236,6 +236,8 @@ def check_backup(docs: list[dict]) -> None:
         fail(f"backup runs at {cron['spec'].get('schedule')!r} {cron['spec'].get('timeZone')}, expected 02:00 {BACKUP_TIME_ZONE}")
     if cron["spec"].get("concurrencyPolicy") != "Forbid":
         fail("two backups may run at once")
+    if cron["spec"].get("failedJobsHistoryLimit", 1) < 1:
+        fail("a failed backup Job is deleted at once, so nobody can read why it failed")
     template = pod_template(cron)
     if template["metadata"].get("labels", {}).get("chatofy.db-client") != "true":
         fail("the backup pod is not a chatofy.db-client, so Postgres refuses it")

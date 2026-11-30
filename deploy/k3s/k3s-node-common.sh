@@ -113,3 +113,18 @@ check_flannel_mtu() {
   fi
   log "flannel MTU $flannel_mtu over $TS_IFACE MTU $iface_mtu: OK"
 }
+
+# k3s-killall.sh (which k3s-uninstall.sh and k3s-agent-uninstall.sh also run)
+# calls `tailscale set --advertise-routes=` unconditionally, wiping any
+# subnet routes this host advertises. Warn up front if there are some, so they
+# can be re-applied after a stop or an uninstall.
+warn_advertised_routes() {
+  local routes
+  routes="$(tailscale debug prefs 2>/dev/null | python3 -I -c '
+import json, sys
+print(",".join(json.load(sys.stdin).get("AdvertiseRoutes") or []))' 2>/dev/null)" || return 0
+  if [[ -n $routes ]]; then
+    log "warning: this host advertises Tailscale routes $routes; k3s-killall.sh and the"
+    log "  uninstall scripts clear them. Re-apply afterwards: tailscale set --advertise-routes=$routes"
+  fi
+}

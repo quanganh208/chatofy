@@ -9,10 +9,14 @@
 #   node-taint site=onprem:NoSchedule
 #                                   only pods that tolerate it land here: the
 #                                   speech sidecars and realtime-translate
+#   kubelet address                 the Tailscale IP, so 10250 is not on the LAN
+#   kubelet reservations            allocatable memory leaves room for the
+#                                   Docker Desktop VM and the host; see
+#                                   deploy/k3s/README.md (Desktop memory)
 #
-# The compose prod stack keeps running on this host. The script records
-# whether its ports answer before it changes anything and checks them again
-# afterwards; if they stopped answering, it says how to back out.
+# The compose prod stack keeps running on this host. The script refuses to
+# start unless prod answers first, and on every exit, success or failure,
+# checks it again and prints whether it still answers and how to back out.
 #
 # Usage: sudo deploy/k3s/install-agent.sh --server-ip <100.x.y.z> [--token-file <path>] [--dry-run]
 #   --server-ip   the cloud node's Tailscale address
@@ -29,6 +33,11 @@ readonly AGENT_TOKEN="$K3S_CONFIG_DIR/agent-token"
 # What compose prod serves on this host: the API's health route and the web app.
 readonly PROD_API_HEALTH=http://127.0.0.1:4000/health
 readonly PROD_WEB=http://127.0.0.1:4001/
+readonly AGENT_UNINSTALL=/usr/local/bin/k3s-agent-uninstall.sh
+# The Docker Desktop VM (9.7 GiB) plus what the host itself uses beside it
+# (about 7 GiB measured with the desktop session open). Reasoning and the
+# resulting allocatable are in deploy/k3s/README.md (Desktop memory).
+readonly DESKTOP_SYSTEM_RESERVED_MEMORY=17Gi
 
 usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "$0"; }
 
@@ -74,7 +83,15 @@ flannel-iface: $TS_IFACE
 node-label:
   - site=onprem
 node-taint:
-  - site=onprem:NoSchedule"
+  - site=onprem:NoSchedule
+kubelet-arg:
+  - \"address=$ts_ip\"
+  - \"system-reserved=cpu=4,memory=$DESKTOP_SYSTEM_RESERVED_MEMORY\"
+  - \"kube-reserved=cpu=500m,memory=1Gi\"
+  - \"eviction-hard=memory.available<1Gi,nodefs.available<10%,imagefs.available<15%\"
+  - \"eviction-soft=memory.available<2Gi\"
+  - \"eviction-soft-grace-period=memory.available=1m30s\"
+  - \"max-pods=30\""
 
 if $dry_run; then
   printf '%s\n' "$config"
@@ -98,9 +115,27 @@ prod_answers() {
     systemctl is-active --quiet cloudflared.service || return 1
   fi
 }
-prod_before=false
-prod_answers && prod_before=true
-log "compose prod answering before install: $prod_before"
+warn_advertised_routes
+prod_answers || die "compose prod is not answering ($PROD_API_HEALTH, $PROD_WEB, host cloudflared).
+Fix prod first: with it already down, this script could not tell whether k3s broke it."
+log "compose prod answering before install: yes"
+
+# From here on, every exit (including die) re-checks prod and says so.
+report_prod_on_exit() {
+  local status=$?
+  if prod_answers; then
+    log "compose prod after this run: still answering"
+  else
+    log "compose prod after this run: NOT ANSWERING"
+    log "back out now with: sudo $AGENT_UNINSTALL"
+    log "(removes k3s and its iptables rules), then check the prod ports again"
+    ((status != 0)) || status=1
+    exit "$status"
+  fi
+  log "to back out at any time: sudo $AGENT_UNINSTALL"
+  exit "$status"
+}
+trap report_prod_on_exit EXIT
 
 if [[ -n $token_file ]]; then
   [[ -f $token_file && -s $token_file ]] || die "$token_file is missing or empty"
@@ -133,18 +168,8 @@ fi
 check_flannel_mtu
 
 # Labels and the taint apply when the node registers. Changing them later
-# needs the admin kubeconfig: deploy/k3s/label-nodes.sh.
-if $prod_before && ! prod_answers; then
-  die "compose prod stopped answering after the agent started. Back out with
-  /usr/local/bin/k3s-agent-uninstall.sh
-which removes k3s and its iptables rules, then check the prod ports again."
-fi
-if $prod_before; then
-  log "compose prod still answering after install"
-else
-  log "compose prod was not answering before the install either; check it separately"
-fi
-
+# needs the admin kubeconfig: deploy/k3s/label-nodes.sh. The prod re-check
+# runs in the EXIT trap.
 cat >&2 <<EOF
 
 k3s agent $K3S_VERSION is up on $ts_ip ($node_name), joined to $server_ip.

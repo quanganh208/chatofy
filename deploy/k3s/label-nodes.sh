@@ -8,20 +8,31 @@
 # they are corrected afterwards (k3s does not re-apply them on restart). It
 # is idempotent and ends with `kubectl get nodes -L site`.
 #
-# Usage: deploy/k3s/label-nodes.sh <cloud-node> <onprem-node>
-# Uses $KUBECONFIG, default ~/.kube/chatofy-k3s.yaml.
+# It also checks the routing chart's one networking assumption: Traefik
+# trusts X-Forwarded-For only from `traefik.trustedIPs`, which must be exactly
+# the cloud node's pod CIDR (where cloudflared runs). k3s gives the first node
+# 10.42.0.0/24, the chart's default, but nothing guarantees it; a mismatch
+# would put every client in one rate-limit bucket, so it fails loudly here.
+#
+# Usage: deploy/k3s/label-nodes.sh <cloud-node> <onprem-node> [routing-values.yaml]
+#   routing-values.yaml  the values file the routing release is installed
+#                        with, if it overrides traefik.trustedIPs
+# Uses $KUBECONFIG, default ~/.kube/chatofy-k3s.yaml. Needs python3 + PyYAML.
 set -euo pipefail
 
 # shellcheck source=deploy/k3s/k3s-node-common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/k3s-node-common.sh"
 
-[[ $# -eq 2 ]] || die "usage: $0 <cloud-node> <onprem-node>"
+[[ $# -eq 2 || $# -eq 3 ]] || die "usage: $0 <cloud-node> <onprem-node> [routing-values.yaml]"
 cloud="$1"
 onprem="$2"
+routing_override="${3:-}"
+routing_defaults="$(cd "$(dirname "${BASH_SOURCE[0]}")/../helm/chatofy-routing" && pwd)/values.yaml"
+[[ -z $routing_override || -f $routing_override ]] || die "$routing_override does not exist"
 [[ $cloud != "$onprem" ]] || die "the two nodes must differ"
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/chatofy-k3s.yaml}"
 [[ -f $KUBECONFIG ]] || die "no kubeconfig at $KUBECONFIG (run fetch-admin-kubeconfig.sh)"
-require_commands kubectl
+require_commands kubectl python3
 
 for node in "$cloud" "$onprem"; do
   kubectl get node "$node" >/dev/null || die "node $node is not in the cluster"
@@ -52,5 +63,25 @@ taints_of "$onprem" | grep -qx 'site=onprem:NoSchedule' ||
 for node in "$cloud" "$onprem"; do
   [[ "$(ready_of "$node")" == True ]] || die "$node is not Ready"
 done
+
+# The cloud node's pod CIDR must be exactly what Traefik trusts.
+pod_cidr="$(kubectl get node "$cloud" -o jsonpath='{.spec.podCIDR}')"
+[[ -n $pod_cidr ]] || die "$cloud has no podCIDR yet"
+trusted="$(python3 -I -c '
+import sys, yaml
+ips = None
+for path in sys.argv[1:]:
+    if path:
+        values = yaml.safe_load(open(path)) or {}
+        found = (values.get("traefik") or {}).get("trustedIPs")
+        if found is not None:
+            ips = found
+print(" ".join(ips or []))
+' "$routing_defaults" "$routing_override")"
+if [[ $trusted != "$pod_cidr" ]]; then
+  die "the routing chart trusts X-Forwarded-For from '$trusted', but $cloud's pod CIDR is $pod_cidr.
+Install chatofy-routing with --set 'traefik.trustedIPs={$pod_cidr}' (and keep it in its values file)."
+fi
+log "Traefik trustedIPs $trusted = $cloud podCIDR: OK"
 
 kubectl get nodes -L site
