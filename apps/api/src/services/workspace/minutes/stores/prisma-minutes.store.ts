@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { MeetingMinutes, MinutesStatus } from '@chatofy/types';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import type { MinutesStore } from '../interfaces/minutes-store.interface';
 
 /** The row shape a read returns — the columns {@link toMinutes} maps. */
@@ -48,7 +48,7 @@ interface MinutesRow {
  */
 @Injectable()
 export class PrismaMinutesStore implements MinutesStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: WorkspacePrismaService) {}
 
   async get(
     ownerId: string,

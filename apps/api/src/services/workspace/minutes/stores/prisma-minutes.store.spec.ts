@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import type { MeetingMinutes } from '@chatofy/types';
-import type { PrismaService } from '../../../../prisma/prisma.service';
+import type { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import { PrismaMinutesStore } from './prisma-minutes.store';
 
 /**
@@ -36,7 +36,7 @@ function fakePrisma(options: {
     prisma: {
       conversation: { findUnique: conversationFindUnique },
       meetingMinutes,
-    } as unknown as PrismaService,
+    } as unknown as WorkspacePrismaService,
     conversationFindUnique,
     meetingMinutes,
   };

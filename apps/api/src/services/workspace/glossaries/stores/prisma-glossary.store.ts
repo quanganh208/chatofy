@@ -7,8 +7,8 @@ import type {
   SaveGlossaryItemRequest,
   SaveGlossaryRequest,
 } from '@chatofy/types';
-import type { Prisma } from '@prisma/client';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import type { Prisma } from '../../generated/prisma/client';
+import { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import { LOCK_CLASS } from '../../../../libs/common/library-scope/advisory-lock-classes';
 import {
   canEditRow,
@@ -45,7 +45,7 @@ import type {
  */
 @Injectable()
 export class PrismaGlossaryStore implements GlossaryStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: WorkspacePrismaService) {}
 
   async listGlossaries(scope: LibraryScope): Promise<Glossary[]> {
     const rows = await this.prisma.glossary.findMany({

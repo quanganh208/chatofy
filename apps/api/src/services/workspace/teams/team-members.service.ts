@@ -11,7 +11,7 @@ import {
   type TeamMemberEntry,
   type TeamRole,
 } from '@chatofy/types';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { WorkspacePrismaService } from '../prisma/workspace-prisma.service';
 import {
   IDENTITY_CLIENT,
   profileById,
@@ -46,7 +46,7 @@ interface MemberUser {
 @Injectable()
 export class TeamMembersService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: WorkspacePrismaService,
     private readonly access: TeamAccessService,
     private readonly config: ConfigService<Env, true>,
     @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClientPort,

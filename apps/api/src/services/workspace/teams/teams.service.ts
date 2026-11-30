@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { TEAM_LIMITS, type TeamSummary } from '@chatofy/types';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { WorkspacePrismaService } from '../prisma/workspace-prisma.service';
 import type { TeamScope } from '../../../libs/common/library-scope/library-scope';
 import { TeamAccessService } from './team-access.service';
 import { lockTeam, lockUser } from './team-locks';
@@ -15,7 +15,7 @@ import { TEAM_SUMMARY_SELECT, toTeamSummary } from './team-summary';
 @Injectable()
 export class TeamsService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: WorkspacePrismaService,
     private readonly access: TeamAccessService,
   ) {}
 

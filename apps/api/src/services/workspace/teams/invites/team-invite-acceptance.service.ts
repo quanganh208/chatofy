@@ -5,7 +5,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '../../generated/prisma/client';
 import {
   TEAM_LIMITS,
   inviteRoleSchema,
@@ -15,7 +15,7 @@ import {
   type InviteRefusalStatus,
   type TeamSummary,
 } from '@chatofy/types';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import {
   IDENTITY_CLIENT,
   profileById,
@@ -64,7 +64,7 @@ const NOT_VALID = 'This invite link is not valid.';
 @Injectable()
 export class TeamInviteAcceptanceService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: WorkspacePrismaService,
     private readonly access: TeamAccessService,
     @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClientPort,
   ) {}

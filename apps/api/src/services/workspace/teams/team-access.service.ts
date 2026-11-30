@@ -8,7 +8,7 @@ import {
   type TeamRole,
   type TeamSummary,
 } from '@chatofy/types';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { WorkspacePrismaService } from '../prisma/workspace-prisma.service';
 import {
   mintTeamScope,
   type TeamScope,
@@ -27,7 +27,7 @@ const RANK: Record<TeamRole, number> = { member: 1, admin: 2, owner: 3 };
  */
 @Injectable()
 export class TeamAccessService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: WorkspacePrismaService) {}
 
   /**
    * The caller's scope in `teamId`, or 404 for a non-member (and for a stored

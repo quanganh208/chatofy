@@ -5,9 +5,10 @@ import { PrismaGlossaryStore } from './stores/prisma-glossary.store';
 import { GlossariesController } from './glossaries.controller';
 import { TeamGlossariesController } from './team-glossaries.controller';
 import { GlossariesService } from './glossaries.service';
+import { WorkspacePrismaModule } from '../prisma/workspace-prisma.module';
 
 @Module({
-  imports: [TeamsModule],
+  imports: [WorkspacePrismaModule, TeamsModule],
   controllers: [GlossariesController, TeamGlossariesController],
   providers: [
     GlossariesService,

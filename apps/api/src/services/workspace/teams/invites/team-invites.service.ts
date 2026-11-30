@@ -14,7 +14,7 @@ import {
   type CreateTeamInviteRequest,
   type TeamInvite,
 } from '@chatofy/types';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { WorkspacePrismaService } from '../../prisma/workspace-prisma.service';
 import {
   IDENTITY_CLIENT,
   profileById,
@@ -65,7 +65,7 @@ interface InviteRow {
 @Injectable()
 export class TeamInvitesService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: WorkspacePrismaService,
     private readonly access: TeamAccessService,
     private readonly mailer: AuthMailer,
     @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClientPort,

@@ -20,6 +20,7 @@ const complete: NodeJS.ProcessEnv = {
   AUTH_JWT_PRIVATE_KEY: 'a-key-line',
   EVENT_TRANSPORT: 'redis-stream',
   CONFERENCE_DATABASE_URL: 'postgresql://conference_svc@db:5432/chatofy',
+  WORKSPACE_DATABASE_URL: 'postgresql://workspace_svc@db:5432/chatofy',
 };
 const envFor = (service: SplitService, overrides: NodeJS.ProcessEnv = {}) => ({
   ...complete,
@@ -70,20 +71,19 @@ describe('requireSplitEnv', () => {
     },
   );
 
-  it('refuses conference without its own database URL', () => {
-    expect(() =>
-      requireSplitEnv(
-        'conference',
-        envFor('conference', { CONFERENCE_DATABASE_URL: undefined }),
-      ),
-    ).toThrow(/CONFERENCE_DATABASE_URL must be a postgres URL/);
-    expect(() =>
-      requireSplitEnv(
-        'conference',
-        envFor('conference', { CONFERENCE_DATABASE_URL: 'conference:5432' }),
-      ),
-    ).toThrow(/CONFERENCE_DATABASE_URL must be a postgres URL/);
-  });
+  it.each(['conference', 'workspace'] as const)(
+    'refuses %s without its own database URL',
+    (service) => {
+      const key = `${service.toUpperCase()}_DATABASE_URL`;
+      const message = new RegExp(`${key} must be a postgres URL`);
+      expect(() =>
+        requireSplitEnv(service, envFor(service, { [key]: undefined })),
+      ).toThrow(message);
+      expect(() =>
+        requireSplitEnv(service, envFor(service, { [key]: `${service}:5432` })),
+      ).toThrow(message);
+    },
+  );
 
   it('refuses identity without a signing key, or signing HS256', () => {
     expect(() =>

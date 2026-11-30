@@ -21,12 +21,11 @@ import { AppModule } from '../src/app.module';
 import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
 import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
 import { InMemoryConferencePrisma } from './utils/in-memory-conference-prisma';
 import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */
 const ledger = new InMemoryCreditLedger();
@@ -77,15 +76,12 @@ describe('/ws/conference chat translation (e2e)', () => {
   beforeAll(async () => {
     const registry = new ProviderRegistry();
 
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(ConferencePrismaService)
-      .useValue(prisma)
-      // The monolith client too: this suite has no database, and nothing it
-      // drives reads anything but conference rows.
-      .overrideProvider(PrismaService)
-      .useValue(prisma)
+    // Every database client gets the conference fake: this suite has no
+    // database, and nothing it drives reads anything but conference rows.
+    const moduleFixture: TestingModule = await withDatabaseStubs(
+      Test.createTestingModule({ imports: [AppModule] }),
+      prisma,
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       .overrideProvider(ProviderRegistry)
