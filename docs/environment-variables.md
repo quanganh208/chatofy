@@ -118,9 +118,13 @@ Generate it straight into the env file and prove the line before recreating
 the container:
 
 ```bash
-pnpm --filter api exec tsx scripts/generate-jwt-keypair.mts >> prod.env
-pnpm --filter api exec tsx scripts/generate-jwt-keypair.mts --check prod.env
+node apps/api/scripts/generate-jwt-keypair.mts >> prod.env
+node apps/api/scripts/generate-jwt-keypair.mts --check prod.env
 ```
+
+Run it with plain Node 26, which strips the types itself. Never run it through
+`pnpm exec`: pnpm prints its own errors to stdout, and `>>` would append them
+to the env file.
 
 `--check` reads the key line from the file you name and prints only its `kid`,
 so the key never passes through a terminal or shell history.

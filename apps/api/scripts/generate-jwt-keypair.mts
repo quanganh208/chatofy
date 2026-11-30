@@ -1,15 +1,16 @@
 /**
  * Makes or checks AUTH_JWT_PRIVATE_KEY, the Ed25519 key identity signs access
- * tokens with.
+ * tokens with. Run it with plain Node 26, which strips the types itself; never
+ * through `pnpm exec`, whose errors go to stdout and would land in the file.
  *
- *   tsx scripts/generate-jwt-keypair.mts >> <env file>
+ *   node apps/api/scripts/generate-jwt-keypair.mts >> <env file>
  *     Prints one env line, `AUTH_JWT_PRIVATE_KEY=<base64 PKCS8 DER>`, to
  *     stdout (after a newline, so appending to a file whose last line has no
  *     terminator cannot join onto it) and the key id to stderr. Redirect
  *     stdout straight into the env file; the key is never meant to pass
  *     through a terminal.
  *
- *   tsx scripts/generate-jwt-keypair.mts --check <env file>
+ *   node apps/api/scripts/generate-jwt-keypair.mts --check <env file>
  *     Reads the AUTH_JWT_PRIVATE_KEY line from that file (or, with no file,
  *     from the environment), loads it exactly as the API does at boot (parse,
  *     Ed25519 check, sign-and-verify self-test) and prints only its key id.
@@ -20,7 +21,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { loadAccessTokenSigningKey } from '../src/libs/auth-guard/access-token-keys';
+import { loadAccessTokenSigningKey } from '../src/libs/auth-guard/access-token-keys.ts';
 
 /** The key from `KEY=value` lines; the last assignment wins, as in dotenv. */
 function keyFromEnvFile(path: string): string | undefined {
