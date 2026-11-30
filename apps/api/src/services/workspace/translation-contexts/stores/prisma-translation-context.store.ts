@@ -9,7 +9,7 @@ import {
   isRetryableConflict,
   pause,
   retryDelayMs,
-} from '../../../../prisma/serialization-retry';
+} from '../../../../libs/common/prisma/serialization-retry';
 import { LOCK_CLASS } from '../../../../libs/common/library-scope/advisory-lock-classes';
 import {
   canEditRow,

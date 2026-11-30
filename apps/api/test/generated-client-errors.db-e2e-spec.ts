@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ConfigService } from '@nestjs/config';
 
 import type { Env } from '../src/libs/common/config/env.schema';
-import { isRetryableConflict } from '../src/prisma/serialization-retry';
+import { isRetryableConflict } from '../src/libs/common/prisma/serialization-retry';
 import { BillingPrismaService } from '../src/services/billing/prisma/billing-prisma.service';
 import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
 import { IdentityPrismaService } from '../src/services/identity/prisma/identity-prisma.service';

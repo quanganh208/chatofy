@@ -1,0 +1,240 @@
+name: Images
+
+# Per-service container images for the split API, for linux/amd64 and
+# linux/arm64, plus the amd64-only speech sidecars.
+#
+# A pull request builds every image and checks it on both architectures, and
+# pushes nothing. A push to main builds the same images and publishes
+# ghcr.io/<owner>/chatofy-<svc>:<sha>, the API ones as two-platform manifest
+# lists. Nothing here deploys: prod still runs the monolith, which deploy.yml
+# builds from the same Dockerfile with no SERVICE argument.
+
+on:
+  pull_request:
+    branches: [main]
+    # Not a required check, so a path filter cannot leave a merge waiting. Each
+    # path is something a service image is built from.
+    paths:
+      - apps/api/**
+      - packages/**
+      - services/local-stt/**
+      - services/local-tts/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - turbo.json
+      - .npmrc
+      - .dockerignore
+      - .github/workflows/images.yml
+  # Every main commit, unfiltered, so every commit a deploy could name has its
+  # images under its own SHA.
+  push:
+    branches: [main]
+
+concurrency:
+  # Per commit on main, so a quick run of merges still publishes every SHA; per
+  # ref on a PR, where a superseded run is waste.
+  group: images-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API ${{ matrix.service }} (${{ matrix.arch }})
+    # Native runners for each architecture: argon2 is compiled during the
+    # install, and emulated arm64 would be slow and would not prove the binary
+    # runs on real arm64 hardware.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Used only by the push-by-digest step, which runs on push to main.
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [identity, workspace, billing, conference, realtime-translate]
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Built and loaded first, so the content check runs on this architecture
+      # before anything is published. The cache is scoped per service and
+      # architecture: a shared scope would have ten legs overwriting each other.
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: SERVICE=${{ matrix.service }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          load: true
+          tags: chatofy-${{ matrix.service }}:check
+          cache-from: type=gha,scope=api-${{ matrix.service }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=api-${{ matrix.service }}-${{ matrix.arch }}
+
+      - name: Check image contents
+        run: apps/api/scripts/check-image-contents.sh chatofy-${{ matrix.service }}:check ${{ matrix.service }}
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name
+        id: name
+        if: github.event_name == 'push'
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SERVICE: ${{ matrix.service }}
+        # GHCR rejects upper case in a repository name.
+        run: echo "image=ghcr.io/${OWNER,,}/chatofy-${SERVICE}" >> "$GITHUB_OUTPUT"
+
+      # The same build again, answered from this runner's builder cache, pushed
+      # untagged by digest. The merge job puts both architectures' digests under
+      # one tag.
+      - name: Push by digest
+        id: push
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: SERVICE=${{ matrix.service }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          outputs: type=image,name=${{ steps.name.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=api-${{ matrix.service }}-${{ matrix.arch }}
+
+      - name: Record digest
+        if: github.event_name == 'push'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: digests-${{ matrix.service }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  api-manifest:
+    name: API ${{ matrix.service }} manifest
+    if: github.event_name == 'push'
+    needs: api
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [identity, workspace, billing, conference, realtime-translate]
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: digests-${{ matrix.service }}-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish ${{ matrix.service }}:${{ github.sha }}
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SERVICE: ${{ matrix.service }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${OWNER,,}/chatofy-${SERVICE}"
+          digests=(*)
+          [[ ${#digests[@]} -eq 2 ]] || { echo "::error::expected 2 digests, found ${#digests[@]}"; exit 1; }
+          docker buildx imagetools create -t "$image:$SHA" \
+            $(printf "$image@sha256:%s " "${digests[@]}")
+          inspect=$(docker buildx imagetools inspect "$image:$SHA")
+          echo "$inspect"
+          for platform in linux/amd64 linux/arm64; do
+            grep -q "Platform: *$platform" <<<"$inspect" ||
+              { echo "::error::$image:$SHA has no $platform"; exit 1; }
+          done
+
+  # The speech sidecars, amd64 only: they serve from the on-prem desktop, and
+  # their wheels (sherpa-onnx, onnxruntime) are not tried on arm64. Their
+  # Dockerfiles do not change here; this only builds and tags what
+  # docker-compose.prod.yml builds.
+  speech:
+    name: Speech ${{ matrix.service }} (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [local-stt, local-tts]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      # A pull request rebuilds a sidecar only when its own directory or this
+      # workflow changed; an API change must not wait on the speech wheels.
+      - name: Changed
+        id: changed
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME != pull_request ]] ||
+            ! git diff --quiet HEAD^1 HEAD -- "services/$SERVICE" .github/workflows/images.yml; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v4
+        if: steps.changed.outputs.build == 'true'
+
+      - uses: docker/login-action@v4
+        if: steps.changed.outputs.build == 'true' && github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name
+        id: name
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SERVICE: ${{ matrix.service }}
+        run: echo "image=ghcr.io/${OWNER,,}/chatofy-${SERVICE}" >> "$GITHUB_OUTPUT"
+
+      - name: Build${{ github.event_name == 'push' && ' and push' || '' }}
+        if: steps.changed.outputs.build == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: services/${{ matrix.service }}
+          platforms: linux/amd64
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.name.outputs.image }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=speech-${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=speech-${{ matrix.service }}
