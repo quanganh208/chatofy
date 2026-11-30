@@ -56,8 +56,7 @@ quả đo được trình bày ở Chương 3.
 ### 1.2.1 Google Translate – chế độ hội thoại
 
 Ứng dụng Google Translate trên điện thoại có chế độ hội thoại: hai người dùng chung một thiết bị, ứng dụng nghe
-và dịch qua lại giữa hai ngôn ngữ đã chọn, đọc bản dịch thành tiếng. Đây là công cụ phổ biến nhất cho hội thoại
-mặt đối mặt. Hạn chế là không lưu lịch sử hội thoại có cấu trúc, không hỗ trợ bảng thuật ngữ riêng, và không dùng
+và dịch qua lại giữa hai ngôn ngữ đã chọn, đọc bản dịch thành tiếng. Hạn chế là không lưu lịch sử hội thoại có cấu trúc, không hỗ trợ bảng thuật ngữ riêng, và không dùng
 được bên trong một cuộc họp trực tuyến.
 
 ### 1.2.2 Microsoft Translator – hội thoại nhiều thiết bị
@@ -216,9 +215,9 @@ chấm; biến thể CometKiwi [22] không cần bản tham chiếu. Khung MQM (
 
 ### 1.4.1 WebSocket
 
-WebSocket [25] cung cấp kênh truyền hai chiều, liên tục giữa trình duyệt và máy chủ trên một kết nối TCP,
-được thiết lập bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSocket để gửi khung âm thanh lên máy
-chủ và nhận văn bản, bản dịch, âm thanh về.
+WebSocket [25] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
+bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSocket để gửi khung âm thanh từ trang web, tiện ích hoặc
+ứng dụng di động lên máy chủ và nhận văn bản, bản dịch, âm thanh về.
 
 ### 1.4.2 WebRTC
 
@@ -237,13 +236,13 @@ cùng là chuyển tiếp qua máy chủ TURN.
 | MCU           | Máy chủ giải mã, trộn tất cả thành một luồng rồi gửi lại | Mỗi người chỉ nhận một luồng              | Máy chủ tốn CPU; tăng độ trễ                                 |
 | SFU           | Máy chủ chuyển tiếp chọn lọc các luồng, không giải mã    | Nhẹ cho máy chủ, độ trễ thấp, mở rộng tốt | Mỗi người nhận nhiều luồng                                   |
 
-Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt chỉ
-trao đổi media với SFU qua WebRTC.
+Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt và ứng
+dụng di động chỉ trao đổi media với SFU qua WebRTC.
 
 ## 1.5 Công nghệ phát triển
 
 Bảng 1.3 tóm tắt các công nghệ được dùng và lý do lựa chọn; chi tiết kỹ thuật tham khảo từ tài liệu chính thức
-của từng công nghệ [28]–[35].
+của từng công nghệ [28]–[36].
 
 **Bảng 1.3. Các công nghệ sử dụng**
 

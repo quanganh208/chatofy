@@ -4,7 +4,8 @@
 
 Đồ án đã xây dựng hệ thống Chatofy, cho phép những người không cùng ngôn ngữ trò chuyện với nhau bằng tiếng Việt, tiếng
 Anh và tiếng Trung. Hệ thống đang chạy trên production và phục vụ ba tình huống: hội thoại trực tiếp trên web, họp video
-có dịch, và cuộc gọi trên Google Meet, Zoom, Facebook qua tiện ích Chrome.
+có dịch, và cuộc gọi trên Google Meet, Zoom, Facebook qua tiện ích Chrome. Hội thoại trực tiếp và họp video cũng có trên
+ứng dụng di động, hiện chạy ở bản build phát triển.
 
 Đối chiếu với các mục tiêu đặt ra ở phần Mở đầu:
 
@@ -15,8 +16,8 @@ có dịch, và cuộc gọi trên Google Meet, Zoom, Facebook qua tiện ích C
 - **Hội thoại hai chiều Việt–Anh:** đạt. Lượt nói từ 1,5 giây trở lên được nhận đúng ngôn ngữ trong toàn bộ 85 lượt phát lại;
   nhãn ngôn ngữ hiện ra trong 3,3 s (p95) trên production.
 - **Dùng chung luồng dịch cho ba tình huống:** đạt; họp video và tiện ích Chrome dùng lại cùng luồng xử lý và cùng package
-  client với trang dịch.
-- **Đánh giá bằng thực nghiệm tái lập được:** đạt, với khoảng 25 bộ đo và 7.159 test tự động.
+  client với trang dịch, và ứng dụng di động cũng dùng lại các package này.
+- **Đánh giá bằng thực nghiệm tái lập được:** đạt, với khoảng 25 bộ đo và 8.215 test tự động.
 
 Về chất lượng dịch, 77,8% lượt trong 162 lượt hội thoại thật không có lỗi nghiêm trọng, vượt mức 70% đặt ra; sau khi bổ
 sung ngữ cảnh cho bước hậu biên tập, lỗi dịch nghiêm trọng chiều Việt → Anh giảm từ 23,7% xuống 1,3% trên cùng tập lượt.
@@ -42,7 +43,9 @@ khi chuyển từ tập kiểm tra sạch sang âm thanh thật; và một cơ c
   nói liên tục, nhánh dịch của cuộc họp bị bỏ bớt lượt.
 - **Chưa kiểm chứng đầy đủ** cuộc họp giữa hai mạng thực khác nhau (Wi-Fi và 4G), tiếng vọng trên loa ngoài của máy tính, và
   thử nghiệm với người dùng thật.
-- **Ứng dụng di động** mới chạy ở bản phát triển, chưa phát hành.
+- **Ứng dụng di động** đã có các chức năng chính của web nhưng mới chạy ở bản build phát triển trên các thiết bị đã đăng
+  ký, chưa phát hành lên App Store hay Google Play, và chưa nghe lại được bản ghi âm hội thoại.
+- **Tiện ích Chrome** chưa có trên Chrome Web Store; người dùng cài từ tệp zip ở chế độ nhà phát triển.
 
 ## 3. Hướng phát triển
 
@@ -53,6 +56,7 @@ khi chuyển từ tập kiểm tra sạch sang âm thanh thật; và một cơ c
   đồng thời từ bộ nhớ của một tiến trình API sang Redis để dùng chung giữa nhiều máy, và đo sức chịu tải theo số
   người dùng đồng thời.
 - Rút ngắn mệnh đề đầu tiên đưa vào tổng hợp tiếng nói tiếng Anh, hướng tới độ trễ âm thanh khoảng 0,5 s cho khâu này.
-- Hoàn thiện và phát hành ứng dụng di động; tổ chức thử nghiệm với người dùng thật.
+- Phát hành ứng dụng di động lên App Store và Google Play, đưa tiện ích lên Chrome Web Store; tổ chức thử nghiệm với
+  người dùng thật.
 - Mở rộng thêm ngôn ngữ thông qua registry ngôn ngữ, và đưa hệ thống credit sang bán công khai sau khi hoàn tất danh sách
   kiểm tra trước khi ra mắt.

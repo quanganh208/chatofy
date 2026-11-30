@@ -27,6 +27,9 @@ Hệ thống phục vụ ba tình huống sử dụng:
    và nhận phụ đề cùng giọng đọc bản dịch theo ngôn ngữ của mình.
 3. **Cuộc gọi trên nền tảng khác** (Google Meet, Zoom bản web, Facebook) qua tiện ích mở rộng Chrome.
 
+Hội thoại trực tiếp và họp video cũng có trên ứng dụng di động. Ứng dụng này dùng chung API và giao thức thời gian thực
+với web.
+
 ### 2.1.2 Xác định các tác nhân
 
 **Bảng 2.1. Các tác nhân của hệ thống**
@@ -80,7 +83,7 @@ Hệ thống phục vụ ba tình huống sử dụng:
 | Chi phí              | Nhận dạng và tổng hợp tiếng nói chạy cục bộ trên CPU, không cần khoá API                                     |
 | Bảo mật              | Mật khẩu băm, token truy cập ngắn hạn, refresh token xoay vòng; WebSocket xác thực ngay khi bắt tay          |
 | Khả năng mở rộng     | Thêm ngôn ngữ chỉ cần thêm một mục vào registry và mô hình tiếng nói tương ứng                               |
-| Khả dụng             | Giao diện tiếng Việt và tiếng Anh; dùng được ở chiều rộng 375, 768 và 1440 px; đạt ngưỡng tương phản         |
+| Khả dụng             | Giao diện tiếng Việt, tiếng Anh và tiếng Trung; dùng được ở chiều rộng 375, 768 và 1440 px; đạt ngưỡng tương phản |
 | Kiểm soát chi phí AI | Mỗi tài khoản có 120 credit miễn phí mỗi tháng (1 credit = 1 phút phụ đề); hết credit thì không mở phiên mới |
 
 ## 2.2 Biểu đồ use case
@@ -179,8 +182,8 @@ Hệ thống tổ chức dạng monorepo (Turborepo + pnpm) với ba nhóm thư 
   Chrome Manifest V3) và `mobile` (React Native với Expo).
 - **`packages/`** gồm các thư viện dùng chung: `types` (hợp đồng zod), `api-client`, `ai-providers` (giao
   diện nhà cung cấp AI), `realtime-client` (thu âm, chính sách phân lượt, phát âm thanh theo thứ tự, client
-  WebSocket), `i18n` (chuỗi giao diện tiếng Việt và tiếng Anh), `ui` (design token và bộ component) và
-  `config`.
+  WebSocket, hiệu ứng chữ hiện dần), `i18n` (chuỗi giao diện tiếng Việt, tiếng Anh và tiếng Trung), `ui` (design
+  token và bộ component) và `config`.
 - **`services/`** gồm hai sidecar Python: `local-stt` (nhận dạng, nhận diện ngôn ngữ, speaker embedding,
   khôi phục dấu câu) và `local-tts` (tổng hợp tiếng nói).
 
@@ -208,7 +211,7 @@ timestamp } }`, dùng mã trạng thái HTTP thật (không trả 200 kèm `succ
 
 | Module                               | Trách nhiệm                                                                               |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `auth`, `users`, `mail`              | Đăng ký, xác thực email, đăng nhập, Google, token, ảnh đại diện, gửi email                |
+| `auth`, `users`, `mail`              | Đăng ký, xác thực email, đăng nhập (email, Google, tiện ích qua mã dùng một lần), token, ảnh đại diện, gửi email |
 | `translate`                          | `POST /translate`, cổng WebSocket `/ws/translate`, phiên dịch, phân lượt, nhà cung cấp AI |
 | `conversations`                      | Lưu, liệt kê, tìm kiếm, xoá hội thoại và bản ghi âm                                       |
 | `minutes`, `summarization`           | Sinh biên bản bằng mô hình ngôn ngữ lớn                                                   |
@@ -244,9 +247,10 @@ có thể thay thế lặng lẽ còn một phỏng đoán đã đọc ra thì k
 ![Hình 2.6. Luồng media và dịch trong họp video](hinh/hinh-2-6-luong-hop-video.png)
 
 API giữ khoá bí mật của Cloudflare và điều khiển SFU qua HTTPS: mỗi người tham gia có hai phiên SFU, một để
-phát và một để nhận. Trình duyệt chỉ nói chuyện với API qua `/ws/conference` và với SFU qua WebRTC. Việc dịch
-không đi qua SFU: trình duyệt của người nói mở thêm một "nhánh dịch" dùng chính luồng `/ws/translate`, rồi
-gửi kết quả qua `conference.translation.broadcast`; API chuyển tới từng người nghe đúng ngôn ngữ của họ.
+phát và một để nhận. Client (trình duyệt hoặc ứng dụng di động) chỉ nói chuyện với API qua `/ws/conference` và
+với SFU qua WebRTC. Việc dịch không đi qua SFU: client của người nói mở thêm một "nhánh dịch" dùng chính luồng
+`/ws/translate`, rồi gửi kết quả qua `conference.translation.broadcast`; API chuyển tới từng người nghe đúng ngôn
+ngữ của họ.
 
 ## 2.5 Biểu đồ tuần tự
 
@@ -361,8 +365,9 @@ giây được chấp nhận, và trả lại phần chưa dùng khi phiên kế
 | Nhóm                | Endpoint                                                                                                                                      | Mô tả                                                               |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Xác thực            | `POST /auth/register`, `/verify-email`, `/login`, `/google`, `/refresh`, `/revoke`, `/forgot-password`, `/reset-password`, `/change-password` | Vòng đời tài khoản và phiên                                         |
+| Đăng nhập tiện ích  | `POST /auth/extension/code`, `POST /auth/extension/token`                                                                                     | Cấp mã dùng một lần và đổi mã lấy phiên cho tiện ích                |
 | Hồ sơ               | `GET/PATCH /auth/me`, `PUT/DELETE /auth/me/avatar`, `GET/PATCH/DELETE /me/preferences`                                                        | Hồ sơ, ảnh đại diện, tuỳ chọn                                       |
-| Dịch                | `POST /translate`, `GET /translate/voices`                                                                                                    | Dịch một lượt qua REST (dùng làm đối chứng đo đạc); danh sách giọng |
+| Dịch                | `POST /translate`, `GET /translate/voices`, `POST /translate/voices/preview`                                                                  | Dịch một lượt qua REST (dùng làm đối chứng đo đạc); danh sách giọng; nghe thử giọng |
 | Hội thoại           | `GET /conversations`, `GET/PUT/PATCH/DELETE /conversations/:id`, `PUT/GET /conversations/:id/audio`                                           | Lịch sử, tìm kiếm, bản ghi âm                                       |
 | Biên bản            | `POST/GET /conversations/:id/minutes`, `POST/GET /conference/:id/minutes`                                                                     | Sinh và đọc biên bản                                                |
 | Ngữ cảnh, thuật ngữ | `/translation-contexts`, `/glossaries`, `/teams/:teamId/translation-contexts`, `/teams/:teamId/glossaries`                                    | Thư viện cá nhân và của nhóm                                        |
@@ -393,6 +398,11 @@ Khi không chạy ở môi trường production, API tự sinh tài liệu OpenA
 |                  |                 | `conference.chat`                                          | Gửi tin nhắn                                           |
 |                  |                 | `conference.translation.broadcast`                         | Gửi phụ đề và bản dịch của nhánh dịch tới phòng        |
 
+Mọi mã lỗi mà `server.error` có thể mang được liệt kê trong `@chatofy/types`, nên một mã chưa khai báo sẽ làm API
+lỗi biên dịch. Mỗi client tự diễn đạt lỗi từ mã và chi tiết đi kèm bằng ngôn ngữ giao diện của người dùng, ví dụ
+`turn_failed` với chi tiết `no_speech` khi một lượt không nghe thấy tiếng nói. Câu tiếng Anh của máy chủ chỉ còn dùng
+cho nhật ký.
+
 ## 2.8 Thiết kế bảo mật
 
 - **Mật khẩu** được băm bằng Argon2. `POST /auth/register` không tạo tài khoản ngay: mật khẩu đã băm, email và
@@ -404,6 +414,15 @@ Khi không chạy ở môi trường production, API tự sinh tài liệu OpenA
   lần; việc kiểm tra, vô hiệu và cấp mới chạy trong một script Lua nguyên tử. Một token đã dùng chưa quá 10 giây
   vẫn được chấp nhận để xử lý các yêu cầu làm mới đồng thời từ cùng một màn hình. Họ token có hạn tuyệt đối 30
   ngày.
+- **Tiện ích Chrome đăng nhập qua web** theo PKCE (S256), không bao giờ nhận mật khẩu. Tiện ích giữ một chuỗi bí
+  mật ngẫu nhiên và chỉ gửi giá trị băm của nó sang trang web. Trang web đã đăng nhập xin API một mã dùng một lần gắn
+  với giá trị băm đó; mã sống 60 giây và chỉ được lưu dưới dạng băm SHA-256 trong Redis. Trang web chuyển mã cho tiện
+  ích qua kênh `externally_connectable`, chỉ mở cho đúng địa chỉ web Chatofy. Tiện ích đổi mã kèm chuỗi bí mật để
+  nhận một họ refresh token riêng, nên đăng xuất ở web không làm tiện ích đăng xuất và ngược lại. Kẻ lấy được mã từ
+  trang web cũng không dùng được nó nếu thiếu chuỗi bí mật. Mã cấp trước lần đổi mật khẩu gần nhất bị từ chối, và mọi
+  lần từ chối đều trả cùng một lỗi 401.
+- **Nghe thử giọng** (`POST /translate/voices/preview`) chỉ tổng hợp một câu mẫu do máy chủ quy định, nên người gọi
+  không thể gửi văn bản tuỳ ý để tổng hợp miễn phí; endpoint có giới hạn tần suất theo tài khoản.
 - **WebSocket** được xác thực trong lúc bắt tay HTTP (`verifyClient`): yêu cầu không hợp lệ bị từ chối với mã 401
   trước khi socket được tạo, nên không có khung nào được xử lý trước khi xác thực xong.
 - **Lời nhắc dịch** đặt lời nói của người dùng trong một khối dữ liệu riêng để chống tấn công chèn lệnh (mục

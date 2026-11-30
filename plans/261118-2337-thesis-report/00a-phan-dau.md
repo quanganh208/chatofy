@@ -40,10 +40,10 @@ tận tình định hướng, góp ý và tạo điều kiện để chúng em h
 nhìn ra điểm yếu trong cách tiếp cận và giữ được sự nghiêm túc trong từng phép đo.
 
 Chúng em xin gửi lời cảm ơn tới Ban Giám đốc Học viện Công nghệ Bưu chính Viễn thông và các thầy cô trong Khoa Công
-nghệ Thông tin I đã truyền đạt cho chúng em nền tảng kiến thức trong suốt những năm học tập tại Học viện.
+nghệ Thông tin 1 đã truyền đạt cho chúng em nền tảng kiến thức trong suốt những năm học tập tại Học viện.
 
-Chúng em cũng cảm ơn gia đình và bạn bè đã luôn động viên, và cảm ơn những người đã dành thời gian dùng thử sản phẩm,
-ghi âm hội thoại và góp ý để hệ thống ngày càng hoàn thiện.
+Chúng em cũng cảm ơn gia đình và bạn bè đã luôn động viên, và cảm ơn những người đã dành thời gian giúp chúng em
+ghi âm hội thoại và góp ý trong quá trình xây dựng hệ thống.
 
 Dù đã cố gắng, đồ án chắc chắn không tránh khỏi thiếu sót. Chúng em rất mong nhận được ý kiến đóng góp của quý thầy cô
 để đề tài được hoàn thiện hơn.
@@ -172,7 +172,9 @@ _(Ký và ghi rõ họ tên)_
 | CPU         | Central Processing Unit                        | Bộ xử lý trung tâm                       |
 | CSP         | Content Security Policy                        | Chính sách bảo mật nội dung              |
 | e2e         | End-to-end                                     | Đầu-cuối                                 |
+| EAS         | Expo Application Services                      | Dịch vụ build ứng dụng di động của Expo  |
 | GPU         | Graphics Processing Unit                       | Bộ xử lý đồ hoạ                          |
+| HTTP(S)     | Hypertext Transfer Protocol (Secure)           | Giao thức truyền siêu văn bản (bảo mật)  |
 | ICE         | Interactive Connectivity Establishment         | Thiết lập kết nối tương tác              |
 | ITN         | Inverse Text Normalization                     | Chuẩn hoá văn bản ngược                  |
 | JWT         | JSON Web Token                                 | Token web dạng JSON                      |
@@ -182,10 +184,14 @@ _(Ký và ghi rõ họ tên)_
 | MOS         | Mean Opinion Score                             | Điểm đánh giá trung bình                 |
 | MQM         | Multidimensional Quality Metrics               | Thước đo chất lượng đa chiều             |
 | MT          | Machine Translation                            | Dịch máy                                 |
-| MV3         | Manifest Version 3                             | Phiên bản manifest 3 của tiện ích Chrome |
+| NAT         | Network Address Translation                    | Chuyển đổi địa chỉ mạng                  |
+| ONNX        | Open Neural Network Exchange                   | Định dạng trao đổi mô hình nơ-ron mở     |
 | ORM         | Object-Relational Mapping                      | Ánh xạ đối tượng – quan hệ               |
 | p50 / p95   | 50th / 95th percentile                         | Trung vị / phân vị 95                    |
 | PCM         | Pulse-Code Modulation                          | Điều chế xung mã                         |
+| PKCE        | Proof Key for Code Exchange                    | Khoá chứng minh khi đổi mã xác thực      |
+| QR          | Quick Response (code)                          | Mã phản hồi nhanh                        |
+| RAM         | Random-Access Memory                           | Bộ nhớ truy cập ngẫu nhiên               |
 | REST        | Representational State Transfer                | Kiến trúc truyền trạng thái đại diện     |
 | RNN-T       | Recurrent Neural Network Transducer            | Bộ chuyển đổi mạng nơ-ron hồi quy        |
 | RTF         | Real-Time Factor                               | Hệ số thời gian thực                     |
@@ -194,11 +200,13 @@ _(Ký và ghi rõ họ tên)_
 | SFU         | Selective Forwarding Unit                      | Bộ chuyển tiếp chọn lọc                  |
 | STT         | Speech-to-Text                                 | Chuyển tiếng nói thành văn bản           |
 | STUN        | Session Traversal Utilities for NAT            | Tiện ích vượt NAT cho phiên              |
+| TCP         | Transmission Control Protocol                  | Giao thức điều khiển truyền vận          |
 | TDT         | Token-and-Duration Transducer                  | Transducer dự đoán token và thời lượng   |
 | TTFA        | Time to First Audio                            | Thời gian tới âm thanh đầu tiên          |
 | TTS         | Text-to-Speech                                 | Tổng hợp tiếng nói                       |
 | TURN        | Traversal Using Relays around NAT              | Vượt NAT bằng máy chủ chuyển tiếp        |
-| UI          | User Interface                                 | Giao diện người dùng                     |
+| UDP         | User Datagram Protocol                         | Giao thức gói dữ liệu người dùng         |
 | VAD         | Voice Activity Detection                       | Phát hiện hoạt động giọng nói            |
+| VPS         | Virtual Private Server                         | Máy chủ riêng ảo                         |
 | WebRTC      | Web Real-Time Communication                    | Truyền thông thời gian thực trên web     |
 | WER         | Word Error Rate                                | Tỷ lệ lỗi từ                             |

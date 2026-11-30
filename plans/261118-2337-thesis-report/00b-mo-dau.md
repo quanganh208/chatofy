@@ -2,11 +2,11 @@
 
 ## 1. Lý do chọn đề tài
 
-Rào cản ngôn ngữ vẫn là một trong những trở ngại lớn khi người Việt Nam làm việc với đối tác nước ngoài, đi du lịch,
-hay tham gia các nhóm làm việc đa quốc gia. Các công cụ dịch phổ biến hiện nay phần lớn chỉ phục vụ một tình huống:
-ứng dụng dịch trên điện thoại cho hội thoại mặt đối mặt, hoặc tính năng phụ đề dịch gắn với một nền tảng họp trực tuyến
-cụ thể và thường thuộc gói trả phí. Các công cụ này đều xử lý hoàn toàn trên đám mây, nên phát sinh chi phí theo lượt
-dùng và đưa giọng nói của người dùng ra ngoài.
+Khi làm việc với đối tác nước ngoài, đi du lịch hay tham gia một nhóm làm việc đa quốc gia, người Việt Nam thường phải
+trò chuyện bằng một ngôn ngữ không phải tiếng mẹ đẻ. Công cụ dịch phổ biến hiện nay phần lớn chỉ phục vụ một tình huống:
+ứng dụng dịch trên điện thoại cho hội thoại mặt đối mặt, hoặc phụ đề dịch gắn với một nền tảng họp trực tuyến cụ thể và
+thường thuộc gói trả phí. Các công cụ này xử lý hoàn toàn trên đám mây, nên tốn chi phí theo lượt dùng và gửi giọng nói
+của người dùng ra ngoài.
 
 Mặt khác, trong vài năm gần đây, các mô hình nhận dạng và tổng hợp tiếng nói mã nguồn mở đã đủ nhỏ để chạy trên CPU
 thông thường, và các mô hình ngôn ngữ lớn dịch tốt nhiều cặp ngôn ngữ. Câu hỏi đặt ra là: có thể ghép các thành phần
@@ -32,9 +32,10 @@ bằng mô hình ngôn ngữ lớn, truyền thông thời gian thực qua WebSo
 **Phạm vi:**
 
 - Trọng tâm là luồng dịch hội thoại trên web và họp video có dịch.
-- Các chức năng hỗ trợ (tài khoản, lịch sử, bảng thuật ngữ, nhóm, credit, tiện ích Chrome) được trình bày ở mức thiết kế
-  và giao diện.
-- Ứng dụng di động mới chạy ở bản phát triển nên chỉ được nhắc tới ở hướng phát triển.
+- Các chức năng hỗ trợ (tài khoản, lịch sử, bảng thuật ngữ, nhóm, credit), tiện ích Chrome và ứng dụng di động được
+  trình bày ở mức thiết kế và giao diện.
+- Ứng dụng di động đã có các chức năng chính của web nhưng mới chạy ở bản build phát triển, chưa phát hành lên kho ứng
+  dụng.
 - Đồ án không huấn luyện mô hình mới. Các mô hình nhận dạng, tổng hợp tiếng nói và dịch máy là mô hình tiền huấn luyện
   hoặc dịch vụ có sẵn; đóng góp của đồ án nằm ở kỹ thuật hệ thống và phương pháp đánh giá.
 

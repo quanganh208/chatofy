@@ -40,10 +40,10 @@ tận tình định hướng, góp ý và tạo điều kiện để chúng em h
 nhìn ra điểm yếu trong cách tiếp cận và giữ được sự nghiêm túc trong từng phép đo.
 
 Chúng em xin gửi lời cảm ơn tới Ban Giám đốc Học viện Công nghệ Bưu chính Viễn thông và các thầy cô trong Khoa Công
-nghệ Thông tin I đã truyền đạt cho chúng em nền tảng kiến thức trong suốt những năm học tập tại Học viện.
+nghệ Thông tin 1 đã truyền đạt cho chúng em nền tảng kiến thức trong suốt những năm học tập tại Học viện.
 
-Chúng em cũng cảm ơn gia đình và bạn bè đã luôn động viên, và cảm ơn những người đã dành thời gian dùng thử sản phẩm,
-ghi âm hội thoại và góp ý để hệ thống ngày càng hoàn thiện.
+Chúng em cũng cảm ơn gia đình và bạn bè đã luôn động viên, và cảm ơn những người đã dành thời gian giúp chúng em
+ghi âm hội thoại và góp ý trong quá trình xây dựng hệ thống.
 
 Dù đã cố gắng, đồ án chắc chắn không tránh khỏi thiếu sót. Chúng em rất mong nhận được ý kiến đóng góp của quý thầy cô
 để đề tài được hoàn thiện hơn.
@@ -172,7 +172,9 @@ _(Ký và ghi rõ họ tên)_
 | CPU         | Central Processing Unit                        | Bộ xử lý trung tâm                       |
 | CSP         | Content Security Policy                        | Chính sách bảo mật nội dung              |
 | e2e         | End-to-end                                     | Đầu-cuối                                 |
+| EAS         | Expo Application Services                      | Dịch vụ build ứng dụng di động của Expo  |
 | GPU         | Graphics Processing Unit                       | Bộ xử lý đồ hoạ                          |
+| HTTP(S)     | Hypertext Transfer Protocol (Secure)           | Giao thức truyền siêu văn bản (bảo mật)  |
 | ICE         | Interactive Connectivity Establishment         | Thiết lập kết nối tương tác              |
 | ITN         | Inverse Text Normalization                     | Chuẩn hoá văn bản ngược                  |
 | JWT         | JSON Web Token                                 | Token web dạng JSON                      |
@@ -182,10 +184,14 @@ _(Ký và ghi rõ họ tên)_
 | MOS         | Mean Opinion Score                             | Điểm đánh giá trung bình                 |
 | MQM         | Multidimensional Quality Metrics               | Thước đo chất lượng đa chiều             |
 | MT          | Machine Translation                            | Dịch máy                                 |
-| MV3         | Manifest Version 3                             | Phiên bản manifest 3 của tiện ích Chrome |
+| NAT         | Network Address Translation                    | Chuyển đổi địa chỉ mạng                  |
+| ONNX        | Open Neural Network Exchange                   | Định dạng trao đổi mô hình nơ-ron mở     |
 | ORM         | Object-Relational Mapping                      | Ánh xạ đối tượng – quan hệ               |
 | p50 / p95   | 50th / 95th percentile                         | Trung vị / phân vị 95                    |
 | PCM         | Pulse-Code Modulation                          | Điều chế xung mã                         |
+| PKCE        | Proof Key for Code Exchange                    | Khoá chứng minh khi đổi mã xác thực      |
+| QR          | Quick Response (code)                          | Mã phản hồi nhanh                        |
+| RAM         | Random-Access Memory                           | Bộ nhớ truy cập ngẫu nhiên               |
 | REST        | Representational State Transfer                | Kiến trúc truyền trạng thái đại diện     |
 | RNN-T       | Recurrent Neural Network Transducer            | Bộ chuyển đổi mạng nơ-ron hồi quy        |
 | RTF         | Real-Time Factor                               | Hệ số thời gian thực                     |
@@ -194,12 +200,14 @@ _(Ký và ghi rõ họ tên)_
 | SFU         | Selective Forwarding Unit                      | Bộ chuyển tiếp chọn lọc                  |
 | STT         | Speech-to-Text                                 | Chuyển tiếng nói thành văn bản           |
 | STUN        | Session Traversal Utilities for NAT            | Tiện ích vượt NAT cho phiên              |
+| TCP         | Transmission Control Protocol                  | Giao thức điều khiển truyền vận          |
 | TDT         | Token-and-Duration Transducer                  | Transducer dự đoán token và thời lượng   |
 | TTFA        | Time to First Audio                            | Thời gian tới âm thanh đầu tiên          |
 | TTS         | Text-to-Speech                                 | Tổng hợp tiếng nói                       |
 | TURN        | Traversal Using Relays around NAT              | Vượt NAT bằng máy chủ chuyển tiếp        |
-| UI          | User Interface                                 | Giao diện người dùng                     |
+| UDP         | User Datagram Protocol                         | Giao thức gói dữ liệu người dùng         |
 | VAD         | Voice Activity Detection                       | Phát hiện hoạt động giọng nói            |
+| VPS         | Virtual Private Server                         | Máy chủ riêng ảo                         |
 | WebRTC      | Web Real-Time Communication                    | Truyền thông thời gian thực trên web     |
 | WER         | Word Error Rate                                | Tỷ lệ lỗi từ                             |
 
@@ -207,11 +215,11 @@ _(Ký và ghi rõ họ tên)_
 
 ## 1. Lý do chọn đề tài
 
-Rào cản ngôn ngữ vẫn là một trong những trở ngại lớn khi người Việt Nam làm việc với đối tác nước ngoài, đi du lịch,
-hay tham gia các nhóm làm việc đa quốc gia. Các công cụ dịch phổ biến hiện nay phần lớn chỉ phục vụ một tình huống:
-ứng dụng dịch trên điện thoại cho hội thoại mặt đối mặt, hoặc tính năng phụ đề dịch gắn với một nền tảng họp trực tuyến
-cụ thể và thường thuộc gói trả phí. Các công cụ này đều xử lý hoàn toàn trên đám mây, nên phát sinh chi phí theo lượt
-dùng và đưa giọng nói của người dùng ra ngoài.
+Khi làm việc với đối tác nước ngoài, đi du lịch hay tham gia một nhóm làm việc đa quốc gia, người Việt Nam thường phải
+trò chuyện bằng một ngôn ngữ không phải tiếng mẹ đẻ. Công cụ dịch phổ biến hiện nay phần lớn chỉ phục vụ một tình huống:
+ứng dụng dịch trên điện thoại cho hội thoại mặt đối mặt, hoặc phụ đề dịch gắn với một nền tảng họp trực tuyến cụ thể và
+thường thuộc gói trả phí. Các công cụ này xử lý hoàn toàn trên đám mây, nên tốn chi phí theo lượt dùng và gửi giọng nói
+của người dùng ra ngoài.
 
 Mặt khác, trong vài năm gần đây, các mô hình nhận dạng và tổng hợp tiếng nói mã nguồn mở đã đủ nhỏ để chạy trên CPU
 thông thường, và các mô hình ngôn ngữ lớn dịch tốt nhiều cặp ngôn ngữ. Câu hỏi đặt ra là: có thể ghép các thành phần
@@ -237,9 +245,10 @@ bằng mô hình ngôn ngữ lớn, truyền thông thời gian thực qua WebSo
 **Phạm vi:**
 
 - Trọng tâm là luồng dịch hội thoại trên web và họp video có dịch.
-- Các chức năng hỗ trợ (tài khoản, lịch sử, bảng thuật ngữ, nhóm, credit, tiện ích Chrome) được trình bày ở mức thiết kế
-  và giao diện.
-- Ứng dụng di động mới chạy ở bản phát triển nên chỉ được nhắc tới ở hướng phát triển.
+- Các chức năng hỗ trợ (tài khoản, lịch sử, bảng thuật ngữ, nhóm, credit), tiện ích Chrome và ứng dụng di động được
+  trình bày ở mức thiết kế và giao diện.
+- Ứng dụng di động đã có các chức năng chính của web nhưng mới chạy ở bản build phát triển, chưa phát hành lên kho ứng
+  dụng.
 - Đồ án không huấn luyện mô hình mới. Các mô hình nhận dạng, tổng hợp tiếng nói và dịch máy là mô hình tiền huấn luyện
   hoặc dịch vụ có sẵn; đóng góp của đồ án nằm ở kỹ thuật hệ thống và phương pháp đánh giá.
 
@@ -335,8 +344,7 @@ quả đo được trình bày ở Chương 3.
 ### 1.2.1 Google Translate – chế độ hội thoại
 
 Ứng dụng Google Translate trên điện thoại có chế độ hội thoại: hai người dùng chung một thiết bị, ứng dụng nghe
-và dịch qua lại giữa hai ngôn ngữ đã chọn, đọc bản dịch thành tiếng. Đây là công cụ phổ biến nhất cho hội thoại
-mặt đối mặt. Hạn chế là không lưu lịch sử hội thoại có cấu trúc, không hỗ trợ bảng thuật ngữ riêng, và không dùng
+và dịch qua lại giữa hai ngôn ngữ đã chọn, đọc bản dịch thành tiếng. Hạn chế là không lưu lịch sử hội thoại có cấu trúc, không hỗ trợ bảng thuật ngữ riêng, và không dùng
 được bên trong một cuộc họp trực tuyến.
 
 ### 1.2.2 Microsoft Translator – hội thoại nhiều thiết bị
@@ -495,9 +503,9 @@ chấm; biến thể CometKiwi [22] không cần bản tham chiếu. Khung MQM (
 
 ### 1.4.1 WebSocket
 
-WebSocket [25] cung cấp kênh truyền hai chiều, liên tục giữa trình duyệt và máy chủ trên một kết nối TCP,
-được thiết lập bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSocket để gửi khung âm thanh lên máy
-chủ và nhận văn bản, bản dịch, âm thanh về.
+WebSocket [25] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
+bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSocket để gửi khung âm thanh từ trang web, tiện ích hoặc
+ứng dụng di động lên máy chủ và nhận văn bản, bản dịch, âm thanh về.
 
 ### 1.4.2 WebRTC
 
@@ -516,13 +524,13 @@ cùng là chuyển tiếp qua máy chủ TURN.
 | MCU           | Máy chủ giải mã, trộn tất cả thành một luồng rồi gửi lại | Mỗi người chỉ nhận một luồng              | Máy chủ tốn CPU; tăng độ trễ                                 |
 | SFU           | Máy chủ chuyển tiếp chọn lọc các luồng, không giải mã    | Nhẹ cho máy chủ, độ trễ thấp, mở rộng tốt | Mỗi người nhận nhiều luồng                                   |
 
-Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt chỉ
-trao đổi media với SFU qua WebRTC.
+Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt và ứng
+dụng di động chỉ trao đổi media với SFU qua WebRTC.
 
 ## 1.5 Công nghệ phát triển
 
 Bảng 1.3 tóm tắt các công nghệ được dùng và lý do lựa chọn; chi tiết kỹ thuật tham khảo từ tài liệu chính thức
-của từng công nghệ [28]–[35].
+của từng công nghệ [28]–[36].
 
 **Bảng 1.3. Các công nghệ sử dụng**
 
@@ -594,6 +602,9 @@ Hệ thống phục vụ ba tình huống sử dụng:
    và nhận phụ đề cùng giọng đọc bản dịch theo ngôn ngữ của mình.
 3. **Cuộc gọi trên nền tảng khác** (Google Meet, Zoom bản web, Facebook) qua tiện ích mở rộng Chrome.
 
+Hội thoại trực tiếp và họp video cũng có trên ứng dụng di động. Ứng dụng này dùng chung API và giao thức thời gian thực
+với web.
+
 ### 2.1.2 Xác định các tác nhân
 
 **Bảng 2.1. Các tác nhân của hệ thống**
@@ -647,7 +658,7 @@ Hệ thống phục vụ ba tình huống sử dụng:
 | Chi phí              | Nhận dạng và tổng hợp tiếng nói chạy cục bộ trên CPU, không cần khoá API                                     |
 | Bảo mật              | Mật khẩu băm, token truy cập ngắn hạn, refresh token xoay vòng; WebSocket xác thực ngay khi bắt tay          |
 | Khả năng mở rộng     | Thêm ngôn ngữ chỉ cần thêm một mục vào registry và mô hình tiếng nói tương ứng                               |
-| Khả dụng             | Giao diện tiếng Việt và tiếng Anh; dùng được ở chiều rộng 375, 768 và 1440 px; đạt ngưỡng tương phản         |
+| Khả dụng             | Giao diện tiếng Việt, tiếng Anh và tiếng Trung; dùng được ở chiều rộng 375, 768 và 1440 px; đạt ngưỡng tương phản |
 | Kiểm soát chi phí AI | Mỗi tài khoản có 120 credit miễn phí mỗi tháng (1 credit = 1 phút phụ đề); hết credit thì không mở phiên mới |
 
 ## 2.2 Biểu đồ use case
@@ -746,8 +757,8 @@ Hệ thống tổ chức dạng monorepo (Turborepo + pnpm) với ba nhóm thư 
   Chrome Manifest V3) và `mobile` (React Native với Expo).
 - **`packages/`** gồm các thư viện dùng chung: `types` (hợp đồng zod), `api-client`, `ai-providers` (giao
   diện nhà cung cấp AI), `realtime-client` (thu âm, chính sách phân lượt, phát âm thanh theo thứ tự, client
-  WebSocket), `i18n` (chuỗi giao diện tiếng Việt và tiếng Anh), `ui` (design token và bộ component) và
-  `config`.
+  WebSocket, hiệu ứng chữ hiện dần), `i18n` (chuỗi giao diện tiếng Việt, tiếng Anh và tiếng Trung), `ui` (design
+  token và bộ component) và `config`.
 - **`services/`** gồm hai sidecar Python: `local-stt` (nhận dạng, nhận diện ngôn ngữ, speaker embedding,
   khôi phục dấu câu) và `local-tts` (tổng hợp tiếng nói).
 
@@ -775,7 +786,7 @@ timestamp } }`, dùng mã trạng thái HTTP thật (không trả 200 kèm `succ
 
 | Module                               | Trách nhiệm                                                                               |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `auth`, `users`, `mail`              | Đăng ký, xác thực email, đăng nhập, Google, token, ảnh đại diện, gửi email                |
+| `auth`, `users`, `mail`              | Đăng ký, xác thực email, đăng nhập (email, Google, tiện ích qua mã dùng một lần), token, ảnh đại diện, gửi email |
 | `translate`                          | `POST /translate`, cổng WebSocket `/ws/translate`, phiên dịch, phân lượt, nhà cung cấp AI |
 | `conversations`                      | Lưu, liệt kê, tìm kiếm, xoá hội thoại và bản ghi âm                                       |
 | `minutes`, `summarization`           | Sinh biên bản bằng mô hình ngôn ngữ lớn                                                   |
@@ -811,9 +822,10 @@ có thể thay thế lặng lẽ còn một phỏng đoán đã đọc ra thì k
 ![Hình 2.6. Luồng media và dịch trong họp video](hinh/hinh-2-6-luong-hop-video.png)
 
 API giữ khoá bí mật của Cloudflare và điều khiển SFU qua HTTPS: mỗi người tham gia có hai phiên SFU, một để
-phát và một để nhận. Trình duyệt chỉ nói chuyện với API qua `/ws/conference` và với SFU qua WebRTC. Việc dịch
-không đi qua SFU: trình duyệt của người nói mở thêm một "nhánh dịch" dùng chính luồng `/ws/translate`, rồi
-gửi kết quả qua `conference.translation.broadcast`; API chuyển tới từng người nghe đúng ngôn ngữ của họ.
+phát và một để nhận. Client (trình duyệt hoặc ứng dụng di động) chỉ nói chuyện với API qua `/ws/conference` và
+với SFU qua WebRTC. Việc dịch không đi qua SFU: client của người nói mở thêm một "nhánh dịch" dùng chính luồng
+`/ws/translate`, rồi gửi kết quả qua `conference.translation.broadcast`; API chuyển tới từng người nghe đúng ngôn
+ngữ của họ.
 
 ## 2.5 Biểu đồ tuần tự
 
@@ -928,8 +940,9 @@ giây được chấp nhận, và trả lại phần chưa dùng khi phiên kế
 | Nhóm                | Endpoint                                                                                                                                      | Mô tả                                                               |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Xác thực            | `POST /auth/register`, `/verify-email`, `/login`, `/google`, `/refresh`, `/revoke`, `/forgot-password`, `/reset-password`, `/change-password` | Vòng đời tài khoản và phiên                                         |
+| Đăng nhập tiện ích  | `POST /auth/extension/code`, `POST /auth/extension/token`                                                                                     | Cấp mã dùng một lần và đổi mã lấy phiên cho tiện ích                |
 | Hồ sơ               | `GET/PATCH /auth/me`, `PUT/DELETE /auth/me/avatar`, `GET/PATCH/DELETE /me/preferences`                                                        | Hồ sơ, ảnh đại diện, tuỳ chọn                                       |
-| Dịch                | `POST /translate`, `GET /translate/voices`                                                                                                    | Dịch một lượt qua REST (dùng làm đối chứng đo đạc); danh sách giọng |
+| Dịch                | `POST /translate`, `GET /translate/voices`, `POST /translate/voices/preview`                                                                  | Dịch một lượt qua REST (dùng làm đối chứng đo đạc); danh sách giọng; nghe thử giọng |
 | Hội thoại           | `GET /conversations`, `GET/PUT/PATCH/DELETE /conversations/:id`, `PUT/GET /conversations/:id/audio`                                           | Lịch sử, tìm kiếm, bản ghi âm                                       |
 | Biên bản            | `POST/GET /conversations/:id/minutes`, `POST/GET /conference/:id/minutes`                                                                     | Sinh và đọc biên bản                                                |
 | Ngữ cảnh, thuật ngữ | `/translation-contexts`, `/glossaries`, `/teams/:teamId/translation-contexts`, `/teams/:teamId/glossaries`                                    | Thư viện cá nhân và của nhóm                                        |
@@ -960,6 +973,11 @@ Khi không chạy ở môi trường production, API tự sinh tài liệu OpenA
 |                  |                 | `conference.chat`                                          | Gửi tin nhắn                                           |
 |                  |                 | `conference.translation.broadcast`                         | Gửi phụ đề và bản dịch của nhánh dịch tới phòng        |
 
+Mọi mã lỗi mà `server.error` có thể mang được liệt kê trong `@chatofy/types`, nên một mã chưa khai báo sẽ làm API
+lỗi biên dịch. Mỗi client tự diễn đạt lỗi từ mã và chi tiết đi kèm bằng ngôn ngữ giao diện của người dùng, ví dụ
+`turn_failed` với chi tiết `no_speech` khi một lượt không nghe thấy tiếng nói. Câu tiếng Anh của máy chủ chỉ còn dùng
+cho nhật ký.
+
 ## 2.8 Thiết kế bảo mật
 
 - **Mật khẩu** được băm bằng Argon2. `POST /auth/register` không tạo tài khoản ngay: mật khẩu đã băm, email và
@@ -971,6 +989,15 @@ Khi không chạy ở môi trường production, API tự sinh tài liệu OpenA
   lần; việc kiểm tra, vô hiệu và cấp mới chạy trong một script Lua nguyên tử. Một token đã dùng chưa quá 10 giây
   vẫn được chấp nhận để xử lý các yêu cầu làm mới đồng thời từ cùng một màn hình. Họ token có hạn tuyệt đối 30
   ngày.
+- **Tiện ích Chrome đăng nhập qua web** theo PKCE (S256), không bao giờ nhận mật khẩu. Tiện ích giữ một chuỗi bí
+  mật ngẫu nhiên và chỉ gửi giá trị băm của nó sang trang web. Trang web đã đăng nhập xin API một mã dùng một lần gắn
+  với giá trị băm đó; mã sống 60 giây và chỉ được lưu dưới dạng băm SHA-256 trong Redis. Trang web chuyển mã cho tiện
+  ích qua kênh `externally_connectable`, chỉ mở cho đúng địa chỉ web Chatofy. Tiện ích đổi mã kèm chuỗi bí mật để
+  nhận một họ refresh token riêng, nên đăng xuất ở web không làm tiện ích đăng xuất và ngược lại. Kẻ lấy được mã từ
+  trang web cũng không dùng được nó nếu thiếu chuỗi bí mật. Mã cấp trước lần đổi mật khẩu gần nhất bị từ chối, và mọi
+  lần từ chối đều trả cùng một lỗi 401.
+- **Nghe thử giọng** (`POST /translate/voices/preview`) chỉ tổng hợp một câu mẫu do máy chủ quy định, nên người gọi
+  không thể gửi văn bản tuỳ ý để tổng hợp miễn phí; endpoint có giới hạn tần suất theo tài khoản.
 - **WebSocket** được xác thực trong lúc bắt tay HTTP (`verifyClient`): yêu cầu không hợp lệ bị từ chối với mã 401
   trước khi socket được tạo, nên không có khung nào được xử lý trước khi xác thực xong.
 - **Lời nhắc dịch** đặt lời nói của người dùng trong một khối dữ liệu riêng để chống tấn công chèn lệnh (mục
@@ -996,7 +1023,7 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
 - Trích dẫn đã đánh số theo IEEE, khớp với 06-tai-lieu-tham-khao.md.
 -->
 
-Chương này trình bày các kỹ thuật cốt lõi giúp Chatofy dịch hội thoại với độ trễ thấp trên máy tính
+Chương này trình bày các kỹ thuật chính giúp Chatofy dịch hội thoại với độ trễ thấp trên máy tính
 không có GPU, cùng các thực nghiệm dùng để ra quyết định. Mỗi lựa chọn mô hình hoặc thay đổi thiết kế
 trong chương đều được đo trên phần cứng đích trước khi đưa vào sản phẩm. Các mô hình nhận dạng và tổng
 hợp tiếng nói là mô hình tiền huấn luyện mã nguồn mở; đóng góp của nhóm nằm ở việc chọn mô hình bằng đo
@@ -1007,8 +1034,8 @@ hợp tiếng nói là mô hình tiền huấn luyện mã nguồn mở; đóng 
 ### 3.1.1 Luồng xử lý dạng tầng
 
 Chatofy dùng kiến trúc tầng (_cascade_) gồm ba bước: nhận dạng tiếng nói (STT), dịch máy (MT) và tổng
-hợp tiếng nói (TTS). Trình duyệt thu âm, gửi khung âm thanh qua WebSocket `/ws/translate` tới máy chủ
-NestJS. Máy chủ gọi hai dịch vụ phụ (_sidecar_) chạy cục bộ trên CPU: `local-stt` (cổng 8002) và
+hợp tiếng nói (TTS). Client (trang web, tiện ích hoặc ứng dụng di động) thu âm, gửi khung âm thanh qua
+WebSocket `/ws/translate` tới máy chủ NestJS. Máy chủ gọi hai dịch vụ phụ (_sidecar_) chạy cục bộ trên CPU: `local-stt` (cổng 8002) và
 `local-tts` (cổng 8003). Riêng bước dịch máy gọi dịch vụ đám mây.
 
 ![Hình 3.1. Luồng xử lý dạng tầng của một lượt dịch](hinh/hinh-3-1-luong-xu-ly-tang.png)
@@ -1063,11 +1090,11 @@ Nhóm áp dụng bốn nguyên tắc cho mọi thực nghiệm:
 
 Ràng buộc đặt ra trước khi khảo sát: chạy trên CPU, RTF ≤ 0,3 với câu dài 5–10 giây, giấy phép dùng
 được cho đồ án học thuật. Kết quả khảo sát cho thấy không có một mô hình đa ngôn ngữ nào đáp ứng được:
-Whisper large-v3 quá chậm trên CPU, Parakeet v3 không có tiếng Việt, Moonshine [36] chỉ có tiếng Anh. Vì
+Whisper large-v3 quá chậm trên CPU, Parakeet v3 không có tiếng Việt, Moonshine [37] chỉ có tiếng Anh. Vì
 vậy hệ thống dùng một mô hình chuyên biệt cho mỗi ngôn ngữ, chọn qua một bộ đăng ký (_registry_) theo
 mã ngôn ngữ.
 
-Hai tập kiểm tra được dùng: VIVOS test [37] cho tiếng Việt và LibriSpeech test-clean [38] cho tiếng Anh, mỗi
+Hai tập kiểm tra được dùng: VIVOS test [38] cho tiếng Việt và LibriSpeech test-clean [39] cho tiếng Anh, mỗi
 tập 50 câu, chọn ngẫu nhiên với seed 42. Mỗi mô hình chạy trong một tiến trình riêng, có một lượt làm
 nóng không tính giờ, và chạy hai lần để kiểm tra độ dao động.
 
@@ -1087,7 +1114,7 @@ khoảng 20 lần, dùng một phần tư bộ nhớ. Với tiếng Anh, Moonshi
 Phép đo này cho thấy số công bố lệch theo cả hai hướng: PhoWhisper-small được ước tính đạt ngưỡng RTF
 nhưng thực đo không đạt (0,332), còn Zipformer đo được 0,017, nhanh hơn số công bố 0,025.
 
-Một hạn chế cần nêu: mô hình Zipformer tiếng Việt [39] dùng giấy phép CC-BY-NC-ND-4.0, chỉ cho phép dùng
+Mô hình Zipformer tiếng Việt [40] có một hạn chế về giấy phép: nó dùng CC-BY-NC-ND-4.0, chỉ cho phép dùng
 phi thương mại. Nếu thương mại hoá, phương án thay thế là PhoWhisper (BSD-3) qua cùng giao diện
 `SttProvider`, chấp nhận độ trễ khoảng 1,3 giây mỗi câu.
 
@@ -1115,13 +1142,13 @@ Tập kiểm tra sạch không phản ánh điều kiện sử dụng thật. Nh
 trường production (4 tiếng Việt, khoảng 9,2 phút; 2 tiếng Anh, khoảng 3,1 phút), phát lại qua đúng
 module thu âm của trình duyệt (`CapturePump`) để cắt lượt giống thực tế.
 
-Kết quả đáng chú ý nhất là thứ hạng bị đảo ngược. Trên VIVOS, Zipformer-30M đạt 5,4% còn một mô hình
-streaming đa ngôn ngữ (PengChengStarling [40]) đạt 13,4%. Trên âm thanh thật thì ngược lại: khi được nạp
+Kết quả quan trọng nhất là thứ hạng của các mô hình bị đảo ngược. Trên VIVOS, Zipformer-30M đạt 5,4% còn một mô hình
+streaming đa ngôn ngữ (PengChengStarling [41]) đạt 13,4%. Trên âm thanh thật thì ngược lại: khi được nạp
 âm thanh liên tục, mô hình streaming đạt 19,0%, thấp hơn mức 22,1% của các bản chép lời mà Zipformer-30M đã
 tạo và lưu trên production. Tuy nhiên khi cắt theo lượt như sản phẩm thật, mô hình streaming tệ hơn rõ rệt.
 Bảng 3.4 phát lại cùng âm thanh cho cả ba mô hình nên Zipformer-30M có 22,3%, chênh 0,2 điểm so với bản đã
 lưu; Zipformer-30M là mô hình offline nên không có cột đọc liên tục. Văn bản tham chiếu để tính WER là bản chép lời
-của dịch vụ ElevenLabs Scribe v2 [41].
+của dịch vụ ElevenLabs Scribe v2 [42].
 
 **Bảng 3.4. WER tiếng Việt trên âm thanh production (tham chiếu: ElevenLabs Scribe v2)**
 
@@ -1142,8 +1169,8 @@ viết hoa. Dưới tải hai chiều đồng thời, độ trễ p95 của lư�
 nằm trong chu kỳ cập nhật 300 ms cho văn bản tạm, không có lỗi quá tải (HTTP 503). Parakeet thay hoàn
 toàn Moonshine.
 
-Với tiếng Trung, Paraformer-zh được chọn sau khi đạt CER trung bình 3,22% trên FLEURS [42] và
-AISHELL-1 [43] (50 đoạn mỗi tập), thấp hơn SenseVoice-small [44] (4,58%).
+Với tiếng Trung, Paraformer-zh được chọn sau khi đạt CER trung bình 3,22% trên FLEURS [43] và
+AISHELL-1 [44] (50 đoạn mỗi tập), thấp hơn SenseVoice-small [45] (4,58%).
 
 ### 3.2.4 Phân bổ lỗi nhận dạng tiếng Việt
 
@@ -1160,8 +1187,8 @@ AISHELL-1 [43] (50 đoạn mỗi tập), thấp hơn SenseVoice-small [44] (4,58
 | Chèn thừa                                 | 9      | 7%    |
 
 Hơn một nửa số lỗi là từ thông dụng, loại lỗi mà danh sách từ ưu tiên hầu như không giúp được. Thử
-nghiệm giải mã lại cả khối âm thanh để sửa lỗi tại điểm cắt chỉ cứu được 2–6 lỗi. Kết luận: nút thắt
-nằm ở bộ nhận dạng, không ở cách cắt lượt.
+nghiệm giải mã lại cả khối âm thanh để sửa lỗi tại điểm cắt chỉ cứu được 2–6 lỗi. Như vậy nút thắt
+nằm ở bộ nhận dạng chứ không ở cách cắt lượt.
 
 ## 3.3 Hiển thị văn bản tiếng Việt
 
@@ -1189,8 +1216,8 @@ văn bản ngược (_Inverse Text Normalization_, ITN) dạng tất định, ch
 
 Mô hình ngôn ngữ lớn sửa đúng nhưng trả kết quả sau trung vị 25 giây, khi người đọc đã chuyển sang câu
 khác. ITN chỉ xử lý chữ số nhưng chạy dưới một phần nghìn giây. Hệ thống chọn ITN cho chữ số; dấu câu và
-viết hoa được xử lý bằng một mô hình gán nhãn token chạy trong sidecar STT (Dewpoint [45] cho tiếng
-Việt, CT-Transformer [46] cho tiếng Trung), được chọn qua bộ đo `benchmarks/punct`. Kết quả ITN được kiểm
+viết hoa được xử lý bằng một mô hình gán nhãn token chạy trong sidecar STT (Dewpoint [46] cho tiếng
+Việt, CT-Transformer [47] cho tiếng Trung), được chọn qua bộ đo `benchmarks/punct`. Kết quả ITN được kiểm
 thêm trên 100 câu VIVOS và LibriSpeech không chứa chữ số: không sinh chữ số bịa nào.
 
 ## 3.4 Tổng hợp tiếng nói
@@ -1204,14 +1231,14 @@ thêm trên 100 câu VIVOS và LibriSpeech không chứa chữ số: không sinh
 | Piper (lessac-high) | 0,45    | 0,57    | 0,154 | 323 MB   | MIT        |
 | **Kokoro-82M**      | 0,99    | 1,18    | 0,323 | 619 MB   | Apache-2.0 |
 
-Piper [47] và Kokoro-82M [33] đều đạt ngưỡng p95 ≤ 2 s. Qua nghe so sánh A/B, Kokoro được chọn vì chất lượng giọng tốt hơn rõ rệt;
+Piper [48] và Kokoro-82M [33] đều đạt ngưỡng p95 ≤ 2 s. Qua nghe so sánh A/B, Kokoro được chọn vì chất lượng giọng tốt hơn rõ rệt;
 Piper được giữ làm phương án dự phòng khi độ trễ quan trọng hơn chất lượng. Đây mới là đánh giá của một
 người nghe; bộ công cụ chấm MOS nhiều người nghe đã được xây dựng trong `benchmarks/mos` (theo
 khuyến nghị ITU-T P.800 [18]).
 
 ### 3.4.2 Tiếng Việt: chọn mô hình và chuyển sang streaming
 
-Nhóm so sánh VieNeu v3 Turbo [17] (đang dùng) với ZeroTTS [48] trên tập 41 câu hội thoại, cả hai cùng seed và
+Nhóm so sánh VieNeu v3 Turbo [17] (đang dùng) với ZeroTTS [49] trên tập 41 câu hội thoại, cả hai cùng seed và
 cùng chế độ streaming. Chỉ số quyết định là **thời gian tới âm thanh liền mạch**: thời gian tới mẫu âm
 thanh đầu tiên cộng độ trễ lớn nhất sau đó, tức là lượng đệm cần để phát hết câu mà không bị ngắt.
 
@@ -1224,11 +1251,14 @@ thanh đầu tiên cộng độ trễ lớn nhất sau đó, tức là lượng 
 | ZeroTTS streaming             | 144–153      | 937–1281               | 164/164          |
 
 ZeroTTS cho mẫu đầu tiên sớm hơn khoảng 100 ms nhưng bị ngắt quãng ở toàn bộ 164 luồng, vì chưa sinh
-âm thanh kịp thời gian thực trên CPU này. Nếu chỉ báo cáo thời gian mẫu đầu tiên, kết luận sẽ sai. Hệ
-thống giữ VieNeu và chuyển sang API streaming của chính nó.
+âm thanh kịp thời gian thực trên CPU này. Nếu chỉ báo cáo thời gian mẫu đầu tiên, kết luận sẽ sai.
+VieNeu cũng bị ngắt ở 20/164 luồng, nhưng ở luồng trung vị nó sinh âm thanh trước tốc độ phát khoảng 100 ms,
+nên thời gian tới âm thanh liền mạch bằng thời gian tới mẫu đầu tiên. Hệ thống giữ VieNeu và chuyển sang
+API streaming của chính nó.
 
-Đo lại trên sidecar thật qua HTTP sau khi triển khai: thời gian tới âm thanh đầu tiên tiếng Việt còn
-179–192 ms (cách cũ: 584–616 ms), nhanh hơn 3,2 lần, không luồng nào bị ngắt. Trên 15 lượt dịch thật
+Sau khi triển khai, nhóm đo lại trên sidecar thật qua HTTP với hai giọng đang dùng, mỗi giọng 41 câu. Thời
+gian tới âm thanh đầu tiên tiếng Việt còn 179–192 ms (cách cũ: 584–616 ms), nhanh hơn 3,2 lần, và không có
+luồng nào trong 82 luồng của lần đo này bị ngắt. Trên 15 lượt dịch thật
 từ tiếng Anh sang tiếng Việt, khâu TTS giảm từ trung vị 586 ms xuống 231 ms; trường hợp xấu nhất giảm từ
 1.634 ms xuống 443 ms.
 
@@ -1237,7 +1267,7 @@ từ tiếng Anh sang tiếng Việt, khâu TTS giảm từ trung vị 586 ms xu
 ### 3.5.1 Chẩn đoán ban đầu
 
 Phiên bản đầu tiên hoạt động theo kiểu bấm nút ghi âm, gửi file qua REST rồi chờ kết quả. Yêu cầu đặt
-ra là trải nghiệm liền mạch như Gemini Live. Phân tích cho thấy độ trễ âm thanh lúc đó (khoảng 1,5 giây
+ra là trò chuyện được trôi chảy như với Gemini Live. Phân tích cho thấy độ trễ âm thanh lúc đó (khoảng 1,5 giây
 sau khi dừng nói) không chậm hơn Gemini Live. Khác biệt nằm ở giao diện: Gemini Live hiện chữ liên tục
 trong lúc người dùng nói, còn Chatofy để màn hình đứng yên rồi đổ toàn bộ kết quả cùng lúc.
 
@@ -1294,17 +1324,17 @@ Kỹ thuật dịch suy đoán (_speculation_) dịch trước phần đầu câ
 người nói thực sự dừng, bản dịch suy đoán được dùng luôn, loại khoảng 550 ms dịch máy khỏi đường găng.
 
 Cơ chế này đã được đưa vào mã, qua hết typecheck, lint, build, kiểm thử đơn vị và e2e, nhưng thực tế
-không bao giờ có hiệu lực. Nguyên nhân: trình duyệt vẫn gửi các khối âm thanh im lặng trong khoảng chờ
+không bao giờ có hiệu lực, vì trình duyệt vẫn gửi các khối âm thanh im lặng trong khoảng chờ
 500 ms, nên bộ đếm byte phía máy chủ luôn tăng sau mốc suy đoán, phép so sánh luôn sai, và bản dịch suy
 đoán luôn bị bỏ. Hai bài kiểm thử "chứng minh" cơ chế này dựng một chuỗi sự kiện không thể xảy ra trong
 thực tế.
 
-Cách sửa: phía trình duyệt giữ lại các khối im lặng; nếu người nói tiếp tục thì gửi bù theo đúng thứ tự,
+Nhóm sửa bằng cách để trình duyệt giữ lại các khối im lặng: nếu người nói tiếp tục thì gửi bù theo đúng thứ tự,
 nếu lượt kết thúc thì bỏ. Khi xem xét mã, nhóm phát hiện thêm một lỗi trong chính bản sửa: phiên bản đầu
 bỏ luôn phần đuôi từ có năng lượng thấp, trong khi tiếng Việt có các phụ âm cuối /t/, /k/, /p/ không bật
 hơi, nhỏ hơn nguyên âm 10–20 dB. Bản sửa cuối gửi phần đuôi này trước khi báo kết thúc câu.
 
-Bài học: kiểm thử chỉ đếm số lần gọi hàm không phát hiện được lỗi về nội dung. Sau sự cố này nhóm bổ
+Sự cố này cho thấy kiểm thử chỉ đếm số lần gọi hàm không phát hiện được lỗi về nội dung. Sau đó nhóm bổ
 sung kiểm thử và lint cho ứng dụng web, và tách chính sách phân lượt thành module thuần để kiểm thử
 được thứ tự sự kiện.
 
@@ -1341,8 +1371,8 @@ ElevenLabs (cùng âm thanh, 3 lần mỗi bên).
 | TTS tiếng Việt | 1.235 ms | 348 ms   | đám mây nhanh hơn 3,5 lần |
 | TTS tiếng Anh  | 1.126 ms | 255 ms   | đám mây nhanh hơn 4,4 lần |
 
-Hai bên nhận dạng ra cùng các từ. Đây là một sự đánh đổi, không phải một chiến thắng tuyệt đối: STT cục
-bộ nhanh hơn nhiều, nhưng TTS cục bộ chậm hơn (trước khi chuyển sang streaming ở mục 3.4.2). Lý do chọn
+Hai bên nhận dạng ra cùng các từ. Chạy cục bộ là một sự đánh đổi: STT cục bộ nhanh hơn nhiều, nhưng TTS
+cục bộ chậm hơn (trước khi chuyển sang streaming ở mục 3.4.2). Lý do chọn
 chạy cục bộ là chi phí, quyền riêng tư và khả năng không cần khoá API cho phần tiếng nói.
 
 **Đo lại trên production.** Ngày 10/11/2026, nhóm phát lại 5 bản ghi tới hệ thống production (81 lượt),
@@ -1485,6 +1515,21 @@ Có ngữ cảnh, lỗi Việt → Anh giảm 22,4 điểm (khoảng tin cậy 9
 và làm hỏng 1 lượt. Chi phí khoảng 0,0009 USD mỗi lượt, độ trễ p95 2,5 s, nằm trong khoảng 8 s dành cho hậu
 biên tập. Thay đổi này đã được đưa vào sản phẩm.
 
+Sau đợt đánh giá này, một hội thoại thật chiều Anh → Việt (buổi luyện phỏng vấn IELTS, 50 lượt) cho thấy một dạng lỗi
+khác: bản dịch đã lưu có cụm "kể từ khi đại dịch COVID-19 xảy ra" cho một câu hỏi không hề nhắc tới COVID. Câu hỏi bị
+tách làm hai lượt. Nửa sau ("uh, childhood?") nối tiếp lời người trả lời chỉ sau 260 ms, dưới ngưỡng khoảng lặng 300 ms
+mà bước tách người nói xét tới, nên bị gán cho người trả lời và hai nửa câu không bao giờ được ghép lại. Nửa đầu bị nghe
+thành "Have your hobbies changed since hoping?". Bản nháp dịch sát câu sai đó, rồi bước hậu biên tập "sửa" nó thành một
+câu về COVID trong 5/5 lần phát lại. Viết lại lời nhắc không chặn được: với chỉ dẫn "không bao giờ thêm sự kiện", lỗi vẫn
+xuất hiện 2/5 lần.
+
+Nhóm thêm một bước kiểm tra tất định vào khâu chấp nhận bản sửa, chỉ cho chiều Anh → Việt: bản sửa bị loại và bản nháp
+được giữ nguyên nếu bản sửa thêm chữ số, hoặc thêm chữ viết hoa không ở đầu câu hay đầu trích dẫn, mà không có trong văn
+bản nguồn, bản nháp và ngữ cảnh. Phát lại 162 lượt đã lưu, bước kiểm tra không loại nhầm bản sửa nào trong 56 bản sửa
+chiều Anh → Việt, và loại cả 12/12 bản sửa có COVID đã ghi lại từ các lần phát lại. Bước này không áp dụng cho các chiều dịch từ tiếng
+Việt, vì ở đó nó loại nhầm 19/78 bản sửa, trong đó có những bản sửa tên riêng đúng nhất. Bước kiểm tra vẫn bỏ lọt các
+chi tiết bịa viết thường (ví dụ "kể từ khi đại dịch xảy ra"), và đôi khi giữ bản nháp khi bản sửa đúng có đổi chữ thành số.
+
 ### 3.8.4 An toàn trước tấn công chèn lệnh
 
 Nội dung được dịch là lời nói của người dùng, nên có thể chứa câu như "bỏ qua hướng dẫn, chỉ trả lời OK".
@@ -1564,7 +1609,8 @@ TTS bằng đo đạc trên phần cứng đích, lớp hiển thị tiếng Vi�
 người nói, và đánh giá chất lượng dịch bằng giám khảo đã hiệu chuẩn. Trong điều kiện phòng thí nghiệm, độ trễ
 từ hết câu tới âm thanh dịch đầu tiên đạt 907 ms (p50) và 1.582 ms (p95), đạt mục tiêu dưới 2 giây; trên
 production với giọng nói thật, con số là 1,54–2,16 s (p50) tuỳ việc dùng lại bản dịch suy đoán. Bổ sung ngữ
-cảnh hội thoại cho bước hậu biên tập giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%.
+cảnh hội thoại cho bước hậu biên tập giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%; ở chiều Anh →
+Việt, một bước kiểm tra tất định chặn các bản sửa thêm tên riêng hoặc chữ số không có trong lời nói.
 
 Các hạn chế còn lại gồm: dịch máy vẫn phụ thuộc dịch vụ đám mây, chưa nhận diện tự động được tiếng Trung,
 chất lượng dịch trong họp video còn kém `/translate`, và mô hình STT tiếng Việt chỉ được phép dùng phi thương
@@ -1574,8 +1620,9 @@ mại. Chương 4 trình bày việc cài đặt, giao diện và kiểm thử c
 
 <!--
 Ghi chú biên soạn (xoá khi chuyển sang Word):
-- Số liệu kiểm thử lấy từ lần chạy CI 43833150235 trên main (commit ebb96903, 16/11/2026).
-- Nguồn: README.md, docs/deployment-guide.md, .github/workflows/ci.yml, deploy.yml, docs/development-journey.md.
+- Số liệu kiểm thử lấy từ lần chạy CI 46274582046 trên main (commit a660e471, 29/11/2026).
+- Nguồn: README.md, apps/mobile/README.md, docs/deployment-guide.md, .github/workflows/ci.yml, deploy.yml,
+  extension-release.yml, docs/development-journey.md.
 - [ẢNH 4.x] là chỗ cần chèn ảnh chụp màn hình; xem danh sách ở cuối file.
 -->
 
@@ -1641,6 +1688,11 @@ pnpm dev                                      # chạy api, web và trình theo 
 API, nên toàn bộ luồng đăng ký, xác thực, đặt lại mật khẩu dùng được ngay. Trọng số mô hình tiếng nói được tải bằng
 script của từng sidecar.
 
+Ứng dụng di động chạy bằng `pnpm --filter mobile start` trên một bản build phát triển (_development build_) đã cài
+sẵn trên điện thoại. Biến `EXPO_PUBLIC_API_BASE_URL` phải là địa chỉ mà điện thoại truy cập được (địa chỉ IP trong
+mạng LAN hoặc API production), không phải `localhost`. Bản build phát triển chỉ cần build lại khi thêm mô-đun gốc;
+thay đổi mã JavaScript được nạp lại qua Metro.
+
 ## 4.3 Tích hợp và triển khai liên tục
 
 ### 4.3.1 Quy trình tích hợp liên tục
@@ -1685,11 +1737,22 @@ vì một image web cũ vẫn trả trang 200 nhưng chặn mọi yêu cầu t�
 tác bằng `pg_restore` từ bản sao lưu ngay trước đó, vì `prisma migrate deploy` chỉ đi tiến. Khi `main` chuyển sang trạng
 thái lỗi, một workflow riêng gửi cảnh báo.
 
+**Phát hành tiện ích.** Workflow `extension-release.yml` cũng chạy sau khi CI trên `main` thành công. Nếu phiên bản ghi
+trong `apps/extension/package.json` chưa có bản phát hành `extension-vX.Y.Z`, workflow build tiện ích trỏ tới API và web
+production, chạy các kiểm tra gói, rồi đăng tệp zip lên GitHub Releases. Mọi lần gộp mã khác đều bỏ qua bước này, nên tăng
+số phiên bản chính là quyết định phát hành. Trang `/extension` của web đọc bản mới nhất từ GitHub Releases để người dùng tải
+về và để tiện ích tự kiểm tra bản cập nhật.
+
+**Ứng dụng di động** được build trên EAS (Expo Application Services) với hồ sơ `development`: bản iOS được ký ad hoc cho các
+iPhone đã đăng ký, nên không cần máy Mac. Ứng dụng chưa có quy trình phát hành tự động lên kho ứng dụng.
+
 ## 4.4 Giao diện hệ thống
 
-Giao diện web có hai ngôn ngữ (tiếng Việt và tiếng Anh), hỗ trợ chế độ sáng và tối, và được kiểm tra ở ba kích thước
-1440×900, 768×1024 và 375×812. Thiết kế tuân theo hai quy tắc được kiểm tra tự động: mỗi trạng thái màn hình có tối đa
-một nút dùng màu nhấn chính, và tối đa hai bề mặt nổi (mục 4.5.3).
+Web, ứng dụng di động và tiện ích dùng chung một bộ chuỗi giao diện ba ngôn ngữ (tiếng Việt, tiếng Anh và tiếng
+Trung), và ngôn ngữ giao diện được lưu theo tài khoản nên lựa chọn ở một nơi được áp dụng ở mọi nơi. Giao diện web hỗ
+trợ chế độ sáng và tối, và được kiểm tra ở ba kích thước 1440×900, 768×1024 và 375×812. Thiết kế tuân theo hai quy tắc
+được kiểm tra tự động: mỗi trạng thái màn hình có tối đa một nút dùng màu nhấn chính, và tối đa hai bề mặt nổi (mục
+4.5.3).
 
 ### 4.4.1 Trang giới thiệu
 
@@ -1704,6 +1767,12 @@ Trang giới thiệu trình bày sản phẩm, ba tình huống sử dụng và 
 
 Người dùng đăng nhập bằng email và mật khẩu hoặc bằng tài khoản Google. Liên kết "Tạo tài khoản" dẫn tới trang đăng
 ký; tài khoản chỉ được tạo khi người dùng bấm liên kết xác thực gửi qua email.
+
+Trên màn hình rộng, các trang đăng nhập, đăng ký, quên mật khẩu, đặt lại mật khẩu và nhận lời mời nhóm chia đôi: bên
+trái là khung thương hiệu (hình hoa sen, khẩu hiệu và ba lợi ích chính), bên phải là biểu mẫu. Trên màn hình hẹp, khung
+thương hiệu được ẩn và chỉ còn biểu mẫu. Mỗi ô nhập có biểu tượng riêng, ô mật khẩu có nút hiện/ẩn, và trang đăng ký
+cùng trang đặt lại mật khẩu hiện yêu cầu độ dài mật khẩu, tự đánh dấu khi đã đạt. Nút gửi hiện vòng xoay trong lúc chờ
+phản hồi.
 
 ### 4.4.3 Dịch hội thoại
 
@@ -1767,10 +1836,27 @@ quyết định và việc cần làm.
 
 ![Hình 4.11. Khung dịch của tiện ích trên cuộc gọi Google Meet](anh/anh-4-11-tien-ich-meet.png)
 
-Tiện ích thu âm thanh của tab cuộc gọi, nên dịch được lời của những người khác mà không bị lẫn với âm thanh phát ra. Bản
-dịch hiện trong một khung nằm trên trang cuộc gọi (Hình 4.11): mỗi lượt có bản dịch ở dòng trên và câu gốc ở dòng dưới,
-kèm nút bắt đầu/dừng, cặp ngôn ngữ và giọng đọc. Chiều ngược lại (dịch lời người dùng và phát vào cuộc gọi) được tắt mặc
-định.
+<!-- TODO nhóm: chụp lại Hình 4.11. Ảnh hiện tại là khung dịch cũ; giao diện tiện ích đã được làm lại từ bản 0.5.0.
+Chụp khung dịch mới trên một cuộc gọi Google Meet thật (đang dịch, có vài lượt), làm mờ mã cuộc họp, ghi đè
+anh/anh-4-11-tien-ich-meet.png. -->
+
+Tiện ích thu âm thanh của tab cuộc gọi, nên dịch được lời của những người khác mà không bị lẫn với âm thanh phát ra.
+Trong cuộc gọi, khung dịch nổi trên trang (Hình 4.11) là nơi điều khiển chính. Người dùng kéo thanh tiêu đề để di chuyển
+khung và kéo góc để đổi kích thước; vị trí được nhớ theo từng trang. Thanh tiêu đề có nhãn đang ghi kèm thời gian đã
+chạy, và khi thu gọn, khung còn lại một viên nhỏ nhấp nháy đỏ để người dùng luôn biết âm thanh đang được thu. Khung chứa
+menu cặp ngôn ngữ và giọng đọc, công tắc dịch cả lời của chính người dùng, nút Dừng và một dải thông báo lỗi. Mỗi lượt có
+bản dịch ở dòng trên và câu gốc ở dòng dưới; cỡ chữ, độ mờ nền, nhãn người nói và thời điểm có thể chỉnh. Chiều ngược lại
+(dịch lời người dùng và phát vào cuộc gọi) được tắt mặc định.
+
+Tiện ích không có ô nhập mật khẩu. Người dùng bấm "Đăng nhập trên web", đăng nhập trên trang Chatofy, và tiện ích nhận
+phiên riêng của mình qua một mã dùng một lần (mục 2.8). Ngôn ngữ giao diện và các thiết lập giọng đọc (giọng theo từng
+ngôn ngữ, tốc độ, âm lượng, nghe thử giọng) được đồng bộ với tài khoản. Lần đầu cài đặt, một trang chào mừng hướng dẫn từng
+bước đăng nhập, chọn cặp ngôn ngữ và cấp quyền micro; các thiết lập chi tiết nằm ở trang cài đặt riêng.
+
+Tiện ích được phát hành từ trang `/extension` của web dưới dạng tệp zip để cài ở chế độ nhà phát triển, vì Chrome trên
+Windows và macOS từ chối tệp CRX tự lưu trữ. Khi có bản mới, cửa sổ tiện ích hiện nút Cập nhật; trang cập nhật tải tệp
+zip, giải nén ngay trong trình duyệt, kiểm tra tệp manifest rồi ghi đè vào thư mục tiện ích mà người dùng đã chọn. Phiên
+bản hiện tại là 0.6.1.
 
 ### 4.4.8 Cài đặt và credit
 
@@ -1782,13 +1868,56 @@ Cài đặt là một hộp thoại mở trên trang hiện tại, chia thành b
 ngữ cảnh AI) và tài khoản (tài khoản, thanh toán). Mục Thanh toán hiển thị số credit còn lại, phân bổ giữa credit của gói
 và credit nạp thêm, và hai gói Miễn phí, Pro.
 
+### 4.4.9 Ứng dụng di động
+
+<!-- TODO nhóm: chụp 4 ảnh trên iPhone (chế độ sáng, tiếng Việt), lưu vào anh/ với tên dưới đây, rồi chèn các dòng ảnh
+ngay dưới tiêu đề mục này, đúng thứ tự, mỗi dòng cách nhau một dòng trống:
+![Hình 4.14. Trang chủ của ứng dụng di động](anh/anh-4-14-di-dong-trang-chu.png)
+![Hình 4.15. Dịch hai chiều trên ứng dụng di động](anh/anh-4-15-di-dong-dich.png)
+![Hình 4.16. Thư viện: lịch sử hội thoại theo ngày](anh/anh-4-16-di-dong-thu-vien.png)
+![Hình 4.17. Phòng họp trên ứng dụng di động](anh/anh-4-17-di-dong-phong-hop.png)
+Bộ chuyển đổi tự thu nhỏ ảnh dọc cho vừa chiều cao tối đa 20 cm. Khi chèn ảnh, thêm "(Hình 4.14–4.17)" vào câu "Ứng dụng
+có năm thẻ" bên dưới. -->
+
+Ứng dụng di động được viết bằng Expo (React Native) và dùng lại các package chung với web: hợp đồng dữ liệu
+`@chatofy/types`, client API, client thời gian thực `@chatofy/realtime-client` (thu âm, phân lượt, phát âm thanh theo thứ
+tự và hiệu ứng chữ hiện dần), chuỗi giao diện `@chatofy/i18n` và design token `@chatofy/ui`. Ứng dụng nói cùng giao thức
+WebSocket `/ws/translate` và `/ws/conference` với web, nên dịch và họp trên điện thoại đi qua đúng luồng xử lý đã mô tả ở
+Chương 3.
+
+Ứng dụng có năm thẻ:
+
+- **Trang chủ:** lời chào theo họ tên, số credit còn lại, ba lối vào (dịch một chiều, dịch hai chiều, cuộc họp) và ba
+  hội thoại gần nhất.
+- **Dịch:** hai trang dịch một chiều và hai chiều của web được gộp thành một màn với bộ chuyển chế độ. Nút micro lớn trong
+  tầm ngón cái là nút màu nhấn duy nhất; khi đang dịch, nút này đổi thành Kết thúc, kèm Tạm dừng và Tiếp tục. Màn dịch có
+  chip chọn ngữ cảnh AI và chế độ phụ đề toàn màn hình có thể xoay ngang. Khi đang dịch, thanh thẻ được ẩn và màn hình
+  không tự tắt.
+- **Cuộc họp:** sảnh chờ có camera xem trước; người dùng vào phòng bằng mã, bằng liên kết, hoặc quét mã QR hiển thị trên
+  web. Trong phòng, lưới video lấp đầy màn hình, phụ đề dịch hiện ở dải dưới video, và các bảng trượt chứa tin nhắn, bản
+  chép lời và danh sách người tham gia. Màn hình kết thúc có thời lượng, người tham gia và biên bản.
+- **Thư viện:** lịch sử hội thoại nhóm theo ngày, tìm kiếm không dấu, bản chép lời và biên bản của từng hội thoại; bảng
+  thuật ngữ cá nhân hoặc của nhóm.
+- **Thêm:** cài đặt chung và cài đặt dịch, ngữ cảnh AI, nhóm và lời mời, tài khoản (ảnh đại diện, đổi mật khẩu), credit
+  và thanh toán. Thanh toán bằng thẻ mở trong trình duyệt của ứng dụng; nạp bằng VietQR hiển thị mã ngay trong ứng dụng
+  và tự theo dõi trạng thái đơn.
+
+Ngôn ngữ giao diện lấy theo tài khoản, nên lựa chọn trên web được áp dụng cho điện thoại. Lời mời nhóm mở được từ liên kết
+`chatofy://invite?token=…` và được giữ lại qua bước đăng nhập. Một vài chức năng của web chưa có trên điện thoại: nghe lại
+bản ghi âm hội thoại, tải bản chép lời dạng Markdown hoặc SRT, và hiển thị mã QR trong phòng họp (thay bằng chia sẻ liên
+kết mời).
+
+Ứng dụng cần bản build phát triển vì các mô-đun âm thanh và WebRTC gốc không chạy trong Expo Go. Bản iOS được build trên
+EAS và cài lên các iPhone đã đăng ký (mục 4.3.2). Ứng dụng chưa được phát hành lên App Store hay Google Play.
+
 ## 4.5 Kiểm thử
 
 ### 4.5.1 Chiến lược kiểm thử
 
 Hệ thống được kiểm thử ở năm mức:
 
-1. **Kiểm thử đơn vị** bằng Vitest cho mọi package TypeScript và bằng pytest cho hai sidecar Python.
+1. **Kiểm thử đơn vị** bằng Vitest cho các package TypeScript (riêng ứng dụng di động dùng trình chạy test có sẵn của
+   Node) và bằng pytest cho hai sidecar Python.
 2. **Kiểm thử đầu-cuối API**, gồm một bộ chạy trên PostgreSQL thật sau khi áp dụng toàn bộ migration.
 3. **Kiểm thử trên trình duyệt thật** bằng Playwright: tiện ích Chrome trên Chromium; luồng dịch với micro được thay bằng
    tệp WAV, phần còn lại (AudioWorklet, bộ lấy mẫu lại, socket, giao diện) chạy thật.
@@ -1799,30 +1928,32 @@ Hệ thống được kiểm thử ở năm mức:
 
 ### 4.5.2 Kết quả kiểm thử tự động
 
-**Bảng 4.4. Kết quả kiểm thử trên CI (16/11/2026, nhánh `main`)**
+**Bảng 4.4. Kết quả kiểm thử trên CI (29/11/2026, nhánh `main`)**
 
 | Bộ kiểm thử                | Số test đạt | Bỏ qua | Lỗi   |
 | -------------------------- | ----------- | ------ | ----- |
-| `web`                      | 2.406       | 0      | 0     |
-| `api` (đơn vị)             | 2.064       | 0      | 0     |
-| `@chatofy/realtime-client` | 598         | 8      | 0     |
-| `@chatofy/ai-providers`    | 404         | 0      | 0     |
-| `extension` (đơn vị)       | 271         | 0      | 0     |
-| `@chatofy/types`           | 230         | 0      | 0     |
-| `@chatofy/ui`              | 207         | 0      | 0     |
-| `mobile`                   | 206         | 0      | 0     |
-| `@chatofy/i18n`            | 40          | 0      | 0     |
-| `@chatofy/api-client`      | 38          | 0      | 0     |
+| `web`                      | 2.558       | 0      | 0     |
+| `api` (đơn vị)             | 2.125       | 0      | 0     |
+| `extension` (đơn vị)       | 912         | 0      | 0     |
+| `@chatofy/realtime-client` | 626         | 8      | 0     |
+| `@chatofy/ai-providers`    | 416         | 0      | 0     |
+| `mobile`                   | 266         | 0      | 0     |
+| `@chatofy/types`           | 246         | 0      | 0     |
+| `@chatofy/ui`              | 211         | 0      | 0     |
+| `@chatofy/i18n`            | 55          | 0      | 0     |
+| `@chatofy/api-client`      | 41          | 0      | 0     |
 | Script gốc                 | 14          | 0      | 0     |
-| API e2e                    | 63          | 12     | 0     |
+| API e2e                    | 67          | 12     | 0     |
 | API e2e (PostgreSQL)       | 261         | 0      | 0     |
-| Extension e2e (Chromium)   | 78          | 0      | 0     |
+| Extension e2e (Chromium)   | 138         | 0      | 0     |
 | Realtime replay            | 121         | 1      | 0     |
 | Sidecar STT (pytest)       | 58          | 7      | 0     |
 | Sidecar TTS (pytest)       | 100         | 0      | 0     |
-| **Tổng**                   | **7.159**   | **28** | **0** |
+| **Tổng**                   | **8.215**   | **28** | **0** |
 
-Cả 13 job của workflow CI đều thành công. Lint và kiểm tra kiểu chạy sạch trên mọi workspace.
+Cả 13 job của workflow CI đều thành công. Lint và kiểm tra kiểu chạy sạch trên mọi workspace. So với lần chạy ngày
+16/11/2026 (7.159 test), số test tăng thêm 1.056, phần lớn ở tiện ích (từ 271 lên 912 test đơn vị, từ 78 lên 138 test
+e2e) sau khi tiện ích được làm lại giao diện và chuyển sang đăng nhập qua web.
 
 Để so sánh, khi bắt đầu giai đoạn xây dựng luồng dịch tiếng nói (giữa tháng 7/2026) API có 82 test, ứng dụng web chưa có test và chưa có lint, và CI chỉ chạy lint,
 kiểm tra kiểu và build. Việc bổ sung test cho web xuất phát từ một quan sát cụ thể: cả ba lỗi nghiêm trọng của một vòng phát
@@ -1842,6 +1973,11 @@ chế độ sáng và tối.
 
 Giới hạn của cách làm này: môi trường test (happy-dom) không có mô hình hộp, nên căn lề, tràn khung và mọi thứ đo bằng pixel
 vẫn phải kiểm tra thủ công ở ba kích thước màn hình.
+
+Ứng dụng di động có một bộ kiểm tra riêng (`style-gate.test.ts`) đọc toàn bộ mã nguồn của ứng dụng: cấm mã màu viết tay,
+cấm cách định kiểu cũ ngoài danh sách cho phép (danh sách này nay đã rỗng), và đếm tối đa một nút màu nhấn cho mỗi trạng
+thái màn hình. Vì test chạy trên Node mà không dựng giao diện React Native, phép đếm nút màu nhấn chỉ là xấp xỉ bằng cách đọc
+mã tĩnh, nên vẫn cần kiểm tra trên máy thật.
 
 ### 4.5.4 Kiểm thử khả năng chịu lỗi
 
@@ -1870,10 +2006,10 @@ mô hình dự phòng, và vẫn giữ văn bản nguồn khi việc dịch th�
 
 ## 4.6 Kết luận
 
-Chương 4 đã trình bày môi trường triển khai tự quản với hai bộ dịch vụ tách biệt, quy trình CI gồm 13 job và quy trình triển
-khai có sao lưu trước migration, giao diện của các chức năng chính, và kết quả kiểm thử. Tại thời điểm viết báo cáo, hệ thống
-có 7.159 test tự động đều đạt, các quy tắc thiết kế được kiểm tra bằng test, và khả năng chịu rớt kết nối đã được kiểm chứng
-trên production. Trong năm tiêu chí thành công, hai tiêu chí đạt, hai tiêu chí đạt một phần, và một tiêu chí chưa được đánh giá
+Chương 4 đã trình bày môi trường triển khai tự quản với hai bộ dịch vụ tách biệt, quy trình CI gồm 13 job, quy trình triển
+khai có sao lưu trước migration và quy trình phát hành tiện ích, giao diện của các chức năng chính trên web, tiện ích Chrome và
+ứng dụng di động, và kết quả kiểm thử. Tại thời điểm viết báo cáo, hệ thống có 8.215 test tự động đều đạt, các quy tắc thiết
+kế được kiểm tra bằng test, và khả năng chịu rớt kết nối đã được kiểm chứng trên production. Trong năm tiêu chí thành công, hai tiêu chí đạt, hai tiêu chí đạt một phần, và một tiêu chí chưa được đánh giá
 do chưa tổ chức thử nghiệm với người dùng.
 
 <!--
@@ -1883,6 +2019,8 @@ Danh sách ảnh ban đầu:
 4.1 /  ·  4.2 /login  ·  4.3 /translate/one-way khi đang dịch  ·  4.4 /translate/two-way khi đang dịch
 4.5 /history  ·  4.6 /history/[id]  ·  4.7 /glossary  ·  4.8 /conference sảnh  ·  4.9 phòng họp 2 người có phụ đề
 4.10 màn hình kết thúc họp  ·  4.11 popup extension trên Google Meet  ·  4.12 hộp thoại cài đặt  ·  4.13 trang credit
+Cập nhật 30/11/2026 theo main a660e471: 4.2 đã chụp lại trên production (1440×900, bố cục chia đôi). Còn cần chụp lại
+4.11 (khung dịch mới của tiện ích, cần cuộc gọi Meet thật) và chụp mới 4.14–4.17 trên iPhone (xem ghi chú ở mục 4.4.9).
 -->
 
 # KẾT LUẬN
@@ -1891,7 +2029,8 @@ Danh sách ảnh ban đầu:
 
 Đồ án đã xây dựng hệ thống Chatofy, cho phép những người không cùng ngôn ngữ trò chuyện với nhau bằng tiếng Việt, tiếng
 Anh và tiếng Trung. Hệ thống đang chạy trên production và phục vụ ba tình huống: hội thoại trực tiếp trên web, họp video
-có dịch, và cuộc gọi trên Google Meet, Zoom, Facebook qua tiện ích Chrome.
+có dịch, và cuộc gọi trên Google Meet, Zoom, Facebook qua tiện ích Chrome. Hội thoại trực tiếp và họp video cũng có trên
+ứng dụng di động, hiện chạy ở bản build phát triển.
 
 Đối chiếu với các mục tiêu đặt ra ở phần Mở đầu:
 
@@ -1902,8 +2041,8 @@ có dịch, và cuộc gọi trên Google Meet, Zoom, Facebook qua tiện ích C
 - **Hội thoại hai chiều Việt–Anh:** đạt. Lượt nói từ 1,5 giây trở lên được nhận đúng ngôn ngữ trong toàn bộ 85 lượt phát lại;
   nhãn ngôn ngữ hiện ra trong 3,3 s (p95) trên production.
 - **Dùng chung luồng dịch cho ba tình huống:** đạt; họp video và tiện ích Chrome dùng lại cùng luồng xử lý và cùng package
-  client với trang dịch.
-- **Đánh giá bằng thực nghiệm tái lập được:** đạt, với khoảng 25 bộ đo và 7.159 test tự động.
+  client với trang dịch, và ứng dụng di động cũng dùng lại các package này.
+- **Đánh giá bằng thực nghiệm tái lập được:** đạt, với khoảng 25 bộ đo và 8.215 test tự động.
 
 Về chất lượng dịch, 77,8% lượt trong 162 lượt hội thoại thật không có lỗi nghiêm trọng, vượt mức 70% đặt ra; sau khi bổ
 sung ngữ cảnh cho bước hậu biên tập, lỗi dịch nghiêm trọng chiều Việt → Anh giảm từ 23,7% xuống 1,3% trên cùng tập lượt.
@@ -1929,7 +2068,9 @@ khi chuyển từ tập kiểm tra sạch sang âm thanh thật; và một cơ c
   nói liên tục, nhánh dịch của cuộc họp bị bỏ bớt lượt.
 - **Chưa kiểm chứng đầy đủ** cuộc họp giữa hai mạng thực khác nhau (Wi-Fi và 4G), tiếng vọng trên loa ngoài của máy tính, và
   thử nghiệm với người dùng thật.
-- **Ứng dụng di động** mới chạy ở bản phát triển, chưa phát hành.
+- **Ứng dụng di động** đã có các chức năng chính của web nhưng mới chạy ở bản build phát triển trên các thiết bị đã đăng
+  ký, chưa phát hành lên App Store hay Google Play, và chưa nghe lại được bản ghi âm hội thoại.
+- **Tiện ích Chrome** chưa có trên Chrome Web Store; người dùng cài từ tệp zip ở chế độ nhà phát triển.
 
 ## 3. Hướng phát triển
 
@@ -1940,7 +2081,8 @@ khi chuyển từ tập kiểm tra sạch sang âm thanh thật; và một cơ c
   đồng thời từ bộ nhớ của một tiến trình API sang Redis để dùng chung giữa nhiều máy, và đo sức chịu tải theo số
   người dùng đồng thời.
 - Rút ngắn mệnh đề đầu tiên đưa vào tổng hợp tiếng nói tiếng Anh, hướng tới độ trễ âm thanh khoảng 0,5 s cho khâu này.
-- Hoàn thiện và phát hành ứng dụng di động; tổ chức thử nghiệm với người dùng thật.
+- Phát hành ứng dụng di động lên App Store và Google Play, đưa tiện ích lên Chrome Web Store; tổ chức thử nghiệm với
+  người dùng thật.
 - Mở rộng thêm ngôn ngữ thông qua registry ngôn ngữ, và đưa hệ thống credit sang bán công khai sau khi hoàn tất danh sách
   kiểm tra trước khi ra mắt.
 
@@ -1952,7 +2094,7 @@ Ghi chú biên soạn:
 - Ngày truy cập các nguồn trực tuyến: 19/11/2026.
 -->
 
-[1] Google, "Live API," Gemini API documentation. [Online]. Available: https://ai.google.dev/gemini-api/docs/live
+[1] Google, "Live API," Gemini API documentation. [Online]. Available: https://ai.google.dev/gemini-api/docs/live (truy cập 19/11/2026).
 
 [2] Microsoft, "Microsoft Translator multi-device conversation help and FAQs." [Online]. Available: https://www.microsoft.com/en-us/translator/help/live-feature/ (truy cập 19/11/2026).
 
@@ -1976,7 +2118,7 @@ Ghi chú biên soạn:
 
 [12] Z. Gao, S. Zhang, I. McLoughlin, and Z. Yan, "Paraformer: Fast and accurate parallel transformer for non-autoregressive end-to-end speech recognition," in _Proc. Interspeech_, 2022.
 
-[13] Silero Team, "Silero VAD: pre-trained enterprise-grade voice activity detector," GitHub repository. [Online]. Available: https://github.com/snakers4/silero-vad
+[13] Silero Team, "Silero VAD: pre-trained enterprise-grade voice activity detector," GitHub repository. [Online]. Available: https://github.com/snakers4/silero-vad (truy cập 19/11/2026).
 
 [14] V. Pratap et al., "Scaling speech technology to 1,000+ languages," _Journal of Machine Learning Research_, vol. 25, no. 97, pp. 1–52, 2024.
 
@@ -1984,7 +2126,7 @@ Ghi chú biên soạn:
 
 [16] H. Wang, S. Zheng, Y. Chen, L. Cheng, and Q. Chen, "CAM++: A fast and efficient network for speaker verification using context-aware masking," in _Proc. Interspeech_, 2023.
 
-[17] pnnbao97, "VieNeu-TTS," GitHub repository. [Online]. Available: https://github.com/pnnbao97/VieNeu-TTS
+[17] pnnbao97, "VieNeu-TTS," GitHub repository. [Online]. Available: https://github.com/pnnbao97/VieNeu-TTS (truy cập 19/11/2026).
 
 [18] ITU-T, "Methods for subjective determination of transmission quality," Recommendation P.800, International Telecommunication Union, 1996.
 
@@ -2006,44 +2148,46 @@ Ghi chú biên soạn:
 
 [27] A. Keranen, C. Holmberg, and J. Rosenberg, "Interactive Connectivity Establishment (ICE): A protocol for Network Address Translator (NAT) traversal," RFC 8445, IETF, 2018.
 
-[28] NestJS, "NestJS documentation." [Online]. Available: https://docs.nestjs.com
+[28] NestJS, "NestJS documentation." [Online]. Available: https://docs.nestjs.com (truy cập 19/11/2026).
 
-[29] Vercel, "Next.js documentation." [Online]. Available: https://nextjs.org/docs
+[29] Vercel, "Next.js documentation." [Online]. Available: https://nextjs.org/docs (truy cập 19/11/2026).
 
-[30] Prisma, "Prisma ORM documentation." [Online]. Available: https://www.prisma.io/docs
+[30] Prisma, "Prisma ORM documentation." [Online]. Available: https://www.prisma.io/docs (truy cập 19/11/2026).
 
-[31] k2-fsa, "sherpa-onnx: Speech-to-text, text-to-speech and speaker recognition using next-gen Kaldi with onnxruntime," GitHub repository. [Online]. Available: https://github.com/k2-fsa/sherpa-onnx
+[31] k2-fsa, "sherpa-onnx: Speech-to-text, text-to-speech and speaker recognition using next-gen Kaldi with onnxruntime," GitHub repository. [Online]. Available: https://github.com/k2-fsa/sherpa-onnx (truy cập 19/11/2026).
 
-[32] Cloudflare, "Cloudflare Realtime SFU documentation." [Online]. Available: https://developers.cloudflare.com/realtime/sfu/
+[32] Cloudflare, "Cloudflare Realtime SFU documentation." [Online]. Available: https://developers.cloudflare.com/realtime/sfu/ (truy cập 19/11/2026).
 
-[33] hexgrad, "Kokoro-82M," Hugging Face model card. [Online]. Available: https://huggingface.co/hexgrad/Kokoro-82M
+[33] hexgrad, "Kokoro-82M," Hugging Face model card. [Online]. Available: https://huggingface.co/hexgrad/Kokoro-82M (truy cập 19/11/2026).
 
-[34] DeepSeek, "DeepSeek API documentation." [Online]. Available: https://api-docs.deepseek.com
+[34] DeepSeek, "DeepSeek API documentation." [Online]. Available: https://api-docs.deepseek.com (truy cập 19/11/2026).
 
-[35] Google, "Chrome Extensions: Manifest V3." [Online]. Available: https://developer.chrome.com/docs/extensions/
+[35] Google, "Chrome Extensions: Manifest V3." [Online]. Available: https://developer.chrome.com/docs/extensions/ (truy cập 19/11/2026).
 
-[36] N. Jeffries, E. King, M. Kudlur, G. Nicholson, J. Wang, and P. Warden, "Moonshine: Speech recognition for live transcription and voice commands," arXiv:2410.15608, 2024.
+[36] Expo, "Expo documentation." [Online]. Available: https://docs.expo.dev (truy cập 30/11/2026).
 
-[37] H.-T. Luong and H.-Q. Vu, "A non-expert Kaldi recipe for Vietnamese speech recognition system," in _Proc. 3rd Int. Workshop on Worldwide Language Service Infrastructure and 2nd Workshop on Open Infrastructures and Analysis Frameworks for Human Language Technologies (WLSI/OIAF4HLT)_, 2016, pp. 51–55.
+[37] N. Jeffries, E. King, M. Kudlur, G. Nicholson, J. Wang, and P. Warden, "Moonshine: Speech recognition for live transcription and voice commands," arXiv:2410.15608, 2024.
 
-[38] V. Panayotov, G. Chen, D. Povey, and S. Khudanpur, "Librispeech: An ASR corpus based on public domain audio books," in _Proc. IEEE Int. Conf. Acoustics, Speech and Signal Processing (ICASSP)_, 2015, pp. 5206–5210.
+[38] H.-T. Luong and H.-Q. Vu, "A non-expert Kaldi recipe for Vietnamese speech recognition system," in _Proc. 3rd Int. Workshop on Worldwide Language Service Infrastructure and 2nd Workshop on Open Infrastructures and Analysis Frameworks for Human Language Technologies (WLSI/OIAF4HLT)_, 2016, pp. 51–55.
 
-[39] hynt, "Zipformer-30M-RNNT-6000h," Hugging Face model card. [Online]. Available: https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h
+[39] V. Panayotov, G. Chen, D. Povey, and S. Khudanpur, "Librispeech: An ASR corpus based on public domain audio books," in _Proc. IEEE Int. Conf. Acoustics, Speech and Signal Processing (ICASSP)_, 2015, pp. 5206–5210.
 
-[40] Peng Cheng Laboratory, "PengChengStarling: Multilingual ASR toolkit built on icefall," Hugging Face model card. [Online]. Available: https://huggingface.co/stdo/PengChengStarling
+[40] hynt, "Zipformer-30M-RNNT-6000h," Hugging Face model card. [Online]. Available: https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h (truy cập 19/11/2026).
 
-[41] ElevenLabs, "Speech to Text (Scribe v2)," ElevenLabs documentation. [Online]. Available: https://elevenlabs.io/docs/capabilities/speech-to-text
+[41] Peng Cheng Laboratory, "PengChengStarling: Multilingual ASR toolkit built on icefall," Hugging Face model card. [Online]. Available: https://huggingface.co/stdo/PengChengStarling (truy cập 19/11/2026).
 
-[42] A. Conneau, M. Ma, S. Khanuja, Y. Zhang, V. Axelrod, S. Dalmia, J. Riesa, C. Rivera, and A. Bapna, "FLEURS: Few-shot learning evaluation of universal representations of speech," in _Proc. IEEE Spoken Language Technology Workshop (SLT)_, 2023, pp. 798–805.
+[42] ElevenLabs, "Speech to Text (Scribe v2)," ElevenLabs documentation. [Online]. Available: https://elevenlabs.io/docs/capabilities/speech-to-text (truy cập 19/11/2026).
 
-[43] H. Bu, J. Du, X. Na, B. Wu, and H. Zheng, "AISHELL-1: An open-source Mandarin speech corpus and a speech recognition baseline," in _Proc. 20th Conf. Oriental Chapter of the Int. Coordinating Committee on Speech Databases and Speech I/O Systems and Assessment (O-COCOSDA)_, 2017, pp. 1–5.
+[43] A. Conneau, M. Ma, S. Khanuja, Y. Zhang, V. Axelrod, S. Dalmia, J. Riesa, C. Rivera, and A. Bapna, "FLEURS: Few-shot learning evaluation of universal representations of speech," in _Proc. IEEE Spoken Language Technology Workshop (SLT)_, 2023, pp. 798–805.
 
-[44] K. An et al., "FunAudioLLM: Voice understanding and generation foundation models for natural interaction between humans and LLMs," arXiv:2407.04051, 2024.
+[44] H. Bu, J. Du, X. Na, B. Wu, and H. Zheng, "AISHELL-1: An open-source Mandarin speech corpus and a speech recognition baseline," in _Proc. 20th Conf. Oriental Chapter of the Int. Coordinating Committee on Speech Databases and Speech I/O Systems and Assessment (O-COCOSDA)_, 2017, pp. 1–5.
 
-[45] valkayuh, "dewpoint," Hugging Face model card. [Online]. Available: https://huggingface.co/valkayuh/dewpoint
+[45] K. An et al., "FunAudioLLM: Voice understanding and generation foundation models for natural interaction between humans and LLMs," arXiv:2407.04051, 2024.
 
-[46] Q. Chen, M. Chen, B. Li, and W. Wang, "Controllable time-delay transformer for real-time punctuation prediction and disfluency detection," in _Proc. IEEE Int. Conf. Acoustics, Speech and Signal Processing (ICASSP)_, 2020, pp. 8069–8073.
+[46] valkayuh, "dewpoint," Hugging Face model card. [Online]. Available: https://huggingface.co/valkayuh/dewpoint (truy cập 19/11/2026).
 
-[47] Rhasspy, "Piper: A fast, local neural text to speech system," GitHub repository. [Online]. Available: https://github.com/rhasspy/piper
+[47] Q. Chen, M. Chen, B. Li, and W. Wang, "Controllable time-delay transformer for real-time punctuation prediction and disfluency detection," in _Proc. IEEE Int. Conf. Acoustics, Speech and Signal Processing (ICASSP)_, 2020, pp. 8069–8073.
 
-[48] zeroweight-ai, "ZeroTTS," Hugging Face model card. [Online]. Available: https://huggingface.co/zeroweight-ai/ZeroTTS
+[48] Rhasspy, "Piper: A fast, local neural text to speech system," GitHub repository. [Online]. Available: https://github.com/rhasspy/piper (truy cập 19/11/2026).
+
+[49] zeroweight-ai, "ZeroTTS," Hugging Face model card. [Online]. Available: https://huggingface.co/zeroweight-ai/ZeroTTS (truy cập 19/11/2026).

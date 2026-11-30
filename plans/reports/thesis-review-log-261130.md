@@ -1,0 +1,129 @@
+# Nhật ký rà soát báo cáo đồ án (30/11/2026)
+
+Mục tiêu: quét văn phong giống AI, kiểm tra đúng đắn với main (a660e471), hoàn thiện báo cáo đến 07:00 30/11/2026.
+Báo cáo: `plans/261118-2337-thesis-report/`. Chỉ sửa các chương nguồn; `bao-cao-do-an-tot-nghiep.md` và
+`BCĐATN.docx` được sinh lại sau mỗi vòng.
+
+## Kế hoạch theo vòng
+
+| Vòng | Phạm vi                                               | Trạng thái |
+| ---- | ----------------------------------------------------- | ---------- |
+| 1    | Quét sáo ngữ toàn báo cáo; Mở đầu; Kết luận; trích dẫn | Xong       |
+| 2    | Chương 1                                              | Xong       |
+| 3    | Chương 2, mục 2.1–2.4                                 | Xong       |
+| 4    | Chương 2, mục 2.5–2.9                                 | Xong       |
+| 5    | Chương 3, mục 3.1–3.4                                 | Xong       |
+| 6    | Chương 3, mục 3.5–3.7                                 | Xong       |
+| 7    | Chương 3, mục 3.8–3.11                                | Xong       |
+| 8    | Chương 4                                              | Xong       |
+| 9    | Phần đầu (lời cảm ơn, viết tắt) và tài liệu tham khảo | Xong       |
+| 10   | Rà chéo giữa các chương, quét bản Word                | Xong       |
+| 11+  | Rà văn phong lần hai; theo dõi main có commit mới    | Xong       |
+
+## Vòng 1 (00:30)
+
+- Quét sáo ngữ trên toàn báo cáo: rất ít. Sửa "cốt lõi" (mở đầu Chương 3) và câu mở bài chung chung "Rào cản ngôn
+  ngữ vẫn là một trong những trở ngại lớn…" ở Mở đầu. Giữ "liền mạch" ở 3.4.2 vì là tên chỉ số đo.
+- Gạch ngang dài: 9 chỗ ở Chương 3, 1 chỗ ở Chương 4; xử lý khi rà từng chương.
+- Kết luận: các số 13,3 lần, ~0,2 s, 85 lượt, 3,3 s, 2,5 và 4,2 điểm, 6/4 lượt đồng thời khớp Chương 3 và 4.
+- Mở đầu: "khoảng 25 bộ đo" khớp 24 thư mục trong `benchmarks/` trên main.
+- Trích dẫn: 48 tài liệu, tất cả được trích (28–35 qua khoảng "[28]–[35]" ở mục 1.5), thứ tự xuất hiện đúng.
+  Hình 25, bảng 39, đánh số liên tục, không trùng.
+
+## Vòng 2 (00:35) — Chương 1
+
+- Văn phong: bỏ câu khẳng định không có nguồn "Đây là công cụ phổ biến nhất cho hội thoại mặt đối mặt" (1.2.1).
+- Đúng đắn: tên mô hình ở 1.3 (Zipformer-30M vi, Parakeet-TDT-0.6B-v2 en, Paraformer zh, Whisper base cho LID,
+  Kokoro-82M cho en và zh) khớp `services/local-stt/README.md` và `services/local-tts/README.md` trên main.
+- Cập nhật theo main: 1.4.1 và 1.4.3 nhắc thêm tiện ích và ứng dụng di động là client của WebSocket và SFU.
+- Giữ nguyên mục 1.2 (khảo sát sản phẩm, tra cứu ngày 19/11) vì không có nguồn mới.
+
+## Vòng 3 (00:40) — Chương 2, mục 2.1–2.4
+
+- Văn phong: phần này viết theo dạng bảng và kịch bản, không có sáo ngữ cần sửa.
+- Đúng đắn: danh sách module ở Bảng 2.8 khớp `apps/api/src/modules` (18 module); ngoại lệ 4b ở Bảng 2.6 (đã là thành
+  viên thì báo thành công, giữ nguyên lời mời) khớp `team-invite-acceptance.service.ts`; cửa sổ 9 giây và ngưỡng
+  15 ký tự ở 2.4.4 khớp `partial-transcript-scheduler.ts` và `turn-session.ts`.
+- Cập nhật theo main: Bảng 2.8 ghi thêm đăng nhập tiện ích bằng mã dùng một lần; 2.4.5 ghi client gồm trình duyệt
+  và ứng dụng di động (ứng dụng di động cũng mở nhánh dịch, xem `conference-cascade-leg-native.ts`).
+
+## Vòng 4 (00:45) — Chương 2, mục 2.5–2.9
+
+- Văn phong: không có sáo ngữ cần sửa; mô tả hình 2.7–2.9 giữ chữ "trình duyệt" cho khớp nhãn trong hình.
+- Đúng đắn: schema Prisma không đổi kể từ 16/11, vẫn 27 model khớp 2.6 và 2.9; `User.locale` mặc định `en` khớp
+  Bảng 2.9.
+- Cập nhật theo main: sự kiện WebSocket chỉ đổi ở `server.error` (mã lỗi được liệt kê, client tự diễn đạt theo ngôn
+  ngữ giao diện); thêm một đoạn sau Bảng 2.15.
+
+## Vòng 5 (00:50) — Chương 3, mục 3.1–3.4
+
+- Văn phong: "Kết quả đáng chú ý nhất" thành "Kết quả quan trọng nhất là thứ hạng của các mô hình bị đảo ngược".
+  Các dấu "—" còn lại của chương là ô trống trong bảng, giữ nguyên.
+- Đúng đắn: tính lại các phép trừ, tỷ lệ trong 3.2–3.4 (2,3 điểm; ~20 lần; 5,7 lần; 0,72 điểm; 134 lỗi; 3,2 lần) đều
+  khớp số trong bảng. Bảng 3.1 khớp README hai sidecar (VieNeu v3 Turbo, Kokoro-82M, Dewpoint, CT-Transformer).
+- Cập nhật theo main: 3.1.1 ghi client thu âm gồm trang web, tiện ích và ứng dụng di động.
+- Ghi chú để người viết cân nhắc (không sửa vì là số đo): Bảng 3.8 ghi VieNeu streaming bị ngắt 20/164 luồng trong
+  bộ đo, còn đoạn sau ghi đo lại trên sidecar thật "không luồng nào bị ngắt"; hai phép đo khác điều kiện, có thể
+  thêm nửa câu giải thích nếu hội đồng hỏi.
+
+## Vòng 6 (00:55) — Chương 3, mục 3.5–3.7
+
+- Văn phong: "trải nghiệm liền mạch như Gemini Live" thành "trò chuyện được trôi chảy như với Gemini Live";
+  bỏ cấu trúc "là một sự đánh đổi, không phải một chiến thắng tuyệt đối" ở sau Bảng 3.11.
+- Đúng đắn: ngân sách độ trễ (150 + 90 + 553 + 340 = 1.133 ms), +350/+267 ms, lệch 133–253 ms, các tỷ lệ 13,3 /
+  7,2 / 3,5 / 4,4 lần đều khớp số trong bảng. Ngưỡng khoá nhãn 1,3 s và 0,8 khớp `turn-tuning.ts`
+  (`LID_LOCK_MIN_SPEECH_MS`, `LID_LOCK_CONFIDENCE`); cửa sổ tối thiểu 5 s khớp `services/local-stt/lid/model_decider.py`.
+
+## Vòng 7 (01:00) — Chương 3, mục 3.8–3.11
+
+- Văn phong: không có sáo ngữ cần sửa; danh sách năm bài học ở 3.10 có tham chiếu mục cụ thể nên giữ.
+- Đúng đắn: 39,1% → 19,6% (3.9.3), giới hạn 6 lượt / 4 lượt cho họp (3.9.2) khớp Kết luận. Tham chiếu mục ở 3.10
+  (3.2.1, 3.2.3, 3.3, 3.5.3, 3.5.4) trỏ đúng nội dung.
+- Cập nhật theo main: Kết chương (3.11) nhắc thêm bước kiểm tra chặn tên riêng hoặc chữ số bịa ở chiều Anh → Việt,
+  khớp đoạn mới ở 3.8.3.
+
+## Vòng 8 (01:05) — Chương 4
+
+- Văn phong: rà lại các đoạn viết mới (4.3.2, 4.4.2, 4.4.7, 4.4.9). Bỏ câu khẳng định quá rộng "API không cần thay đổi gì
+  cho điện thoại" (API từng thêm cấu hình Google cho mobile), thay bằng câu nói rõ điện thoại đi qua luồng ở Chương 3.
+- Cập nhật theo main: 4.5.3 thêm đoạn về `apps/mobile/src/design/style-gate.test.ts` (cấm mã màu viết tay, danh sách
+  kiểu cũ đã rỗng, ngân sách một nút màu nhấn đếm xấp xỉ bằng đọc mã tĩnh).
+- Giữ nguyên: Hình 4.11 và 4.14–4.17 vẫn chờ ảnh thật (TODO trong mã nguồn, không hiện trong Word).
+
+## Vòng 9 (01:10) — Phần đầu và tài liệu tham khảo
+
+- Lời cảm ơn: thống nhất "Khoa Công nghệ Thông tin 1" với trang bìa (trước ghi "I").
+- Danh mục viết tắt: bỏ MV3 và UI (không xuất hiện trong thân báo cáo); thêm HTTP(S), NAT, ONNX, QR, RAM, TCP, UDP, VPS
+  (đều xuất hiện mà chưa giải nghĩa). Giữ thứ tự chữ cái.
+- Tài liệu tham khảo: 17 nguồn trực tuyến thiếu ngày truy cập, nay ghi "(truy cập 19/11/2026)" như các nguồn còn lại
+  (theo ghi chú biên soạn của chính file).
+- Để người viết cân nhắc: bảng 1.3 có Expo nhưng danh sách tài liệu không có tài liệu Expo; thêm vào sẽ phải đánh số lại
+  từ [36], nên chưa làm. Lời cảm ơn nhắc "những người đã dùng thử sản phẩm" trong khi Bảng 4.5 ghi chưa tổ chức thử
+  nghiệm người dùng; hai ý không mâu thuẫn (dùng thử không chính thức) nhưng hội đồng có thể hỏi.
+
+## Vòng 10 (01:15) — Rà chéo
+
+- Tham chiếu mục: 9 chỗ "mục X.Y(.Z)" đều trỏ tới tiêu đề có thật (103 tiêu đề). Hình và bảng đã kiểm ở vòng 1.
+- Số liệu cũ (7.159, 16/11/2026, 271 test) chỉ còn trong câu so sánh có chủ đích ở 4.5.2.
+- Kết luận, mục tiêu "dùng chung luồng dịch": thêm ý ứng dụng di động cũng dùng lại các package chung (khớp 4.4.9).
+- Quét chữ trong `BCĐATN.docx`: không còn ký hiệu Markdown sót (`**`, `$`, `<br>`), không có ghi chú TODO lọt vào Word,
+  không có ký tự lỗi mã hoá.
+
+## Vòng 11 (01:20) — Văn phong lần hai
+
+- Quét toàn bài theo câu (bỏ bảng, mã, chú thích): kiểu "Nhãn: tiết lộ" xuất hiện 23 lần, phần lớn là câu dẫn hợp lệ
+  ("Phạm vi:", "Hai tập kiểm tra được dùng:"). Viết lại 5 chỗ mang dáng văn AI ở Chương 3: "Một hạn chế cần nêu:",
+  "Kết luận:", "Nguyên nhân:", "Cách sửa:", "Bài học:" thành câu bình thường.
+- Tách hai câu nối bằng nhiều dấu chấm phẩy ở Chương 2 (đoạn đăng nhập tiện ích ở 2.8 và đoạn mã lỗi sau Bảng 2.15).
+- Từ cần để ý: "hoàn toàn" 5, "rõ rệt" 2, "thực sự" 3, "rất" 1; đều mang nghĩa cụ thể trong ngữ cảnh, giữ nguyên.
+
+## Kết thúc vòng lặp (07:01, 30/11/2026)
+
+Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần kiểm tra), nên không sửa thêm. Các chương nguồn, bản ghép và BCĐATN.docx giữ ở trạng thái của vòng 11. Chưa commit hay push.
+
+## Vòng 12 (19:53, 30/11/2026), theo yêu cầu người dùng xử lý ba điểm còn treo
+
+- Bảng 3.8 và đoạn đo lại: không mâu thuẫn số liệu, là hai lần đo khác nhau (docs/development-journey.md: benchmark 20/164 luồng bị ngắt; đo sidecar qua HTTP 0/41 mỗi giọng). Viết rõ trong 3.4.2.
+- Thêm tài liệu [36] Expo; đánh lại [36]–[48] thành [37]–[49]; Bảng 1.3 trích [28]–[36].
+- Lời cảm ơn: bỏ 'dùng thử sản phẩm', giữ 'ghi âm hội thoại và góp ý', khớp với Bảng 4.5.
+- Build lại BCĐATN.docx: 96 trang, 25/25 ảnh.

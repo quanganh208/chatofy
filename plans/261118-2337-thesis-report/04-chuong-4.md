@@ -2,8 +2,9 @@
 
 <!--
 Ghi chú biên soạn (xoá khi chuyển sang Word):
-- Số liệu kiểm thử lấy từ lần chạy CI 43833150235 trên main (commit ebb96903, 16/11/2026).
-- Nguồn: README.md, docs/deployment-guide.md, .github/workflows/ci.yml, deploy.yml, docs/development-journey.md.
+- Số liệu kiểm thử lấy từ lần chạy CI 46274582046 trên main (commit a660e471, 29/11/2026).
+- Nguồn: README.md, apps/mobile/README.md, docs/deployment-guide.md, .github/workflows/ci.yml, deploy.yml,
+  extension-release.yml, docs/development-journey.md.
 - [ẢNH 4.x] là chỗ cần chèn ảnh chụp màn hình; xem danh sách ở cuối file.
 -->
 
@@ -69,6 +70,11 @@ pnpm dev                                      # chạy api, web và trình theo 
 API, nên toàn bộ luồng đăng ký, xác thực, đặt lại mật khẩu dùng được ngay. Trọng số mô hình tiếng nói được tải bằng
 script của từng sidecar.
 
+Ứng dụng di động chạy bằng `pnpm --filter mobile start` trên một bản build phát triển (_development build_) đã cài
+sẵn trên điện thoại. Biến `EXPO_PUBLIC_API_BASE_URL` phải là địa chỉ mà điện thoại truy cập được (địa chỉ IP trong
+mạng LAN hoặc API production), không phải `localhost`. Bản build phát triển chỉ cần build lại khi thêm mô-đun gốc;
+thay đổi mã JavaScript được nạp lại qua Metro.
+
 ## 4.3 Tích hợp và triển khai liên tục
 
 ### 4.3.1 Quy trình tích hợp liên tục
@@ -113,11 +119,22 @@ vì một image web cũ vẫn trả trang 200 nhưng chặn mọi yêu cầu t�
 tác bằng `pg_restore` từ bản sao lưu ngay trước đó, vì `prisma migrate deploy` chỉ đi tiến. Khi `main` chuyển sang trạng
 thái lỗi, một workflow riêng gửi cảnh báo.
 
+**Phát hành tiện ích.** Workflow `extension-release.yml` cũng chạy sau khi CI trên `main` thành công. Nếu phiên bản ghi
+trong `apps/extension/package.json` chưa có bản phát hành `extension-vX.Y.Z`, workflow build tiện ích trỏ tới API và web
+production, chạy các kiểm tra gói, rồi đăng tệp zip lên GitHub Releases. Mọi lần gộp mã khác đều bỏ qua bước này, nên tăng
+số phiên bản chính là quyết định phát hành. Trang `/extension` của web đọc bản mới nhất từ GitHub Releases để người dùng tải
+về và để tiện ích tự kiểm tra bản cập nhật.
+
+**Ứng dụng di động** được build trên EAS (Expo Application Services) với hồ sơ `development`: bản iOS được ký ad hoc cho các
+iPhone đã đăng ký, nên không cần máy Mac. Ứng dụng chưa có quy trình phát hành tự động lên kho ứng dụng.
+
 ## 4.4 Giao diện hệ thống
 
-Giao diện web có hai ngôn ngữ (tiếng Việt và tiếng Anh), hỗ trợ chế độ sáng và tối, và được kiểm tra ở ba kích thước
-1440×900, 768×1024 và 375×812. Thiết kế tuân theo hai quy tắc được kiểm tra tự động: mỗi trạng thái màn hình có tối đa
-một nút dùng màu nhấn chính, và tối đa hai bề mặt nổi (mục 4.5.3).
+Web, ứng dụng di động và tiện ích dùng chung một bộ chuỗi giao diện ba ngôn ngữ (tiếng Việt, tiếng Anh và tiếng
+Trung), và ngôn ngữ giao diện được lưu theo tài khoản nên lựa chọn ở một nơi được áp dụng ở mọi nơi. Giao diện web hỗ
+trợ chế độ sáng và tối, và được kiểm tra ở ba kích thước 1440×900, 768×1024 và 375×812. Thiết kế tuân theo hai quy tắc
+được kiểm tra tự động: mỗi trạng thái màn hình có tối đa một nút dùng màu nhấn chính, và tối đa hai bề mặt nổi (mục
+4.5.3).
 
 ### 4.4.1 Trang giới thiệu
 
@@ -132,6 +149,12 @@ Trang giới thiệu trình bày sản phẩm, ba tình huống sử dụng và 
 
 Người dùng đăng nhập bằng email và mật khẩu hoặc bằng tài khoản Google. Liên kết "Tạo tài khoản" dẫn tới trang đăng
 ký; tài khoản chỉ được tạo khi người dùng bấm liên kết xác thực gửi qua email.
+
+Trên màn hình rộng, các trang đăng nhập, đăng ký, quên mật khẩu, đặt lại mật khẩu và nhận lời mời nhóm chia đôi: bên
+trái là khung thương hiệu (hình hoa sen, khẩu hiệu và ba lợi ích chính), bên phải là biểu mẫu. Trên màn hình hẹp, khung
+thương hiệu được ẩn và chỉ còn biểu mẫu. Mỗi ô nhập có biểu tượng riêng, ô mật khẩu có nút hiện/ẩn, và trang đăng ký
+cùng trang đặt lại mật khẩu hiện yêu cầu độ dài mật khẩu, tự đánh dấu khi đã đạt. Nút gửi hiện vòng xoay trong lúc chờ
+phản hồi.
 
 ### 4.4.3 Dịch hội thoại
 
@@ -195,10 +218,27 @@ quyết định và việc cần làm.
 
 ![Hình 4.11. Khung dịch của tiện ích trên cuộc gọi Google Meet](anh/anh-4-11-tien-ich-meet.png)
 
-Tiện ích thu âm thanh của tab cuộc gọi, nên dịch được lời của những người khác mà không bị lẫn với âm thanh phát ra. Bản
-dịch hiện trong một khung nằm trên trang cuộc gọi (Hình 4.11): mỗi lượt có bản dịch ở dòng trên và câu gốc ở dòng dưới,
-kèm nút bắt đầu/dừng, cặp ngôn ngữ và giọng đọc. Chiều ngược lại (dịch lời người dùng và phát vào cuộc gọi) được tắt mặc
-định.
+<!-- TODO nhóm: chụp lại Hình 4.11. Ảnh hiện tại là khung dịch cũ; giao diện tiện ích đã được làm lại từ bản 0.5.0.
+Chụp khung dịch mới trên một cuộc gọi Google Meet thật (đang dịch, có vài lượt), làm mờ mã cuộc họp, ghi đè
+anh/anh-4-11-tien-ich-meet.png. -->
+
+Tiện ích thu âm thanh của tab cuộc gọi, nên dịch được lời của những người khác mà không bị lẫn với âm thanh phát ra.
+Trong cuộc gọi, khung dịch nổi trên trang (Hình 4.11) là nơi điều khiển chính. Người dùng kéo thanh tiêu đề để di chuyển
+khung và kéo góc để đổi kích thước; vị trí được nhớ theo từng trang. Thanh tiêu đề có nhãn đang ghi kèm thời gian đã
+chạy, và khi thu gọn, khung còn lại một viên nhỏ nhấp nháy đỏ để người dùng luôn biết âm thanh đang được thu. Khung chứa
+menu cặp ngôn ngữ và giọng đọc, công tắc dịch cả lời của chính người dùng, nút Dừng và một dải thông báo lỗi. Mỗi lượt có
+bản dịch ở dòng trên và câu gốc ở dòng dưới; cỡ chữ, độ mờ nền, nhãn người nói và thời điểm có thể chỉnh. Chiều ngược lại
+(dịch lời người dùng và phát vào cuộc gọi) được tắt mặc định.
+
+Tiện ích không có ô nhập mật khẩu. Người dùng bấm "Đăng nhập trên web", đăng nhập trên trang Chatofy, và tiện ích nhận
+phiên riêng của mình qua một mã dùng một lần (mục 2.8). Ngôn ngữ giao diện và các thiết lập giọng đọc (giọng theo từng
+ngôn ngữ, tốc độ, âm lượng, nghe thử giọng) được đồng bộ với tài khoản. Lần đầu cài đặt, một trang chào mừng hướng dẫn từng
+bước đăng nhập, chọn cặp ngôn ngữ và cấp quyền micro; các thiết lập chi tiết nằm ở trang cài đặt riêng.
+
+Tiện ích được phát hành từ trang `/extension` của web dưới dạng tệp zip để cài ở chế độ nhà phát triển, vì Chrome trên
+Windows và macOS từ chối tệp CRX tự lưu trữ. Khi có bản mới, cửa sổ tiện ích hiện nút Cập nhật; trang cập nhật tải tệp
+zip, giải nén ngay trong trình duyệt, kiểm tra tệp manifest rồi ghi đè vào thư mục tiện ích mà người dùng đã chọn. Phiên
+bản hiện tại là 0.6.1.
 
 ### 4.4.8 Cài đặt và credit
 
@@ -210,13 +250,56 @@ Cài đặt là một hộp thoại mở trên trang hiện tại, chia thành b
 ngữ cảnh AI) và tài khoản (tài khoản, thanh toán). Mục Thanh toán hiển thị số credit còn lại, phân bổ giữa credit của gói
 và credit nạp thêm, và hai gói Miễn phí, Pro.
 
+### 4.4.9 Ứng dụng di động
+
+<!-- TODO nhóm: chụp 4 ảnh trên iPhone (chế độ sáng, tiếng Việt), lưu vào anh/ với tên dưới đây, rồi chèn các dòng ảnh
+ngay dưới tiêu đề mục này, đúng thứ tự, mỗi dòng cách nhau một dòng trống:
+![Hình 4.14. Trang chủ của ứng dụng di động](anh/anh-4-14-di-dong-trang-chu.png)
+![Hình 4.15. Dịch hai chiều trên ứng dụng di động](anh/anh-4-15-di-dong-dich.png)
+![Hình 4.16. Thư viện: lịch sử hội thoại theo ngày](anh/anh-4-16-di-dong-thu-vien.png)
+![Hình 4.17. Phòng họp trên ứng dụng di động](anh/anh-4-17-di-dong-phong-hop.png)
+Bộ chuyển đổi tự thu nhỏ ảnh dọc cho vừa chiều cao tối đa 20 cm. Khi chèn ảnh, thêm "(Hình 4.14–4.17)" vào câu "Ứng dụng
+có năm thẻ" bên dưới. -->
+
+Ứng dụng di động được viết bằng Expo (React Native) và dùng lại các package chung với web: hợp đồng dữ liệu
+`@chatofy/types`, client API, client thời gian thực `@chatofy/realtime-client` (thu âm, phân lượt, phát âm thanh theo thứ
+tự và hiệu ứng chữ hiện dần), chuỗi giao diện `@chatofy/i18n` và design token `@chatofy/ui`. Ứng dụng nói cùng giao thức
+WebSocket `/ws/translate` và `/ws/conference` với web, nên dịch và họp trên điện thoại đi qua đúng luồng xử lý đã mô tả ở
+Chương 3.
+
+Ứng dụng có năm thẻ:
+
+- **Trang chủ:** lời chào theo họ tên, số credit còn lại, ba lối vào (dịch một chiều, dịch hai chiều, cuộc họp) và ba
+  hội thoại gần nhất.
+- **Dịch:** hai trang dịch một chiều và hai chiều của web được gộp thành một màn với bộ chuyển chế độ. Nút micro lớn trong
+  tầm ngón cái là nút màu nhấn duy nhất; khi đang dịch, nút này đổi thành Kết thúc, kèm Tạm dừng và Tiếp tục. Màn dịch có
+  chip chọn ngữ cảnh AI và chế độ phụ đề toàn màn hình có thể xoay ngang. Khi đang dịch, thanh thẻ được ẩn và màn hình
+  không tự tắt.
+- **Cuộc họp:** sảnh chờ có camera xem trước; người dùng vào phòng bằng mã, bằng liên kết, hoặc quét mã QR hiển thị trên
+  web. Trong phòng, lưới video lấp đầy màn hình, phụ đề dịch hiện ở dải dưới video, và các bảng trượt chứa tin nhắn, bản
+  chép lời và danh sách người tham gia. Màn hình kết thúc có thời lượng, người tham gia và biên bản.
+- **Thư viện:** lịch sử hội thoại nhóm theo ngày, tìm kiếm không dấu, bản chép lời và biên bản của từng hội thoại; bảng
+  thuật ngữ cá nhân hoặc của nhóm.
+- **Thêm:** cài đặt chung và cài đặt dịch, ngữ cảnh AI, nhóm và lời mời, tài khoản (ảnh đại diện, đổi mật khẩu), credit
+  và thanh toán. Thanh toán bằng thẻ mở trong trình duyệt của ứng dụng; nạp bằng VietQR hiển thị mã ngay trong ứng dụng
+  và tự theo dõi trạng thái đơn.
+
+Ngôn ngữ giao diện lấy theo tài khoản, nên lựa chọn trên web được áp dụng cho điện thoại. Lời mời nhóm mở được từ liên kết
+`chatofy://invite?token=…` và được giữ lại qua bước đăng nhập. Một vài chức năng của web chưa có trên điện thoại: nghe lại
+bản ghi âm hội thoại, tải bản chép lời dạng Markdown hoặc SRT, và hiển thị mã QR trong phòng họp (thay bằng chia sẻ liên
+kết mời).
+
+Ứng dụng cần bản build phát triển vì các mô-đun âm thanh và WebRTC gốc không chạy trong Expo Go. Bản iOS được build trên
+EAS và cài lên các iPhone đã đăng ký (mục 4.3.2). Ứng dụng chưa được phát hành lên App Store hay Google Play.
+
 ## 4.5 Kiểm thử
 
 ### 4.5.1 Chiến lược kiểm thử
 
 Hệ thống được kiểm thử ở năm mức:
 
-1. **Kiểm thử đơn vị** bằng Vitest cho mọi package TypeScript và bằng pytest cho hai sidecar Python.
+1. **Kiểm thử đơn vị** bằng Vitest cho các package TypeScript (riêng ứng dụng di động dùng trình chạy test có sẵn của
+   Node) và bằng pytest cho hai sidecar Python.
 2. **Kiểm thử đầu-cuối API**, gồm một bộ chạy trên PostgreSQL thật sau khi áp dụng toàn bộ migration.
 3. **Kiểm thử trên trình duyệt thật** bằng Playwright: tiện ích Chrome trên Chromium; luồng dịch với micro được thay bằng
    tệp WAV, phần còn lại (AudioWorklet, bộ lấy mẫu lại, socket, giao diện) chạy thật.
@@ -227,30 +310,32 @@ Hệ thống được kiểm thử ở năm mức:
 
 ### 4.5.2 Kết quả kiểm thử tự động
 
-**Bảng 4.4. Kết quả kiểm thử trên CI (16/11/2026, nhánh `main`)**
+**Bảng 4.4. Kết quả kiểm thử trên CI (29/11/2026, nhánh `main`)**
 
 | Bộ kiểm thử                | Số test đạt | Bỏ qua | Lỗi   |
 | -------------------------- | ----------- | ------ | ----- |
-| `web`                      | 2.406       | 0      | 0     |
-| `api` (đơn vị)             | 2.064       | 0      | 0     |
-| `@chatofy/realtime-client` | 598         | 8      | 0     |
-| `@chatofy/ai-providers`    | 404         | 0      | 0     |
-| `extension` (đơn vị)       | 271         | 0      | 0     |
-| `@chatofy/types`           | 230         | 0      | 0     |
-| `@chatofy/ui`              | 207         | 0      | 0     |
-| `mobile`                   | 206         | 0      | 0     |
-| `@chatofy/i18n`            | 40          | 0      | 0     |
-| `@chatofy/api-client`      | 38          | 0      | 0     |
+| `web`                      | 2.558       | 0      | 0     |
+| `api` (đơn vị)             | 2.125       | 0      | 0     |
+| `extension` (đơn vị)       | 912         | 0      | 0     |
+| `@chatofy/realtime-client` | 626         | 8      | 0     |
+| `@chatofy/ai-providers`    | 416         | 0      | 0     |
+| `mobile`                   | 266         | 0      | 0     |
+| `@chatofy/types`           | 246         | 0      | 0     |
+| `@chatofy/ui`              | 211         | 0      | 0     |
+| `@chatofy/i18n`            | 55          | 0      | 0     |
+| `@chatofy/api-client`      | 41          | 0      | 0     |
 | Script gốc                 | 14          | 0      | 0     |
-| API e2e                    | 63          | 12     | 0     |
+| API e2e                    | 67          | 12     | 0     |
 | API e2e (PostgreSQL)       | 261         | 0      | 0     |
-| Extension e2e (Chromium)   | 78          | 0      | 0     |
+| Extension e2e (Chromium)   | 138         | 0      | 0     |
 | Realtime replay            | 121         | 1      | 0     |
 | Sidecar STT (pytest)       | 58          | 7      | 0     |
 | Sidecar TTS (pytest)       | 100         | 0      | 0     |
-| **Tổng**                   | **7.159**   | **28** | **0** |
+| **Tổng**                   | **8.215**   | **28** | **0** |
 
-Cả 13 job của workflow CI đều thành công. Lint và kiểm tra kiểu chạy sạch trên mọi workspace.
+Cả 13 job của workflow CI đều thành công. Lint và kiểm tra kiểu chạy sạch trên mọi workspace. So với lần chạy ngày
+16/11/2026 (7.159 test), số test tăng thêm 1.056, phần lớn ở tiện ích (từ 271 lên 912 test đơn vị, từ 78 lên 138 test
+e2e) sau khi tiện ích được làm lại giao diện và chuyển sang đăng nhập qua web.
 
 Để so sánh, khi bắt đầu giai đoạn xây dựng luồng dịch tiếng nói (giữa tháng 7/2026) API có 82 test, ứng dụng web chưa có test và chưa có lint, và CI chỉ chạy lint,
 kiểm tra kiểu và build. Việc bổ sung test cho web xuất phát từ một quan sát cụ thể: cả ba lỗi nghiêm trọng của một vòng phát
@@ -270,6 +355,11 @@ chế độ sáng và tối.
 
 Giới hạn của cách làm này: môi trường test (happy-dom) không có mô hình hộp, nên căn lề, tràn khung và mọi thứ đo bằng pixel
 vẫn phải kiểm tra thủ công ở ba kích thước màn hình.
+
+Ứng dụng di động có một bộ kiểm tra riêng (`style-gate.test.ts`) đọc toàn bộ mã nguồn của ứng dụng: cấm mã màu viết tay,
+cấm cách định kiểu cũ ngoài danh sách cho phép (danh sách này nay đã rỗng), và đếm tối đa một nút màu nhấn cho mỗi trạng
+thái màn hình. Vì test chạy trên Node mà không dựng giao diện React Native, phép đếm nút màu nhấn chỉ là xấp xỉ bằng cách đọc
+mã tĩnh, nên vẫn cần kiểm tra trên máy thật.
 
 ### 4.5.4 Kiểm thử khả năng chịu lỗi
 
@@ -298,10 +388,10 @@ mô hình dự phòng, và vẫn giữ văn bản nguồn khi việc dịch th�
 
 ## 4.6 Kết luận
 
-Chương 4 đã trình bày môi trường triển khai tự quản với hai bộ dịch vụ tách biệt, quy trình CI gồm 13 job và quy trình triển
-khai có sao lưu trước migration, giao diện của các chức năng chính, và kết quả kiểm thử. Tại thời điểm viết báo cáo, hệ thống
-có 7.159 test tự động đều đạt, các quy tắc thiết kế được kiểm tra bằng test, và khả năng chịu rớt kết nối đã được kiểm chứng
-trên production. Trong năm tiêu chí thành công, hai tiêu chí đạt, hai tiêu chí đạt một phần, và một tiêu chí chưa được đánh giá
+Chương 4 đã trình bày môi trường triển khai tự quản với hai bộ dịch vụ tách biệt, quy trình CI gồm 13 job, quy trình triển
+khai có sao lưu trước migration và quy trình phát hành tiện ích, giao diện của các chức năng chính trên web, tiện ích Chrome và
+ứng dụng di động, và kết quả kiểm thử. Tại thời điểm viết báo cáo, hệ thống có 8.215 test tự động đều đạt, các quy tắc thiết
+kế được kiểm tra bằng test, và khả năng chịu rớt kết nối đã được kiểm chứng trên production. Trong năm tiêu chí thành công, hai tiêu chí đạt, hai tiêu chí đạt một phần, và một tiêu chí chưa được đánh giá
 do chưa tổ chức thử nghiệm với người dùng.
 
 <!--
@@ -311,4 +401,6 @@ Danh sách ảnh ban đầu:
 4.1 /  ·  4.2 /login  ·  4.3 /translate/one-way khi đang dịch  ·  4.4 /translate/two-way khi đang dịch
 4.5 /history  ·  4.6 /history/[id]  ·  4.7 /glossary  ·  4.8 /conference sảnh  ·  4.9 phòng họp 2 người có phụ đề
 4.10 màn hình kết thúc họp  ·  4.11 popup extension trên Google Meet  ·  4.12 hộp thoại cài đặt  ·  4.13 trang credit
+Cập nhật 30/11/2026 theo main a660e471: 4.2 đã chụp lại trên production (1440×900, bố cục chia đôi). Còn cần chụp lại
+4.11 (khung dịch mới của tiện ích, cần cuộc gọi Meet thật) và chụp mới 4.14–4.17 trên iPhone (xem ghi chú ở mục 4.4.9).
 -->
