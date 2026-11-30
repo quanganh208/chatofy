@@ -7,7 +7,7 @@ import {
 import { CodedHttpException } from '../../../libs/common/exceptions/coded-http.exception';
 import { PRIMARY_SIGN_IN_MAX_AGE_SECONDS } from '../../../libs/auth-guard/primary-sign-in-freshness';
 import type { AuthSession } from '@chatofy/types';
-import type { RedisClient } from '../redis/redis-client.provider';
+import type { RedisClient } from '../../../libs/redis/redis-client.provider';
 import type { UsersService } from '../users/users.service';
 import type { AuthService } from './auth.service';
 import { record } from './auth-flow.harness';

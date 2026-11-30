@@ -110,6 +110,22 @@ Also dual-built via tsup for frontend+Node compatibility.
 - **API imports** pull from root barrel only (`@chatofy/types`, NOT subpaths like `@chatofy/types/http`). Ensures consistency; NestJS uses `moduleResolution: "node"` which ignores TypeScript `exports` subpaths.
 - **Output schemas stay permissive** (e.g., don't require all fields) so legacy API responses don't break client parsing. Input schemas strict (validate format, required fields).
 
+### Internal service events
+
+Services publish events for each other on Redis streams, one stream per type (`chatofy:events:<type>`). The contracts are in `packages/types/src/internal/service-events.ts`, exported from `@chatofy/types/internal` and never from the root barrel.
+
+- **Entry:** each stream entry holds one JSON envelope `{ id, type, occurredAt, payload }` in its `event` field. `SERVICE_EVENTS` maps every type to its payload schema.
+- **Publisher:** `StreamPublisher` (`apps/api/src/libs/event-streams/`) validates the payload before `XADD`. It trims to about 20k entries per stream, about 9 MiB, measured: acknowledged entries stay, so each stream sits near that size for good. With Redis down it rejects at once, and the caller decides what a lost event costs.
+- **Consumer:** `StreamConsumer` reads as one member of a consumer group, on its own duplicated connection.
+  - Delivery is at least once: a batch is acknowledged only after its handler resolves, so handlers must be idempotent.
+  - A failed batch, or one left behind by a dead consumer, is claimed again once 60 s idle, checked every 30 s.
+  - A stream or group deleted under it is recreated.
+  - `stop()` finishes a batch in hand but waits at most 5 s.
+  - A consumer that stops with nothing pending removes its own name from the group.
+  - A malformed entry is logged and acknowledged.
+  - A new group starts from the beginning of the stream.
+- **Shutdown order:** the shared Redis connection closes in `onApplicationShutdown`, after every `onModuleDestroy`. So a final flush or ack written in `onModuleDestroy` still reaches Redis.
+
 ---
 
 ## Response Envelope Architecture

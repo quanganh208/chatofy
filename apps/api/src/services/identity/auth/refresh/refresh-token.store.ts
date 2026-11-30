@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   REDIS_CLIENT,
   type RedisClient,
-} from '../../redis/redis-client.provider';
+} from '../../../../libs/redis/redis-client.provider';
 import {
   REFRESH_TOKEN_TTL_SECONDS,
   ROTATION_GRACE_SECONDS,

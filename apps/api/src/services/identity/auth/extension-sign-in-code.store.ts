@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { REDIS_CLIENT, type RedisClient } from '../redis/redis-client.provider';
+import {
+  REDIS_CLIENT,
+  type RedisClient,
+} from '../../../libs/redis/redis-client.provider';
 
 /**
  * How long a code handed to the extension stays redeemable.

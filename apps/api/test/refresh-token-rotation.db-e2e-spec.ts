@@ -23,7 +23,7 @@ import { DisabledAvatarStorage } from '../src/libs/storage/disabled-avatar-stora
 import {
   REDIS_CLIENT,
   type RedisClient,
-} from '../src/services/identity/redis/redis-client.provider';
+} from '../src/libs/redis/redis-client.provider';
 import {
   ROTATION_GRACE_SECONDS,
   familyKey,

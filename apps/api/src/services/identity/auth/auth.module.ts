@@ -6,7 +6,7 @@ import { MailLinksModule } from '../../../libs/mail/mail-links.module';
 import { MailModule } from '../../../libs/mail/mail.module';
 import { StorageModule } from '../../../libs/storage/storage.module';
 import { UsersModule } from '../users/users.module';
-import { RedisModule } from '../redis/redis.module';
+import { RedisModule } from '../../../libs/redis/redis.module';
 import { JwtAuthAdapter } from './adapters/jwt-auth.adapter';
 import { AccessTokenKeyringModule } from './access-token-keyring';
 import { AuthController } from './auth.controller';

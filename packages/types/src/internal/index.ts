@@ -5,3 +5,4 @@ export * from './identity-auth-state.js';
 export * from './identity-user-profiles.js';
 export * from './identity-jwks.js';
 export * from './billing-ledger.js';
+export * from './service-events.js';

@@ -2,7 +2,7 @@ import {
   Inject,
   Injectable,
   Logger,
-  type OnModuleDestroy,
+  type OnApplicationShutdown,
 } from '@nestjs/common';
 import { createClient, type RedisClientType } from 'redis';
 
@@ -63,7 +63,15 @@ const QUIT_TIMEOUT_MS = 2000;
  * A separate provider rather than a method on the client because the client is
  * a plain object from `createClient` and Nest only calls lifecycle hooks on
  * providers it constructed. Requires `app.enableShutdownHooks()` in main.ts —
- * without it `onModuleDestroy` never fires on SIGTERM and this is decoration.
+ * without it the hook never fires on SIGTERM and this is decoration.
+ *
+ * `onApplicationShutdown`, not `onModuleDestroy`. Nest already destroys a
+ * module before the modules it imports, so a provider that imports Redis and
+ * writes to it on its way out (a buffered stream sink's final flush, a
+ * consumer's last ack) would find it open either way. This makes that hold
+ * without leaning on the import graph: every `onModuleDestroy` runs before any
+ * `onApplicationShutdown`, so a forwardRef cycle or a client reached some
+ * other way cannot close the connection under a flush.
  *
  * THE GUARD IS `isReady`, NOT `isOpen`, AND THE WAIT IS BOUNDED. Both halves are
  * load-bearing, and the obvious version of this hangs the process:
@@ -82,12 +90,12 @@ const QUIT_TIMEOUT_MS = 2000;
  * checked, gone by the time the command is written.
  */
 @Injectable()
-export class RedisConnectionLifecycle implements OnModuleDestroy {
+export class RedisConnectionLifecycle implements OnApplicationShutdown {
   private readonly logger = new Logger(RedisConnectionLifecycle.name);
 
   constructor(@Inject(REDIS_CLIENT) private readonly client: RedisClient) {}
 
-  async onModuleDestroy(): Promise<void> {
+  async onApplicationShutdown(): Promise<void> {
     if (this.client.isReady) {
       try {
         await Promise.race([
