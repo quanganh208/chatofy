@@ -332,50 +332,56 @@ describe('session revoke across split services (db-e2e)', () => {
       closeCodeWithin(markerSockets.conference, 'marker /ws/conference'),
     ]);
 
+    // A close the replay caused would already be in flight; give it a moment.
+    await new Promise((resolve) => setTimeout(resolve, 200));
     expect(since.translate.ws.readyState).toBe(WebSocket.OPEN);
     expect(since.conference.ws.readyState).toBe(WebSocket.OPEN);
   });
 
-  // Last, because it stops the consumers for good.
-  it('refuses a token issued before a refresh-token reuse at the upgrade, with no consumer running', async () => {
-    const user = await signIn('reuse');
-    const family = await identity.app
-      .get(RefreshTokenStore)
-      .issueFamily(user.userId);
-    mintedTokens.push(family.refreshToken);
-    // The token is good until the reuse, so a refusal below is the reuse's.
-    expect(
-      await upgradeStatus(translate, '/ws/translate', user.accessToken),
-    ).toBe(101);
-    expect(
-      await upgradeStatus(conference, '/ws/conference', user.accessToken),
-    ).toBe(101);
+  // Its own block, kept last in the file: it stops both consumers for good
+  // (a stopped consumer does not restart), so any case after it, or a
+  // shuffled order, would see no revoke delivered at all.
+  describe('with every consumer stopped', () => {
+    it('refuses a token issued before a refresh-token reuse at the upgrade, with no consumer running', async () => {
+      const user = await signIn('reuse');
+      const family = await identity.app
+        .get(RefreshTokenStore)
+        .issueFamily(user.userId);
+      mintedTokens.push(family.refreshToken);
+      // The token is good until the reuse, so a refusal below is the reuse's.
+      expect(
+        await upgradeStatus(translate, '/ws/translate', user.accessToken),
+      ).toBe(101);
+      expect(
+        await upgradeStatus(conference, '/ws/conference', user.accessToken),
+      ).toBe(101);
 
-    // Nothing reads the revoke event from here on: the upgrade check alone
-    // has to refuse the old token.
-    for (const service of [translate, conference]) {
-      await service.app
-        .get(SessionRevokeConsumer, { strict: false })
-        .onModuleDestroy();
-    }
+      // Nothing reads the revoke event from here on: the upgrade check alone
+      // has to refuse the old token.
+      for (const service of [translate, conference]) {
+        await service.app
+          .get(SessionRevokeConsumer, { strict: false })
+          .onModuleDestroy();
+      }
 
-    // A token used after a later generation was: two parties.
-    const second = await refresh(family.refreshToken);
-    expect(second.status).toBe(200);
-    expect((await refresh(second.successor ?? '')).status).toBe(200);
-    const redis = identity.app.get<RedisClient>(REDIS_CLIENT);
-    const leaf = tokenKey(hashRefreshToken(family.refreshToken));
-    const spentAt = Number(await redis.hGet(leaf, 'spentAt'));
-    await redis.hSet(leaf, {
-      spentAt: String(spentAt - ROTATION_GRACE_SECONDS - 5),
+      // A token used after a later generation was: two parties.
+      const second = await refresh(family.refreshToken);
+      expect(second.status).toBe(200);
+      expect((await refresh(second.successor ?? '')).status).toBe(200);
+      const redis = identity.app.get<RedisClient>(REDIS_CLIENT);
+      const leaf = tokenKey(hashRefreshToken(family.refreshToken));
+      const spentAt = Number(await redis.hGet(leaf, 'spentAt'));
+      await redis.hSet(leaf, {
+        spentAt: String(spentAt - ROTATION_GRACE_SECONDS - 5),
+      });
+      expect((await refresh(family.refreshToken)).status).toBe(401);
+
+      expect(
+        await upgradeStatus(translate, '/ws/translate', user.accessToken),
+      ).toBe(401);
+      expect(
+        await upgradeStatus(conference, '/ws/conference', user.accessToken),
+      ).toBe(401);
     });
-    expect((await refresh(family.refreshToken)).status).toBe(401);
-
-    expect(
-      await upgradeStatus(translate, '/ws/translate', user.accessToken),
-    ).toBe(401);
-    expect(
-      await upgradeStatus(conference, '/ws/conference', user.accessToken),
-    ).toBe(401);
   });
 });
