@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
 import request from 'supertest';
@@ -13,6 +14,7 @@ import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
+import { PRIMARY_SIGN_IN_MAX_AGE_SECONDS } from '../src/modules/auth/primary-sign-in-freshness';
 import { errorBody, successBody } from './utils/response-body';
 
 const verifier = () => randomBytes(32).toString('base64url');
@@ -54,11 +56,14 @@ describe('Extension sign-in (e2e)', () => {
     await app.close();
   });
 
-  const issue = (codeChallenge: string) =>
+  const issueAs = (bearer: string, codeChallenge: string) =>
     request(app.getHttpServer())
       .post('/auth/extension/code')
-      .set('Authorization', identity.bearer)
+      .set('Authorization', bearer)
       .send({ codeChallenge });
+
+  const issue = (codeChallenge: string) =>
+    issueAs(identity.bearer, codeChallenge);
 
   const redeem = (code: string, codeVerifier: string) =>
     request(app.getHttpServer())
@@ -103,6 +108,61 @@ describe('Extension sign-in (e2e)', () => {
     const after = errorBody(await redeem(code, v).expect(401));
     // One message for every refusal.
     expect(after.error.message).toBe(wrong.error.message);
+  });
+
+  describe('the recent primary sign-in gate', () => {
+    /**
+     * A token signed with the API's own key, the way a renewal of an older
+     * session would arrive. Signed directly on purpose: the claim's VALUE is
+     * the variable here, and no route mints a ten-minute-old sign-in on demand.
+     */
+    const signed = (claims: Record<string, unknown>) =>
+      app
+        .get(JwtService)
+        .signAsync({ sub: identity.userId, ...claims })
+        .then((token) => `Bearer ${token}`);
+
+    const expectReauth = async (res: request.Response) => {
+      const body = errorBody(res);
+      expect(res.status).toBe(403);
+      expect(body.error.code).toBe('REAUTH_REQUIRED');
+    };
+
+    it('refuses a sign-in older than the window with 403 REAUTH_REQUIRED', async () => {
+      const stale =
+        Math.floor(Date.now() / 1000) - PRIMARY_SIGN_IN_MAX_AGE_SECONDS - 5;
+      await expectReauth(
+        await issueAs(
+          await signed({ auth_time: stale }),
+          challengeOf(verifier()),
+        ),
+      );
+    });
+
+    it('refuses a token with no auth_time, as every pre-gate token is', async () => {
+      await expectReauth(
+        await issueAs(await signed({}), challengeOf(verifier())),
+      );
+    });
+
+    it('refuses the extension session itself, so it cannot approve another', async () => {
+      const v = verifier();
+      const { code } = successBody(
+        await issue(challengeOf(v)).expect(200),
+        extensionCodeSchema,
+      ).data;
+      const session = successBody(
+        await redeem(code, v).expect(200),
+        authSessionSchema,
+      ).data;
+
+      await expectReauth(
+        await issueAs(
+          `Bearer ${session.token.accessToken}`,
+          challengeOf(verifier()),
+        ),
+      );
+    });
   });
 
   it('refuses to mint a code without a session', async () => {

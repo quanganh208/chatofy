@@ -6,9 +6,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { AuthSession, ExtensionCode } from '@chatofy/types';
+import { CodedHttpException } from '../../common/exceptions/coded-http.exception';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
 import { isRevokedByPasswordChange } from './password-change-revocation';
+import { isPrimarySignInFresh } from './primary-sign-in-freshness';
 import {
   type ExtensionCodeEntry,
   ExtensionSignInCodeStore,
@@ -20,6 +22,10 @@ import {
  * cannot learn which of them it hit.
  */
 const CODE_REFUSED = 'This sign-in link is no longer valid';
+
+/** What a stale session is told. The client reads the code, not this text. */
+const REAUTH_REQUIRED =
+  'Confirm your password or sign in with Google again to connect the extension';
 
 /**
  * Signing the browser extension in through the web, with PKCE (S256).
@@ -44,11 +50,29 @@ export class ExtensionSignInService {
     private readonly auth: AuthService,
   ) {}
 
-  /** Mints a code for the caller; `userId` comes from the verified token. */
+  /**
+   * Mints a code for the caller; `userId` and `authTime` come from the verified
+   * token, never from the body.
+   *
+   * Refused unless the session proved a primary credential — a password or a
+   * Google id_token — within `PRIMARY_SIGN_IN_MAX_AGE_SECONDS`. Without that, a
+   * live access token alone (one an XSS can read) would be enough to turn a
+   * fifteen-minute credential into a thirty-day extension family. Renewals keep
+   * the original `auth_time` and extension sessions carry none, so neither a
+   * script renewing the web session nor an extension session can pass.
+   *
+   * 403 `REAUTH_REQUIRED`, never 401: the web reads a 401 as "signed out" and
+   * would end the session the user is about to confirm. Checked before the
+   * code store is touched, so a refusal costs nothing.
+   */
   async issueCode(
     userId: string,
+    authTime: number | undefined,
     codeChallenge: string,
   ): Promise<ExtensionCode> {
+    if (!isPrimarySignInFresh(authTime)) {
+      throw new CodedHttpException('REAUTH_REQUIRED', 403, REAUTH_REQUIRED);
+    }
     try {
       const issued = await this.codes.issue(userId, codeChallenge);
       return { code: issued.code, expiresAt: issued.expiresAt.toISOString() };

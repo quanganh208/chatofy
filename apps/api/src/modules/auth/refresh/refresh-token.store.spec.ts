@@ -86,6 +86,20 @@ describe('RefreshTokenStore', () => {
       expect(written).toContain(hashRefreshToken(issued.refreshToken));
     });
 
+    it('records the primary sign-in time on the family, floored', async () => {
+      await store.issueFamily('user_1', undefined, 1_700_000_000.7);
+      expect(redis.multi.hSet.mock.calls[0]?.[1]).toMatchObject({
+        authTime: '1700000000',
+      });
+    });
+
+    it("records '' for a family with no primary sign-in", async () => {
+      await store.issueFamily('user_1');
+      expect(redis.multi.hSet.mock.calls[0]?.[1]).toMatchObject({
+        authTime: '',
+      });
+    });
+
     it('floors issuedAt to whole seconds', async () => {
       // Not cosmetic. It is compared against `passwordChangedAt`, whose writer
       // CEILS, and `floor(issuedAt) < ceil(changedAt)` is the pair that refuses
@@ -154,6 +168,28 @@ describe('RefreshTokenStore', () => {
         expect(result.refreshToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
       },
     );
+
+    it.each([
+      ['a recorded time', '1700000000', 1_700_000_000],
+      ["'' (no primary sign-in)", '', null],
+      ['a missing element (a family from before the field)', undefined, null],
+      ['garbage', 'soon', null],
+    ])('reads the family auth time from %s', async (_label, raw, expected) => {
+      const reply: unknown[] = [
+        'rotated',
+        'user_1',
+        'fam_1',
+        '1700000000',
+        '2592000',
+      ];
+      if (raw !== undefined) reply.push(raw);
+      redis.client.evalSha = replying(reply);
+
+      const result = await store.rotate('t');
+
+      if (!('refreshToken' in result)) throw new Error('unreachable');
+      expect(result.authTime).toBe(expected);
+    });
 
     it('carries NO subject on orphaned, because nothing is acted on', async () => {
       // The distinction from `reuse`: an orphan is refused and the family lives,

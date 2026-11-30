@@ -12,7 +12,15 @@ declare global {
        * let through with a verified token — absent on a @Public() route, which
        * is why every read of it must handle undefined.
        */
-      auth?: { userId: string };
+      auth?: {
+        userId: string;
+        /**
+         * The token's `auth_time`: epoch seconds of the session's last primary
+         * sign-in. Undefined for a token that carries none, which every
+         * freshness check reads as stale.
+         */
+        authTime?: number;
+      };
     }
   }
 }

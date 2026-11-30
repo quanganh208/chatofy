@@ -4,7 +4,10 @@ import type { ApiError, ErrorCode } from '@chatofy/types';
 /** The codes that name a state of their own rather than a generic status. */
 export type CodedHttpErrorCode = Extract<
   ErrorCode,
-  'CREDITS_EXHAUSTED' | 'CHECKOUT_NOT_OPEN' | 'INVITE_NOT_PENDING'
+  | 'CREDITS_EXHAUSTED'
+  | 'CHECKOUT_NOT_OPEN'
+  | 'INVITE_NOT_PENDING'
+  | 'REAUTH_REQUIRED'
 >;
 
 /**

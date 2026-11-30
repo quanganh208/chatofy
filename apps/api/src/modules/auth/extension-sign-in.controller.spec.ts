@@ -41,10 +41,23 @@ describe('ExtensionSignInController', () => {
     const controller = new ExtensionSignInController({
       issueCode,
     } as unknown as ExtensionSignInService);
+    const req = {
+      auth: { userId: 'user_1', authTime: 1_700_000_000 },
+    } as unknown as Request;
+
+    await controller.issueCode(req, { codeChallenge: B64 });
+    expect(issueCode).toHaveBeenCalledWith('user_1', 1_700_000_000, B64);
+  });
+
+  it('passes a missing auth time through as undefined, for the gate to refuse', async () => {
+    const issueCode = vi.fn().mockResolvedValue({ code: 'c', expiresAt: 'e' });
+    const controller = new ExtensionSignInController({
+      issueCode,
+    } as unknown as ExtensionSignInService);
     const req = { auth: { userId: 'user_1' } } as unknown as Request;
 
     await controller.issueCode(req, { codeChallenge: B64 });
-    expect(issueCode).toHaveBeenCalledWith('user_1', B64);
+    expect(issueCode).toHaveBeenCalledWith('user_1', undefined, B64);
   });
 
   it('passes the code and verifier through to redemption', async () => {

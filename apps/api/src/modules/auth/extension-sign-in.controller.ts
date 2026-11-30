@@ -42,6 +42,10 @@ export class ExtensionSignInController {
    * Guarded — it carries no `@Public()` — and bound to the CALLER: the user id
    * comes from the verified token, never from the body.
    *
+   * And only for a RECENT primary sign-in: 403 `REAUTH_REQUIRED` when the
+   * token's `auth_time` is missing or older than ten minutes. See
+   * `ExtensionSignInService.issueCode`.
+   *
    * Ten a minute per user: each call is one click on "Connect", and a code
    * nobody redeems simply expires.
    */
@@ -55,14 +59,18 @@ export class ExtensionSignInController {
   })
   @ApiEnvelopeResponse(ExtensionCodeDto, {
     description:
-      'A one-time code bound to the caller and to the PKCE challenge, valid for 60 seconds. Hand it to the extension; it is useless without the verifier the extension kept.',
+      'A one-time code bound to the caller and to the PKCE challenge, valid for 60 seconds. Hand it to the extension; it is useless without the verifier the extension kept. Requires a primary sign-in (password or Google) within the last 10 minutes; otherwise 403 with code `REAUTH_REQUIRED`, after which the client re-authenticates and retries.',
   })
-  @ApiErrorResponses(400, 401, 429, 503)
+  @ApiErrorResponses(400, 401, 403, 429, 503)
   issueCode(
     @Req() req: Request,
     @Body() body: ExtensionCodeRequestDto,
   ): Promise<ExtensionCode> {
-    return this.flow.issueCode(req.auth!.userId, body.codeChallenge);
+    return this.flow.issueCode(
+      req.auth!.userId,
+      req.auth!.authTime,
+      body.codeChallenge,
+    );
   }
 
   /**

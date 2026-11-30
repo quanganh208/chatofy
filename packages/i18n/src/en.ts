@@ -1775,6 +1775,17 @@ export const en = {
   'web.extensionConnect.expired':
     'This sign-in link has expired. Click “Sign in on the web” in the extension again.',
   'web.extensionConnect.failed': 'Couldn’t connect the extension. Try again.',
+  'web.extensionConnect.reauthTitle': 'Confirm it’s you',
+  'web.extensionConnect.reauthBody':
+    'You signed in a while ago. Enter your password again to connect the extension.',
+  'web.extensionConnect.reauthGoogle': 'If you sign in with Google, continue with Google instead.',
+  'web.extensionConnect.reauthSubmit': 'Confirm and connect',
+  'web.extensionConnect.reauthGoogleRefused':
+    'Couldn’t confirm with that Google account. If you have a password for this email, enter it above.',
+  'web.extensionConnect.reauthUnavailable':
+    'Sign-in isn’t working right now. That’s a problem on our side, not with your account. Try again soon, or enter your password above.',
+  'web.extensionConnect.accountChanged':
+    'You’re now signed in as {email}, not {previous}. Connect will link the extension to {email}.',
 
   // The language pair picker's words; the language names are `common.languageName.*`.
   'extension.languagePair.label': 'Languages',

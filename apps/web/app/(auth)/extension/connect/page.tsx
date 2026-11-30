@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { auth } from '@/../auth';
 import { ExtensionConnectClient } from '@/components/extension-connect/extension-connect-client';
+import { googleConfigured } from '@/config/server-env';
 import { getT } from '@/i18n/server';
 import { isCodeChallenge, loginReturningTo } from '@/lib/extension-sign-in';
 import { isLiveSession } from '@/lib/session-guard';
@@ -32,9 +33,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ExtensionConnectPage({
   searchParams,
 }: {
-  searchParams: Promise<{ challenge?: string | string[] }>;
+  searchParams: Promise<{ challenge?: string | string[]; error?: string | string[] }>;
 }) {
-  const { challenge: raw } = await searchParams;
+  const { challenge: raw, error } = await searchParams;
   // A repeated `?challenge=` arrives as an array; no extension sends one.
   const challenge = typeof raw === 'string' ? raw : undefined;
   const t = await getT();
@@ -55,5 +56,14 @@ export default async function ExtensionConnectPage({
   const session = await auth();
   if (!isLiveSession(session)) redirect(loginReturningTo(challenge));
 
-  return <ExtensionConnectClient email={session?.user?.email ?? ''} challenge={challenge} />;
+  return (
+    <ExtensionConnectClient
+      email={session?.user?.email ?? ''}
+      challenge={challenge}
+      googleSignIn={googleConfigured}
+      // Set by `auth.ts` when a Google re-auth started here was refused. Only the
+      // two values it writes are honoured; anything else is ignored.
+      reauthError={error === 'google' || error === 'server' ? error : undefined}
+    />
+  );
 }

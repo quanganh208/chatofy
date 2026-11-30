@@ -19,6 +19,13 @@ export interface UserIdentity {
 export interface IssueTokenOptions {
   /** Epoch seconds to stamp as `iat`; `exp` is measured from it. */
   issuedAtSeconds?: number;
+  /**
+   * Epoch seconds of the session's last PRIMARY sign-in (a password or a Google
+   * id_token), stamped as `auth_time`. Absent for a session that never had one
+   * of its own — an extension family minted from a one-time code — and such a
+   * token is treated as stale wherever freshness is checked.
+   */
+  authTimeSeconds?: number;
 }
 
 /**

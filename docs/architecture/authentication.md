@@ -49,7 +49,7 @@ machine entropy there is no search space to price up.
 | Key                  | Holds                                                                                         | TTL                         |
 | -------------------- | --------------------------------------------------------------------------------------------- | --------------------------- |
 | `rt:<sha256(token)>` | its `familyId`, `status`, `spentAt`, `replacedBy`, and its lineage counters `gen` and `epoch` | the family's remaining life |
-| `rtfam:<familyId>`   | `userId`, `issuedAt`, `revoked`, `famExpiresAt`, `lastUsedGen`, `epoch`                       | 30 days absolute            |
+| `rtfam:<familyId>`   | `userId`, `issuedAt`, `revoked`, `famExpiresAt`, `lastUsedGen`, `epoch`, `authTime`           | 30 days absolute            |
 
 One refresh number, not two: the family cap is 30 days absolute, and the web
 session cookie is set to the same 30 days so the two cannot disagree about when
@@ -327,11 +327,78 @@ out of the web does not sign the extension out, and the reverse.
 Tokens never pass through the page's JavaScript; only the code does, and the code
 is useless without the verifier the extension never sent anywhere.
 
-**Accepted limit.** Whoever holds a live web access token can mint a code for a
-challenge of their own and redeem it, turning a fifteen-minute credential into a
-thirty-day family. The other ways to make a session all need the password or a
-Google id_token. This was accepted for the first release. Binding the code to the
-web's own refresh family or to a recent sign-in is tracked in issue #412.
+#### Minting a code needs a recent sign-in
+
+A live access token is not enough to mint a code. Without a further check, anyone
+holding one could mint a code for a challenge of their own and turn a
+fifteen-minute credential into a thirty-day family. So `POST /auth/extension/code`
+also requires a **primary sign-in, meaning a password or a Google id_token, within
+the last ten minutes** (`PRIMARY_SIGN_IN_MAX_AGE_SECONDS` in
+`apps/api/src/modules/auth/primary-sign-in-freshness.ts`).
+
+**What it protects against, and what it does not.** The gate stops a token taken
+**off the device**: one copied out of a log or a crash report, or lifted by a
+one-shot XSS and replayed elsewhere. It also stops a session that is only being
+kept alive by renewal. It does **not** stop a script running in the victim's
+browser, which can act as the reader does. Two limits are accepted:
+
+- **Silent Google round trip.** The Google provider in `apps/web/auth.ts` sets no
+  `prompt`, so a script can start `signIn('google')` itself. A user already
+  signed in to Google comes back without seeing anything, with a fresh
+  `auth_time`. The re-auth step's own Google button passes
+  `prompt: 'select_account'` so the reader sees which account they are choosing,
+  but that is a courtesy: a script simply leaves it out.
+- **The window after an ordinary sign-in.** For ten minutes after any password or
+  Google sign-in, a script in that browser can mint a code without any further
+  step.
+
+- **Where the time lives.** Login, Google sign-in and a password change (which
+  checks the current password in the same request) stamp `authTime` on the new
+  refresh family. Every access token that family mints carries it as the
+  `auth_time` claim. `JwtAuthGuard` copies the claim to `req.auth.authTime`.
+- **A renewal keeps it.** `/auth/refresh` copies the family's `authTime` into the
+  new token unchanged, because a refresh proves a refresh token and not a
+  password. A script that keeps the web session alive never makes it fresh.
+- **Missing means stale.** An extension family is minted by `sessionFor` with no
+  `authTime`, so an extension session cannot approve another extension.
+  Registration mints no session (the reader signs in after verifying), so it
+  stamps nothing. Families and tokens issued before this field existed have no
+  `authTime`. They still renew and work everywhere else, but they read as stale
+  here.
+- **The refusal.** A stale or missing time answers **403 `REAUTH_REQUIRED`**,
+  before the code store is touched. It is never 401, because every client reads
+  401 as "signed out" and `authedFetch` would try to renew on it.
+- **The web's answer.** `/extension/connect` shows a "Confirm it's you" step. The
+  password goes through the same `credentials` provider as `/login`, for the
+  account already signed in, which writes a fresh session into the cookie, and
+  the page then asks for the code again. Google (when configured) is the
+  ordinary OAuth round trip back to the same page, where Connect then succeeds.
+- **A refused Google re-auth comes back to the step.** `auth.ts` normally sends a
+  refused Google sign-in to `/login?error=…`. That page sends a signed-in visitor
+  home, which would drop the extension's challenge. So when the sign-in was
+  returning to `/extension/connect` with a valid challenge (read from Auth.js's
+  callback-url cookie), the refusal goes back there with `&error=google|server`,
+  and the page opens on the step with the reason
+  (`apps/web/src/lib/google-refusal-redirect.ts`).
+- **Google re-auth is not bound to the account.** Google's chooser can return a
+  different account, and that replaces the web session. The page cannot prevent
+  this, because the round trip has already happened when it loads. It notices
+  instead: the step remembers the email it was confirming (sessionStorage), and
+  if a different account comes back, the confirm step says so before anything is
+  minted. The reader then approves the new account with the ordinary Connect,
+  which names it. Refusing outright was rejected, because the reader is signed in
+  as the new account either way, and a refusal would only make them start over.
+- **The replaced family is left to expire.** A password re-auth writes a new
+  family into the cookie, and the old one is not revoked. Revoking it was tried and
+  removed: a `/api/auth/session` read sent with the OLD cookie can land after the
+  sign-in response and write the old cookie back. With that family revoked, the
+  reader's next renewal would then sign them out. The orphan is harmless by
+  comparison: its token lived only in the httpOnly cookie that was just
+  overwritten, so nothing can present it, and it expires at the family's 30-day
+  cap.
+
+No schema change: families live in Redis, and a family without the field reads
+as stale.
 
 The page stays out of `robots.txt` like the other token pages. It is `noindex`
 and absent from the sitemap.

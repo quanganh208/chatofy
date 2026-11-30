@@ -154,6 +154,7 @@ export class FakeRefreshTokenStore {
     token: string;
     familyId: string;
     issuedAt: number;
+    authTime: number | undefined;
   }[] = [];
   readonly revoked: string[] = [];
 
@@ -164,13 +165,24 @@ export class FakeRefreshTokenStore {
     userId: 'user_1',
     familyId: 'fam_1',
     familyIssuedAt: Math.floor(Date.now() / 1000),
+    authTime: null as number | null,
   }));
 
-  async issueFamily(userId: string, issuedAtSeconds?: number) {
+  async issueFamily(
+    userId: string,
+    issuedAtSeconds?: number,
+    authTimeSeconds?: number,
+  ) {
     const familyId = `fam_${this.issued.length + 1}`;
     const token = `refresh_${this.issued.length + 1}`;
     const issuedAt = Math.floor(issuedAtSeconds ?? Date.now() / 1000);
-    this.issued.push({ userId, token, familyId, issuedAt });
+    this.issued.push({
+      userId,
+      token,
+      familyId,
+      issuedAt,
+      authTime: authTimeSeconds,
+    });
     return { refreshToken: token, familyId, issuedAt };
   }
 

@@ -25,6 +25,7 @@ const rotated = (over: Partial<RotationResult> = {}): RotationResult => ({
   userId: 'user_1',
   familyId: 'fam_1',
   familyIssuedAt: FAMILY_ISSUED_AT,
+  authTime: null,
   ...over,
 });
 
@@ -84,7 +85,35 @@ describe('SessionRefreshService', () => {
 
     it('mints an ordinary token when the family is in the past', async () => {
       await service.refresh('presented');
-      expect(issueToken.mock.calls[0]).toEqual(['user_1', undefined]);
+      expect(issueToken.mock.calls[0]).toEqual(['user_1', {}]);
+    });
+
+    it("keeps the family's primary sign-in time, never the renewal's", async () => {
+      // A renewal proves a refresh token, not a password. Carrying `now` here
+      // would let a script that keeps the web session alive approve an
+      // extension forever.
+      const signedInAt = Math.floor(Date.now() / 1000) - 3 * 24 * 60 * 60;
+      store.rotate.mockResolvedValue(rotated({ authTime: signedInAt }));
+
+      await service.refresh('presented');
+
+      expect(issueToken.mock.calls[0]).toEqual([
+        'user_1',
+        { authTimeSeconds: signedInAt },
+      ]);
+    });
+
+    it('mints no auth time for a family that has none', async () => {
+      // An extension family, or one written before the field existed: the
+      // renewal still succeeds, and its token stays stale for the gate.
+      store.rotate.mockResolvedValue(rotated({ authTime: null }));
+
+      await expect(service.refresh('presented')).resolves.toMatchObject({
+        accessToken: 'fresh.access.token',
+      });
+      expect(issueToken.mock.calls[0]?.[1]).not.toHaveProperty(
+        'authTimeSeconds',
+      );
     });
 
     it('never mints a token older than its family', async () => {

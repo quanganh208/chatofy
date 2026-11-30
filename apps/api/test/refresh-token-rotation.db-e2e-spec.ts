@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
 import request from 'supertest';
@@ -219,7 +220,56 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
 
     // And it really rotates, so this is one continuous proof rather than a
     // shape assertion that could pass against a token nothing accepts.
-    await refresh(token.refreshToken!).expect(200);
+    const renewed = await refresh(token.refreshToken!).expect(200);
+
+    // The renewal carries the LOGIN's primary sign-in time, not its own: a
+    // refresh proves a refresh token, never a password.
+    const jwt = app.get(JwtService);
+    const signedInAt = jwt.decode<{ auth_time?: number }>(
+      token.accessToken,
+    ).auth_time;
+    expect(signedInAt).toEqual(expect.any(Number));
+    expect(
+      await redis.hGet(
+        familyKey(await familyIdOf(token.refreshToken!)),
+        'authTime',
+      ),
+    ).toBe(String(signedInAt));
+    expect(
+      jwt.decode<{ auth_time?: number }>(
+        successBody(renewed, authTokenSchema).data.accessToken,
+      ).auth_time,
+    ).toBe(signedInAt);
+  });
+
+  it('renews a family written before auth time existed, as stale and without error', async () => {
+    const session = await signIn('pre-auth-time-family');
+    // A family minted by the previous release has no field at all.
+    await redis.hDel(
+      familyKey(await familyIdOf(session.refreshToken)),
+      'authTime',
+    );
+
+    const renewed = await refresh(session.refreshToken).expect(200);
+    const { accessToken } = successBody(renewed, authTokenSchema).data;
+    expect(
+      app.get(JwtService).decode<Record<string, unknown>>(accessToken),
+    ).not.toHaveProperty('auth_time');
+
+    // Still a working session everywhere else; only approving an extension
+    // asks for a fresh sign-in.
+    await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    const refused = await request(app.getHttpServer())
+      .post('/auth/extension/code')
+      .set('authorization', `Bearer ${accessToken}`)
+      .send({ codeChallenge: 'A'.repeat(43) })
+      .expect(403);
+    expect((refused.body as { error?: { code?: string } }).error?.code).toBe(
+      'REAUTH_REQUIRED',
+    );
   });
 
   it('rotates: the old token stops working and the new one works', async () => {

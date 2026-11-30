@@ -48,6 +48,22 @@ describe('JwtAuthAdapter', () => {
     });
   });
 
+  it('carries the primary sign-in time as auth_time when given one', async () => {
+    const token = await adapter.issueToken('user_1', {
+      authTimeSeconds: 1_700_000_000,
+    });
+    await expect(adapter.verifyToken(token)).resolves.toMatchObject({
+      sub: 'user_1',
+      auth_time: 1_700_000_000,
+    });
+  });
+
+  it('mints no auth_time when given none', async () => {
+    const token = await adapter.issueToken('user_1', {});
+    const claims = await adapter.verifyToken(token);
+    expect(claims).not.toHaveProperty('auth_time');
+  });
+
   it('rejects a token signed with a different secret', async () => {
     const other = new JwtService({ secret: 'a-completely-different-secret-x' });
     const token = await other.signAsync({ sub: 'user_1' });
