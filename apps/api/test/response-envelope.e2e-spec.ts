@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
@@ -13,10 +13,10 @@ import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, readBody, successBody } from './utils/response-body';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
-import { PrismaService } from '../src/prisma/prisma.service';
 import { HealthDto } from '../src/libs/health/dto/health.dto';
 import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */
 const ledger = new InMemoryCreditLedger();
@@ -32,11 +32,11 @@ describe('Response envelope (e2e)', () => {
   let identity: Identity;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PrismaService)
-      .useValue({ $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) })
+    const moduleFixture: TestingModule = await withDatabaseStubs(
+      Test.createTestingModule({
+        imports: [AppModule],
+      }),
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       // The ledger behind the meter and minutes, without a database.

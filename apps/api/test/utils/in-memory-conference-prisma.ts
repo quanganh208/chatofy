@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import type { PrismaService } from '../../src/prisma/prisma.service';
+import type { ConferencePrismaService } from '../../src/services/conference/prisma/conference-prisma.service';
 
 /**
- * The slice of PrismaService the conference module reads and writes, kept in
+ * The slice of ConferencePrismaService the conference module reads and writes, kept in
  * memory.
  *
  * Lives under `test/` like the other in-memory doubles. It understands exactly
@@ -292,10 +292,10 @@ export class InMemoryConferencePrisma {
     return full;
   }
 
-  asPrismaService(): PrismaService {
+  asPrismaService(): ConferencePrismaService {
     // A structural double: only the delegates above exist, and the conference
     // module touches nothing else.
-    return this as unknown as PrismaService;
+    return this as unknown as ConferencePrismaService;
   }
 
   private visible(where: VisibleToWhere): ConferenceRow[] {

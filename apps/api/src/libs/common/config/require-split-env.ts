@@ -4,6 +4,10 @@ import {
   type InternalCaller,
 } from '../../internal-http/internal-route-allowlist';
 import { MIN_INTERNAL_TOKEN_LENGTH } from '../../internal-http/internal-credentials';
+import {
+  type DatabaseService,
+  serviceDatabaseUrlKey,
+} from '../prisma/service-database';
 
 export const SPLIT_SERVICES = [
   'identity',
@@ -19,6 +23,11 @@ interface SplitRequirements {
   http: readonly { key: string; url: string }[];
   /** Caller tokens this service must hold: its own, and those of every caller it answers. */
   tokens: readonly InternalCaller[];
+  /**
+   * The schema whose own client this service reads through, once its code has
+   * moved off the shared monolith client: its `<SVC>_DATABASE_URL` must be set.
+   */
+  database?: DatabaseService;
 }
 
 const ANSWERS_ALL: readonly InternalCaller[] = INTERNAL_CALLERS;
@@ -44,7 +53,11 @@ export const SPLIT_REQUIREMENTS: Record<SplitService, SplitRequirements> = {
     tokens: ['billing', 'workspace', 'conference', 'realtime-translate'],
   },
   workspace: { http: [IDENTITY_HTTP, LEDGER_HTTP], tokens: ['workspace'] },
-  conference: { http: [IDENTITY_HTTP, LEDGER_HTTP], tokens: ['conference'] },
+  conference: {
+    http: [IDENTITY_HTTP, LEDGER_HTTP],
+    tokens: ['conference'],
+    database: 'conference',
+  },
   'realtime-translate': {
     http: [IDENTITY_HTTP, LEDGER_HTTP],
     tokens: ['realtime-translate'],
@@ -90,6 +103,12 @@ export function requireSplitEnv(
   }
   // Fail closed: a split service on the in-process transport would publish
   // into nothing and consume nothing, silently.
+  if (needs.database) {
+    const key = serviceDatabaseUrlKey(needs.database);
+    if (!/^postgres(ql)?:\/\//.test(env[key] ?? '')) {
+      problems.push(`${key} must be a postgres URL`);
+    }
+  }
   if (env.EVENT_TRANSPORT !== 'redis-stream') {
     problems.push('EVENT_TRANSPORT must be redis-stream');
   }

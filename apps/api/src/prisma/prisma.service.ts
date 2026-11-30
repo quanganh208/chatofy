@@ -8,6 +8,11 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 import type { Env } from '../libs/common/config/env.schema';
+import { readMaxConnections } from '../libs/common/prisma/max-connections';
+import {
+  POOL_SIZE,
+  type PooledDatabaseClient,
+} from '../libs/common/prisma/pool-budget';
 
 /**
  * Wraps PrismaClient with NestJS lifecycle hooks.
@@ -17,8 +22,11 @@ import type { Env } from '../libs/common/config/env.schema';
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnApplicationShutdown
+  implements OnModuleInit, OnApplicationShutdown, PooledDatabaseClient
 {
+  readonly poolName = 'legacy';
+  readonly poolSize = POOL_SIZE.legacy;
+
   /**
    * The connection string arrives through ConfigService rather than from
    * `process.env` directly, which is what every other consumer in this app
@@ -39,13 +47,17 @@ export class PrismaService
         // `GET /billing/me` takes no lock. Every wait is bounded (`maxWait`,
         // `timeout`, `lock_timeout`). That leaves an account a handful of
         // connections at most, and the rest of the pool to everyone else.
-        max: 20,
+        max: POOL_SIZE.legacy,
       }),
     });
   }
 
   async onModuleInit(): Promise<void> {
     await this.$connect();
+  }
+
+  maxConnections(): Promise<number> {
+    return readMaxConnections(this);
   }
 
   /**

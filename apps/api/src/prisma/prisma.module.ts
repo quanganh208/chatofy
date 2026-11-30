@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { PoolBudgetModule } from '../libs/common/prisma/pool-budget.module';
 import { PrismaService } from './prisma.service';
 
 /**
@@ -6,6 +7,7 @@ import { PrismaService } from './prisma.service';
  */
 @Global()
 @Module({
+  imports: [PoolBudgetModule],
   providers: [PrismaService],
   exports: [PrismaService],
 })

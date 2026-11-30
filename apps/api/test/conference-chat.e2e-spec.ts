@@ -22,6 +22,7 @@ import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
 import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
 import { InMemoryConferencePrisma } from './utils/in-memory-conference-prisma';
 import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
@@ -79,6 +80,10 @@ describe('/ws/conference chat translation (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
+      .overrideProvider(ConferencePrismaService)
+      .useValue(prisma)
+      // The monolith client too: this suite has no database, and nothing it
+      // drives reads anything but conference rows.
       .overrideProvider(PrismaService)
       .useValue(prisma)
       .overrideProvider(USER_REPOSITORY)

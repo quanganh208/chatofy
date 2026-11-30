@@ -19,6 +19,7 @@ const complete: NodeJS.ProcessEnv = {
   // Presence only: env validation loads and self-tests the key.
   AUTH_JWT_PRIVATE_KEY: 'a-key-line',
   EVENT_TRANSPORT: 'redis-stream',
+  CONFERENCE_DATABASE_URL: 'postgresql://conference_svc@db:5432/chatofy',
 };
 const envFor = (service: SplitService, overrides: NodeJS.ProcessEnv = {}) => ({
   ...complete,
@@ -68,6 +69,21 @@ describe('requireSplitEnv', () => {
       ).toThrow(/BILLING_SERVICE_URL/);
     },
   );
+
+  it('refuses conference without its own database URL', () => {
+    expect(() =>
+      requireSplitEnv(
+        'conference',
+        envFor('conference', { CONFERENCE_DATABASE_URL: undefined }),
+      ),
+    ).toThrow(/CONFERENCE_DATABASE_URL must be a postgres URL/);
+    expect(() =>
+      requireSplitEnv(
+        'conference',
+        envFor('conference', { CONFERENCE_DATABASE_URL: 'conference:5432' }),
+      ),
+    ).toThrow(/CONFERENCE_DATABASE_URL must be a postgres URL/);
+  });
 
   it('refuses identity without a signing key, or signing HS256', () => {
     expect(() =>

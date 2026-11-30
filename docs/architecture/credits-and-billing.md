@@ -111,7 +111,7 @@ long. Twenty parallel spends on one user never take a grant below 0 (proven in
 `apps/api/test/credits-ledger.db-e2e-spec.ts`).
 
 **One account cannot take the pool.** A transaction waiting on a user's lock still holds
-a pool connection (`max: 20`), so the meter runs at most two ledger transactions per
+a pool connection (20, `POOL_SIZE` in `libs/common/prisma/pool-budget.ts`), so the meter runs at most two ledger transactions per
 account and queues the rest in memory (`user-ledger-gate.ts`). It refuses a start
 with `too_many_turns` when three starts of that account already wait on the ledger
 (transient: clients keep the audio and retry it, where a credit code ends the run),

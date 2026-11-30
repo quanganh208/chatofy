@@ -789,3 +789,27 @@ jobs:
       # so nothing else in CI ever runs Metro over the shared package.
       - name: One React per bundle
         run: node scripts/check-single-react.mjs
+
+  api-image:
+    name: API image
+    runs-on: ubuntu-latest
+    needs: changes
+    # Selection: see `changes` and the note on Lint.
+    if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The production image, built as deploy builds it. Each service's Prisma
+      # client is compiled into dist/ rather than living in node_modules, so the
+      # runner stage carries it only if the build put it there: a missing one
+      # is MODULE_NOT_FOUND at boot in prod, and nothing else in CI runs the
+      # image. Loading each client inside it is the check.
+      - name: Build the API image
+        run: docker build -f apps/api/Dockerfile -t chatofy-api:ci .
+
+      - name: Load every service's Prisma client inside the image
+        run: |
+          for s in identity workspace billing conference; do
+            docker run --rm --entrypoint node chatofy-api:ci \
+              -e "require('./dist/services/$s/generated/prisma/client'); console.log('$s client loads')"
+          done
