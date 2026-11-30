@@ -22,7 +22,17 @@ END $$;
 
 -- Each service starts its own history in its own schema (`prisma migrate
 -- resolve --applied 0_init_<svc>` after this script). The monolith's rows are
--- kept beside the row counts for the record, out of every service's reach, and
--- out of `public` so the monolith chain can no longer deploy over the split
--- database by mistake: it would find no history and try to create every table.
+-- kept beside the row counts for the record, out of every service's reach.
 ALTER TABLE public._prisma_migrations SET SCHEMA db_split;
+
+-- An empty `public` would let the monolith chain deploy again, successfully:
+-- finding no history, it would build all 27 tables there, empty, and a
+-- monolith started on them would serve a blank database. A deploy or rollback
+-- from a ref that still migrates the monolith must fail instead. Prisma refuses
+-- to deploy while any migration is recorded as started and unfinished (P3009),
+-- so `public` keeps a history holding just that.
+CREATE TABLE public._prisma_migrations (LIKE db_split._prisma_migrations INCLUDING ALL);
+INSERT INTO public._prisma_migrations (id, checksum, migration_name, logs, started_at, applied_steps_count)
+VALUES (gen_random_uuid()::text, '', 'database_split_into_service_schemas',
+        'This database was split into the per-service schemas; the monolith chain must not deploy here.',
+        now(), 0);

@@ -377,11 +377,14 @@ jobs:
           SERVICES_DATABASE_URL: postgresql://chatofy:chatofy@localhost:5432/chatofy_services
         run: node apps/api/scripts/check-service-schemas-match-monolith.mts
 
-      # The cutover's data move, on a third database the monolith chain builds:
-      # split it, verify it, then each service adopts its moved tables by marking
-      # its baseline applied AS ITS OWN ROLE, and must then report no pending
-      # migration. The split database must still match the monolith's. A second
-      # run has to refuse, since the move is one-way.
+      # The cutover's data move, on a third database the monolith chain builds
+      # and a few rows seed (so the row-count check compares something):
+      #   - a split that fails a check must leave the database untouched;
+      #   - the real split, then a second run, which must refuse;
+      #   - the monolith chain must refuse to deploy over the split database;
+      #   - each service adopts its moved tables by marking its baseline
+      #     applied AS ITS OWN ROLE, and must then report no pending migration;
+      #   - the split database must still match the monolith's.
       - name: Rehearse splitting a monolith database
         env:
           PGPASSWORD: chatofy
@@ -393,12 +396,29 @@ jobs:
           psql -h localhost -U chatofy -d postgres -v ON_ERROR_STOP=1 \
             -c 'CREATE DATABASE chatofy_split'
           admin=postgresql://chatofy:chatofy@localhost:5432/chatofy_split
+          q() { psql "$admin" -v ON_ERROR_STOP=1 -Atc "$1"; }
           DATABASE_URL=$admin pnpm --filter api exec prisma migrate deploy
+          q "INSERT INTO \"User\" (id, email, \"updatedAt\") VALUES ('ci-split', 'split@ci.test', now())"
+
+          q 'CREATE TABLE public.unowned (id int)'
+          if deploy/db-split/split-database.sh "$admin" 2>failed-run.log; then
+            echo "a split with an unowned table succeeded" >&2; exit 1
+          fi
+          grep -q 'no service owns: unowned' failed-run.log || { cat failed-run.log; exit 1; }
+          test "$(q "SELECT count(*) FROM pg_namespace WHERE nspname IN ('db_split', 'identity')")" = 0
+          q 'DROP TABLE public.unowned'
+
           deploy/db-split/split-database.sh "$admin"
           if deploy/db-split/split-database.sh "$admin" 2>second-run.log; then
             echo "a second split succeeded" >&2; exit 1
           fi
-          grep -q 'already split' second-run.log
+          grep -q 'already split' second-run.log || { cat second-run.log; exit 1; }
+          if DATABASE_URL=$admin pnpm --filter api exec prisma migrate deploy 2>monolith-run.log; then
+            echo "the monolith chain deployed over the split database" >&2; exit 1
+          fi
+          grep -q P3009 monolith-run.log || { cat monolith-run.log; exit 1; }
+          test "$(q 'SELECT count(*) FROM identity."User"')" = 1
+
           cd apps/api
           for s in identity workspace billing conference; do
             key="$(echo "$s" | tr '[:lower:]' '[:upper:]')_DATABASE_URL"

@@ -1,13 +1,16 @@
 -- Proves the split database is what the services expect. Run by
--- split-database.sh after 01-03 commit, as a superuser; read-only, so it can
--- be rerun any time. Raises (exit 3 under ON_ERROR_STOP) on the first failed
--- check, otherwise prints one NOTICE per check.
+-- split-database.sh as the last part of the split's one transaction, so a
+-- failed check undoes the whole split. It only reads, so it can also be rerun
+-- alone, until the services start writing (then the row counts move on).
+-- Raises (exit 3 under ON_ERROR_STOP) on the first failed check, otherwise
+-- prints one NOTICE per check.
 --
 --   1. every table is in its schema, owned by its role, and holds exactly the
 --      rows counted before the move, read AS that role;
---   2. `public` holds no table any more;
+--   2. `public` holds no table but the monolith's tombstone history;
 --   3. no foreign key crosses from one schema to another;
---   4. every role is refused every other service's schema (12 pairs).
+--   4. every role is refused every other service's schema (12 pairs), by its
+--      privileges and by a live read; nobody else may use any of the four.
 
 \set ON_ERROR_STOP on
 
@@ -47,11 +50,17 @@ DECLARE
   left_behind text;
 BEGIN
   SELECT string_agg(relname, ', ') INTO left_behind FROM pg_class
-  WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p');
+  WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p')
+    AND relname <> '_prisma_migrations';
   IF left_behind IS NOT NULL THEN
     RAISE EXCEPTION 'tables still in public: %', left_behind;
   END IF;
-  RAISE NOTICE 'public: no tables left';
+  IF NOT EXISTS (SELECT 1 FROM public._prisma_migrations
+                 WHERE migration_name = 'database_split_into_service_schemas'
+                   AND finished_at IS NULL AND rolled_back_at IS NULL) THEN
+    RAISE EXCEPTION 'public._prisma_migrations lacks the unfinished row that stops a monolith deploy';
+  END IF;
+  RAISE NOTICE 'public: no tables left; the monolith chain is blocked';
 END $$;
 
 DO $$
@@ -76,14 +85,51 @@ BEGIN
   RAISE NOTICE 'foreign keys: 0 cross a schema';
 END $$;
 
--- One table per schema is enough: without USAGE on the schema, no name in it
--- resolves for the role, whatever the table.
+-- First by privilege: each schema owned by its role, and no other role (nor
+-- PUBLIC) with USAGE or CREATE on it. Without USAGE no table in the schema is
+-- reachable, whatever its own grants.
+DO $$
+DECLARE
+  svc text;
+  grantee text;
+  owner text;
+BEGIN
+  FOREACH svc IN ARRAY ARRAY['identity', 'workspace', 'billing', 'conference'] LOOP
+    SELECT nspowner::regrole::text INTO owner FROM pg_namespace WHERE nspname = svc;
+    IF owner IS DISTINCT FROM svc || '_svc' THEN
+      RAISE EXCEPTION 'schema % is owned by %, not %_svc', svc, owner, svc;
+    END IF;
+    SELECT string_agg(a.grantee::regrole::text, ', ') INTO grantee
+    FROM pg_namespace n, aclexplode(n.nspacl) a
+    WHERE n.nspname = svc AND a.grantee <> n.nspowner AND a.grantee <> 0;
+    IF grantee IS NOT NULL THEN
+      RAISE EXCEPTION 'schema % is also granted to %', svc, grantee;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_namespace n, aclexplode(n.nspacl) a
+               WHERE n.nspname = svc AND a.grantee = 0) THEN
+      RAISE EXCEPTION 'schema % is granted to PUBLIC', svc;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'schemas: each owned by its role, granted to no one else';
+END $$;
+
+-- Then by a live read, one table per schema, in case a path the catalog check
+-- does not model (a superuser role, a membership) lets a role through.
 DO $$
 DECLARE
   reader text;
   target record;
   denied int := 0;
 BEGIN
+  FOREACH reader IN ARRAY ARRAY['identity', 'workspace', 'billing', 'conference'] LOOP
+    -- A role that cannot be assumed would raise insufficient_privilege too,
+    -- and be counted as a refusal below.
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = reader || '_svc'
+                   AND NOT rolsuper AND NOT rolbypassrls) THEN
+      RAISE EXCEPTION '%_svc is missing or a superuser', reader;
+    END IF;
+  END LOOP;
+
   FOREACH reader IN ARRAY ARRAY['identity', 'workspace', 'billing', 'conference'] LOOP
     FOR target IN
       SELECT DISTINCT ON (target_schema) target_schema, table_name
