@@ -377,6 +377,39 @@ jobs:
           SERVICES_DATABASE_URL: postgresql://chatofy:chatofy@localhost:5432/chatofy_services
         run: node apps/api/scripts/check-service-schemas-match-monolith.mts
 
+      # The cutover's data move, on a third database the monolith chain builds:
+      # split it, verify it, then each service adopts its moved tables by marking
+      # its baseline applied AS ITS OWN ROLE, and must then report no pending
+      # migration. The split database must still match the monolith's. A second
+      # run has to refuse, since the move is one-way.
+      - name: Rehearse splitting a monolith database
+        env:
+          PGPASSWORD: chatofy
+          IDENTITY_SVC_PASSWORD: ci
+          WORKSPACE_SVC_PASSWORD: ci
+          BILLING_SVC_PASSWORD: ci
+          CONFERENCE_SVC_PASSWORD: ci
+        run: |
+          psql -h localhost -U chatofy -d postgres -v ON_ERROR_STOP=1 \
+            -c 'CREATE DATABASE chatofy_split'
+          admin=postgresql://chatofy:chatofy@localhost:5432/chatofy_split
+          DATABASE_URL=$admin pnpm --filter api exec prisma migrate deploy
+          deploy/db-split/split-database.sh "$admin"
+          if deploy/db-split/split-database.sh "$admin" 2>second-run.log; then
+            echo "a second split succeeded" >&2; exit 1
+          fi
+          grep -q 'already split' second-run.log
+          cd apps/api
+          for s in identity workspace billing conference; do
+            key="$(echo "$s" | tr '[:lower:]' '[:upper:]')_DATABASE_URL"
+            url="postgresql://${s}_svc:ci@localhost:5432/chatofy_split?schema=$s"
+            env "$key=$url" pnpm exec prisma migrate resolve --applied "0_init_$s" --config "prisma/$s/prisma.config.ts"
+            env "$key=$url" pnpm exec prisma migrate status --config "prisma/$s/prisma.config.ts"
+          done
+          MONOLITH_DATABASE_URL=postgresql://chatofy:chatofy@localhost:5432/chatofy \
+          SERVICES_DATABASE_URL=$admin \
+            node scripts/check-service-schemas-match-monolith.mts
+
       - name: Run the database-backed suites
         run: pnpm --filter api test:e2e:db
 
