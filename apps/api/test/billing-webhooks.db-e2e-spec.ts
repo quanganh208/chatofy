@@ -22,7 +22,7 @@ import { AppModule } from '../src/app.module';
 import { registerNarrowBodyLimits } from '../src/libs/common/middleware/narrow-body-limits';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { CreditOwnerTools } from '../src/services/billing/credits/credit-owner-tools.service';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { PrismaClient } from '@prisma/client';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import {
   newPolarSecret,
@@ -31,6 +31,7 @@ import {
 } from './utils/payment-webhook-signing';
 import { orderPaid, transfer } from './utils/payment-webhook-fixtures';
 import { errorBody, successBody } from './utils/response-body';
+import { openWholeDatabaseClient } from './utils/whole-database-client';
 
 // The billing env is read when AppModule is imported, so it is set before any
 // import runs. Only the two allowlisted addresses may buy.
@@ -63,7 +64,7 @@ const credits = (n: number) => n * CREDIT_SECONDS_PER_CREDIT;
 
 describe('billing webhooks and checkout (db-e2e)', () => {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let admin: CreditOwnerTools;
   let buyer: Identity;
   let buyer2: Identity;
@@ -164,7 +165,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
     registerNarrowBodyLimits(app);
     app.useBodyParser('json', { limit: '12mb' });
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     admin = app.get(CreditOwnerTools);
     buyer = await registerAndLogin(app, { email: env.allowed[0] });
     buyer2 = await registerAndLogin(app, { email: env.allowed[1] });
@@ -198,6 +199,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
     }
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   describe('Polar', () => {

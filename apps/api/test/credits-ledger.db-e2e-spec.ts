@@ -32,9 +32,10 @@ import {
   CreditUsageReader,
   USAGE_PAGE_SIZE,
 } from '../src/services/billing/credits/credit-usage.reader';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { PrismaClient } from '@prisma/client';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
+import { openWholeDatabaseClient } from './utils/whole-database-client';
 
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 const FREE = 120 * CREDIT_SECONDS_PER_CREDIT;
@@ -43,7 +44,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('credit ledger (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let ledger: CreditLedgerPort;
   let admin: CreditOwnerTools;
   let reaper: CreditLeaseReaper;
@@ -79,7 +80,7 @@ describe('credit ledger (db-e2e)', () => {
     app.useWebSocketAdapter(new WsAdapter(app));
     app.use(requestIdMiddleware);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     ledger = app.get<CreditLedgerPort>(CREDIT_LEDGER);
     admin = app.get(CreditOwnerTools);
     reaper = app.get(CreditLeaseReaper);
@@ -99,6 +100,7 @@ describe('credit ledger (db-e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   describe('20 parallel spends on one user', () => {

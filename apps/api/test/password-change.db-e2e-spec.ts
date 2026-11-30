@@ -7,7 +7,7 @@ import { App } from 'supertest/types';
 import { authSessionSchema } from '@chatofy/types';
 import * as argon2 from 'argon2';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { PrismaClient } from '@prisma/client';
 import {
   USER_REPOSITORY,
   type UserRepository,
@@ -31,6 +31,7 @@ import {
 import { AuthService } from '../src/services/identity/auth/auth.service';
 import { PurposeTokenService } from '../src/services/identity/auth/purpose-token';
 import { successBody } from './utils/response-body';
+import { openWholeDatabaseClient } from './utils/whole-database-client';
 
 /**
  * Changing a password against a real Postgres and a real Redis.
@@ -47,7 +48,7 @@ import { successBody } from './utils/response-body';
  */
 describe('Password change against Postgres + Redis (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let users: UserRepository;
   let redis: RedisClient;
 
@@ -77,7 +78,7 @@ describe('Password change against Postgres + Redis (e2e)', () => {
     app.useWebSocketAdapter(new WsAdapter(app));
     app.use(requestIdMiddleware);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     users = app.get<UserRepository>(USER_REPOSITORY);
     redis = app.get<RedisClient>(REDIS_CLIENT);
   });
@@ -98,6 +99,7 @@ describe('Password change against Postgres + Redis (e2e)', () => {
     }
     if (keys.size > 0) await redis.del([...keys]);
     await app.close();
+    await prisma.$disconnect();
   });
 
   /** The renewable half of a token pair; the contract marks it optional. */

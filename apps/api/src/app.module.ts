@@ -6,7 +6,6 @@ import { HealthModule } from './libs/health/health.module';
 import { MetaModule } from './libs/health/meta/meta.module';
 import { StorageModule } from './libs/storage/storage.module';
 import { DatabaseModeModule } from './libs/common/prisma/database-mode.module';
-import { PrismaModule } from './prisma/prisma.module';
 import { BillingServiceModule } from './services/billing/billing-service.module';
 import { InProcessCreditLedgerClientModule } from './services/billing/credits/in-process-credit-ledger-client.module';
 import { ConferenceServiceModule } from './services/conference/conference-service.module';
@@ -19,14 +18,14 @@ import { WorkspaceServiceModule } from './services/workspace/workspace-service.m
 /**
  * The monolith: all five services composed in one process, talking in-process.
  * Imports only — no controllers or providers registered here.
- * AppConfigModule and PrismaModule are @Global so they need not be re-imported by feature modules.
+ * AppConfigModule is @Global so feature modules need not re-import it. Each
+ * service brings its own Prisma client; none here reaches every table.
  */
 @Module({
   imports: [
     AppConfigModule,
     // Every service's Prisma client on DATABASE_URL, tables in `public`.
     DatabaseModeModule.forRoot('monolith'),
-    PrismaModule,
     CommonModule,
     // The global guard and the throttler root, verifying through identity's
     // AUTH_ADAPTER binding. Once per composition root.

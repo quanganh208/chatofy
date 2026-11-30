@@ -23,7 +23,7 @@ const ledger = new InMemoryCreditLedger();
 
 /**
  * Boots the full AppModule so the APP_* providers (TransformInterceptor,
- * AllExceptionsFilter, ZodValidationPipe) are exercised. PrismaService is mocked
+ * AllExceptionsFilter, ZodValidationPipe) are exercised. Every Prisma client is mocked
  * (no DB). The bootstrap-level request-id middleware is replicated via app.use,
  * mirroring create-service-app.ts.
  */
@@ -90,7 +90,7 @@ describe('Response envelope (e2e)', () => {
 
   it('401s a guarded route with no token, in the error envelope', async () => {
     // Asserted here rather than in the health suite, which imports only
-    // HealthModule + PrismaModule and so has no guarded route to miss.
+    // HealthModule and so has no guarded route to miss.
     const res = await request(app.getHttpServer()).get('/auth/me').expect(401);
     const body = errorBody(res);
     expect(body.success).toBe(false);

@@ -21,7 +21,7 @@ import {
 import * as argon2 from 'argon2';
 import { OAuth2Client } from 'google-auth-library';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { PrismaClient } from '@prisma/client';
 import {
   USER_REPOSITORY,
   UserAlreadyExistsError,
@@ -41,6 +41,7 @@ import {
   type AuthAdapter,
 } from '../src/libs/auth-guard/auth-adapter.interface';
 import { errorBody, successBody } from './utils/response-body';
+import { openWholeDatabaseClient } from './utils/whole-database-client';
 
 /**
  * Auth against a REAL Postgres.
@@ -54,7 +55,7 @@ import { errorBody, successBody } from './utils/response-body';
  */
 describe('Auth against Postgres (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let users: UserRepository;
   let tokens: PurposeTokenService;
 
@@ -98,7 +99,7 @@ describe('Auth against Postgres (e2e)', () => {
     app.useWebSocketAdapter(new WsAdapter(app));
     app.use(requestIdMiddleware);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     users = app.get<UserRepository>(USER_REPOSITORY);
     tokens = app.get(PurposeTokenService);
   });
@@ -112,6 +113,7 @@ describe('Auth against Postgres (e2e)', () => {
     // — a rerun, a second job — tear down each other's fixtures.
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   const register = (email: string, password = 'a-real-db-password') =>

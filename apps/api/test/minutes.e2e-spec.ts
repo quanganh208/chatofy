@@ -33,7 +33,7 @@ const ledger = new InMemoryCreditLedger();
  * BOTH stores are overridden, and that is not belt-and-braces. Minutes are
  * generated from a STORED conversation now, so `MinutesService` reads through
  * `CONVERSATION_STORE` — bound to the Prisma implementation, which injects
- * `PrismaService`. With only the minutes store replaced, every case here would
+ * `WorkspacePrismaService`. With only the minutes store replaced, every case here would
  * throw on `prisma.conversation`. And a conversation has to be SEEDED, or every
  * generate would answer the 404 it is supposed to answer only for a stranger.
  */
