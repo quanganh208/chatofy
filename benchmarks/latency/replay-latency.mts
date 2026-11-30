@@ -226,6 +226,18 @@ interface Row {
   /** Where in the recording the turn opened. */
   mediaMs: number;
   readyMs: number | null;
+  /** When this client sent the turn's `client.session.end`, ms from the recording's start. */
+  endSentMs: number | null;
+  /** When the turn's first `server.audio.frame` reached this client, ms from the recording's start. */
+  firstAudioReceivedMs: number | null;
+  /**
+   * First audio as the client sees it: `firstAudioReceivedMs − endSentMs`. The
+   * server's `firstAudio` starts when `end()` arrives and stops when the frame
+   * is pushed, so it leaves out both trips over the network; this one has the
+   * edge and every hop behind it inside. Negative when a reused speculation
+   * spoke before the end went out. Null on a turn that sent no end or got no audio.
+   */
+  clientFirstAudioMs: number | null;
   closedMs: number | null;
   closeReason: string | null;
   error: string | null;
@@ -288,6 +300,9 @@ async function replayRecording(
         mediaMs: Math.round((playedSamples / rate) * 1000),
         startedAtMs: Date.now() - started,
         readyMs: null,
+        endSentMs: null,
+        firstAudioReceivedMs: null,
+        clientFirstAudioMs: null,
         closedMs: null,
         closeReason: null,
         error: null,
@@ -295,14 +310,37 @@ async function replayRecording(
       });
       super.startSession(options, turnId);
     }
+
+    // The end leaves for the turn the server knows by `sessionId`; with no id
+    // yet, the server ends the socket's only turn, which is the newest one
+    // still open here.
+    override endSession(sessionId: string | null): void {
+      const turnId =
+        sessionId === null
+          ? [...rows.values()].reverse().find((row) => row.closedMs === null)?.turnId
+          : byServerId.get(sessionId);
+      const row = turnId ? rows.get(turnId) : undefined;
+      if (row && row.endSentMs === null) row.endSentMs = Date.now() - started;
+      super.endSession(sessionId);
+    }
   }
+
+  /** The first audio frame's arrival, and the client-side first audio once the end is known. */
+  const settleClientFirstAudio = (row: Row) => {
+    if (row.endSentMs !== null && row.firstAudioReceivedMs !== null)
+      row.clientFirstAudioMs = row.firstAudioReceivedMs - row.endSentMs;
+  };
 
   const track = (event: ServerEvent) => {
     // A split piece's final is keyed `<parent>#<index>`; it belongs to its parent's row.
-    const serverId =
-      'sessionId' in event && typeof event.sessionId === 'string'
-        ? event.sessionId.split('#')[0]!
-        : undefined;
+    // An audio frame carries its turn's id on the frame, not the envelope.
+    const rawServerId =
+      event.type === 'server.audio.frame'
+        ? event.frame.sessionId
+        : 'sessionId' in event && typeof event.sessionId === 'string'
+          ? event.sessionId
+          : undefined;
+    const serverId = rawServerId?.split('#')[0];
     const turnId =
       ('turnId' in event && typeof event.turnId === 'string' ? event.turnId : undefined) ??
       (serverId === undefined ? undefined : byServerId.get(serverId));
@@ -312,6 +350,8 @@ async function replayRecording(
       byServerId.set(event.sessionId, row.turnId);
       row.sessionId = event.sessionId;
       row.readyMs = Date.now() - started;
+    } else if (event.type === 'server.audio.frame') {
+      if (row.firstAudioReceivedMs === null) row.firstAudioReceivedMs = Date.now() - started;
     } else if (event.type === 'server.session.ended') {
       row.closedMs = Date.now() - started;
       row.closeReason = event.reason;
@@ -418,6 +458,7 @@ async function replayRecording(
   session.stop();
 
   for (const row of rows.values()) {
+    settleClientFirstAudio(row);
     if (row.closedMs === null && row.error === null) row.error = 'timeout';
     appendFileSync(out, `${JSON.stringify(row)}\n`);
   }

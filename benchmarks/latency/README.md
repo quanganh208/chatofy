@@ -48,6 +48,13 @@ No line carries transcript text, and neither do the rows or the report.
    npx tsx ../../benchmarks/latency/replay-latency.mts --help   # every flag
    ```
 
+   Each row also carries `clientFirstAudioMs`: from the moment the replay sent
+   the turn's `client.session.end` to the moment its first `server.audio.frame`
+   arrived. The server's `firstAudio` starts when the end arrives and stops
+   when the frame is pushed, so it leaves out both trips over the network; the
+   client-side number has the edge and every hop behind it inside. Run the
+   replay against the public tunnel URL, not loopback, when that matters.
+
    It refuses to start when `results/<run-tag>/rows.jsonl` already exists, so
    two runs are never mixed under one tag. It writes `results/<run-tag>/rows.jsonl` (one row per turn: the server's
    session id, the source language, timings and outcome) and
@@ -68,8 +75,15 @@ No line carries transcript text, and neither do the rows or the report.
    node benchmarks/latency/analyze-latency.mjs --run baseline-voice
    node benchmarks/latency/analyze-latency.mjs --gate open-phase2 --baseline baseline-voice
    node benchmarks/latency/analyze-latency.mjs --gate phase2 --baseline baseline-voice --run phase2-voice
+   node benchmarks/latency/analyze-latency.mjs --compare mono-baseline split-run
    node benchmarks/latency/analyze-latency.mjs --self-test
    ```
+
+   `--compare <A> <B>` reads only the two runs' `rows.jsonl`. It prints the
+   p50 and p95 of `clientFirstAudioMs` for each and the p50 delta B − A. It
+   exits 0 (PASS) when the delta is at most +100 ms (`--max-rise <ms>`
+   changes that), 1 (FAIL) above it, and 2 (INSUFFICIENT) when either run has
+   fewer than 15 measured turns.
 
 Only turn lines whose session id is in `rows.jsonl` are counted, so anyone
 else's turns in the window are left out. The rows supply each turn's source
