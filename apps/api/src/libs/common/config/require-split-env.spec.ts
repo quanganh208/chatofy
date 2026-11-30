@@ -22,6 +22,7 @@ const complete: NodeJS.ProcessEnv = {
   CONFERENCE_DATABASE_URL: 'postgresql://conference_svc@db:5432/chatofy',
   WORKSPACE_DATABASE_URL: 'postgresql://workspace_svc@db:5432/chatofy',
   IDENTITY_DATABASE_URL: 'postgresql://identity_svc@db:5432/chatofy',
+  BILLING_DATABASE_URL: 'postgresql://billing_svc@db:5432/chatofy',
 };
 const envFor = (service: SplitService, overrides: NodeJS.ProcessEnv = {}) => ({
   ...complete,
@@ -72,7 +73,7 @@ describe('requireSplitEnv', () => {
     },
   );
 
-  it.each(['conference', 'workspace', 'identity'] as const)(
+  it.each(['conference', 'workspace', 'identity', 'billing'] as const)(
     'refuses %s without its own database URL',
     (service) => {
       const key = `${service.toUpperCase()}_DATABASE_URL`;

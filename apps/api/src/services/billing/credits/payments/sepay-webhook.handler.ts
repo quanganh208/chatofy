@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { BillingPrismaService } from '../../prisma/billing-prisma.service';
 import { CREDIT_LEDGER, type CreditLedgerPort } from '../credit-ledger.port';
 import type { LedgerTx } from '../ledger-transaction';
 import { PlanCatalog } from '../plan-catalog';
@@ -36,7 +36,7 @@ export class SepayWebhookHandler {
     private readonly plans: PlanCatalog,
     private readonly sepay: SepayProvider,
     private readonly allowlist: CheckoutAllowlist,
-    private readonly prisma: PrismaService,
+    private readonly prisma: BillingPrismaService,
   ) {}
 
   /** Handles one verified delivery. Throws only on a database fault (SePay then retries). */

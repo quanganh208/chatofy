@@ -23,7 +23,7 @@ import type {
 import { CodedHttpException } from '../../../../libs/common/exceptions/coded-http.exception';
 import { ApiEnvelopeResponse } from '../../../../libs/common/swagger/api-envelope-response.helper';
 import { ApiErrorResponses } from '../../../../libs/common/swagger/api-error-response.helper';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { BillingPrismaService } from '../../prisma/billing-prisma.service';
 import { UserThrottlerGuard } from '../../../../libs/auth-guard/user-throttler.guard';
 import {
   BillingPortalResponseDto,
@@ -59,7 +59,7 @@ export class BillingCheckoutController {
     private readonly allowlist: CheckoutAllowlist,
     private readonly polar: PolarProvider,
     sepay: SepayProvider,
-    private readonly prisma: PrismaService,
+    private readonly prisma: BillingPrismaService,
   ) {
     this.rails = { polar, sepay };
   }

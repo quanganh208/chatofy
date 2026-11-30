@@ -14,6 +14,8 @@ import { CreditOwnerTools } from '../credits/credit-owner-tools.service';
 import { CreditsLedger } from '../credits/credits-ledger.service';
 import { PlanCatalog } from '../credits/plan-catalog';
 import { PrismaModule } from '../../../prisma/prisma.module';
+import { DatabaseModeModule } from '../../../libs/common/prisma/database-mode.module';
+import { BillingPrismaModule } from '../prisma/billing-prisma.module';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { IDENTITY_CLIENT } from '../../../libs/identity-client/identity-client.port';
 import { cliIdentityClient } from './cli-identity-client';
@@ -43,6 +45,12 @@ function creditsCliModule(): Type {
         validate: validateEnv,
         cache: true,
       }),
+      // An operator tool against the monolith's database: billing's tables and
+      // the shared one's `User` both live in `public` there. Without this the
+      // billing client would read the mode as split and refuse to start.
+      DatabaseModeModule.forRoot('monolith'),
+      BillingPrismaModule,
+      // Only for the `User` lookup below, which has no billing-owned source.
       PrismaModule,
     ],
     providers: [

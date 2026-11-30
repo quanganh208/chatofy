@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import {
   creditsFromSeconds,
   type CreditUsageEntry,
   type CreditUsageKind,
   type CreditUsageListResponse,
 } from '@chatofy/types';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { BILLING_TIME_ZONE } from './billing-period';
 import { OVERSHOOT_UNCOVERED } from './credit-lease-ops';
 
@@ -105,7 +105,7 @@ function decodeCursor(cursor: string): { at: Date; key: string } {
  */
 @Injectable()
 export class CreditUsageReader {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: BillingPrismaService) {}
 
   async page(
     userId: string,

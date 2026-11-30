@@ -19,7 +19,8 @@ import { applyServiceEdge } from '../src/libs/internal-http/apply-service-edge';
 import { BillingAppModule } from '../src/services/billing/billing-app.module';
 import { StreamPublisher } from '../src/libs/event-streams/stream-publisher';
 import { StreamLlmCallSink } from '../src/libs/llm-usage/stream-llm-call-sink';
-import { PrismaService } from '../src/prisma/prisma.service';
+import { serviceDatabaseUrlKey } from '../src/libs/common/prisma/service-database';
+import { BillingPrismaService } from '../src/services/billing/prisma/billing-prisma.service';
 import {
   deployServiceSchema,
   dropServiceSchema,
@@ -71,6 +72,8 @@ const as = (caller: string, token: string) => ({
   'x-internal-token': token,
 });
 
+const SPLIT_SCHEMAS = ['identity', 'billing'] as const;
+
 describe('split identity and billing (db-e2e)', () => {
   const saved: Record<string, string | undefined> = {};
   let identity: { app: INestApplication<Server>; url: string };
@@ -83,10 +86,13 @@ describe('split identity and billing (db-e2e)', () => {
       saved[key] = process.env[key];
       process.env[key] = value;
     }
-    // A split identity reads only its own schema, built here by its own chain.
-    deployServiceSchema('identity');
-    saved.IDENTITY_DATABASE_URL = process.env.IDENTITY_DATABASE_URL;
-    process.env.IDENTITY_DATABASE_URL = serviceSchemaUrl('identity');
+    // Each split root reads only its own schema, built here by its own chain.
+    for (const service of SPLIT_SCHEMAS) {
+      deployServiceSchema(service);
+      const key = serviceDatabaseUrlKey(service);
+      saved[key] = process.env[key];
+      process.env[key] = serviceSchemaUrl(service);
+    }
     identity = await boot(IdentityAppModule);
     process.env.IDENTITY_SERVICE_URL = identity.url;
     billing = await boot(BillingAppModule);
@@ -102,7 +108,7 @@ describe('split identity and billing (db-e2e)', () => {
     await billing?.app.close();
     await identity?.app.close();
     try {
-      dropServiceSchema('identity');
+      for (const service of SPLIT_SCHEMAS) dropServiceSchema(service);
     } finally {
       for (const [key, value] of Object.entries(saved)) {
         if (value === undefined) delete process.env[key];
@@ -402,7 +408,7 @@ describe('split identity and billing (db-e2e)', () => {
   describe('LLM usage over the stream', () => {
     /** Polls the table, so the case waits for the consumer instead of a guess. */
     const rowsFor = async (promptHash: string, want: number) => {
-      const prisma = billing.app.get(PrismaService);
+      const prisma = billing.app.get(BillingPrismaService);
       const deadline = Date.now() + 10_000;
       for (;;) {
         const rows = await prisma.llmCallRecord.findMany({

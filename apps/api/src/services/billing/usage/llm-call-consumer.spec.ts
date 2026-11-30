@@ -2,7 +2,7 @@ import type { LlmCallRecorded } from '@chatofy/types/internal';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RedisClient } from '../../../libs/redis/redis-client.provider';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { LlmCallConsumer } from './llm-call-consumer';
 
 const row = (id: string): LlmCallRecorded => ({
@@ -33,14 +33,16 @@ function fakeTable(down = false) {
     return { count: data.length };
   });
   return {
-    prisma: { llmCallRecord: { createMany } } as unknown as PrismaService,
+    prisma: {
+      llmCallRecord: { createMany },
+    } as unknown as BillingPrismaService,
     createMany,
     written,
   };
 }
 
 /** The consumer's write step, without starting its Redis loop. */
-const writeOf = (prisma: PrismaService) => {
+const writeOf = (prisma: BillingPrismaService) => {
   const consumer = new LlmCallConsumer(
     {} as RedisClient,
     prisma,

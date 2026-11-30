@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { Prisma } from '../generated/prisma/client';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { readBalance } from './credit-balance-read';
 import {
   availableSeconds,
@@ -41,7 +41,7 @@ import { PlanCatalog } from './plan-catalog';
 @Injectable()
 export class CreditsLedger {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: BillingPrismaService,
     private readonly plans: PlanCatalog,
   ) {}
 

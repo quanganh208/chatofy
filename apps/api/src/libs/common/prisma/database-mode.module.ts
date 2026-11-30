@@ -4,8 +4,9 @@ import { DATABASE_MODE, type DatabaseMode } from './service-database';
 
 /**
  * Binds `DATABASE_MODE` for the whole application. Only a composition root
- * imports it: `AppModule` with `monolith`. Split roots need not import it,
- * since an unbound mode already means split.
+ * imports it, with `monolith`: `AppModule`, and the credits CLI, an operator
+ * tool for the monolith's database. Split roots need not import it, since an
+ * unbound mode already means split.
  */
 @Module({})
 export class DatabaseModeModule {

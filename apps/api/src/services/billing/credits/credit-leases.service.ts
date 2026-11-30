@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { availableSeconds } from './credit-grant-ops';
 import {
   leaseExpiry,
@@ -40,7 +40,7 @@ export class CreditLeases {
   private readonly logger = new Logger(CreditLeases.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: BillingPrismaService,
     private readonly ledger: CreditsLedger,
   ) {}
 

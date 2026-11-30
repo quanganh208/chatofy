@@ -413,12 +413,13 @@ the split deployment will migrate:
 
 Until the cutover the monolith chain stays authoritative.
 
-**Prisma clients at runtime.** Services move off the shared `PrismaService` one at a time; conference, workspace and identity have moved; billing is last.
+**Prisma clients at runtime.** Services move off the shared `PrismaService` one at a time; all four have moved. The shared client now serves only the credits CLI's `User` lookup and the Postgres e2e suites' setup; `AppModule` still imports it, and dropping it there is the next step.
 
 - A moved service injects its own generated client (`services/<svc>/prisma/<svc>-prisma.service.ts`), which knows only its own models. Each is built on `servicePrismaAdapter` (`libs/common/prisma/service-prisma-adapter.ts`).
 - `AppModule` binds `DatabaseModeModule.forRoot('monolith')`, so in the monolith every client uses `DATABASE_URL` and the `public` schema.
 - Unbound, a client is in split mode: it reads only `<SVC>_DATABASE_URL` and its own schema, and fails closed without it. Its connections also set `search_path` to that schema, because the client qualifies model queries but not raw SQL: an unqualified `"User"` would otherwise reach `public` whenever the role's default was missing. The value matches the role's own default in `deploy/db-split/01-roles-and-schemas.sql` (only workspace adds `public`, for `pg_trgm`; a spec compares the two). A split URL may not carry `?options=`, which pg would let override it. A connection pooler such as PgBouncer refuses or drops the `options` startup parameter, so behind one the role default is the only guard.
-- The split identity root (`IdentityAppModule`) no longer opens the shared `PrismaService` pool at all; `test/split-services.db-e2e-spec.ts` boots it on a schema built by identity's own migration chain (`test/utils/service-schema.ts`).
+- The credits CLI is its own composition root, so it binds the monolith mode itself (`credits-cli.module.ts`): it is an operator tool for the monolith's database.
+- The split identity and billing roots (`IdentityAppModule`, `BillingAppModule`) no longer open the shared `PrismaService` pool at all; `test/split-services.db-e2e-spec.ts` boots them on schemas built by each service's own migration chain (`test/utils/service-schema.ts`).
 - Pool sizes are fixed per client in `POOL_SIZE` (`libs/common/prisma/pool-budget.ts`). At bootstrap `PoolBudgetCheck` sums the clients the application holds, and refuses to start past `max_connections` minus 10.
 - Suites without a database replace every client through `test/utils/database-client-stubs.ts`.
 - The `api-image` job builds the production image and loads each service's client inside it: the clients are compiled into the build output, not `node_modules`, so a missing one would only fail at boot.

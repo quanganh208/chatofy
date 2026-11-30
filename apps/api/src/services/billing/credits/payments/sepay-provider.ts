@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CheckoutResponse, RailStatus } from '@chatofy/types';
 import type { Env } from '../../../../libs/common/config/env.schema';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { BillingPrismaService } from '../../prisma/billing-prisma.service';
 import type { PlanRow } from '../plan-catalog';
 import {
   PaymentProviderError,
@@ -50,7 +50,7 @@ export class SepayProvider implements PaymentProvider {
 
   constructor(
     config: ConfigService<Env, true>,
-    private readonly prisma: PrismaService,
+    private readonly prisma: BillingPrismaService,
   ) {
     this.env = readBillingEnv(config);
   }

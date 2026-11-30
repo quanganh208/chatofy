@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingPrismaModule } from '../prisma/billing-prisma.module';
 
 import { EventStreamsModule } from '../../../libs/event-streams/event-streams.module';
 import { LlmCallConsumer } from './llm-call-consumer';
@@ -8,7 +9,7 @@ import { LlmCallConsumer } from './llm-call-consumer';
  * no consumer.
  */
 @Module({
-  imports: [EventStreamsModule],
+  imports: [BillingPrismaModule, EventStreamsModule],
   providers: [LlmCallConsumer],
 })
 export class LlmCallConsumerModule {}

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingPrismaModule } from '../prisma/billing-prisma.module';
 
 import { LlmCallSink } from './prisma-llm-call-sink';
 
@@ -11,6 +12,7 @@ import { LlmCallSink } from './prisma-llm-call-sink';
  * billing code logs its calls until it is given a sink of its own.
  */
 @Module({
+  imports: [BillingPrismaModule],
   providers: [LlmCallSink],
   exports: [LlmCallSink],
 })

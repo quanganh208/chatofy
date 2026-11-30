@@ -7,7 +7,6 @@ import { HealthModule } from '../../libs/health/health.module';
 import { MetaModule } from '../../libs/health/meta/meta.module';
 import { HttpIdentityClientModule } from '../../libs/identity-client/http-identity-client.module';
 import { RemoteAuthModule } from '../../libs/identity-client/remote-auth.module';
-import { PrismaModule } from '../../prisma/prisma.module';
 import { BillingServiceModule } from './billing-service.module';
 import { BillingInternalModule } from './internal/billing-internal.module';
 import { LlmCallConsumerModule } from './usage/llm-call-consumer.module';
@@ -20,7 +19,6 @@ import { LlmCallConsumerModule } from './usage/llm-call-consumer.module';
 @Module({
   imports: [
     AppConfigModule,
-    PrismaModule,
     CommonModule,
     HttpIdentityClientModule,
     AuthGuardModule.forRoot({ adapter: RemoteAuthModule }),
