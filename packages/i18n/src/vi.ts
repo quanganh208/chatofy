@@ -1087,7 +1087,7 @@ export const vi: Messages = {
   'web.extensionPage.permMicrophone':
     'Tiện ích không thể xin quyền này lúc bạn thêm vào trình duyệt. Khi bạn bật “{setting}”, Chatofy mở một trang riêng để trình duyệt hỏi bạn, và chỉ hỏi một lần.',
   'web.extensionPage.permissionsOff':
-    'Bạn có thể tắt Chatofy riêng cho Google Meet, Zoom hoặc Facebook ở mục “{runsOn}” trong cửa sổ Chatofy. Muốn thu hồi hẳn quyền truy cập, bạn mở chrome://extensions, bấm “Chi tiết” ở mục Chatofy rồi chỉnh phần “Quyền truy cập vào trang web”.',
+    'Bạn có thể tắt Chatofy riêng cho Google Meet, Zoom hoặc Facebook trong phần cài đặt của tiện ích: bấm “{settingsPage}” trong cửa sổ Chatofy rồi mở mục “{sites}”. Muốn thu hồi hẳn quyền truy cập, bạn mở chrome://extensions, bấm “Chi tiết” ở mục Chatofy rồi chỉnh phần “Quyền truy cập vào trang web”.',
   'web.extensionPage.troubleTitle': 'Khi gặp trục trặc',
   'web.extensionPage.troubleShortcutQuestion': 'Nhấn Alt+Shift+C mà không có gì xảy ra',
   'web.extensionPage.troubleShortcutAnswer':
@@ -1501,7 +1501,6 @@ export const vi: Messages = {
   'extension.settings.noiseSuppressionDetail': 'Lọc bớt tiếng ồn nền đều đều khỏi micro.',
   'extension.settings.autoGainControlDetail': 'Giữ âm lượng micro đều khi bạn nói.',
   'extension.settings.appearance': 'Giao diện',
-  'extension.settings.runsOn': 'Chạy trên',
   'extension.settings.enableOnMeetings': 'Bật Chatofy trên trang cuộc gọi',
   'extension.settings.zoomDetail': 'Chỉ bản web, không phải ứng dụng máy tính',
   'extension.settings.facebookDetail': 'Messenger và cuộc gọi nhóm',

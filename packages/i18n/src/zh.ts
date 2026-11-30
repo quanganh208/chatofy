@@ -1042,7 +1042,7 @@ export const zh: Messages = {
   'web.extensionPage.permMicrophone':
     '扩展程序没法在添加时就申请这项权限。如果你打开“{setting}”，Chatofy 会打开自己的页面，浏览器在那里问你一次。',
   'web.extensionPage.permissionsOff':
-    '你可以在弹出窗口的“{runsOn}”里，为这三个网站分别关闭 Chatofy。想彻底收回它的权限，可以在 chrome://extensions 里点击 Chatofy 的“详情”，调整“有权访问的网站”。',
+    '你可以在扩展程序的设置里为这三个网站分别关闭 Chatofy：点击弹出窗口里的“{settingsPage}”，再打开“{sites}”。想彻底收回它的权限，可以在 chrome://extensions 里点击 Chatofy 的“详情”，调整“有权访问的网站”。',
   'web.extensionPage.troubleTitle': '遇到问题时',
   'web.extensionPage.troubleShortcutQuestion': '按 Alt+Shift+C 没有反应',
   'web.extensionPage.troubleShortcutAnswer':
@@ -1433,7 +1433,6 @@ export const zh: Messages = {
   'extension.settings.noiseSuppressionDetail': '过滤麦克风里持续的背景噪音。',
   'extension.settings.autoGainControlDetail': '说话时让麦克风音量保持平稳。',
   'extension.settings.appearance': '外观',
-  'extension.settings.runsOn': '运行于',
   'extension.settings.enableOnMeetings': '在通话页面启用 Chatofy',
   'extension.settings.zoomDetail': '仅限网页版，不支持桌面应用',
   'extension.settings.facebookDetail': 'Messenger 和群组通话',

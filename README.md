@@ -197,8 +197,9 @@ to make a recording look like it is not happening.
 
 ### Turning it off
 
-The popup's **Runs on** section lists all three platforms with a switch each,
-whatever tab you opened it over. Unticking one means Chatofy does nothing there:
+The extension's Settings page (the popup's **Settings** button) has a **Sites**
+section that lists all three platforms with a switch each. Turning one off means
+Chatofy does nothing there:
 
 - no pill and no panel — the overlay is removed from the page, not hidden
 - no context-menu entry on that platform

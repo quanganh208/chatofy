@@ -51,7 +51,7 @@ describe('extensionMarkdown', () => {
       expect(md).toContain(en[key]);
     }
     expect(md).toContain(`“${en['extension.settings.outbound']}”`);
-    expect(md).not.toMatch(/\{(setting|action|runsOn|start)\}/);
+    expect(md).not.toMatch(/\{(setting|action|settingsPage|sites|start)\}/);
   });
 
   it('links absolutely, so an agent can follow it without the page', () => {

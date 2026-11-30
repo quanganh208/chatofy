@@ -1262,8 +1262,10 @@ export const en = {
   // `wxt.config.ts`, the microphone to `entrypoints/microphone/`, sign-in staying on
   // the computer to `src/token-storage.ts`, the recording notice to the popup's consent
   // step, and the reload-then-restart step to the README's "Translating what you say".
-  // {setting}, {action}, {runsOn} and {start} are the popup's own labels (`extension.settings.*`),
-  // passed in so the page quotes the button exactly as the reader will see it.
+  // {setting}, {action} and {start} are the popup's own labels (`extension.settings.*`);
+  // {settingsPage} and {sites} are the popup's Settings button and the settings page's
+  // Sites section (`extension.popup.settings`, `extension.options.sites`). All of them
+  // are passed in so the page quotes each label exactly as the reader will see it.
   // Chrome's own button names (Developer mode, Load unpacked) are quoted as Chrome
   // shows them in each language.
   'web.extensionPage.title': 'Translation inside your calls',
@@ -1359,7 +1361,7 @@ export const en = {
   'web.extensionPage.permMicrophone':
     'An extension can’t ask for this when you add it. If you turn on “{setting}”, Chatofy opens its own page and your browser asks you there, just once.',
   'web.extensionPage.permissionsOff':
-    'You can turn Chatofy off for Google Meet, Zoom or Facebook under “{runsOn}” in the popup. To take its access away entirely, open “Details” for Chatofy at chrome://extensions and change “Site access”.',
+    'You can turn Chatofy off for Google Meet, Zoom or Facebook in the extension’s settings: click “{settingsPage}” in the popup and open “{sites}”. To take its access away entirely, open “Details” for Chatofy at chrome://extensions and change “Site access”.',
   'web.extensionPage.troubleTitle': 'If something isn’t working',
   'web.extensionPage.troubleShortcutQuestion': 'Alt+Shift+C does nothing',
   'web.extensionPage.troubleShortcutAnswer':
@@ -1802,7 +1804,6 @@ export const en = {
     'Filters steady background noise from your microphone.',
   'extension.settings.autoGainControlDetail': 'Evens out your microphone volume as you speak.',
   'extension.settings.appearance': 'Appearance',
-  'extension.settings.runsOn': 'Runs on',
   'extension.settings.enableOnMeetings': 'Enable Chatofy on call pages',
   'extension.settings.zoomDetail': 'Web client only, not the desktop app',
   'extension.settings.facebookDetail': 'Messenger and group calls',
