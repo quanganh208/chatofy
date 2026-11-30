@@ -399,6 +399,12 @@ jobs:
           q() { psql "$admin" -v ON_ERROR_STOP=1 -Atc "$1"; }
           DATABASE_URL=$admin pnpm --filter api exec prisma migrate deploy
           q "INSERT INTO \"User\" (id, email, \"updatedAt\") VALUES ('ci-split', 'split@ci.test', now())"
+          # The staging restore is scrubbed before it is split. This also fails
+          # when a migration adds a text column the scrub has not reviewed.
+          deploy/db-split/scrub-staging-pii.sh "$admin"
+          deploy/db-split/scrub-staging-pii.sh "$admin"
+          test "$(q "SELECT email || ' ' || \"passwordHash\" FROM \"User\"")" = \
+            'user-ci-split@scrubbed.invalid scrubbed:no-password'
 
           q 'CREATE TABLE public.unowned (id int)'
           if deploy/db-split/split-database.sh "$admin" 2>failed-run.log; then
