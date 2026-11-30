@@ -5,6 +5,7 @@ import {
   type ConversationTurn,
   type LanguageCode,
 } from '@chatofy/types';
+import { formatDateWithMonth } from '@/lib/date-format';
 import { mediaOffset } from '@/lib/transcript-time';
 import { formatTimeRange } from './conversation-formatting';
 
@@ -38,7 +39,10 @@ export function languagePairText(
 
 /** "Nov 12, 2026 · 7:58 AM–8:00 AM · Vietnamese ⇆ English", the file's subtitle. */
 export function exportMetaLine(conversation: Conversation, t: Translate, locale: string): string {
-  const date = new Date(conversation.startedAt).toLocaleDateString(locale, { dateStyle: 'medium' });
+  const date = formatDateWithMonth(locale, new Date(conversation.startedAt), {
+    year: 'numeric',
+    day: 'numeric',
+  });
   return [date, formatTimeRange(conversation, locale, t), languagePairText(conversation, t)].join(
     ' · ',
   );
