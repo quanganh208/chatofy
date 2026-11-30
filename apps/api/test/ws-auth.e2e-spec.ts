@@ -192,6 +192,25 @@ describe('WebSocket upgrade auth (e2e)', () => {
     untouched.socket?.destroy();
   });
 
+  it('answers 503, not 401, when the revocation read fails at the upgrade', async () => {
+    // An outage is not a verdict on the token: a client that can read the
+    // status must not take it for a dead session.
+    const repo = app.get<InMemoryUserRepository>(USER_REPOSITORY);
+    const read = vi
+      .spyOn(repo, 'findAuthStateById')
+      .mockRejectedValueOnce(new Error('connection refused'));
+    try {
+      const res = await attemptUpgrade(
+        port,
+        `${WS_SUBPROTOCOL}, ${identity.accessToken}`,
+      );
+      expect(res.status).toBe(503);
+      expect(res.socket).toBeUndefined();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it('refuses a connection offering no subprotocol at all', async () => {
     expect((await attemptUpgrade(port, undefined)).status).toBe(401);
   });

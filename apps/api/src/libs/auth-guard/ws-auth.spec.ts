@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { WS_SUBPROTOCOL } from '@chatofy/types';
-import { createVerifyClient, handleProtocols, verifiedUserId } from './ws-auth';
+import {
+  closeCodeForFailedRecheck,
+  createVerifyClient,
+  handleProtocols,
+  verifiedUserId,
+} from './ws-auth';
 
 function infoWith(header?: string | string[]) {
   return { req: { headers: { 'sec-websocket-protocol': header } } } as never;
@@ -68,10 +77,23 @@ describe('verifyClient', () => {
   });
 
   it('refuses a token the verifier rejects', async () => {
-    const rejects = vi.fn().mockRejectedValue(new Error('Invalid token'));
+    const rejects = vi
+      .fn()
+      .mockRejectedValue(new UnauthorizedException('Invalid token'));
     await expect(run(rejects, `${WS_SUBPROTOCOL}, bad.token`)).resolves.toEqual(
       [false, 401],
     );
+  });
+
+  it.each([
+    ['identity unavailable', new ServiceUnavailableException('identity down')],
+    ['the revocation read failing', new Error('connection refused')],
+  ])('answers 503, not 401, when %s', async (_label, err) => {
+    const fails = vi.fn().mockRejectedValue(err);
+    await expect(run(fails, `${WS_SUBPROTOCOL}, a.token`)).resolves.toEqual([
+      false,
+      503,
+    ]);
   });
 
   it('does not let a REJECTED verify escape as a floating rejection', async () => {
@@ -99,5 +121,18 @@ describe('handleProtocols', () => {
     // A server that selects nothing gets a handshake that succeeds and a browser
     // that closes the connection an instant later.
     expect(handleProtocols()).toBe(WS_SUBPROTOCOL);
+  });
+});
+
+describe('closeCodeForFailedRecheck', () => {
+  it('closes a revoked socket with 1008, which clients do not retry', () => {
+    expect(closeCodeForFailedRecheck(new UnauthorizedException())).toBe(1008);
+  });
+
+  it('closes with 1013 when the check could not run, which clients retry', () => {
+    expect(closeCodeForFailedRecheck(new ServiceUnavailableException())).toBe(
+      1013,
+    );
+    expect(closeCodeForFailedRecheck(new Error('db down'))).toBe(1013);
   });
 });

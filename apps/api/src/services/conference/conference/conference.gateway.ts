@@ -27,6 +27,7 @@ import {
   handleProtocols,
   tokenFromUpgradeRequest,
   verifiedUserId,
+  closeCodeForFailedRecheck,
 } from '../../../libs/auth-guard/ws-auth';
 import { ConferenceParticipantState } from './conference-participant-state.service';
 import {
@@ -280,12 +281,20 @@ export class ConferenceGateway
   private closeIfRevokedSinceUpgrade(ws: ConferenceSocket, req: unknown) {
     const token = tokenFromUpgradeRequest(req);
     if (token === null) return;
-    this.auth.verifyToken(token).catch(() => {
+    this.auth.verifyToken(token).catch((err: unknown) => {
+      // 1008 for a revoked token; 1013 when the check itself could not run,
+      // which the client's leg restarts after instead of giving up.
+      const code = closeCodeForFailedRecheck(err);
       this.logger.warn(
-        'closing a conference socket revoked during its upgrade',
+        code === 1008
+          ? 'closing a conference socket revoked during its upgrade'
+          : 'closing a conference socket whose re-check could not run',
       );
       try {
-        ws.close(1008, 'Credentials changed');
+        ws.close(
+          code,
+          code === 1008 ? 'Credentials changed' : 'Try again later',
+        );
       } catch {
         // Already gone.
       }
