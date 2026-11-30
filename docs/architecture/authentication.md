@@ -118,7 +118,7 @@ zero.
 
 **A reuse also ends every access token issued before it.** The `reuse` branch
 writes `User.sessionsRevokedAt` before it closes the sockets. The stamp is ceiled
-to the next whole second and only ever moves forward. Every access-token check
+to the next whole second, and each one lands at least a second after the last, so it never moves backwards. Every access-token check
 (REST, socket upgrade, socket re-check, extension-code redeem) then refuses a
 token whose `iat` predates it, by the same rule as `passwordChangedAt`. So a
 thief's already-minted access token dies with the family, and a closed socket

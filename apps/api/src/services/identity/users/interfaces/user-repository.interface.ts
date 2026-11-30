@@ -168,10 +168,11 @@ export interface UserRepository {
    */
   findAuthStateById(id: string): Promise<UserAuthState | null>;
   /**
-   * Ends every session issued before `at`: sets `sessionsRevokedAt` to `at`,
-   * or leaves a later stamp in place, in ONE statement, so two concurrent
-   * revokes cannot move it backwards. Returns the stamp now stored, or null
-   * when the row is gone.
+   * Ends every session issued before `at`: stamps `sessionsRevokedAt` with the
+   * later of `at` and one second after the stamp already there, under a row
+   * lock. So the stamp never moves backwards, and each revoke lands strictly
+   * after the last, which a renewal clamped up to the earlier stamp needs.
+   * Returns the stamp written, or null when the row is gone.
    */
   revokeAllSessions(id: string, at: Date): Promise<Date | null>;
   /**

@@ -332,6 +332,18 @@ describe('SessionRefreshService', () => {
       expect(at.getTime()).toBeGreaterThanOrEqual(Date.now() - 1000);
     });
 
+    it('closes the sockets up to the stamp actually stored, not the one it asked for', async () => {
+      // A second reuse inside the same second is stored one second later.
+      store.rotate.mockResolvedValue({ outcome: 'reuse', userId: 'user_1' });
+      const stored = new Date(Math.ceil(Date.now() / 1000) * 1000 + 5000);
+      users.revokeAllSessions.mockResolvedValue(stored);
+
+      await expect(service.refresh('presented')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(terminator.terminate).toHaveBeenCalledWith('user_1', stored);
+    });
+
     it('still closes the sockets and refuses when the stamp cannot be written', async () => {
       store.rotate.mockResolvedValue({ outcome: 'reuse', userId: 'user_1' });
       users.revokeAllSessions.mockRejectedValue(new Error('db down'));
