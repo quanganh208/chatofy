@@ -146,8 +146,12 @@ interface WatchState {
  * tells the client once their audio keeps coming back in the other language.
  *
  * Off the turn's critical path by construction: `check` is called after the
- * turn's line is out, returns at once, and the identification it starts is a
- * separate identification the turn never waits on. Bounded three ways: only turns
+ * turn's line is out (or, for a turn the declared recognizer decoded to
+ * nothing, after its failure was sent), returns at once, and the
+ * identification it starts is a separate identification the turn never waits
+ * on. Both kinds of turn are evidence on the same terms: an empty decode says
+ * nothing about the language by itself, so it is the identification alone that
+ * extends or breaks the run, exactly as for a decoded turn. Bounded three ways: only turns
  * with at least {@link MISMATCH_MIN_SPEECH_MS} of audio, one check per
  * connection at a time and {@link MISMATCH_MAX_IN_FLIGHT} in the process, and
  * none once the hint was sent or {@link MISMATCH_MAX_CHECKS} were spent.

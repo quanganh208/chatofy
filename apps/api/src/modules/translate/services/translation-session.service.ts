@@ -996,7 +996,11 @@ export class TranslationSessionService implements OnModuleDestroy {
     return adopted;
   }
 
-  /** Hand a finished, watched turn to the mismatch watch; a no-op for any other turn. */
+  /**
+   * Hand a finished, watched turn to the mismatch watch; a no-op for any other
+   * turn. Called for a turn whose line went out and for one the declared
+   * recognizer decoded to nothing, always after the client has its outcome.
+   */
   private watchMismatch(
     socket: StreamSocket,
     session: TurnSession,
@@ -1482,6 +1486,17 @@ export class TranslationSessionService implements OnModuleDestroy {
       record(false, 'error');
       this.reportTurnFailure(socket, session, err);
       this.close(socket, session, 'error');
+      // A turn Silero heard enough speech in but the declared recognizer
+      // decoded to nothing is the commonest shape of a wrong pair: an English
+      // model handed Vietnamese answers empty far more often than it answers
+      // wrong. So it is checked too, after the client has been told, and the
+      // watch's own floor and caps decide whether it is identified at all. The
+      // gated `NoSpeechDetectedException` above is not: the sidecar measured it
+      // under `STT_MIN_SPEECH_MS`, so it can never clear the watch's 2 s floor,
+      // and checking it would only hold the watch's one slot for nothing.
+      if (err instanceof EmptyTranscriptException) {
+        this.watchMismatch(socket, session, audio);
+      }
     }
   }
 

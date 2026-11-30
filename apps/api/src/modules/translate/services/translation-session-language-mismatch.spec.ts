@@ -9,11 +9,14 @@ import {
   TranslationSessionService,
   type StreamSocket,
 } from './translation-session.service';
-import type {
-  PipelineTranslatorService,
-  TranslateTurnInput,
-  TranscribedAudio,
+import {
+  EmptyTranscriptException,
+  NoSpeechDetectedException,
+  type PipelineTranslatorService,
+  type TranslateTurnInput,
+  type TranscribedAudio,
 } from './pipeline-translator.service';
+import { MISMATCH_MAX_CHECKS } from '../session/language-mismatch-watch';
 import type { TurnMetricsRecorder } from './turn-metrics.recorder';
 import { encodePcm16Wav } from '../audio/wav-codec';
 import type { SpeechLanguageSupport } from '../providers/speech-language-support';
@@ -72,11 +75,19 @@ type IdentifyInput = Parameters<
   PipelineTranslatorService['identifyLanguage']
 >[0];
 
+/**
+ * How the declared recognizer answers a turn: decoded text, an empty decode of
+ * audio Silero heard speech in (`empty`), or the sidecar's speech gate refusing
+ * it (`gated`).
+ */
+type Decode = 'text' | 'empty' | 'gated';
+
 function makeService({
   identified = { language: 'vi', confidence: 0.97, speechMs: 3_000 },
   identifiable = ['vi', 'en'],
   identifyGate,
   identifyServed = true,
+  decode = 'text',
 }: {
   /** What every mismatch recognition hears, or what the n-th one does. */
   identified?:
@@ -86,6 +97,8 @@ function makeService({
   identifyGate?: Promise<void>;
   /** False models a sidecar from before identify-only. */
   identifyServed?: boolean;
+  /** How every turn decodes, or how the n-th one does. */
+  decode?: Decode | ((turn: number) => Decode);
 } = {}) {
   const finals: TranslateTurnInput[] = [];
   /** Every mismatch identification, by whichever route it took. */
@@ -105,7 +118,12 @@ function makeService({
       return { served: true, heard: heardOn(call) ?? null };
     }),
     transcribeAndTranslate: vi.fn((input: TranslateTurnInput) => {
-      finals.push(input);
+      const turn = finals.push(input) - 1;
+      const decoded = typeof decode === 'function' ? decode(turn) : decode;
+      if (decoded === 'empty')
+        return Promise.reject(new EmptyTranscriptException());
+      if (decoded === 'gated')
+        return Promise.reject(new NoSpeechDetectedException());
       return Promise.resolve({
         sourceText: 'hello there',
         translations: { vi: 'xin chào' },
@@ -368,6 +386,138 @@ describe('the language mismatch hint', () => {
     expect(lidCalls).toHaveLength(1);
     expect(socket.ofType('server.session.ended')).toHaveLength(1);
     expect(socket.ofType('server.transcript.final')).toHaveLength(1);
+    release();
+    await flush();
+  });
+});
+
+describe('the language mismatch hint on turns that decoded to nothing', () => {
+  /** What the client was told about each turn, without the hint itself. */
+  const outcomes = (socket: FakeSocket) =>
+    socket.events
+      .filter((e) => e.type !== 'server.language.mismatch')
+      .map((e) => {
+        if (e.type === 'server.error') return [e.type, e.code, e.detail];
+        if (e.type === 'server.session.ended') return [e.type, e.reason];
+        return [e.type];
+      });
+
+  it('sends the hint after three empty decodes heard confidently in the target', async () => {
+    const { service, lidCalls } = makeService({ decode: 'empty' });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 2);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
+    await runTurns(service, socket, 2);
+
+    expect(socket.ofType('server.language.mismatch')).toEqual([
+      {
+        type: 'server.language.mismatch',
+        detected: 'vi',
+        languagePair: { source: 'en', target: 'vi' },
+      },
+    ]);
+    expect(lidCalls).toHaveLength(3);
+    expect(lidCalls[0]).toMatchObject({
+      candidates: ['en', 'vi'],
+      minSpeechMs: MISMATCH_MIN_SPEECH_MS,
+    });
+  });
+
+  it('tells the client exactly what it is told without the hint', async () => {
+    const watched = makeService({ decode: 'empty' });
+    const plain = makeService({ decode: 'empty' });
+    const a = new FakeSocket();
+    const b = new FakeSocket();
+    await runTurns(watched.service, a, 3);
+    await runTurns(plain.service, b, 3, {
+      ...HINTED,
+      languageMismatchHint: undefined,
+    });
+
+    expect(a.ofType('server.language.mismatch')).toHaveLength(1);
+    expect(plain.lidCalls).toHaveLength(0);
+    expect(outcomes(a)).toEqual(outcomes(b));
+    expect(a.ofType('server.error').map((e) => e.detail)).toEqual([
+      'no_speech',
+      'no_speech',
+      'no_speech',
+    ]);
+  });
+
+  it('counts empty and decoded turns towards the same run', async () => {
+    const { service, lidCalls } = makeService({
+      decode: (turn) => (turn % 2 === 0 ? 'empty' : 'text'),
+    });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 3);
+    expect(lidCalls).toHaveLength(3);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(1);
+  });
+
+  it('an empty decode heard in the source resets the run', async () => {
+    const heard = ['vi', 'vi', 'en', 'vi', 'vi'] as const;
+    const { service } = makeService({
+      decode: 'empty',
+      identified: (call) => ({
+        language: heard[call] ?? 'vi',
+        confidence: 0.97,
+        speechMs: 3_000,
+      }),
+    });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 5);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
+    await runTurn(service, socket);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(1);
+  });
+
+  it('never identifies a short empty decode', async () => {
+    const { service, lidCalls } = makeService({ decode: 'empty' });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 4, HINTED, 1.5);
+    expect(lidCalls).toHaveLength(0);
+    expect(socket.ofType('server.error')).toHaveLength(4);
+  });
+
+  it('never identifies a turn the speech gate refused, and still ends it quietly', async () => {
+    const { service, lidCalls } = makeService({ decode: 'gated' });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 4);
+    expect(lidCalls).toHaveLength(0);
+    expect(socket.ofType('server.error')).toHaveLength(0);
+    expect(socket.ofType('server.session.ended').map((e) => e.reason)).toEqual([
+      'no_speech',
+      'no_speech',
+      'no_speech',
+      'no_speech',
+    ]);
+  });
+
+  it('stops after the check cap like any other turn', async () => {
+    const { service, lidCalls } = makeService({
+      decode: 'empty',
+      identified: { language: 'en', confidence: 0.97, speechMs: 3_000 },
+    });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, MISMATCH_MAX_CHECKS + 3);
+    expect(lidCalls).toHaveLength(MISMATCH_MAX_CHECKS);
+  });
+
+  it('holds one check at a time and never holds the turn', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { service, lidCalls } = makeService({
+      decode: 'empty',
+      identifyGate: gate,
+    });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 2);
+
+    // The second turn found the slot taken and was not checked, and both
+    // turns were answered while the first check was still running.
+    expect(lidCalls).toHaveLength(1);
+    expect(socket.ofType('server.session.ended')).toHaveLength(2);
+    expect(socket.ofType('server.error')).toHaveLength(2);
     release();
     await flush();
   });
