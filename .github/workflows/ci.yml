@@ -442,6 +442,14 @@ jobs:
           pnpm --filter api build
           apps/api/scripts/boot-split-services-smoke.sh
 
+      # The owner credits CLI has its own root (the monolith database mode,
+      # both Prisma clients), which nothing else boots. One read-only command
+      # against this job's monolith database must exit 0, and the same command
+      # with BILLING_DATABASE_URL set must refuse, since there it would write
+      # into the wrong schema. Uses the build from the step above.
+      - name: Boot the credits CLI
+        run: apps/api/scripts/credits-cli-boot-smoke.sh
+
       - name: Run the database-backed suites
         run: pnpm --filter api test:e2e:db
 

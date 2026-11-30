@@ -270,6 +270,13 @@ container.
 
 **The guard** is in `cli-prod-guard.ts` and runs before anything connects:
 
+- The CLI works only on the monolith's database: it binds the monolith database mode,
+  so the ledger and the `User` lookup both read `public` through `DATABASE_URL`. When
+  `BILLING_DATABASE_URL` is set, from the environment or the repo's `.env`, it refuses
+  with exit 1 and says why. In a split billing container it would otherwise write into
+  `public`, which the split service never reads, and nothing would fail. Running the CLI
+  against a split billing deployment (the `User` lookup over identity's HTTP API, the
+  ledger on `billing`) is not built yet.
 - Only a database on localhost, on any port other than 5433, runs without asking. 5433
   is the production Postgres published on the deploy host.
 - Any other database needs `--prod`. Inside the production container that includes
@@ -288,6 +295,10 @@ throwaway Postgres reached over the Docker network:
 - The right one prints the grant id and writes the grant and its entry.
 - `credits-cost-report.js --prod` and `credits-resolve-payment.js --prod` run without a
   terminal.
+
+CI boots the compiled CLI on every API change: `apps/api/scripts/credits-cli-boot-smoke.sh`
+runs `credits-cost-report.js` against the job's migrated monolith database and expects
+exit 0, then runs it again with `BILLING_DATABASE_URL` set and expects the refusal.
 
 ## Go-live checklist
 

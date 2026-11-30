@@ -3,6 +3,7 @@ import {
   CliRefusal,
   describeDatabase,
   guardDatabase,
+  refuseSplitBilling,
   type GuardIo,
 } from './cli-prod-guard';
 
@@ -15,6 +16,26 @@ function io(
 
 const prodUrl = 'postgresql://u:p@postgres:5432/chatofy';
 const grant = { action: 'grant 10 credits', confirmWith: 'a@b.co' };
+
+describe('refuseSplitBilling', () => {
+  it('lets a monolith environment through', () => {
+    expect(() =>
+      refuseSplitBilling({ DATABASE_URL: prodUrl, BILLING_DATABASE_URL: '' }),
+    ).not.toThrow();
+  });
+
+  it('refuses a split billing environment, naming the key and where to run instead', () => {
+    const run = () =>
+      refuseSplitBilling({
+        DATABASE_URL: prodUrl,
+        BILLING_DATABASE_URL:
+          'postgresql://billing_svc:p@postgres/db?schema=billing',
+      });
+    expect(run).toThrow(CliRefusal);
+    expect(run).toThrow(/BILLING_DATABASE_URL is set/);
+    expect(run).toThrow(/Run it from the monolith/);
+  });
+});
 
 describe('describeDatabase', () => {
   it.each([

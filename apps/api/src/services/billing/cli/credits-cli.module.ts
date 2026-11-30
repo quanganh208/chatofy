@@ -22,6 +22,7 @@ import { cliIdentityClient } from './cli-identity-client';
 import {
   CliRefusal,
   guardDatabase,
+  refuseSplitBilling,
   type GuardInput,
   type GuardIo,
 } from './cli-prod-guard';
@@ -47,7 +48,10 @@ function creditsCliModule(): Type {
       }),
       // An operator tool against the monolith's database: billing's tables and
       // the shared one's `User` both live in `public` there. Without this the
-      // billing client would read the mode as split and refuse to start.
+      // billing client would read the mode as split and refuse to start. A
+      // split deployment is refused before this module is built
+      // (`refuseSplitBilling`), since there this binding would write to the
+      // wrong schema.
       DatabaseModeModule.forRoot('monolith'),
       BillingPrismaModule,
       // Only for the `User` lookup below, which has no billing-owned source.
@@ -112,8 +116,8 @@ export interface CliCommand {
 
 /**
  * Runs one credits command and sets the exit code: 0 on success, 1 on a
- * refusal or a failure. Arguments and the database guard are checked before
- * the app boots, so a bad argument or an unconfirmed production database is
+ * refusal or a failure. Arguments, the split-deployment refusal and the
+ * database guard are checked before the app boots, so a bad argument or an unconfirmed production database is
  * refused without a connection ever being opened to it.
  */
 export function runCreditsCli(
@@ -133,6 +137,7 @@ export function runCreditsCli(
       const flags = values as CliContext['values'];
       const intent = command.describe(positionals, flags);
       loadEnv({ path: REPO_ROOT_ENV, quiet: true });
+      refuseSplitBilling(process.env);
       const databaseUrl = process.env.DATABASE_URL;
       if (!databaseUrl) throw new CliRefusal('DATABASE_URL is not set.');
       await guardDatabase(
