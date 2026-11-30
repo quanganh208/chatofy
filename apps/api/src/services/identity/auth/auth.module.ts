@@ -8,6 +8,7 @@ import { StorageModule } from '../../../libs/storage/storage.module';
 import { UsersModule } from '../users/users.module';
 import { RedisModule } from '../redis/redis.module';
 import { JwtAuthAdapter } from './adapters/jwt-auth.adapter';
+import { AccessTokenKeyringModule } from './access-token-keyring';
 import { AuthController } from './auth.controller';
 import { PasswordChangeController } from './password-change.controller';
 import { ExtensionSignInController } from './extension-sign-in.controller';
@@ -54,6 +55,10 @@ import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
     // implementation binds — R2 or the disabled one — is decided there from
     // configuration, so nothing in this module branches on whether R2 is set up.
     StorageModule,
+    // The Ed25519 signing key and the algorithm new access tokens use.
+    AccessTokenKeyringModule,
+    // AUTH_JWT_SECRET: purpose tokens, and HS256 access tokens while they are
+    // still signed or still live.
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

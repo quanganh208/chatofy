@@ -1,5 +1,4 @@
 import type { INestApplication } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -7,6 +6,11 @@ import { WS_SUBPROTOCOL, authSessionSchema } from '@chatofy/types';
 import { USER_REPOSITORY } from '../../src/services/identity/users/interfaces/user-repository.interface';
 import type { UserRepository } from '../../src/services/identity/users/interfaces/user-repository.interface';
 import { successBody } from './response-body';
+import {
+  AUTH_ADAPTER,
+  type AuthAdapter,
+} from '../../src/libs/auth-guard/auth-adapter.interface';
+import { ACCESS_TOKEN_TTL_SECONDS } from '../../src/services/identity/auth/auth.service';
 
 export interface Identity {
   userId: string;
@@ -82,12 +86,21 @@ export async function registerAndLogin(
 }
 
 /**
- * A token that is correctly signed and already expired.
+ * A token that is correctly signed and already expired: issued
+ * `ageSeconds` ago (by default one second past the access lifetime).
  *
- * Minted through the app's own JwtService — same instance, same secret — so
- * this stays the one place `jwt.sign` appears in test code and cannot drift
- * from the secret the app actually verifies against.
+ * Minted through the app's own AUTH_ADAPTER, so it is signed with whatever
+ * algorithm and key the app really signs with (EdDSA under the suites' key,
+ * HS256 without one) and cannot drift from what the app verifies.
  */
-export function expiredTokenFor(app: INestApplication, userId: string): string {
-  return app.get(JwtService).sign({ sub: userId }, { expiresIn: '-1s' });
+export function expiredTokenFor(
+  app: INestApplication,
+  userId: string,
+  ageSeconds = ACCESS_TOKEN_TTL_SECONDS + 1,
+): Promise<string> {
+  const adapter = app.get<AuthAdapter>(AUTH_ADAPTER);
+  if (!adapter.issueToken) throw new Error('this app cannot issue tokens');
+  return adapter.issueToken(userId, {
+    issuedAtSeconds: Math.floor(Date.now() / 1000) - ageSeconds,
+  });
 }

@@ -1,29 +1,24 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
 
 import { AUTH_ADAPTER } from '../auth-guard/auth-adapter.interface';
-import type { Env } from '../common/config/env.schema';
+import { IDENTITY_JWKS_SOURCE } from './http-identity-client.module';
+import { JwksKeyCache, type JwksSource } from './jwks-key-cache';
 import { RemoteAuthAdapter } from './remote-auth.adapter';
 import { UserTokenVerifier } from './user-token-verifier';
 
 /**
  * The adapter module a split service other than identity passes to
- * `AuthGuardModule.forRoot`. Needs `IDENTITY_CLIENT` bound globally
- * (`HttpIdentityClientModule`). Verifies with the same key identity signs
- * with until access tokens move to a key pair only identity holds.
+ * `AuthGuardModule.forRoot`. Needs `HttpIdentityClientModule` (global) for
+ * `IDENTITY_CLIENT` and identity's keys. Holds no signing secret: tokens are
+ * verified against identity's public Ed25519 key only.
  */
 @Module({
-  imports: [
-    JwtModule.registerAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => ({
-        secret: config.get('AUTH_JWT_SECRET', { infer: true }),
-      }),
-    }),
-  ],
   providers: [
+    {
+      provide: JwksKeyCache,
+      inject: [IDENTITY_JWKS_SOURCE],
+      useFactory: (source: JwksSource) => new JwksKeyCache(source),
+    },
     UserTokenVerifier,
     { provide: AUTH_ADAPTER, useClass: RemoteAuthAdapter },
   ],

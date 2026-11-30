@@ -51,8 +51,8 @@ export interface ConnectionCredit {
    * opens is made on its behalf, including from timers and after the socket
    * closes, long after the HTTP-style request scope is gone, so the token is
    * held here and the ledger client forwards it. It may be past its `exp`:
-   * billing checks its signature, subject and revocation, not its age, for an
-   * `open-lease`.
+   * for an `open-lease` billing checks its signature, subject and revocation,
+   * and only that it was issued within the last 24 hours.
    */
   accessToken?: string;
   onStop: (reason: CreditStopReason) => void;

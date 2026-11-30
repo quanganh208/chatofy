@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from 'node:crypto';
+
 /**
  * Environment for the database-backed suite.
  *
@@ -26,6 +28,15 @@ if (!process.env.DATABASE_URL) {
 // Only the signing secret is defaulted: it is not a service, and any stable
 // value long enough for the schema does.
 process.env.AUTH_JWT_SECRET ??= 'db-e2e-secret-not-for-any-real-deployment';
+
+// Access tokens are signed EdDSA, as in a deployment with a key. Generated per
+// run: nothing outside the process ever verifies these tokens. A suite that
+// needs the HS256 path builds its own keyring.
+if (!process.env.AUTH_JWT_PRIVATE_KEY) {
+  process.env.AUTH_JWT_PRIVATE_KEY = generateKeyPairSync('ed25519')
+    .privateKey.export({ format: 'der', type: 'pkcs8' })
+    .toString('base64');
+}
 
 // Google's own verification is stubbed in the suite, but the route refuses
 // before it calls out when no client id is configured — so the linking policy

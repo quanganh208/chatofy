@@ -1,6 +1,8 @@
 import {
   identityAuthStateResponseSchema,
+  identityJwksSchema,
   identityUserLookupResponseSchema,
+  type IdentityJwks,
   type IdentityUserProfile,
 } from '@chatofy/types/internal';
 import type { z } from 'zod';
@@ -62,6 +64,12 @@ export class HttpIdentityClient implements IdentityClientPort {
       email,
     });
     return this.parse(res, identityUserLookupResponseSchema).users[0] ?? null;
+  }
+
+  /** Identity's public signing keys (see `JwksKeyCache`). */
+  async jwks(): Promise<IdentityJwks> {
+    const res = await this.call('GET', '/internal/identity/jwks');
+    return this.parse(res, identityJwksSchema);
   }
 
   private async call(

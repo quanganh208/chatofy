@@ -1,7 +1,13 @@
-import { UnauthorizedException } from '@nestjs/common';
-import type { JwtService } from '@nestjs/jwt';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 
 import type { AuthClaims } from './auth-adapter.interface';
+import {
+  checkAccessTokenClaims,
+  type AccessTokenSignatureVerifier,
+} from './access-token-claims';
 import { isRevokedByPasswordChange } from './password-change-revocation';
 
 /** The two facts about a user that can revoke a live access token. */
@@ -33,10 +39,10 @@ export interface VerifyAccessTokenOptions {
  * Rejects anything that is not a live, correctly signed, unrevoked token.
  * Every service verifies through here, so the rule cannot drift between them.
  *
- * Expiry, signature and malformed input all arrive as a throw from
- * `verifyAsync`, and all mean the same thing to a caller — no identity — so
- * they collapse into one UnauthorizedException rather than telling an
- * attacker which of the three they hit.
+ * Signature, header, expiry and malformed input all arrive as a throw from
+ * the signature check or the claim check, and all mean the same thing to a
+ * caller — no identity — so they collapse into one UnauthorizedException
+ * rather than telling an attacker which they hit.
  *
  * THIS IS A REVOCATION PATH. It costs one revocation-state read per
  * authenticated request and per socket upgrade, and it buys two things: a
@@ -44,27 +50,24 @@ export interface VerifyAccessTokenOptions {
  * change stops working.
  */
 export async function verifyAccessToken(
-  jwt: JwtService,
+  signatures: AccessTokenSignatureVerifier,
   token: string,
   readState: ReadRevocationState,
   options: VerifyAccessTokenOptions = {},
 ): Promise<AuthClaims> {
   let claims: AuthClaims;
   try {
-    const decoded = await jwt.verifyAsync<{ sub?: unknown }>(token, {
-      ...(options.expiredUpTo
-        ? {
-            ignoreExpiration: true,
-            // Checked against `iat`, and a token with no `iat` fails it.
-            maxAge: options.expiredUpTo.maxAgeSeconds,
-          }
-        : {}),
-    });
-    if (typeof decoded.sub !== 'string' || decoded.sub.length === 0) {
-      throw new UnauthorizedException('Invalid token');
-    }
-    claims = decoded as AuthClaims;
-  } catch {
+    const payload = await signatures.verifySignature(token);
+    claims = checkAccessTokenClaims(
+      payload,
+      options,
+      Math.floor(Date.now() / 1000),
+    );
+  } catch (err) {
+    // The one failure that is not the token's: the keys could not be read
+    // (identity's JWKS unreachable). Same reasoning as the state read below —
+    // a 401 here would sign every user out over an outage.
+    if (err instanceof ServiceUnavailableException) throw err;
     throw new UnauthorizedException('Invalid token');
   }
 

@@ -151,7 +151,7 @@ describe('WebSocket upgrade auth (e2e)', () => {
   });
 
   it('refuses an expired token minted by the app itself', async () => {
-    const expired = expiredTokenFor(app, identity.userId);
+    const expired = await expiredTokenFor(app, identity.userId);
     const res = await attemptUpgrade(port, `${WS_SUBPROTOCOL}, ${expired}`);
     expect(res.status).toBe(401);
   });

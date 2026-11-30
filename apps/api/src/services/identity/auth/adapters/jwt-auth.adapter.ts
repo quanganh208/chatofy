@@ -1,5 +1,9 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { CompactSign } from 'jose';
+import { AccessTokenKeyring } from '../access-token-keyring';
+import { ACCESS_TOKEN_TTL_SECONDS } from '../auth.service';
+import { IdentityAccessTokenSignatures } from '../identity-access-token-signatures';
 import { UsersService } from '../../users/users.service';
 import { verifyAccessToken } from '../../../../libs/auth-guard/verify-access-token';
 import {
@@ -26,10 +30,15 @@ import {
  */
 @Injectable()
 export class JwtAuthAdapter implements AuthAdapter {
+  private readonly signatures: IdentityAccessTokenSignatures;
+
   constructor(
     private readonly jwt: JwtService,
     private readonly users: UsersService,
-  ) {}
+    private readonly keyring: AccessTokenKeyring,
+  ) {
+    this.signatures = new IdentityAccessTokenSignatures(jwt, keyring);
+  }
 
   /**
    * Rejects anything that is not a live, correctly signed, unrevoked token,
@@ -38,7 +47,7 @@ export class JwtAuthAdapter implements AuthAdapter {
    * `JwtAuthGuard` and the gateways' upgrade check both route through here.
    */
   verifyToken(token: string): Promise<AuthClaims> {
-    return verifyAccessToken(this.jwt, token, (id) =>
+    return verifyAccessToken(this.signatures, token, (id) =>
       this.users.findAuthStateById(id),
     );
   }
@@ -63,21 +72,37 @@ export class JwtAuthAdapter implements AuthAdapter {
   }
 
   /**
-   * Signs an access token. Lifetime comes from JwtModule's registration.
+   * Signs an access token with the keyring's algorithm: EdDSA under identity's
+   * Ed25519 key once one is configured, HS256 under AUTH_JWT_SECRET before.
    *
-   * An explicit `iat` is honoured by `jsonwebtoken`, which measures `exp` from
-   * it, and nothing here rejects one up to a second ahead of the clock — verify
-   * checks `iat` only when a `maxAge` is set, and none is.
+   * An explicit `iat` is honoured and `exp` is measured from it, on both
+   * algorithms. Nothing rejects an `iat` up to a second ahead of the clock —
+   * a refresh mints exactly that, and the claim check allows it.
    */
   async issueToken(userId: string, opts?: IssueTokenOptions): Promise<string> {
-    return this.jwt.signAsync({
+    const key = this.keyring.signingKey;
+    if (this.keyring.signAlg === 'HS256' || !key) {
+      return this.jwt.signAsync({
+        sub: userId,
+        ...(opts?.issuedAtSeconds === undefined
+          ? {}
+          : { iat: opts.issuedAtSeconds }),
+        ...(opts?.authTimeSeconds === undefined
+          ? {}
+          : { auth_time: opts.authTimeSeconds }),
+      });
+    }
+    const iat = opts?.issuedAtSeconds ?? Math.floor(Date.now() / 1000);
+    const claims = {
       sub: userId,
-      ...(opts?.issuedAtSeconds === undefined
-        ? {}
-        : { iat: opts.issuedAtSeconds }),
+      iat,
       ...(opts?.authTimeSeconds === undefined
         ? {}
         : { auth_time: opts.authTimeSeconds }),
-    });
+      exp: iat + ACCESS_TOKEN_TTL_SECONDS,
+    };
+    return new CompactSign(new TextEncoder().encode(JSON.stringify(claims)))
+      .setProtectedHeader({ alg: 'EdDSA', kid: key.kid, typ: 'JWT' })
+      .sign(key.privateKey);
   }
 }

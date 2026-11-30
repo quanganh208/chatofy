@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from 'node:crypto';
+
 /**
  * Environment every e2e suite needs before AppModule is constructed.
  *
@@ -15,6 +17,15 @@
 // so the value only has to be stable within a run and long enough to clear the
 // schema's 32-character floor.
 process.env.AUTH_JWT_SECRET ??= 'test-secret-not-for-any-real-deployment-01';
+
+// Access tokens are signed EdDSA, as in a deployment with a key. Generated per
+// run: nothing outside the process ever verifies these tokens. A suite that
+// needs the HS256 path builds its own keyring.
+if (!process.env.AUTH_JWT_PRIVATE_KEY) {
+  process.env.AUTH_JWT_PRIVATE_KEY = generateKeyPairSync('ed25519')
+    .privateKey.export({ format: 'der', type: 'pkcs8' })
+    .toString('base64');
+}
 
 // Most suites mock PrismaService outright and never open a connection; the URL
 // only has to parse as a URL so env validation passes.

@@ -33,9 +33,19 @@ have to reimplement Auth.js key derivation.
 
 ### Tokens
 
-**A fifteen-minute access token (HS256) plus a rotating refresh token held in
+**A fifteen-minute access token plus a rotating refresh token held in
 Redis.** Both are returned by every route that mints a session, and `expiresAt`
 dates the access half.
+
+The access token is signed EdDSA (Ed25519) with a `kid` once
+`AUTH_JWT_PRIVATE_KEY` is set, and HS256 under `AUTH_JWT_SECRET` before. Only
+identity holds the private key; any other service verifies against identity's
+published key (`GET /internal/identity/jwks`) and accepts EdDSA alone. During
+the move identity verifies both, each algorithm against its own key, so a
+header cannot steer a token into the other branch. Both pass the same claim
+rule (`checkAccessTokenClaims`): `exp` and `iat` required, no clock tolerance,
+an `iat` up to a second ahead allowed for a refreshed session. A JWKS that
+cannot be read, or reads empty, is a 503 in the verifying service, never a 401.
 
 The refresh token is opaque — 256 bits of `randomBytes`, base64url — and carries
 no subject, no `iat` and no expiry a client can read. **Only its SHA-256 is ever
