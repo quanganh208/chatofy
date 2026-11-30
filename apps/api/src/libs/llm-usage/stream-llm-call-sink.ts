@@ -10,9 +10,10 @@ import { BufferedLlmCallSink } from './buffered-llm-call-sink';
  *
  * A Redis outage keeps the batch for the next flush, under the same cap as
  * the rest of the buffer, because Redis coming back is the normal outcome.
- * Republishing a batch that partly went out is safe: billing inserts on the
- * row id and skips duplicates. A row its schema rejects is dropped and logged,
- * since it would be rejected forever.
+ * Only the rows that did not go out are kept, so a partial outage republishes
+ * nothing; a redelivery is still safe, as billing skips duplicate ids. A row
+ * its schema rejects is dropped and logged once, since it would be rejected
+ * forever.
  */
 @Injectable()
 export class StreamLlmCallSink extends BufferedLlmCallSink {
@@ -22,23 +23,26 @@ export class StreamLlmCallSink extends BufferedLlmCallSink {
 
   protected async write(
     batch: LlmCallRecorded[],
-  ): Promise<void | { requeue: true }> {
+  ): Promise<void | { requeue: LlmCallRecorded[] }> {
     const results = await Promise.allSettled(
       batch.map((row) => this.publisher.publish('llm-call.recorded', row)),
     );
     let invalid = 0;
     let failed: Error | null = null;
-    for (const result of results) {
+    const unsent: LlmCallRecorded[] = [];
+    for (const [i, result] of results.entries()) {
       if (result.status === 'fulfilled') continue;
       // By name: the schema runs in @chatofy/types, whose zod copy need not
       // be this package's, so `instanceof ZodError` can miss it.
       if ((result.reason as Error | undefined)?.name === 'ZodError') {
         invalid += 1;
-      } else
-        failed ??=
-          result.reason instanceof Error
-            ? result.reason
-            : new Error(String(result.reason));
+        continue;
+      }
+      unsent.push(batch[i]!);
+      failed ??=
+        result.reason instanceof Error
+          ? result.reason
+          : new Error(String(result.reason));
     }
     if (invalid > 0) {
       this.logger.warn(
@@ -47,8 +51,8 @@ export class StreamLlmCallSink extends BufferedLlmCallSink {
     }
     if (failed === null) return;
     this.logger.warn(
-      `could not publish llm call rows, keeping them for the next flush: ${failed.message}`,
+      `could not publish ${unsent.length} llm call row(s), keeping them for the next flush: ${failed.message}`,
     );
-    return { requeue: true };
+    return { requeue: unsent };
   }
 }

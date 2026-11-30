@@ -1,12 +1,11 @@
-import { Logger } from '@nestjs/common';
 import type { LlmCallRecorded } from '@chatofy/types/internal';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RedisClient } from '../../../libs/redis/redis-client.provider';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import { LlmCallConsumer } from './llm-call-consumer';
 
-const row = (id: string, inputTokens = 1): LlmCallRecorded => ({
+const row = (id: string): LlmCallRecorded => ({
   id,
   userId: null,
   sessionId: null,
@@ -16,13 +15,13 @@ const row = (id: string, inputTokens = 1): LlmCallRecorded => ({
   model: 'm',
   ms: 1,
   ok: true,
-  inputTokens,
+  inputTokens: 1,
   outputTokens: null,
   cachedInputTokens: null,
   promptHash: 'p',
 });
 
-/** A table that refuses rows whose inputTokens overflow int4, or everything. */
+/** A table that takes every row, or, when down, none. */
 function fakeTable(down = false) {
   const written: string[] = [];
   const createMany = vi.fn(async ({ data }: { data: LlmCallRecorded[] }) => {
@@ -52,10 +51,6 @@ const writeOf = (prisma: PrismaService) => {
 };
 
 describe('LlmCallConsumer write', () => {
-  let error: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => {
-    error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
-  });
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -70,22 +65,11 @@ describe('LlmCallConsumer write', () => {
     expect(table.written).toEqual(['a', 'b']);
   });
 
-  it('drops only the row the database refuses, and says so', async () => {
-    const table = fakeTable();
-    await writeOf(table.prisma)([row('a'), row('huge', 2 ** 40), row('b')]);
-    expect(table.written).toEqual(['a', 'b']);
-    expect(error).toHaveBeenCalledWith(
-      expect.stringContaining('dropped 1 llm call row(s)'),
-    );
-  });
-
-  it('rejects when every row fails, so the batch stays pending', async () => {
+  it('rejects on any failure, so the whole batch stays pending', async () => {
     const table = fakeTable(true);
     await expect(writeOf(table.prisma)([row('a'), row('b')])).rejects.toThrow(
       'connection refused',
     );
-    await expect(writeOf(table.prisma)([row('c')])).rejects.toThrow(
-      'connection refused',
-    );
+    expect(table.written).toEqual([]);
   });
 });

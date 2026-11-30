@@ -126,8 +126,8 @@ Services publish events for each other on Redis streams, one stream per type (`c
   - A new group starts from the beginning of the stream.
 - **`llm-call.recorded`:** every LLM call row gets its id where it is recorded.
   - The monolith writes rows straight to `LlmCallRecord`.
-  - A split service that makes paid calls binds `StreamLlmCallSink` (`StreamLlmCallSinkModule`), which publishes them. During a Redis outage it keeps them in the same capped buffer.
-  - Split billing runs `LlmCallConsumer` as group `billing` and inserts with `skipDuplicates`, so a redelivered row is written once.
+  - A split service that makes paid calls binds `StreamLlmCallSink` (`StreamLlmCallSinkModule`), which publishes them. During a Redis outage it keeps only the unsent rows, in the same capped buffer, and retries on the timer. The schema bounds every integer to Postgres `integer`, so a row it accepts cannot be refused by the insert.
+  - Split billing runs `LlmCallConsumer` as group `billing` and inserts with `skipDuplicates`, so a redelivered row is written once. A failed insert leaves the batch pending.
   - `requireSplitEnv` refuses a split service unless `EVENT_TRANSPORT=redis-stream`.
 - **Shutdown order:** the shared Redis connection closes in `onApplicationShutdown`, after every `onModuleDestroy`. So a final flush or ack written in `onModuleDestroy` still reaches Redis.
 

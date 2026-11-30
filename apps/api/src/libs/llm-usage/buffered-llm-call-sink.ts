@@ -44,14 +44,17 @@ export abstract class BufferedLlmCallSink
   private dropped = 0;
   private flushing: Promise<void> | null = null;
   private timer: NodeJS.Timeout | null = null;
+  /** Set while the destination is failing; the timer alone retries then. */
+  private backingOff = false;
 
   /**
-   * Write one batch, or reject. `requeue: true` in the rejection's place keeps
-   * the batch for the next flush (a transient outage); otherwise it is dropped.
+   * Write one batch, or reject to drop it. Resolving with rows keeps exactly
+   * those for the next flush (a transient outage); everything else in the
+   * batch is done.
    */
   protected abstract write(
     batch: LlmCallRecorded[],
-  ): Promise<void | { requeue: true }>;
+  ): Promise<void | { requeue: LlmCallRecorded[] }>;
 
   onModuleInit(): void {
     this.timer = setInterval(() => {
@@ -67,6 +70,11 @@ export abstract class BufferedLlmCallSink
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     await this.flush();
+    if (this.buffer.length > 0) {
+      this.logger.warn(
+        `shutting down with ${this.buffer.length} unsent llm call row(s); they are lost`,
+      );
+    }
   }
 
   /** Queue one event. Synchronous and allocation-only; never throws on its own. */
@@ -87,7 +95,11 @@ export abstract class BufferedLlmCallSink
       promptHash: event.promptHash,
     });
     this.enforceCap();
-    if (this.buffer.length >= LLM_CALL_FLUSH_BATCH) void this.flush();
+    // Not while backing off: a requeued backlog is always a batch, and a
+    // flush per recorded call would retry a down destination every call.
+    if (this.buffer.length >= LLM_CALL_FLUSH_BATCH && !this.backingOff) {
+      void this.flush();
+    }
   }
 
   /**
@@ -119,7 +131,7 @@ export abstract class BufferedLlmCallSink
     }
     while (this.buffer.length > 0) {
       const batch = this.buffer.splice(0, LLM_CALL_FLUSH_BATCH);
-      let outcome: void | { requeue: true };
+      let outcome: void | { requeue: LlmCallRecorded[] };
       try {
         outcome = await this.write(batch);
       } catch (err) {
@@ -130,13 +142,15 @@ export abstract class BufferedLlmCallSink
         );
         return;
       }
-      if (outcome?.requeue) {
+      if (outcome?.requeue.length) {
         // Back at the front, oldest first, under the same cap; the timer
         // tries again.
-        this.buffer.unshift(...batch);
+        this.buffer.unshift(...outcome.requeue);
         this.enforceCap();
+        this.backingOff = true;
         return;
       }
+      this.backingOff = false;
     }
   }
 }
