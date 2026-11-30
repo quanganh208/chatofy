@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { summarizeBalance } from './credit-balance';
 import { LedgerUnavailableError } from './credit-ledger.port';
 import { CreditsLedger } from './credits-ledger.service';
@@ -120,7 +120,10 @@ describe('summarizeBalance', () => {
 });
 
 describe('CreditsLedger argument checks', () => {
-  const ledger = new CreditsLedger({} as PrismaService, {} as PlanCatalog);
+  const ledger = new CreditsLedger(
+    {} as BillingPrismaService,
+    {} as PlanCatalog,
+  );
 
   it.each([0, -60, 1.5])(
     'refuses a grant of %s credit-seconds before touching the database',
@@ -155,7 +158,7 @@ describe('CreditsLedger plan read', () => {
     } as unknown as PlanCatalog;
     const $transaction = vi.fn();
     const ledger = new CreditsLedger(
-      { $transaction } as unknown as PrismaService,
+      { $transaction } as unknown as BillingPrismaService,
       plans,
     );
     const err = await ledger.balance('u').catch((e: unknown) => e);
@@ -171,7 +174,7 @@ describe('CreditsLedger plan read', () => {
         throw bug;
       }),
     } as unknown as PlanCatalog;
-    const ledger = new CreditsLedger({} as PrismaService, plans);
+    const ledger = new CreditsLedger({} as BillingPrismaService, plans);
     await expect(ledger.freeAmount()).rejects.toBe(bug);
   });
 });

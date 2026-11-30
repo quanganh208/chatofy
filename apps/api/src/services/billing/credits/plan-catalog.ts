@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CREDIT_SECONDS_PER_CREDIT } from '@chatofy/types';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 
 export interface PlanRow {
   code: string;
@@ -30,7 +30,7 @@ const PLAN_CACHE_MS = 60_000;
 export class PlanCatalog {
   private cache: { at: number; plans: PlanRow[] } | null = null;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: BillingPrismaService) {}
 
   /** Every plan, inactive ones included, in display order. */
   async all(): Promise<PlanRow[]> {

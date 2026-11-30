@@ -4,11 +4,11 @@
 // USD behind them. Tokens are joined from `LlmCallRecord` by `sessionId` at read
 // time, so polish calls that landed after a turn settled are counted with it.
 // Minutes runs are user-scoped calls with no session, so they are not in here.
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { CREDIT_SECONDS_PER_CREDIT } from '@chatofy/types';
 import { BILLING_TIME_ZONE } from '../credits/billing-period';
 import { OVERSHOOT_UNCOVERED } from '../credits/credit-lease-ops';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { CliRefusal } from './cli-prod-guard';
 import { runCreditsCli } from './credits-cli.module';
 
@@ -88,7 +88,7 @@ runCreditsCli({ from: { type: 'string' }, to: { type: 'string' } }, USAGE, {
   async run({ app, values, print }) {
     const from = parseDay(values.from, '--from');
     const to = parseDay(values.to, '--to');
-    const prisma = app.get(PrismaService);
+    const prisma = app.get(BillingPrismaService);
     // The local day of a settle, inclusive at both ends.
     const localDay = Prisma.sql`(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${BILLING_TIME_ZONE})::date`;
     const range = Prisma.sql`

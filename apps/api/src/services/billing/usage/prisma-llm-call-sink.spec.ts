@@ -5,7 +5,7 @@ import {
 } from '@chatofy/ai-providers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PrismaService } from '../../../prisma/prisma.service';
+import type { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { recordLlmCall } from '../../../libs/ai-provider-registry/llm-call-log';
 import { llmCallScope } from '../../../libs/llm-usage/llm-call-scope';
 import {
@@ -21,7 +21,9 @@ type Row = { sessionId: string | null; userId: string | null; kind: string };
 
 function fakePrisma(createMany = vi.fn(async () => ({ count: 0 }))) {
   return {
-    prisma: { llmCallRecord: { createMany } } as unknown as PrismaService,
+    prisma: {
+      llmCallRecord: { createMany },
+    } as unknown as BillingPrismaService,
     createMany,
     rows: () =>
       createMany.mock.calls.flatMap(

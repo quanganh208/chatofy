@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { LlmCallRecorded } from '@chatofy/types/internal';
 
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { BufferedLlmCallSink } from '../../../libs/llm-usage/buffered-llm-call-sink';
 
 /**
@@ -12,7 +12,7 @@ import { BufferedLlmCallSink } from '../../../libs/llm-usage/buffered-llm-call-s
  */
 @Injectable()
 export class LlmCallSink extends BufferedLlmCallSink {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(private readonly prisma: BillingPrismaService) {
     super();
   }
 

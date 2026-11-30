@@ -10,7 +10,7 @@ import {
   type RedisClient,
 } from '../../../libs/redis/redis-client.provider';
 import { StreamConsumer } from '../../../libs/event-streams/stream-consumer';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import type { LlmCallRecorded } from '@chatofy/types/internal';
 
 /** The consumer group billing reads `llm-call.recorded` as. */
@@ -27,7 +27,7 @@ export class LlmCallConsumer implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     @Inject(REDIS_CLIENT) redis: RedisClient,
-    private readonly prisma: PrismaService,
+    private readonly prisma: BillingPrismaService,
   ) {
     this.consumer = new StreamConsumer(redis, {
       type: 'llm-call.recorded',

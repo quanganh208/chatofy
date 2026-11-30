@@ -4,6 +4,7 @@ import type { ConfigService } from '@nestjs/config';
 
 import type { Env } from '../src/libs/common/config/env.schema';
 import type { DatabaseMode } from '../src/libs/common/prisma/service-database';
+import { BillingPrismaService } from '../src/services/billing/prisma/billing-prisma.service';
 import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
 import { IdentityPrismaService } from '../src/services/identity/prisma/identity-prisma.service';
 import { WorkspacePrismaService } from '../src/services/workspace/prisma/workspace-prisma.service';
@@ -22,10 +23,13 @@ const config = {
 } as unknown as ConfigService<Env, true>;
 
 type ServiceClient =
-  ConferencePrismaService | WorkspacePrismaService | IdentityPrismaService;
+  | ConferencePrismaService
+  | WorkspacePrismaService
+  | IdentityPrismaService
+  | BillingPrismaService;
 
 interface ServiceCase {
-  service: 'conference' | 'workspace' | 'identity';
+  service: 'conference' | 'workspace' | 'identity' | 'billing';
   table: string;
   /** The column each case's rows are told apart by. */
   column: string;
@@ -37,6 +41,7 @@ interface ServiceCase {
 const asConference = (c: ServiceClient) => c as ConferencePrismaService;
 const asWorkspace = (c: ServiceClient) => c as WorkspacePrismaService;
 const asIdentity = (c: ServiceClient) => c as IdentityPrismaService;
+const asBilling = (c: ServiceClient) => c as BillingPrismaService;
 
 /** `languages` is NOT NULL with no default; the stores always set it. */
 const conversation = (ownerId: string) => ({
@@ -78,7 +83,26 @@ const identity: ServiceCase = {
   countOwned: (c, email) => asIdentity(c).user.count({ where: { email } }),
 };
 
-describe.each([conference, workspace, identity])(
+const billing: ServiceCase = {
+  service: 'billing',
+  table: 'WebhookEvent',
+  column: 'eventId',
+  build: (mode) => new BillingPrismaService(config, mode),
+  create: (c, eventId) =>
+    asBilling(c).webhookEvent.create({
+      data: {
+        provider: 'polar',
+        eventId,
+        objectId: 'split-test',
+        type: 'order.paid',
+        outcome: 'processing',
+      },
+    }),
+  countOwned: (c, eventId) =>
+    asBilling(c).webhookEvent.count({ where: { eventId } }),
+};
+
+describe.each([conference, workspace, identity, billing])(
   '$service client in a split deployment (db-e2e)',
   (svc) => {
     const key = `${svc.service.toUpperCase()}_DATABASE_URL`;

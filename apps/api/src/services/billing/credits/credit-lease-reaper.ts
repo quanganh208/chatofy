@@ -4,7 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { CreditLeases } from './credit-leases.service';
 import { CreditOwnerTools } from './credit-owner-tools.service';
 import { REAPER_INTERVAL_MS } from '../../../libs/credit-pricing/credit-pricing';
@@ -32,7 +32,7 @@ export class CreditLeaseReaper implements OnModuleInit, OnModuleDestroy {
   private running: Promise<void> | null = null;
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: BillingPrismaService,
     private readonly leases: CreditLeases,
     private readonly owner: CreditOwnerTools,
   ) {}

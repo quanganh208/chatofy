@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import { expireDueGrants, writeEntries } from './credit-grant-ops';
 import { CreditsLedger } from './credits-ledger.service';
 import { runLedgerTransaction } from './ledger-transaction';
@@ -31,7 +31,7 @@ export class CreditOwnerTools {
   private readonly logger = new Logger(CreditOwnerTools.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: BillingPrismaService,
     private readonly plans: PlanCatalog,
     private readonly ledger: CreditsLedger,
   ) {}

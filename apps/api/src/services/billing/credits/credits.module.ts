@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingPrismaModule } from '../prisma/billing-prisma.module';
 import { BillingController } from './billing.controller';
 import { CREDIT_LEDGER, type CreditLedgerPort } from './credit-ledger.port';
 import { CreditLeaseReaper } from './credit-lease-reaper';
@@ -46,6 +47,7 @@ function prismaCreditLedger(
  * `CREDIT_LEDGER` with the in-memory ledger, and that reaches both.
  */
 @Module({
+  imports: [BillingPrismaModule],
   controllers: [
     BillingController,
     BillingCheckoutController,

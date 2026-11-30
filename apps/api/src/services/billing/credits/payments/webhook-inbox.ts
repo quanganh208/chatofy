@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import { BillingPrismaService } from '../../prisma/billing-prisma.service';
 import { runLedgerTransaction, type LedgerTx } from '../ledger-transaction';
 
 export interface WebhookDelivery {
@@ -32,7 +32,7 @@ export type InboxResult =
  */
 @Injectable()
 export class WebhookInbox {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: BillingPrismaService) {}
 
   process(
     delivery: WebhookDelivery,

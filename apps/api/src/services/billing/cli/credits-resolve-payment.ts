@@ -7,7 +7,7 @@
 // amount the plan that amount buys. `--plan` grants another catalogue plan
 // instead (an amount no plan costs grants none). `dismiss` only closes the review.
 import { normalizeEmail } from '../../../libs/auth-guard/normalize-email';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { BillingPrismaService } from '../prisma/billing-prisma.service';
 import {
   IDENTITY_CLIENT,
   type IdentityClientPort,
@@ -45,7 +45,7 @@ runCreditsCli(OPTIONS, USAGE, {
     };
   },
   async run({ app, owner, positionals, values, print }) {
-    const prisma = app.get(PrismaService);
+    const prisma = app.get(BillingPrismaService);
     if (positionals.length === 0) {
       const orders = await prisma.paymentOrder.findMany({
         where: { status: 'needs_review' },
