@@ -7,8 +7,13 @@ import type { MessageKey } from '@chatofy/i18n';
 import { Button, Spinner } from '@chatofy/ui/react';
 import { AuthAlert } from '@/components/auth/auth-alert';
 import { createExtensionSignInCode } from '@/clients/extension-sign-in-api-client';
+import { ExtensionConnectReauth } from '@/components/extension-connect/extension-connect-reauth';
 import { useTranslate } from '@/i18n/provider';
-import { deliverCodeToExtension, loginReturningTo } from '@/lib/extension-sign-in';
+import {
+  deliverCodeToExtension,
+  isReauthRequired,
+  loginReturningTo,
+} from '@/lib/extension-sign-in';
 import { clearPendingExtensionConnect } from '@/lib/pending-extension-connect';
 import { signOutOfChatofy } from '@/lib/sign-out';
 
@@ -18,7 +23,7 @@ import { signOutOfChatofy } from '@/lib/sign-out';
  * `expired` and `unreachable` can only be fixed from the extension's side.
  */
 export type ConnectView =
-  'confirm' | 'connecting' | 'connected' | 'expired' | 'failed' | 'unreachable';
+  'confirm' | 'connecting' | 'reauth' | 'connected' | 'expired' | 'failed' | 'unreachable';
 
 /** The sentence a dead end says. Each ends the flow on this page. */
 const DEAD_END_COPY = {
@@ -34,8 +39,21 @@ const DEAD_END_COPY = {
  * API and hands it to the extension; the extension redeems it with its verifier and
  * answers how that went. Nothing about the account crosses to the extension but the
  * code.
+ *
+ * The API approves a code only for a session whose password or Google sign-in is at
+ * most ten minutes old; an older one is sent through `reauth`, which signs in again
+ * and asks once more. `googleSignIn` is whether this deployment offers Google, the
+ * same server-side fact `/login` reads.
  */
-export function ExtensionConnectClient({ email, challenge }: { email: string; challenge: string }) {
+export function ExtensionConnectClient({
+  email,
+  challenge,
+  googleSignIn,
+}: {
+  email: string;
+  challenge: string;
+  googleSignIn: boolean;
+}) {
   const t = useTranslate();
   const [view, setView] = useState<ConnectView>('confirm');
 
@@ -55,6 +73,12 @@ export function ExtensionConnectClient({ email, challenge }: { email: string; ch
       // that means the session is over; signing in again comes straight back here.
       if (err instanceof ApiClientError && err.status === 401) {
         window.location.assign(loginReturningTo(challenge));
+        return;
+      }
+      // Signed in, but not recently enough to approve an extension. The session is
+      // fine — this is a 403, which nothing reads as signed out.
+      if (isReauthRequired(err)) {
+        setView('reauth');
         return;
       }
       setView('failed');
@@ -94,6 +118,17 @@ export function ExtensionConnectClient({ email, challenge }: { email: string; ch
           ) : null}
         </div>
       </>
+    );
+  }
+
+  if (view === 'reauth') {
+    return (
+      <ExtensionConnectReauth
+        email={email}
+        challenge={challenge}
+        googleSignIn={googleSignIn}
+        onConfirmed={() => void connect()}
+      />
     );
   }
 

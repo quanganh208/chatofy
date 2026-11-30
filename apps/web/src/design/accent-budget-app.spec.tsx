@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NetworkError } from '@chatofy/api-client';
+import { ApiClientError, NetworkError } from '@chatofy/api-client';
 import type { InvitePreviewStatus, TeamSummary } from '@chatofy/types';
 import type { UseStreamingTranslate } from '@/hooks/use-streaming-translate';
 import type { UseConferenceReturn } from '@/hooks/use-conference';
@@ -1068,7 +1068,7 @@ function connectReaching(outcome: DeliveryOutcome | null) {
 }
 
 const connectClient = () => (
-  <ExtensionConnectClient email="reader@example.com" challenge={'c'.repeat(43)} />
+  <ExtensionConnectClient email="reader@example.com" challenge={'c'.repeat(43)} googleSignIn />
 );
 
 const EXTENSION_CONNECT_SCREENS: ScreenState[] = [
@@ -1106,6 +1106,21 @@ const EXTENSION_CONNECT_SCREENS: ScreenState[] = [
     render: connectClient,
     steps: ['#extension-connect'],
     shows: '[data-extension-connect="expired"]',
+  },
+  {
+    // The API wants a recent sign-in: "Confirm and connect" is the one fill, and
+    // Google beside it is an outline.
+    name: '/extension/connect — confirm it is you',
+    filled: 1,
+    surfaces: 0,
+    setup: () => {
+      createExtensionSignInCode.mockRejectedValue(
+        new ApiClientError({ code: 'REAUTH_REQUIRED', message: 'x' }, 403),
+      );
+    },
+    render: connectClient,
+    steps: ['#extension-connect'],
+    shows: '[data-extension-connect="reauth"] #extension-reauth-submit',
   },
   {
     name: '/extension/connect — failed',

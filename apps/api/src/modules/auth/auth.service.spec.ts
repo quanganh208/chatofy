@@ -30,13 +30,20 @@ describe('AuthService', () => {
   let hasher: PasswordHasher;
   let service: AuthService;
   let refreshTokens: FakeRefreshTokenStore;
+  /** Held apart from `auth` so its calls can be read without unbinding it. */
+  let issueToken: ReturnType<
+    typeof vi.fn<NonNullable<AuthAdapter['issueToken']>>
+  >;
 
   beforeEach(() => {
     users = mockUsers();
+    issueToken = vi
+      .fn<NonNullable<AuthAdapter['issueToken']>>()
+      .mockResolvedValue('signed.jwt.value');
     auth = {
       verifyToken: vi.fn(),
       getUser: vi.fn(),
-      issueToken: vi.fn().mockResolvedValue('signed.jwt.value'),
+      issueToken,
     };
     google = {
       verify: vi.fn(),
@@ -69,6 +76,21 @@ describe('AuthService', () => {
       });
       expect(session.user.id).toBe('user_1');
       expect(session.token.accessToken).toBe('signed.jwt.value');
+    });
+
+    it('stamps the password sign-in as the session auth time, on token and family', async () => {
+      users.findCredentialsByEmail.mockResolvedValue({
+        user: record(),
+        passwordHash: await hashFor('right-password'),
+        googleSub: null,
+      });
+      const before = Math.floor(Date.now() / 1000);
+      await service.login({ email: 'a@b.com', password: 'right-password' });
+
+      const opts = issueToken.mock.calls[0]?.[1];
+      expect(opts?.authTimeSeconds).toBeGreaterThanOrEqual(before);
+      expect(opts?.authTimeSeconds).toBeLessThanOrEqual(Date.now() / 1000);
+      expect(refreshTokens.issued[0]?.authTime).toBe(opts?.authTimeSeconds);
     });
 
     it('answers a wrong password and an unknown email identically', async () => {
@@ -163,6 +185,11 @@ describe('AuthService', () => {
       await service.loginWithGoogle('id.token');
       expect(users.findCredentialsByEmail.mock.calls[0]?.[0]).toBe(
         'alice@corp.com',
+      );
+      // A Google id_token is a primary sign-in, like a password.
+      expect(refreshTokens.issued[0]?.authTime).toEqual(expect.any(Number));
+      expect(issueToken.mock.calls[0]?.[1]?.authTimeSeconds).toBe(
+        refreshTokens.issued[0]?.authTime,
       );
       expect(users.create.mock.calls[0]?.[0].email).toBe('alice@corp.com');
     });
@@ -408,6 +435,15 @@ describe('AuthService', () => {
       // wants name nullable and createdAt a string.
       expect(session.user.name).toBeNull();
       expect(typeof session.user.createdAt).toBe('string');
+    });
+
+    it('leaves the auth time off a session minted with no primary sign-in', async () => {
+      // The extension's code redemption calls `sessionFor` bare. Its family
+      // must not read as freshly signed in, or it could approve another
+      // extension on its own.
+      await service.sessionFor(record());
+      expect(issueToken.mock.calls[0]?.[1]).toEqual({});
+      expect(refreshTokens.issued[0]?.authTime).toBeUndefined();
     });
 
     it('mints a refresh family and dates expiresAt by the token lifetime', async () => {

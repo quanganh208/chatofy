@@ -26,6 +26,7 @@ async function loadPage(session: unknown, query: { challenge?: string | string[]
   }));
   vi.doMock('next-auth/react', () => ({ signOut: vi.fn() }));
   vi.doMock('@/clients/api-client', () => ({ authedFetch: vi.fn() }));
+  vi.doMock('@/config/server-env', () => ({ googleConfigured: false }));
   vi.doMock('@/i18n/server', async () => {
     const { createTranslator, en } = await import('@chatofy/i18n');
     return { getT: () => Promise.resolve(createTranslator(en)) };
@@ -45,6 +46,7 @@ afterEach(() => {
   vi.doUnmock('next/navigation');
   vi.doUnmock('next-auth/react');
   vi.doUnmock('@/clients/api-client');
+  vi.doUnmock('@/config/server-env');
   vi.doUnmock('@/i18n/server');
 });
 

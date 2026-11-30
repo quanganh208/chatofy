@@ -143,10 +143,15 @@ export class SessionRefreshService {
     const nowSeconds = Math.floor(Date.now() / 1000);
     const issuedAtSeconds = Math.max(nowSeconds, rotation.familyIssuedAt);
     return {
-      accessToken: await this.auth.issueToken(
-        rotation.userId,
-        issuedAtSeconds === nowSeconds ? undefined : { issuedAtSeconds },
-      ),
+      // `auth_time` is the FAMILY's, unchanged: a renewal proves possession of
+      // a refresh token, not of a password, so it must never make a session
+      // look freshly signed in. A family with none mints a token with none.
+      accessToken: await this.auth.issueToken(rotation.userId, {
+        ...(issuedAtSeconds === nowSeconds ? {} : { issuedAtSeconds }),
+        ...(rotation.authTime === null
+          ? {}
+          : { authTimeSeconds: rotation.authTime }),
+      }),
       refreshToken: rotation.refreshToken,
       expiresAt: new Date(
         (issuedAtSeconds === nowSeconds ? Date.now() : issuedAtSeconds * 1000) +

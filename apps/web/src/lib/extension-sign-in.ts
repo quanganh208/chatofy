@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ApiClientError } from '@chatofy/api-client';
 import { extensionCodeRequestSchema } from '@chatofy/types';
 
 /**
@@ -47,6 +48,18 @@ export function connectReturnPath(challenge: string): string {
 /** `/login`, set to come back to this page once someone has signed in. */
 export function loginReturningTo(challenge: string): `/login?next=${string}` {
   return `/login?next=${encodeURIComponent(connectReturnPath(challenge))}`;
+}
+
+/**
+ * The API refusing a code because the session's last password or Google sign-in is
+ * more than ten minutes old. A 403, never a 401, so `authedFetch` does not try to
+ * renew on it and nothing signs the reader out: the session is fine, it only has to
+ * prove the password (or Google) again before it can approve a new extension.
+ */
+export function isReauthRequired(err: unknown): boolean {
+  return (
+    err instanceof ApiClientError && err.status === 403 && err.error.code === 'REAUTH_REQUIRED'
+  );
 }
 
 /** How handing the code to the extension ended. */

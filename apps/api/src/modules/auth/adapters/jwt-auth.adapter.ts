@@ -17,7 +17,9 @@ import {
  * for providers that issue tokens themselves (e.g. custom JWT)" — this is that
  * provider.
  *
- * Tokens carry `sub` and nothing else. Every other fact about a user is one
+ * Tokens carry `sub` and, for a session that has one, `auth_time` — the instant
+ * of its last primary sign-in, a fact about the SESSION rather than the user,
+ * which is why it may live in the token. Every other fact about a user is one
  * lookup away and can change while a token is live; copying it into a
  * seven-day credential would mean serving a stale name or, worse, a
  * stale email long after the row moved on.
@@ -112,10 +114,14 @@ export class JwtAuthAdapter implements AuthAdapter {
    * checks `iat` only when a `maxAge` is set, and none is.
    */
   async issueToken(userId: string, opts?: IssueTokenOptions): Promise<string> {
-    return this.jwt.signAsync(
-      opts?.issuedAtSeconds === undefined
-        ? { sub: userId }
-        : { sub: userId, iat: opts.issuedAtSeconds },
-    );
+    return this.jwt.signAsync({
+      sub: userId,
+      ...(opts?.issuedAtSeconds === undefined
+        ? {}
+        : { iat: opts.issuedAtSeconds }),
+      ...(opts?.authTimeSeconds === undefined
+        ? {}
+        : { auth_time: opts.authTimeSeconds }),
+    });
   }
 }

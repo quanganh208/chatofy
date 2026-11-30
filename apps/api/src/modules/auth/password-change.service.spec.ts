@@ -145,6 +145,22 @@ describe('PasswordChangeService', () => {
     expect(new Date(session.token.expiresAt).getTime()).toBe(claims.exp * 1000);
   });
 
+  it('counts the change as a primary sign-in on the replacement session', async () => {
+    // The current password was checked in this request, so the next extension
+    // Connect must not ask for it again.
+    const session = await service.changePassword('user_1', {
+      currentPassword: CURRENT,
+      newPassword: NEXT,
+    });
+
+    const stamp = passwordChangedAt!.getTime() / 1000;
+    const claims = new JwtService({}).decode<{ auth_time: number }>(
+      session.token.accessToken,
+    );
+    expect(claims.auth_time).toBe(stamp);
+    expect(refreshTokens.issued[0]?.authTime).toBe(stamp);
+  });
+
   it('revokes a token issued before the change', async () => {
     const before = await adapter.issueToken('user_1');
     await service.changePassword('user_1', {

@@ -105,8 +105,15 @@ export class PasswordChangeService {
     // It is the stamp the repository WROTE, which only moves forward, so a reset
     // later in this same second still lands strictly after it and ends this
     // session too.
+    //
+    // It is also a PRIMARY sign-in: the current password was checked above, in
+    // this request, so the replacement session's `auth_time` is the stamp too.
+    // Leaving it out would make a password change look like a stale session,
+    // and the next extension Connect would ask for the password just typed.
+    const stampSeconds = changedAt.getTime() / 1000;
     return this.auth.sessionFor(user, {
-      issuedAtSeconds: changedAt.getTime() / 1000,
+      issuedAtSeconds: stampSeconds,
+      authTimeSeconds: stampSeconds,
     });
   }
 }

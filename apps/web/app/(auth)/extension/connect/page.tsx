@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { auth } from '@/../auth';
 import { ExtensionConnectClient } from '@/components/extension-connect/extension-connect-client';
+import { googleConfigured } from '@/config/server-env';
 import { getT } from '@/i18n/server';
 import { isCodeChallenge, loginReturningTo } from '@/lib/extension-sign-in';
 import { isLiveSession } from '@/lib/session-guard';
@@ -55,5 +56,11 @@ export default async function ExtensionConnectPage({
   const session = await auth();
   if (!isLiveSession(session)) redirect(loginReturningTo(challenge));
 
-  return <ExtensionConnectClient email={session?.user?.email ?? ''} challenge={challenge} />;
+  return (
+    <ExtensionConnectClient
+      email={session?.user?.email ?? ''}
+      challenge={challenge}
+      googleSignIn={googleConfigured}
+    />
+  );
 }

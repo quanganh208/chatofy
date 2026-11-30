@@ -71,7 +71,7 @@
  * ARGV[3] = token ttl ceiling   ARGV[4] = grace seconds
  *
  * Returns:
- *   { 'rotated' | 'grace' | 'recovered', userId, familyId, familyIssuedAt, newTokenTtl }
+ *   { 'rotated' | 'grace' | 'recovered', userId, familyId, familyIssuedAt, newTokenTtl, authTime }
  *   { 'reuse', userId }  |  { 'orphaned' }  |  { 'revoked' }  |  { 'notfound' }  |  { 'expired' }
  */
 export const ROTATE_REFRESH_TOKEN_LUA = `
@@ -152,7 +152,9 @@ redis.call('EXPIRE', newKey, newTtl)
 -- life and not a sliding window.
 redis.call('EXPIRE', famKey, famTtl)
 
-return { outcome, fam.userId, tok.familyId, fam.issuedAt, tostring(newTtl) }
+-- authTime is '' when the family has none: an extension family, or one
+-- written before the field existed. Never nil, so the reply keeps its shape.
+return { outcome, fam.userId, tok.familyId, fam.issuedAt, tostring(newTtl), fam.authTime or '' }
 `;
 
 /**

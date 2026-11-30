@@ -51,6 +51,11 @@ export type RotationResult =
       familyId: string;
       /** Epoch seconds, floored — see {@link IssuedRefreshToken.issuedAt}. */
       familyIssuedAt: number;
+      /**
+       * The family's last primary sign-in, epoch seconds, carried unchanged
+       * into every renewal. Null when it has none — see `issueFamily`.
+       */
+      authTime: number | null;
     }
   | { outcome: 'reuse'; userId: string }
   /**
@@ -93,10 +98,16 @@ export class RefreshTokenStore {
    *
    * `issuedAtSeconds` overrides the family's `issuedAt` for a password change,
    * whose replacement family must not predate the stamp it was minted after.
+   *
+   * `authTimeSeconds` is the primary sign-in this family was minted by. Omitted
+   * for a family that had none — the extension's, minted from a one-time code —
+   * and stored as '' so a renewal of it can never read as fresh. A family
+   * written before the field existed has no field at all and reads the same.
    */
   async issueFamily(
     userId: string,
     issuedAtSeconds?: number,
+    authTimeSeconds?: number,
   ): Promise<IssuedRefreshToken> {
     const familyId = randomUUID();
     const refreshToken = mintRefreshToken();
@@ -113,6 +124,10 @@ export class RefreshTokenStore {
         famExpiresAt: String(famExpiresAt),
         lastUsedGen: '0',
         epoch: '0',
+        authTime:
+          authTimeSeconds === undefined
+            ? ''
+            : String(Math.floor(authTimeSeconds)),
       })
       .expire(familyKey(familyId), REFRESH_TOKEN_TTL_SECONDS)
       .hSet(leafKey, {
@@ -161,6 +176,7 @@ export class RefreshTokenStore {
           userId: String(reply[1]),
           familyId: String(reply[2]),
           familyIssuedAt: Number(reply[3]),
+          authTime: parseAuthTime(reply[5]),
         };
       case 'reuse':
         return { outcome, userId: String(reply[1]) };
@@ -229,6 +245,20 @@ export class RefreshTokenStore {
     this.shas.set(script, loaded);
     return this.redis.evalSha(loaded, { keys, arguments: args });
   }
+}
+
+/**
+ * The family's `authTime` field as epoch seconds, or null.
+ *
+ * '' (no primary sign-in), a missing element (a script older than the field)
+ * and anything unparseable all mean null, which every freshness check reads as
+ * stale rather than as an error: refusing a renewal over it would sign out
+ * every session minted before the field existed.
+ */
+function parseAuthTime(raw: unknown): number | null {
+  if (typeof raw !== 'string' || raw === '') return null;
+  const seconds = Number(raw);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
 function isNoScriptError(err: unknown): boolean {

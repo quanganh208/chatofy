@@ -1406,6 +1406,10 @@ export const zh: Messages = {
   'web.extensionConnect.getExtension': '获取扩展程序',
   'web.extensionConnect.expired': '此登录链接已过期。请在扩展程序中再次点击“在网页上登录”。',
   'web.extensionConnect.failed': '未能连接扩展程序，请重试。',
+  'web.extensionConnect.reauthTitle': '确认是你本人',
+  'web.extensionConnect.reauthBody': '你已登录一段时间。请重新输入密码以连接扩展程序。',
+  'web.extensionConnect.reauthGoogle': '如果你使用 Google 登录，请改为选择“使用 Google 账号继续”。',
+  'web.extensionConnect.reauthSubmit': '确认并连接',
 
   'extension.languagePair.label': '语言',
   'extension.languagePair.me': '你说',

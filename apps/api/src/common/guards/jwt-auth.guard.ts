@@ -12,6 +12,7 @@ import {
   AUTH_ADAPTER,
   type AuthAdapter,
 } from '../../modules/auth/interfaces/auth-adapter.interface';
+import { authTimeOf } from '../../modules/auth/primary-sign-in-freshness';
 
 /** Pulls the credential out of `Authorization: Bearer <token>`. */
 function bearerToken(req: Request): string | null {
@@ -58,7 +59,11 @@ export class JwtAuthGuard implements CanActivate {
     if (!token) throw new UnauthorizedException('Missing access token');
 
     const claims = await this.auth.verifyToken(token);
-    req.auth = { userId: claims.sub };
+    const authTime = authTimeOf(claims);
+    req.auth =
+      authTime === undefined
+        ? { userId: claims.sub }
+        : { userId: claims.sub, authTime };
     return true;
   }
 }

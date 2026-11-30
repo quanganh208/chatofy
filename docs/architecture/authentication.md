@@ -49,7 +49,7 @@ machine entropy there is no search space to price up.
 | Key                  | Holds                                                                                         | TTL                         |
 | -------------------- | --------------------------------------------------------------------------------------------- | --------------------------- |
 | `rt:<sha256(token)>` | its `familyId`, `status`, `spentAt`, `replacedBy`, and its lineage counters `gen` and `epoch` | the family's remaining life |
-| `rtfam:<familyId>`   | `userId`, `issuedAt`, `revoked`, `famExpiresAt`, `lastUsedGen`, `epoch`                       | 30 days absolute            |
+| `rtfam:<familyId>`   | `userId`, `issuedAt`, `revoked`, `famExpiresAt`, `lastUsedGen`, `epoch`, `authTime`           | 30 days absolute            |
 
 One refresh number, not two: the family cap is 30 days absolute, and the web
 session cookie is set to the same 30 days so the two cannot disagree about when
@@ -327,11 +327,40 @@ out of the web does not sign the extension out, and the reverse.
 Tokens never pass through the page's JavaScript; only the code does, and the code
 is useless without the verifier the extension never sent anywhere.
 
-**Accepted limit.** Whoever holds a live web access token can mint a code for a
-challenge of their own and redeem it, turning a fifteen-minute credential into a
-thirty-day family. The other ways to make a session all need the password or a
-Google id_token. This was accepted for the first release. Binding the code to the
-web's own refresh family or to a recent sign-in is tracked in issue #412.
+#### Minting a code needs a recent sign-in
+
+A live access token is not enough to mint a code. Without a further check, anyone
+holding one (an XSS on the web origin, say) could mint a code for a challenge of
+their own and turn a fifteen-minute credential into a thirty-day family. So
+`POST /auth/extension/code` also requires a **primary sign-in, meaning a password
+or a Google id_token, within the last ten minutes**
+(`PRIMARY_SIGN_IN_MAX_AGE_SECONDS` in
+`apps/api/src/modules/auth/primary-sign-in-freshness.ts`).
+
+- **Where the time lives.** Login, Google sign-in and a password change (which
+  checks the current password in the same request) stamp `authTime` on the new
+  refresh family. Every access token that family mints carries it as the
+  `auth_time` claim. `JwtAuthGuard` copies the claim to `req.auth.authTime`.
+- **A renewal keeps it.** `/auth/refresh` copies the family's `authTime` into the
+  new token unchanged, because a refresh proves a refresh token and not a
+  password. A script that keeps the web session alive never makes it fresh.
+- **Missing means stale.** An extension family is minted by `sessionFor` with no
+  `authTime`, so an extension session cannot approve another extension.
+  Registration mints no session (the reader signs in after verifying), so it
+  stamps nothing. Families and tokens issued before this field existed have no
+  `authTime`. They still renew and work everywhere else, but they read as stale
+  here.
+- **The refusal.** A stale or missing time answers **403 `REAUTH_REQUIRED`**,
+  before the code store is touched. It is never 401, because every client reads
+  401 as "signed out" and `authedFetch` would try to renew on it.
+- **The web's answer.** `/extension/connect` shows a "Confirm it's you" step. The
+  password goes through the same `credentials` provider as `/login`, for the
+  account already signed in, which writes a fresh session into the cookie, and
+  the page then asks for the code again. Google (when configured) is the
+  ordinary OAuth round trip back to the same page, where Connect then succeeds.
+
+No schema change: families live in Redis, and a family without the field reads
+as stale.
 
 The page stays out of `robots.txt` like the other token pages. It is `noindex`
 and absent from the sitemap.

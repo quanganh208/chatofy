@@ -4,6 +4,8 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { CodedHttpException } from '../../common/exceptions/coded-http.exception';
+import { PRIMARY_SIGN_IN_MAX_AGE_SECONDS } from './primary-sign-in-freshness';
 import type { AuthSession } from '@chatofy/types';
 import type { RedisClient } from '../redis/redis-client.provider';
 import type { UsersService } from '../users/users.service';
@@ -16,6 +18,8 @@ import {
 import { ExtensionSignInService } from './extension-sign-in.service';
 
 const verifier = () => randomBytes(32).toString('base64url');
+/** An `auth_time` from a primary sign-in that just happened. */
+const fresh = () => Math.floor(Date.now() / 1000);
 const challengeOf = (v: string) =>
   createHash('sha256').update(v).digest('base64url');
 
@@ -99,7 +103,7 @@ describe('ExtensionSignInService', () => {
 
   it('trades a code and its verifier for a fresh session', async () => {
     const v = verifier();
-    const issued = await service.issueCode('user_1', challengeOf(v));
+    const issued = await service.issueCode('user_1', fresh(), challengeOf(v));
 
     expect(issued.code).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(new Date(issued.expiresAt).toISOString()).toBe(issued.expiresAt);
@@ -109,9 +113,69 @@ describe('ExtensionSignInService', () => {
     expect(auth.sessionFor).toHaveBeenCalledWith(record());
   });
 
+  describe('the recent primary sign-in gate', () => {
+    const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+    async function refusal(authTime: number | undefined) {
+      const err: unknown = await service
+        .issueCode('user_1', authTime, challengeOf(verifier()))
+        .then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+      return err;
+    }
+
+    it('mints for a sign-in right at the edge of the window', async () => {
+      const issued = await service.issueCode(
+        'user_1',
+        nowSeconds() - PRIMARY_SIGN_IN_MAX_AGE_SECONDS + 5,
+        challengeOf(verifier()),
+      );
+      expect(issued.code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    });
+
+    it('mints for a password-change stamp a second ahead of the clock', async () => {
+      await expect(
+        service.issueCode('user_1', nowSeconds() + 1, challengeOf(verifier())),
+      ).resolves.toHaveProperty('code');
+    });
+
+    it.each([
+      [
+        'older than the window',
+        () => nowSeconds() - PRIMARY_SIGN_IN_MAX_AGE_SECONDS - 1,
+      ],
+      [
+        'missing (an extension session, or a token minted before the claim)',
+        () => undefined,
+      ],
+    ])(
+      'answers 403 REAUTH_REQUIRED, never 401, for a sign-in %s',
+      async (_label, authTime) => {
+        const err = await refusal(authTime());
+        expect(err).toBeInstanceOf(CodedHttpException);
+        expect((err as CodedHttpException).code).toBe('REAUTH_REQUIRED');
+        expect((err as CodedHttpException).getStatus()).toBe(403);
+        // Refused before the store: nothing was minted that could be redeemed.
+        expect(redis.client.set).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it('mints the extension family with no primary sign-in of its own', async () => {
+    const v = verifier();
+    const { code } = await service.issueCode('user_1', fresh(), challengeOf(v));
+    await service.redeem(code, v);
+    // Called with the user alone: no `authTimeSeconds`, so the extension's
+    // session can never approve another extension.
+    expect(auth.sessionFor).toHaveBeenCalledWith(record());
+    expect(auth.sessionFor.mock.calls[0]).toHaveLength(1);
+  });
+
   it('refuses a code that was already used', async () => {
     const v = verifier();
-    const { code } = await service.issueCode('user_1', challengeOf(v));
+    const { code } = await service.issueCode('user_1', fresh(), challengeOf(v));
     await service.redeem(code, v);
 
     await expect(service.redeem(code, v)).rejects.toBeInstanceOf(
@@ -122,7 +186,7 @@ describe('ExtensionSignInService', () => {
 
   it('refuses a wrong verifier AND burns the code', async () => {
     const v = verifier();
-    const { code } = await service.issueCode('user_1', challengeOf(v));
+    const { code } = await service.issueCode('user_1', fresh(), challengeOf(v));
 
     await expect(service.redeem(code, verifier())).rejects.toBeInstanceOf(
       UnauthorizedException,
@@ -137,7 +201,7 @@ describe('ExtensionSignInService', () => {
 
   it('refuses a code after its 60 seconds are up', async () => {
     const v = verifier();
-    const { code } = await service.issueCode('user_1', challengeOf(v));
+    const { code } = await service.issueCode('user_1', fresh(), challengeOf(v));
     redis.advance(60_001);
 
     await expect(service.redeem(code, v)).rejects.toBeInstanceOf(
@@ -153,7 +217,7 @@ describe('ExtensionSignInService', () => {
 
   it('refuses when the account is gone by redemption time', async () => {
     const v = verifier();
-    const { code } = await service.issueCode('user_1', challengeOf(v));
+    const { code } = await service.issueCode('user_1', fresh(), challengeOf(v));
     users.findById.mockResolvedValueOnce(null);
 
     await expect(service.redeem(code, v)).rejects.toBeInstanceOf(
@@ -170,7 +234,11 @@ describe('ExtensionSignInService', () => {
     it('refuses a code minted before the change, with the same message', async () => {
       vi.useFakeTimers({ now: new Date('2026-11-28T10:00:00.000Z') });
       const v = verifier();
-      const { code } = await service.issueCode('user_1', challengeOf(v));
+      const { code } = await service.issueCode(
+        'user_1',
+        fresh(),
+        challengeOf(v),
+      );
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',
         passwordChangedAt: new Date('2026-11-28T10:00:10.000Z'),
@@ -188,7 +256,11 @@ describe('ExtensionSignInService', () => {
     it('refuses a code minted inside the same second as the change', async () => {
       vi.useFakeTimers({ now: new Date('2026-11-28T10:00:00.400Z') });
       const v = verifier();
-      const { code } = await service.issueCode('user_1', challengeOf(v));
+      const { code } = await service.issueCode(
+        'user_1',
+        fresh(),
+        challengeOf(v),
+      );
       // Writers ceil the stamp to the next whole second.
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',
@@ -207,14 +279,22 @@ describe('ExtensionSignInService', () => {
         passwordChangedAt: new Date('2026-11-28T10:00:10.000Z'),
       });
       const v = verifier();
-      const { code } = await service.issueCode('user_1', challengeOf(v));
+      const { code } = await service.issueCode(
+        'user_1',
+        fresh(),
+        challengeOf(v),
+      );
 
       await expect(service.redeem(code, v)).resolves.toBe(SESSION);
     });
 
     it('refuses when the account has no auth state any more', async () => {
       const v = verifier();
-      const { code } = await service.issueCode('user_1', challengeOf(v));
+      const { code } = await service.issueCode(
+        'user_1',
+        fresh(),
+        challengeOf(v),
+      );
       users.findAuthStateById.mockResolvedValueOnce(null);
 
       await expect(service.redeem(code, v)).rejects.toBeInstanceOf(
@@ -226,7 +306,7 @@ describe('ExtensionSignInService', () => {
 
   it('gives every refusal the same message', async () => {
     const v = verifier();
-    const { code } = await service.issueCode('user_1', challengeOf(v));
+    const { code } = await service.issueCode('user_1', fresh(), challengeOf(v));
     const messages = await Promise.all([
       service.redeem(code, verifier()).catch((e: Error) => e.message),
       service.redeem(code, v).catch((e: Error) => e.message),
@@ -245,13 +325,13 @@ describe('ExtensionSignInService', () => {
   it('answers 503 when Redis is down on issue', async () => {
     redis.client.set.mockRejectedValueOnce(new Error('ECONNREFUSED'));
     await expect(
-      service.issueCode('user_1', challengeOf(verifier())),
+      service.issueCode('user_1', fresh(), challengeOf(verifier())),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('answers 503 when the session cannot be minted', async () => {
     const v = verifier();
-    const { code } = await service.issueCode('user_1', challengeOf(v));
+    const { code } = await service.issueCode('user_1', fresh(), challengeOf(v));
     auth.sessionFor.mockRejectedValueOnce(new Error('ECONNREFUSED'));
 
     await expect(service.redeem(code, v)).rejects.toBeInstanceOf(
@@ -260,7 +340,11 @@ describe('ExtensionSignInService', () => {
   });
 
   it('keeps the code out of Redis keys', async () => {
-    const { code } = await service.issueCode('user_1', challengeOf(verifier()));
+    const { code } = await service.issueCode(
+      'user_1',
+      fresh(),
+      challengeOf(verifier()),
+    );
     expect([...redis.data.keys()]).toEqual([extensionCodeKey(code)]);
   });
 });

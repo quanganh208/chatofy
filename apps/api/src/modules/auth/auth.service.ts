@@ -125,7 +125,7 @@ export class AuthService {
     if (!found || found.passwordHash === null || !matches) {
       throw new UnauthorizedException(LOGIN_FAILED);
     }
-    return this.sessionFor(found.user);
+    return this.primarySessionFor(found.user);
   }
 
   /**
@@ -161,7 +161,9 @@ export class AuthService {
     //    this needs no email check at all.
     const linked = await this.users.findByGoogleSub(identity.sub);
     if (linked)
-      return this.sessionFor(await this.withGoogleAvatar(linked, identity));
+      return this.primarySessionFor(
+        await this.withGoogleAvatar(linked, identity),
+      );
 
     const email = normalizeEmail(identity.email);
     const existing = await this.users.findCredentialsByEmail(email);
@@ -184,7 +186,9 @@ export class AuthService {
           googleSub: identity.sub,
           ...(identity.name ? { name: identity.name } : {}),
         });
-        return this.sessionFor(await this.withGoogleAvatar(created, identity));
+        return this.primarySessionFor(
+          await this.withGoogleAvatar(created, identity),
+        );
       } catch (err) {
         if (err instanceof UserAlreadyExistsError) {
           throw new ConflictException(
@@ -236,7 +240,9 @@ export class AuthService {
         'That email is already linked to a different Google account',
       );
     }
-    return this.sessionFor(await this.withGoogleAvatar(linkedNow, identity));
+    return this.primarySessionFor(
+      await this.withGoogleAvatar(linkedNow, identity),
+    );
   }
 
   /** The caller's own profile, read fresh rather than taken from the token. */
@@ -456,22 +462,37 @@ export class AuthService {
   }
 
   /**
+   * A session minted by a primary sign-in that just happened — a password or a
+   * Google id_token checked in this request — so its `auth_time` is now.
+   */
+  private primarySessionFor(user: UserRecord): Promise<AuthSession> {
+    return this.sessionFor(user, {
+      authTimeSeconds: Math.floor(Date.now() / 1000),
+    });
+  }
+
+  /**
    * The one place a session is minted, so password login and Google login cannot
    * drift into returning different shapes.
+   *
+   * `authTimeSeconds` is the primary sign-in this session rests on, and it is
+   * OMITTED rather than defaulted on purpose: a caller that mints a session
+   * without having checked a password or a Google id_token — the extension's
+   * code redemption — must not hand out one that reads as freshly signed in.
    */
   async sessionFor(
     user: UserRecord,
-    opts: { issuedAtSeconds?: number } = {},
+    opts: { issuedAtSeconds?: number; authTimeSeconds?: number } = {},
   ): Promise<AuthSession> {
     if (!this.auth.issueToken) {
       throw new Error('The bound auth adapter cannot issue tokens');
     }
     // `issuedAtSeconds` is set only by a password change; see PasswordChangeService.
-    const { issuedAtSeconds } = opts;
-    const accessToken = await this.auth.issueToken(
-      user.id,
-      issuedAtSeconds === undefined ? undefined : { issuedAtSeconds },
-    );
+    const { issuedAtSeconds, authTimeSeconds } = opts;
+    const accessToken = await this.auth.issueToken(user.id, {
+      ...(issuedAtSeconds === undefined ? {} : { issuedAtSeconds }),
+      ...(authTimeSeconds === undefined ? {} : { authTimeSeconds }),
+    });
     // A fresh FAMILY per sign-in, not per user: two browsers hold two
     // independent lineages, so a replay detected in one does not sign the other
     // out, and signing out of one revokes only its own.
@@ -483,6 +504,7 @@ export class AuthService {
     const family = await this.refreshTokens.issueFamily(
       user.id,
       issuedAtSeconds,
+      authTimeSeconds,
     );
     return {
       user: toUserContract(user, this.avatarBaseUrl),
