@@ -1,0 +1,126 @@
+// The conference service's models, cut from ../schema.prisma, which stays the
+// authoritative monolith chain until cutover. The CI drift check
+// (scripts/check-service-schemas-match-monolith.mts) proves the four service
+// schemas together equal it, model for model.
+//
+// The client compiles with the service (nest build) instead of living in
+// node_modules, so each service image ships only its own.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/services/conference/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Conference {
+  id                   String    @id @default(cuid())
+  ownerId              String
+  title                String?
+  startedAt            DateTime?
+  endedAt              DateTime?
+  status               String    @default("waiting")
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  participants ConferenceParticipant[]
+  turns        ConferenceTurn[]
+  messages     ConferenceMessage[]
+  minutes      ConferenceMinutes?
+
+  @@index([ownerId, createdAt(sort: Desc)])
+}
+
+model ConferenceParticipant {
+  id             String    @id @default(cuid())
+  conferenceId   String
+  userId         String
+  displayName    String?
+  sourceLanguage String
+  status         String    @default("joined")
+  joinedAt       DateTime  @default(now())
+  leftAt         DateTime?
+
+  conference Conference          @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  turns      ConferenceTurn[]
+  messages   ConferenceMessage[]
+
+  @@unique([conferenceId, userId])
+  @@index([userId])
+}
+
+model ConferenceTurn {
+  id              String   @id @default(cuid())
+  conferenceId    String
+  participantId   String
+  sourceLanguage  String
+  sourceText      String
+  translations    Json?
+  createdAt       DateTime @default(now())
+
+  conference  Conference            @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  participant ConferenceParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  // The minutes read is `where conferenceId orderBy createdAt, id`; this is the
+  // only index leading with conferenceId (Postgres gets no implicit FK index).
+  @@index([conferenceId, createdAt])
+  @@index([participantId])
+}
+
+model ConferenceMessage {
+  id             String   @id @default(cuid())
+  conferenceId   String
+  participantId  String
+  text           String
+  sourceLanguage String
+  createdAt      DateTime @default(now())
+
+  conference  Conference            @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  participant ConferenceParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([conferenceId, createdAt(sort: Desc)])
+}
+
+// The one stored minutes copy of a conference room.
+//
+// The conference twin of `MeetingMinutes`, not a generalisation of it: that row
+// hangs off an owner-scoped `Conversation`, while these are read by every
+// participant of the room. Keyed by the conference alone — access is checked on
+// the Conference row (owner or participant) before this one is touched — and a
+// regenerate by any participant replaces it. Cascade-deleted with the room.
+model ConferenceMinutes {
+  id           String                        @id @default(cuid())
+  conferenceId String                        @unique
+  conference   Conference                    @relation(fields: [conferenceId], references: [id], onDelete: Cascade)
+  // 'pending' | 'generating' | 'ready' | 'failed' — validated as MinutesStatus
+  // at the application boundary, as on MeetingMinutes.
+  status       String
+  summary      String
+  keyPoints    String[]
+  decisions    String[]
+  actionItems  ConferenceMinutesActionItem[]
+  // When the READY artifact was produced; null for a failed row.
+  generatedAt  DateTime?
+  model        String?
+  createdAt    DateTime                      @default(now())
+  updatedAt    DateTime                      @updatedAt
+}
+
+// One action item of a conference's minutes — `MinutesActionItem`'s twin, for
+// the same reasons: a stable id the client addresses, and `position` to keep the
+// model's order. Cascade-deleted with its parent so a regenerate leaves no
+// orphans.
+model ConferenceMinutesActionItem {
+  id          String            @id
+  minutesId   String
+  minutes     ConferenceMinutes @relation(fields: [minutesId], references: [id], onDelete: Cascade)
+  description String
+  owner       String?
+  dueDate     String?
+  position    Int
+
+  @@index([minutesId])
+}

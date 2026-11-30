@@ -140,3 +140,7 @@ worktrees/
 # Meeting ruler: decoded recordings and per-run results stay local
 **/benchmarks/conference/data/
 **/benchmarks/conference/results/
+
+# Per-service Prisma clients, generated from apps/api/prisma/<svc>/schema.prisma
+# by `pnpm --filter api prisma:generate` (also run on install).
+apps/api/src/services/*/generated/

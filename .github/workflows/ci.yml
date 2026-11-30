@@ -335,6 +335,48 @@ jobs:
             --to-schema ./prisma/schema.prisma \
             --exit-code
 
+      # The per-service chains (apps/api/prisma/<svc>/), built the way a split
+      # deployment will: the admin bootstrap makes the roles and schemas, then
+      # each chain applies AS ITS OWN ROLE into its own schema, in a second
+      # database. A baseline that needs more than its role may do fails here.
+      # Each chain is then diffed against its schema, like the monolith above,
+      # in its own shadow database: the monolith's shadow reset drops `public`
+      # and pg_trgm with it.
+      - name: Apply the per-service migration chains
+        env:
+          PGPASSWORD: chatofy
+        run: |
+          psql -h localhost -U chatofy -d postgres -v ON_ERROR_STOP=1 \
+            -c 'CREATE DATABASE chatofy_services' \
+            -c 'CREATE DATABASE chatofy_services_shadow'
+          psql -h localhost -U chatofy -d chatofy_services_shadow -v ON_ERROR_STOP=1 \
+            -c 'CREATE EXTENSION pg_trgm'
+          psql -h localhost -U chatofy -d chatofy_services -v ON_ERROR_STOP=1 \
+            -v identity_password=ci -v workspace_password=ci \
+            -v billing_password=ci -v conference_password=ci \
+            -f deploy/db-split/01-roles-and-schemas.sql
+          cd apps/api
+          for s in identity workspace billing conference; do
+            key="$(echo "$s" | tr '[:lower:]' '[:upper:]')_DATABASE_URL"
+            url="postgresql://${s}_svc:ci@localhost:5432/chatofy_services?schema=$s"
+            env "$key=$url" pnpm exec prisma migrate deploy --config "prisma/$s/prisma.config.ts"
+            env "$key=$url" \
+              SHADOW_DATABASE_URL=postgresql://chatofy:chatofy@localhost:5432/chatofy_services_shadow \
+              pnpm exec prisma migrate diff --config "prisma/$s/prisma.config.ts" \
+                --from-migrations "prisma/$s/migrations" \
+                --to-schema "prisma/$s/schema.prisma" \
+                --exit-code
+          done
+
+      # Until the cutover the monolith chain stays authoritative, so the four
+      # service schemas must keep describing exactly it: model blocks, and the
+      # two databases' columns, indexes, constraints and extensions.
+      - name: Check the service schemas against the monolith
+        env:
+          MONOLITH_DATABASE_URL: postgresql://chatofy:chatofy@localhost:5432/chatofy
+          SERVICES_DATABASE_URL: postgresql://chatofy:chatofy@localhost:5432/chatofy_services
+        run: node apps/api/scripts/check-service-schemas-match-monolith.mts
+
       - name: Run the database-backed suites
         run: pnpm --filter api test:e2e:db
 
