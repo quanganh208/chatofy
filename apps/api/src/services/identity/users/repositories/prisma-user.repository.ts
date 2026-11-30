@@ -64,11 +64,12 @@ function toRecord(row: SelectedRow): UserRecord {
  *
  * Prisma has MOVED this, so both homes are read. Through v6 it was
  * `meta.target` — a column list, or an index name. Under v7's driver adapters
- * it is `meta.driverAdapterError.cause`, where `constraint.fields` carries
- * Postgres's quoted identifiers (`"googleSub"`, quotes included) and
- * `originalMessage` names the index (`User_googleSub_key`). Collecting all of
- * them means a match survives the next move; `auth.db-e2e-spec.ts` is what
- * proves which one actually arrives, because no mock can.
+ * it is `meta.driverAdapterError.cause`: what arrives today is
+ * `constraint.index` (`User_googleSub_key`) and an `originalMessage` naming the
+ * same index; `constraint.fields` (Postgres's quoted identifiers) is read in
+ * case it returns. Collecting all of them means a match survives the next
+ * move; `generated-client-errors.db-e2e-spec.ts` is what proves which one
+ * actually arrives, because no mock can.
  */
 function constraintNames(meta: unknown): string[] {
   if (typeof meta !== 'object' || meta === null) return [];
@@ -87,8 +88,12 @@ function constraintNames(meta: unknown): string[] {
       constraint?: unknown;
       originalMessage?: unknown;
     };
-    const fields = (constraint as { fields?: unknown } | undefined)?.fields;
+    const { fields, index } = (constraint ?? {}) as {
+      fields?: unknown;
+      index?: unknown;
+    };
     if (Array.isArray(fields)) names.push(...fields.map(String));
+    if (typeof index === 'string') names.push(index);
     if (typeof originalMessage === 'string') names.push(originalMessage);
   }
 
