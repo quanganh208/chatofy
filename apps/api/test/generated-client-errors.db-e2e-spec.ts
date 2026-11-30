@@ -7,6 +7,8 @@ import { isRetryableConflict } from '../src/prisma/serialization-retry';
 import { BillingPrismaService } from '../src/services/billing/prisma/billing-prisma.service';
 import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
 import { IdentityPrismaService } from '../src/services/identity/prisma/identity-prisma.service';
+import { UserAlreadyExistsError } from '../src/services/identity/users/interfaces/user-repository.interface';
+import { PrismaUserRepository } from '../src/services/identity/users/repositories/prisma-user.repository';
 import { WorkspacePrismaService } from '../src/services/workspace/prisma/workspace-prisma.service';
 
 // The error handlers never use `instanceof`: they read `code` (and, for
@@ -90,6 +92,33 @@ describe('generated clients throw the shapes the error handlers read (db-e2e)', 
       expect(isUniqueViolation(err)).toBe(true);
     });
 
+    // The user repository also has to tell WHICH unique column refused, from
+    // the index name. `constraint.index` is the structured home of that name;
+    // the repository reads the message text too, but must not depend on it.
+    it('from identity, naming the index, so a Google duplicate stays one', async () => {
+      const googleSub = `sub-${run}`;
+      const users = new PrismaUserRepository(identity);
+      await users.create({ email: `g1-${run}@db-e2e.example.com`, googleSub });
+
+      const err = await errorOf(() =>
+        identity.user.create({
+          data: { email: `g2-${run}@db-e2e.example.com`, googleSub },
+        }),
+      );
+      const cause = (
+        err as {
+          meta?: { driverAdapterError?: { cause?: { constraint?: unknown } } };
+        }
+      ).meta?.driverAdapterError?.cause;
+      expect(cause?.constraint).toEqual({ index: 'User_googleSub_key' });
+
+      const refused = await errorOf(() =>
+        users.create({ email: `g3-${run}@db-e2e.example.com`, googleSub }),
+      );
+      expect(refused).toBeInstanceOf(UserAlreadyExistsError);
+      expect((refused as UserAlreadyExistsError).field).toBe('googleSub');
+    });
+
     it('from workspace', async () => {
       const data = () => ({
         ownerId: owner,
@@ -135,7 +164,9 @@ describe('generated clients throw the shapes the error handlers read (db-e2e)', 
 
   // Write skew: two Serializable transactions each read the same rows, then
   // each insert one. Postgres must abort one of them, and the abort must be
-  // something `isRetryableConflict` re-runs.
+  // something `isRetryableConflict` re-runs. Today that is the commit-time
+  // shape (`cause.originalCode` 40001); the statement-time `P2034` did not
+  // occur in 120 probed pairs, and is covered by the same check's code list.
   describe('a serialization abort is retryable', () => {
     it('from workspace', async () => {
       const meet = barrier(2);
