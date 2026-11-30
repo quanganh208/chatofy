@@ -38,9 +38,13 @@ export function formatCreditSeconds(t: Translate, locale: Locale, seconds: numbe
 /**
  * A day in the reader's own calendar. An unparseable value renders as itself
  * rather than "Invalid Date".
+ *
+ * Vietnamese spells the month out ("29 tháng 11, 2026"): its short form, "29 thg 11",
+ * reads as machine output. English and Chinese keep the short month.
  */
 export function formatDay(locale: Locale, iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+  const month = locale === 'vi' ? 'long' : 'short';
+  return date.toLocaleDateString(locale, { year: 'numeric', month, day: 'numeric' });
 }

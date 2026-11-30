@@ -185,12 +185,11 @@ export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tool
 export { BrandMark } from './brand-mark.js';
 export { BrandWordmark } from './brand-wordmark.js';
 export {
-  LanguagePairPicker,
   LanguageSelect,
   pairAfterPick,
-  type LanguagePairLabels,
+  type DetectOption,
   type UnavailableLanguages,
-} from './language-pair-picker.js';
+} from './language-select.js';
 export { SegmentedControl, type SegmentedOption } from './segmented-control.js';
 export { StatusIndicator, type StatusTone } from './status-indicator.js';
 export { ThemeToggle, type ThemeChoice } from './theme-toggle.js';
