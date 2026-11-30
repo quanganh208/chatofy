@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { ACCESS_TOKEN_TTL_SECONDS, AuthService } from './auth.service';
 import { JwtAuthAdapter } from './adapters/jwt-auth.adapter';
+import { AccessTokenKeyring } from './access-token-keyring';
 import { isRevokedByPasswordChange } from '../../../libs/auth-guard/password-change-revocation';
 import { PasswordChangeService } from './password-change.service';
 import { SessionTerminator } from './session-terminator';
@@ -74,6 +75,7 @@ describe('PasswordChangeService', () => {
       {
         findAuthStateById: async () => ({ id: 'user_1', passwordChangedAt }),
       } as unknown as UsersService,
+      new AccessTokenKeyring(null, 'HS256'),
     );
     const auth = new AuthService(
       users,

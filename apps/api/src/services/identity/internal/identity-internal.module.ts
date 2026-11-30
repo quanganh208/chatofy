@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AccessTokenKeyringModule } from '../auth/access-token-keyring';
 import { UsersModule } from '../users/users.module';
 import { IdentityInternalController } from './identity-internal.controller';
 
@@ -8,7 +9,7 @@ import { IdentityInternalController } from './identity-internal.controller';
  * (`identity-app.module.ts`), never by the monolith, which has no use for it.
  */
 @Module({
-  imports: [UsersModule],
+  imports: [UsersModule, AccessTokenKeyringModule],
   controllers: [IdentityInternalController],
 })
 export class IdentityInternalModule {}

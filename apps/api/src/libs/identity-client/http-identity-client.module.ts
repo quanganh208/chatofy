@@ -6,6 +6,10 @@ import {
 } from '../internal-http/internal-fetch';
 import { HttpIdentityClient } from './http-identity-client';
 import { IDENTITY_CLIENT } from './identity-client.port';
+import type { JwksSource } from './jwks-key-cache';
+
+/** Identity's public signing keys, read over the same client. */
+export const IDENTITY_JWKS_SOURCE = Symbol('IDENTITY_JWKS_SOURCE');
 
 /**
  * `IDENTITY_CLIENT` over identity's internal API, for a split service. Reads
@@ -16,14 +20,23 @@ import { IDENTITY_CLIENT } from './identity-client.port';
 @Module({
   providers: [
     {
-      provide: IDENTITY_CLIENT,
+      provide: HttpIdentityClient,
       useFactory: () =>
         new HttpIdentityClient({
           baseUrl: requiredServiceUrl('IDENTITY_SERVICE_URL'),
           identity: internalCallerFromEnv(),
         }),
     },
+    { provide: IDENTITY_CLIENT, useExisting: HttpIdentityClient },
+    {
+      provide: IDENTITY_JWKS_SOURCE,
+      inject: [HttpIdentityClient],
+      useFactory:
+        (client: HttpIdentityClient): JwksSource =>
+        () =>
+          client.jwks(),
+    },
   ],
-  exports: [IDENTITY_CLIENT],
+  exports: [IDENTITY_CLIENT, IDENTITY_JWKS_SOURCE],
 })
 export class HttpIdentityClientModule {}

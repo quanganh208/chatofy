@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+import {
+  ACCESS_TOKEN_SIGN_ALGS,
+  loadAccessTokenSigningKey,
+} from '../../auth-guard/access-token-keys';
+
 /**
  * Wraps an optional schema so an empty-string env var is treated as "unset".
  * dotenv and .env.example commonly ship `KEY=` placeholders; without this,
@@ -34,6 +39,37 @@ export const envSchema = z.object({
   // produce a deployment that mints unverifiable tokens. 32 chars is the floor
   // for the HS256 key; `openssl rand -base64 32` clears it.
   AUTH_JWT_SECRET: z.string().min(32),
+  // The Ed25519 key identity signs access tokens with (one line of base64
+  // PKCS8 DER from `scripts/generate-jwt-keypair.mts`; a PEM also reads).
+  // OPTIONAL while access tokens move off HS256: unset, identity signs HS256
+  // under AUTH_JWT_SECRET as before. Loaded and self-tested here, so a key
+  // that cannot sign stops the boot instead of the first login. The secret
+  // above stays: purpose tokens derive from it, and HS256 access tokens still
+  // verify until the window closes.
+  AUTH_JWT_PRIVATE_KEY: emptyStringAsUndefined(
+    z
+      .string()
+      .optional()
+      .superRefine((value, ctx) => {
+        if (value === undefined) return;
+        try {
+          loadAccessTokenSigningKey(value);
+        } catch (err) {
+          ctx.addIssue({
+            code: 'custom',
+            // The loader's messages name the key, never its value.
+            message: err instanceof Error ? err.message : 'unusable key',
+          });
+        }
+      }),
+  ),
+  // Which algorithm access tokens are SIGNED with. Unset means EdDSA when the
+  // key above is set, HS256 otherwise. HS256 with the key kept is the
+  // rollback: EdDSA tokens already issued still verify. EdDSA without the key
+  // stops the boot.
+  AUTH_JWT_SIGN_ALG: emptyStringAsUndefined(
+    z.enum(ACCESS_TOKEN_SIGN_ALGS).optional(),
+  ),
   // Where the rotating refresh-token families live. DEFAULTED, not required:
   // the default is the port docker-compose publishes, and a required value
   // would break every e2e suite's env setup at once for a service they all

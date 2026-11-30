@@ -3,6 +3,7 @@ import type { Mock } from 'vitest';
 import { JwtService } from '@nestjs/jwt';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtAuthAdapter } from './jwt-auth.adapter';
+import { AccessTokenKeyring } from '../access-token-keyring';
 import type { UsersService } from '../../users/users.service';
 import type { UserRecord } from '../../users/interfaces/user-repository.interface';
 
@@ -38,7 +39,13 @@ describe('JwtAuthAdapter', () => {
         .fn()
         .mockResolvedValue({ id: 'user_1', passwordChangedAt: null }),
     };
-    adapter = new JwtAuthAdapter(jwt, users as unknown as UsersService);
+    // HS256: the algorithm these cases were written for, and the one still
+    // signed until a key is configured. EdDSA has its own spec.
+    adapter = new JwtAuthAdapter(
+      jwt,
+      users as unknown as UsersService,
+      new AccessTokenKeyring(null, 'HS256'),
+    );
   });
 
   it('issues a token that verifies back to the same subject', async () => {
