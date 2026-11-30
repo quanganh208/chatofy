@@ -34,7 +34,12 @@ export const envSchema = z.object({
     .enum(['development', 'production', 'test'])
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
-  DATABASE_URL: z.string().url(),
+  // The monolith's one database: every service's tables in `public`. OPTIONAL
+  // here because a split service never reads it — each reaches its own data
+  // through `<SVC>_DATABASE_URL` alone, so its Secrets need no whole-database
+  // URL at all. The monolith and the credits CLI still refuse to start
+  // without it: see `requireMonolithDatabaseUrl` in prisma/service-database.ts.
+  DATABASE_URL: emptyStringAsUndefined(z.string().url().optional()),
   // Signs and verifies every access token the API issues. REQUIRED — there is no
   // "auth off" mode, so a missing secret must stop the boot rather than silently
   // produce a deployment that mints unverifiable tokens. 32 chars is the floor

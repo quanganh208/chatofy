@@ -38,8 +38,8 @@ export class CliRefusal extends Error {
  * The CLI is bound to the monolith's database mode: its ledger client and its
  * `User` lookup both go through `DATABASE_URL` and the `public` schema. A split
  * billing process reads `BILLING_DATABASE_URL` and the `billing` schema
- * instead, and its container still carries a `DATABASE_URL` (the env schema
- * requires one). Run there, a grant would land in `public`, where the split
+ * instead, and its container may still carry a `DATABASE_URL` left over from
+ * before (it needs none, but one is only warned about). Run there, a grant would land in `public`, where the split
  * service never reads it, and nothing would fail. The presence of the split
  * key is what tells the two apart, so it is the one thing checked.
  */

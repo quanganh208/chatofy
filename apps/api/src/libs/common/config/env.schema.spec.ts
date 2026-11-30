@@ -140,25 +140,30 @@ const schemaKeys = Object.keys(envSchema.shape);
 /**
  * The keys the schema REFUSES to boot without — where parsing an absent value
  * fails outright, rather than falling back to a default or meaning "feature
- * off". Today that is DATABASE_URL and AUTH_JWT_SECRET.
+ * off". Today that is AUTH_JWT_SECRET, plus DATABASE_URL: optional to the
+ * schema, because a split service has none, but the monolith both templates
+ * configure refuses to boot without it.
  *
  * Used only on the production template, which carries a subset of the keys by
  * design. A subset is fine; a subset missing one of these is a deploy that
  * refuses to boot with the operator already committed, which is the drift this
  * file exists to catch.
  */
-const requiredKeys = schemaKeys.filter(
-  (key) =>
-    !envSchema.shape[key as keyof typeof envSchema.shape].safeParse(undefined)
-      .success,
-);
+const requiredKeys = [
+  ...schemaKeys.filter(
+    (key) =>
+      !envSchema.shape[key as keyof typeof envSchema.shape].safeParse(undefined)
+        .success,
+  ),
+  // Optional to the schema, required by the monolith the templates configure.
+  'DATABASE_URL',
+];
 
 describe('defaults', () => {
   // The least an env can hold and still boot. Each default below is what a
   // deployment used to restate in its own file; asserting them here is what
   // keeps prod.env free of them.
   const minimal = envSchema.parse({
-    DATABASE_URL: 'postgresql://u:p@localhost:5432/d',
     AUTH_JWT_SECRET: 'x'.repeat(32),
   });
 
@@ -177,6 +182,28 @@ describe('defaults', () => {
 
   it('has no switch for meetings, which always load', () => {
     expect(minimal).not.toHaveProperty('CONFERENCE_ENABLED');
+  });
+});
+
+describe('DATABASE_URL', () => {
+  // A split service boots with no whole-database URL; the monolith's own
+  // refusal is in service-database.spec.ts, where the URL is read.
+  const base = { AUTH_JWT_SECRET: 'x'.repeat(32) };
+
+  it('may be absent, as in a split deployment', () => {
+    expect(envSchema.parse(base).DATABASE_URL).toBeUndefined();
+  });
+
+  it('reads a blank placeholder as absent', () => {
+    expect(
+      envSchema.parse({ ...base, DATABASE_URL: '' }).DATABASE_URL,
+    ).toBeUndefined();
+  });
+
+  it('still refuses a value that is not a URL', () => {
+    expect(
+      envSchema.safeParse({ ...base, DATABASE_URL: 'not a url' }).success,
+    ).toBe(false);
   });
 });
 

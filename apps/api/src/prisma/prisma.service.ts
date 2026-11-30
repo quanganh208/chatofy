@@ -13,6 +13,7 @@ import {
   POOL_SIZE,
   type PooledDatabaseClient,
 } from '../libs/common/prisma/pool-budget';
+import { requireMonolithDatabaseUrl } from '../libs/common/prisma/service-database';
 
 /**
  * Wraps PrismaClient with NestJS lifecycle hooks.
@@ -32,12 +33,15 @@ export class PrismaService
    * `process.env` directly, which is what every other consumer in this app
    * does. Reading the raw environment here would have silently accepted an
    * empty string and turned a missing DATABASE_URL into a connection error at
-   * first query; the schema requires a URL and refuses to boot without one.
+   * first query. The schema leaves it optional, since a split service has
+   * none, so it is required here, where the monolith's client is built.
    */
   constructor(config: ConfigService<Env, true>) {
     super({
       adapter: new PrismaPg({
-        connectionString: config.get('DATABASE_URL', { infer: true }),
+        connectionString: requireMonolithDatabaseUrl(
+          config.get('DATABASE_URL', { infer: true }),
+        ),
         // Explicit, not pg's default of 10. A ledger transaction waiting on a
         // user's advisory lock holds a connection while it waits, so what one
         // account can hold matters more than the total. The live meter runs at
