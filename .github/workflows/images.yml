@@ -355,8 +355,10 @@ jobs:
       # always builds. Staging has no fallback: a staging image is only worth
       # building with its real origin, so while STAGING_API_BASE_URL is unset
       # the staging legs skip every later step and pass, on pull requests and
-      # on main alike. R2_PUBLIC_BASE_URL may be empty, which leaves avatars off
-      # in that image's CSP.
+      # on main alike. A built environment must also have its R2 public origin
+      # (prod falls back to the documented one): an image without it ships a
+      # CSP that blocks every avatar, so an enabled staging with
+      # STAGING_R2_PUBLIC_BASE_URL unset fails here, before it builds.
       - name: Origins
         id: origins
         env:
@@ -381,7 +383,7 @@ jobs:
           # CSP source expression next.config.ts builds from it.
           origin='^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
           [[ $api =~ $origin ]] || { echo "::error::$ENV_NAME API origin must look like https://host[:port], got '$api'"; exit 1; }
-          [[ -z $r2 || $r2 =~ $origin ]] || { echo "::error::$ENV_NAME R2 origin must look like https://host[:port], got '$r2'"; exit 1; }
+          [[ $r2 =~ $origin ]] || { echo "::error::$ENV_NAME R2 public origin must be set and look like https://host[:port], got '$r2' (repository variable ${ENV_NAME^^}_R2_PUBLIC_BASE_URL)"; exit 1; }
           { echo "build=true"; echo "api=$api"; echo "r2=$r2"; } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
@@ -408,11 +410,12 @@ jobs:
           cache-from: type=gha,scope=web-${{ matrix.env }}-${{ matrix.arch }}
           cache-to: type=gha,mode=min,scope=web-${{ matrix.env }}-${{ matrix.arch }}
 
-      - name: Check the baked API origin
+      - name: Check the baked origins
         if: steps.origins.outputs.build == 'true'
         env:
           API: ${{ steps.origins.outputs.api }}
-        run: apps/web/scripts/check-web-image.sh chatofy-web:check "$API"
+          R2: ${{ steps.origins.outputs.r2 }}
+        run: apps/web/scripts/check-web-image.sh chatofy-web:check "$API" "$R2"
 
       - name: Log in to GHCR
         if: steps.origins.outputs.build == 'true' && github.event_name == 'push'

@@ -30,8 +30,11 @@ export function serviceSchemaConfig(service: ServiceSchema) {
   // Without it Prisma keeps its history in `public._prisma_migrations`, the
   // monolith chain's table: a run against the monolith URL would leave a
   // failed `0_init_<svc>` row there and block the next monolith deploy.
-  if (new URL(url).searchParams.get('schema') !== service) {
-    throw new Error(`${key} must carry ?schema=${service}`);
+  // Exactly one: with a second `schema` parameter, which one wins would be
+  // up to whichever parser reads the URL, Prisma's or the adapter's.
+  const schemas = new URL(url).searchParams.getAll('schema');
+  if (schemas.length !== 1 || schemas[0] !== service) {
+    throw new Error(`${key} must carry exactly one ?schema=${service}`);
   }
   const shadow = process.env.SHADOW_DATABASE_URL
     ? new URL(process.env.SHADOW_DATABASE_URL)

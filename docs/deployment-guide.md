@@ -122,8 +122,9 @@ deploys them yet:
 - `chatofy-migrate:<sha>`: the Prisma CLI and every service's schema and
   chain (`--target migrate`). Run it as
   `docker run -e SERVICE=<svc> -e <SVC>_DATABASE_URL='postgresql://<svc>_svc:…@host/db?schema=<svc>' ghcr.io/<owner>/chatofy-migrate:<sha>`.
-  It runs `migrate deploy` by default; pass `migrate status` or
-  `migrate resolve --applied 0_init_<svc>` as arguments instead.
+  It runs `migrate deploy` by default. The only other commands it accepts are
+  `migrate status` and `migrate resolve --applied|--rolled-back <migration>`.
+  It refuses anything else, including `--config`, `--schema` and `--url`.
 - `chatofy-web:<env>-<sha>`: `staging` and `prod`, each with its own API
   origin baked in. The origins come from the repository variables
   `STAGING_API_BASE_URL` / `PROD_API_BASE_URL`, and the R2 origins from
@@ -131,7 +132,9 @@ deploys them yet:
   the origins above. Until `STAGING_API_BASE_URL` is set
   (`gh variable set STAGING_API_BASE_URL --body https://<host>`), staging web
   is skipped with a notice and not published. Prod builds and publishes on
-  its own either way.
+  its own either way. Once staging is enabled it also needs
+  `STAGING_R2_PUBLIC_BASE_URL`, or its legs fail before building: an image
+  without the R2 origin blocks every avatar in its CSP `img-src`.
 
 See [Per-service images](./architecture/modules-extension-ci.md#cicd).
 

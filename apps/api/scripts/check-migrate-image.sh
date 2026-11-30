@@ -91,12 +91,46 @@ expect_refusal() {
   grep -q -- "$pattern" <<<"$out" || { echo "$out" >&2; fail "refused $why without naming it"; }
   echo "ok: refuses $why"
 }
+
+# A command the entrypoint must turn away before Prisma starts: exit 2, its
+# own message, and no line Prisma prints once it has loaded a config. The URL
+# is valid but unreachable, so even a command that slipped through could not
+# touch a database.
+expect_entrypoint_refusal() {
+  local out code=0
+  out=$(docker run --rm -e SERVICE=identity \
+    -e IDENTITY_DATABASE_URL='postgresql://u:p@127.0.0.1:1/db?schema=identity' \
+    "$IMAGE" "$@" 2>&1) || code=$?
+  [[ $code -eq 2 ]] || { echo "$out" >&2; fail "'$*' exited $code, not the entrypoint's refusal (2)"; }
+  grep -q "^migrate image: " <<<"$out" || { echo "$out" >&2; fail "'$*' refused without the entrypoint's message"; }
+  if grep -qi "prisma" <<<"$(grep -v '^migrate image: \|^accepted: ' <<<"$out")"; then
+    echo "$out" >&2; fail "'$*' reached the Prisma CLI"
+  fi
+  echo "ok: the entrypoint refuses '$*' before Prisma starts"
+}
 expect_refusal "no SERVICE" "SERVICE must name" docker run --rm "$IMAGE"
 expect_refusal "SERVICE=realtime-translate" "SERVICE must name" \
   docker run --rm -e SERVICE=realtime-translate "$IMAGE"
-expect_refusal "a URL without ?schema" "must carry ?schema=identity" \
+expect_refusal "a URL without ?schema" "must carry exactly one ?schema=identity" \
   docker run --rm -e SERVICE=identity \
   -e IDENTITY_DATABASE_URL=postgresql://u:p@127.0.0.1:1/db "$IMAGE" migrate status
+expect_refusal "a URL with two schema parameters" "must carry exactly one ?schema=identity" \
+  docker run --rm -e SERVICE=identity \
+  -e 'IDENTITY_DATABASE_URL=postgresql://u:p@127.0.0.1:1/db?schema=identity&schema=public' \
+  "$IMAGE" migrate status
+expect_entrypoint_refusal migrate reset --force
+expect_entrypoint_refusal db push
+expect_entrypoint_refusal db execute --stdin
+expect_entrypoint_refusal migrate dev
+expect_entrypoint_refusal studio
+expect_entrypoint_refusal migrate status -- --config x
+expect_entrypoint_refusal migrate deploy --schema x
+expect_entrypoint_refusal migrate deploy --config=/tmp/x.ts
+expect_entrypoint_refusal migrate status --url postgresql://u:p@127.0.0.1:1/db
+expect_entrypoint_refusal migrate deploy extra
+expect_entrypoint_refusal migrate resolve --applied
+expect_entrypoint_refusal migrate resolve --applied '0_init;rm'
+expect_entrypoint_refusal 'migrate deploy'
 
 # 3. A monolith database at the head of this checkout's chain, then split.
 [[ -z $(psql_admin -c "SELECT 1 FROM pg_database WHERE datname = '$DB'") ]] ||
