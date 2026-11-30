@@ -120,7 +120,7 @@ export class PolarWebhookHandler {
       await this.review(tx, order, 'user_mismatch', null, planCode);
       return 'refused_user_mismatch';
     }
-    if (!(await this.allowlist.allowsUser(userId, tx))) {
+    if (!(await this.allowlist.allowsUser(userId))) {
       await this.review(tx, order, 'refused_allowlist', userId, planCode);
       return 'refused_allowlist';
     }

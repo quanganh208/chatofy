@@ -26,68 +26,21 @@ const SERVICES = [
  * to end empty. Specs follow the file they test.
  */
 export const BOUNDARY_ALLOWLIST = [
-  // CREDIT_LEDGER, resolved in-process from billing's CreditsModule.
-  { files: ['src/libs/minutes-core/minutes-pass.ts'], reach: ['billing'] },
-  {
-    files: ['src/services/workspace/minutes/minutes.service.ts'],
-    reach: ['billing'],
-  },
-  {
-    files: [
-      'src/services/conference/conference/services/conference-minutes.service.ts',
-    ],
-    reach: ['billing'],
-  },
-  {
-    files: [
-      'src/services/realtime-translate/metering/meter-lease-sync.ts',
-      'src/services/realtime-translate/metering/translation-meter.ts',
-      'src/services/realtime-translate/translate/translate.controller.ts',
-    ],
-    reach: ['billing'],
-  },
-  // AuthModule for AUTH_ADAPTER and AuthService, plus CreditsModule for the ledger.
-  {
-    files: [
-      'src/services/workspace/minutes/minutes.module.ts',
-      'src/services/realtime-translate/translate/translate.module.ts',
-    ],
-    reach: ['identity', 'billing'],
-  },
-  {
-    files: [
-      'src/services/workspace/translation-contexts/translation-contexts.module.ts',
-      'src/services/workspace/conversations/conversations.module.ts',
-      'src/services/workspace/teams/teams.module.ts',
-      'src/services/workspace/glossaries/glossaries.module.ts',
-    ],
-    reach: ['identity'],
-  },
-  // AuthMailer: the team invite mail reuses identity's link builder.
-  {
-    files: ['src/services/workspace/teams/invites/team-invites.service.ts'],
-    reach: ['identity'],
-  },
-  // SessionTerminator: identity ends a user's live sockets on a password change.
+  // SessionTerminator: identity closes a user's live sockets when their
+  // sessions end. Becomes an event on the stream.
   {
     files: [
       'src/services/realtime-translate/translate/translate.gateway.ts',
       'src/services/realtime-translate/translate/translate.gateway.spec.ts',
+      'src/services/realtime-translate/translate/translate.module.ts',
       'src/services/conference/conference/conference.gateway.ts',
+      'src/services/conference/conference/conference.gateway.spec.ts',
+      'src/services/conference/conference/conference.module.ts',
     ],
     reach: ['identity'],
   },
-  // SessionTerminator in the conference gateway spec.
-  {
-    files: ['src/services/conference/conference/conference.gateway.spec.ts'],
-    reach: ['identity'],
-  },
-  // The conference root: AUTH_ADAPTER, minutes and the ledger.
-  {
-    files: ['src/services/conference/conference/conference.module.ts'],
-    reach: ['identity', 'workspace', 'billing'],
-  },
 ];
+
 
 /** The pattern that refuses a relative import reaching any of `services`. */
 const reaching = (services) => ({

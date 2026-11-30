@@ -10,6 +10,7 @@ import { BillingServiceModule } from './services/billing/billing-service.module'
 import { InProcessCreditLedgerClientModule } from './services/billing/credits/in-process-credit-ledger-client.module';
 import { ConferenceServiceModule } from './services/conference/conference-service.module';
 import { IdentityServiceModule } from './services/identity/identity-service.module';
+import { InProcessIdentityClientModule } from './services/identity/internal/in-process-identity-client.module';
 import { AuthModule } from './services/identity/auth/auth.module';
 import { RealtimeTranslateServiceModule } from './services/realtime-translate/realtime-translate-service.module';
 import { WorkspaceServiceModule } from './services/workspace/workspace-service.module';
@@ -28,6 +29,9 @@ import { WorkspaceServiceModule } from './services/workspace/workspace-service.m
     // AUTH_ADAPTER binding. Once per composition root.
     AuthGuardModule.forRoot({ adapter: AuthModule }),
     IdentityServiceModule,
+    // IDENTITY_CLIENT for workspace and billing, answered by identity in this
+    // process. A split service binds it over HTTP.
+    InProcessIdentityClientModule,
     WorkspaceServiceModule,
     StorageModule,
     RealtimeTranslateServiceModule,

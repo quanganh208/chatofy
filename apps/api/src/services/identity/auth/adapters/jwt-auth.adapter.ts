@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../../users/users.service';
-import { isRevokedByPasswordChange } from '../password-change-revocation';
+import { verifyAccessToken } from '../../../../libs/auth-guard/verify-access-token';
 import {
   AuthAdapter,
   AuthClaims,
@@ -32,59 +32,15 @@ export class JwtAuthAdapter implements AuthAdapter {
   ) {}
 
   /**
-   * Rejects anything that is not a live, correctly signed, unrevoked token.
-   *
-   * Expiry, signature and malformed input all arrive as a throw from
-   * `verifyAsync`, and all mean the same thing to a caller — no identity — so
-   * they collapse into one UnauthorizedException rather than telling an
-   * attacker which of the three they hit.
-   *
-   * THIS IS A REVOCATION PATH. It costs one indexed primary-key read per
-   * authenticated request and per socket upgrade, and it buys two things: a
-   * deleted user's token stops working, and a token issued before a password
-   * change stops working. `JwtAuthGuard` and the gateway's `verifyClient` both
-   * route through here, so neither needs its own check and neither can drift.
+   * Rejects anything that is not a live, correctly signed, unrevoked token,
+   * reading the revocation state from identity's own repository. The rule
+   * itself is `verifyAccessToken`, shared with every other service.
+   * `JwtAuthGuard` and the gateways' upgrade check both route through here.
    */
-  async verifyToken(token: string): Promise<AuthClaims> {
-    let claims: AuthClaims;
-    try {
-      const decoded = await this.jwt.verifyAsync<{ sub?: unknown }>(token);
-      if (typeof decoded.sub !== 'string' || decoded.sub.length === 0) {
-        throw new UnauthorizedException('Invalid token');
-      }
-      claims = decoded as AuthClaims;
-    } catch {
-      throw new UnauthorizedException('Invalid token');
-    }
-
-    // The database read sits OUTSIDE that catch, deliberately.
-    //
-    // Collapsing everything into 401 is right for the three CRYPTOGRAPHIC
-    // failures above and wrong for an infrastructure one. A restarted or briefly
-    // unreachable Postgres would otherwise answer every request and every
-    // upgrade with 401 — and `use-auth-recovery.ts` on the web reads a 401 from
-    // GET /auth/me as proof the session is gone and calls `signOut()`. A
-    // thirty-second blip would forcibly sign out every active user across web,
-    // extension and mobile, and they could not sign back in, because login needs
-    // the same database. A thrown read must stay a 5xx.
-    //
-    // So the two failure modes are told apart explicitly: a NULL row is a user
-    // who is gone (401); a THROWN read is a fault (propagated).
-    const state = await this.users.findAuthStateById(claims.sub);
-    if (!state) throw new UnauthorizedException('Invalid token');
-
-    // The rounding, the fail-closed handling of a missing `iat`, and WHY both
-    // are shaped that way live in `isRevokedByPasswordChange`. Shared with
-    // `SessionRefreshService`, which applies the same rule to a refresh
-    // family's `issuedAt` — a refresh token carries no `iat` of its own, so
-    // without that second caller one could mint a fresh access token and
-    // resurrect the session a reset existed to kill. Two copies of this
-    // comparison drifting apart is a silent revocation hole.
-    if (isRevokedByPasswordChange(claims.iat, state.passwordChangedAt)) {
-      throw new UnauthorizedException('Invalid token');
-    }
-
-    return claims;
+  verifyToken(token: string): Promise<AuthClaims> {
+    return verifyAccessToken(this.jwt, token, (id) =>
+      this.users.findAuthStateById(id),
+    );
   }
 
   /**

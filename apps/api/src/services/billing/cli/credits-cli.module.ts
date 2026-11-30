@@ -14,6 +14,9 @@ import { CreditOwnerTools } from '../credits/credit-owner-tools.service';
 import { CreditsLedger } from '../credits/credits-ledger.service';
 import { PlanCatalog } from '../credits/plan-catalog';
 import { PrismaModule } from '../../../prisma/prisma.module';
+import { PrismaService } from '../../../prisma/prisma.service';
+import { IDENTITY_CLIENT } from '../../../libs/identity-client/identity-client.port';
+import { cliIdentityClient } from './cli-identity-client';
 import {
   CliRefusal,
   guardDatabase,
@@ -42,7 +45,16 @@ function creditsCliModule(): Type {
       }),
       PrismaModule,
     ],
-    providers: [PlanCatalog, CreditsLedger, CreditOwnerTools],
+    providers: [
+      PlanCatalog,
+      CreditsLedger,
+      CreditOwnerTools,
+      {
+        provide: IDENTITY_CLIENT,
+        inject: [PrismaService],
+        useFactory: cliIdentityClient,
+      },
+    ],
   })
   class CreditsCliModule {}
   return CreditsCliModule;

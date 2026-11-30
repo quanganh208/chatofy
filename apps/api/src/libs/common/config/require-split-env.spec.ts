@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  requireSplitEnv,
+  SPLIT_SERVICES,
+  type SplitService,
+} from './require-split-env';
+
+const token = (c: string) => c.repeat(32);
+const complete: NodeJS.ProcessEnv = {
+  IDENTITY_CLIENT: 'http',
+  IDENTITY_SERVICE_URL: 'http://identity:3000',
+  CREDIT_LEDGER: 'http',
+  BILLING_SERVICE_URL: 'http://billing:3000',
+  INTERNAL_TOKEN_WORKSPACE: token('w'),
+  INTERNAL_TOKEN_BILLING: token('b'),
+  INTERNAL_TOKEN_CONFERENCE: token('c'),
+  INTERNAL_TOKEN_REALTIME_TRANSLATE: token('r'),
+};
+const envFor = (service: SplitService, overrides: NodeJS.ProcessEnv = {}) => ({
+  ...complete,
+  SERVICE_NAME: service,
+  ...overrides,
+});
+
+describe('requireSplitEnv', () => {
+  it.each(SPLIT_SERVICES)(
+    'lets %s boot on a complete split configuration',
+    (service) => {
+      expect(() => requireSplitEnv(service, envFor(service))).not.toThrow();
+    },
+  );
+
+  it.each([
+    'workspace',
+    'conference',
+    'realtime-translate',
+    'billing',
+  ] as const)('refuses %s on the in-process identity default', (service) => {
+    expect(() =>
+      requireSplitEnv(
+        service,
+        envFor(service, { IDENTITY_CLIENT: 'inprocess' }),
+      ),
+    ).toThrow(/IDENTITY_CLIENT must be http/);
+    expect(() =>
+      requireSplitEnv(service, envFor(service, { IDENTITY_CLIENT: undefined })),
+    ).toThrow(/IDENTITY_CLIENT must be http/);
+  });
+
+  it.each(['workspace', 'conference', 'realtime-translate'] as const)(
+    'refuses %s without an HTTP ledger',
+    (service) => {
+      expect(() =>
+        requireSplitEnv(
+          service,
+          envFor(service, { CREDIT_LEDGER: 'inprocess' }),
+        ),
+      ).toThrow(/CREDIT_LEDGER must be http/);
+      expect(() =>
+        requireSplitEnv(
+          service,
+          envFor(service, { BILLING_SERVICE_URL: 'billing:3000' }),
+        ),
+      ).toThrow(/BILLING_SERVICE_URL/);
+    },
+  );
+
+  it('refuses identity when a caller it answers has no token', () => {
+    expect(() =>
+      requireSplitEnv(
+        'identity',
+        envFor('identity', { INTERNAL_TOKEN_CONFERENCE: 'short' }),
+      ),
+    ).toThrow(/INTERNAL_TOKEN_CONFERENCE/);
+  });
+
+  it('refuses a process whose SERVICE_NAME names another service', () => {
+    expect(() => requireSplitEnv('billing', envFor('workspace'))).toThrow(
+      /SERVICE_NAME must be billing/,
+    );
+  });
+
+  it('names every problem at once', () => {
+    expect(() => requireSplitEnv('workspace', {})).toThrow(
+      /SERVICE_NAME[\s\S]*IDENTITY_CLIENT[\s\S]*CREDIT_LEDGER[\s\S]*INTERNAL_TOKEN_WORKSPACE/,
+    );
+  });
+});

@@ -1,0 +1,96 @@
+import {
+  INTERNAL_CALLERS,
+  internalTokenEnvKey,
+  type InternalCaller,
+} from '../../internal-http/internal-route-allowlist';
+import { MIN_INTERNAL_TOKEN_LENGTH } from '../../internal-http/internal-credentials';
+
+export const SPLIT_SERVICES = [
+  'identity',
+  'workspace',
+  'billing',
+  'conference',
+  'realtime-translate',
+] as const;
+export type SplitService = (typeof SPLIT_SERVICES)[number];
+
+interface SplitRequirements {
+  /** Selection keys that must be exactly `http`, each with the base URL it needs. */
+  http: readonly { key: string; url: string }[];
+  /** Caller tokens this service must hold: its own, and those of every caller it answers. */
+  tokens: readonly InternalCaller[];
+}
+
+const ANSWERS_ALL: readonly InternalCaller[] = INTERNAL_CALLERS;
+const IDENTITY_HTTP = {
+  key: 'IDENTITY_CLIENT',
+  url: 'IDENTITY_SERVICE_URL',
+} as const;
+const LEDGER_HTTP = {
+  key: 'CREDIT_LEDGER',
+  url: 'BILLING_SERVICE_URL',
+} as const;
+
+/**
+ * What each split service needs before it may boot. The `inprocess`
+ * defaults exist only for the monolith, where every service is in one
+ * process; a split service left on one would reach for a module it does not
+ * contain, or — worse — answer from a database that is not its own.
+ */
+export const SPLIT_REQUIREMENTS: Record<SplitService, SplitRequirements> = {
+  identity: { http: [], tokens: ANSWERS_ALL },
+  billing: {
+    http: [IDENTITY_HTTP],
+    tokens: ['billing', 'workspace', 'conference', 'realtime-translate'],
+  },
+  workspace: { http: [IDENTITY_HTTP, LEDGER_HTTP], tokens: ['workspace'] },
+  conference: { http: [IDENTITY_HTTP, LEDGER_HTTP], tokens: ['conference'] },
+  'realtime-translate': {
+    http: [IDENTITY_HTTP, LEDGER_HTTP],
+    tokens: ['realtime-translate'],
+  },
+};
+
+function isHttpUrl(value: string | undefined): boolean {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Throws, naming every problem at once, unless `env` is a complete split
+ * configuration for `service`. Reads the raw environment rather than the
+ * validated config, because the monolith's schema defaults are exactly what
+ * this refuses. A split entrypoint calls it before anything else.
+ */
+export function requireSplitEnv(
+  service: SplitService,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  const problems: string[] = [];
+  if (env.SERVICE_NAME !== service) {
+    problems.push(`SERVICE_NAME must be ${service}`);
+  }
+  const needs = SPLIT_REQUIREMENTS[service];
+  for (const { key, url } of needs.http) {
+    if (env[key] !== 'http') problems.push(`${key} must be http`);
+    if (!isHttpUrl(env[url])) problems.push(`${url} must be an http(s) URL`);
+  }
+  for (const caller of needs.tokens) {
+    const key = internalTokenEnvKey(caller);
+    if ((env[key] ?? '').length < MIN_INTERNAL_TOKEN_LENGTH) {
+      problems.push(
+        `${key} must be at least ${MIN_INTERNAL_TOKEN_LENGTH} characters`,
+      );
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `${service} cannot start split:\n  ${problems.join('\n  ')}`,
+    );
+  }
+}

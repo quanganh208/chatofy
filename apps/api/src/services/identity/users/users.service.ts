@@ -28,6 +28,14 @@ export class UsersService {
     return this.userRepo.findById(id);
   }
 
+  findManyByIds(ids: readonly string[]): Promise<UserRecord[]> {
+    return this.userRepo.findManyByIds(ids);
+  }
+
+  findByEmail(email: string): Promise<UserRecord | null> {
+    return this.userRepo.findByEmail(email);
+  }
+
   /**
    * The revocation read, exposed because `JwtAuthAdapter` injects this service
    * rather than the repository.

@@ -62,6 +62,7 @@ export const settle = (): Promise<unknown> =>
 export function mockUsers(): Mocked<UserRepository> {
   return {
     findById: vi.fn(),
+    findManyByIds: vi.fn(),
     findByEmail: vi.fn(),
     findByGoogleSub: vi.fn(),
     findCredentialsByEmail: vi.fn(),

@@ -1,0 +1,88 @@
+import { UnauthorizedException } from '@nestjs/common';
+import type { JwtService } from '@nestjs/jwt';
+
+import type { AuthClaims } from './auth-adapter.interface';
+import { isRevokedByPasswordChange } from './password-change-revocation';
+
+/** The two facts about a user that can revoke a live access token. */
+export interface TokenRevocationState {
+  passwordChangedAt: Date | null;
+}
+
+/**
+ * How the verifier reads a user's revocation state: identity reads its own
+ * repository, any other service asks identity. `null` means the user is gone;
+ * a THROWN read means the read failed, and must stay a fault.
+ */
+export type ReadRevocationState = (
+  userId: string,
+) => Promise<TokenRevocationState | null>;
+
+export interface VerifyAccessTokenOptions {
+  /**
+   * Accept a token past its `exp`, checking signature, subject and revocation
+   * only. For a live connection's own lease, whose upgrade token outlives the
+   * access TTL by design; never for a request a user just made.
+   */
+  ignoreExpiration?: boolean;
+}
+
+/**
+ * Rejects anything that is not a live, correctly signed, unrevoked token.
+ * Every service verifies through here, so the rule cannot drift between them.
+ *
+ * Expiry, signature and malformed input all arrive as a throw from
+ * `verifyAsync`, and all mean the same thing to a caller — no identity — so
+ * they collapse into one UnauthorizedException rather than telling an
+ * attacker which of the three they hit.
+ *
+ * THIS IS A REVOCATION PATH. It costs one revocation-state read per
+ * authenticated request and per socket upgrade, and it buys two things: a
+ * deleted user's token stops working, and a token issued before a password
+ * change stops working.
+ */
+export async function verifyAccessToken(
+  jwt: JwtService,
+  token: string,
+  readState: ReadRevocationState,
+  options: VerifyAccessTokenOptions = {},
+): Promise<AuthClaims> {
+  let claims: AuthClaims;
+  try {
+    const decoded = await jwt.verifyAsync<{ sub?: unknown }>(token, {
+      ...(options.ignoreExpiration ? { ignoreExpiration: true } : {}),
+    });
+    if (typeof decoded.sub !== 'string' || decoded.sub.length === 0) {
+      throw new UnauthorizedException('Invalid token');
+    }
+    claims = decoded as AuthClaims;
+  } catch {
+    throw new UnauthorizedException('Invalid token');
+  }
+
+  // The state read sits OUTSIDE that catch, deliberately.
+  //
+  // Collapsing everything into 401 is right for the three CRYPTOGRAPHIC
+  // failures above and wrong for an infrastructure one. An unreachable
+  // database or identity service would otherwise answer every request and
+  // every upgrade with 401 — and `use-auth-recovery.ts` on the web reads a 401
+  // from GET /auth/me as proof the session is gone and calls `signOut()`. A
+  // thirty-second blip would forcibly sign out every active user across web,
+  // extension and mobile. A thrown read must stay a 5xx.
+  //
+  // So the two failure modes are told apart explicitly: a NULL state is a user
+  // who is gone (401); a THROWN read is a fault (propagated).
+  const state = await readState(claims.sub);
+  if (!state) throw new UnauthorizedException('Invalid token');
+
+  // The rounding, the fail-closed handling of a missing `iat`, and WHY both
+  // are shaped that way live in `isRevokedByPasswordChange`. Shared with
+  // `SessionRefreshService`, which applies the same rule to a refresh
+  // family's `issuedAt`. Two copies of this comparison drifting apart is a
+  // silent revocation hole.
+  if (isRevokedByPasswordChange(claims.iat, state.passwordChangedAt)) {
+    throw new UnauthorizedException('Invalid token');
+  }
+
+  return claims;
+}

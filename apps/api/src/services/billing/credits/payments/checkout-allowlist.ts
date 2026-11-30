@@ -1,8 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Prisma } from '@prisma/client';
 import type { Env } from '../../../../libs/common/config/env.schema';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import {
+  IDENTITY_CLIENT,
+  profileById,
+  type IdentityClientPort,
+} from '../../../../libs/identity-client/identity-client.port';
 import { normalizeEmail } from '../../../../libs/auth-guard/normalize-email';
 
 /**
@@ -27,12 +30,15 @@ export function isCheckoutAllowed(
   return allowlist.has(normalizeEmail(email));
 }
 
-type UserReader = Pick<Prisma.TransactionClient, 'user'>;
-
 /**
  * Who may buy. Checked at checkout AND again when a payment is granted, so a
  * checkout link made outside the API, or an account removed from the list
  * after it paid, is refused and recorded rather than credited.
+ *
+ * The email is identity's, read through `IDENTITY_CLIENT` — outside any
+ * billing transaction, which is safe because nothing in the allowlist decision
+ * depends on the ledger rows that transaction locks. An identity outage
+ * throws, so a webhook rolls back and is redelivered rather than refused.
  */
 @Injectable()
 export class CheckoutAllowlist {
@@ -40,7 +46,7 @@ export class CheckoutAllowlist {
 
   constructor(
     config: ConfigService<Env, true>,
-    private readonly prisma: PrismaService,
+    @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClientPort,
   ) {
     this.allowlist = parseAllowlist(
       config.get('BILLING_CHECKOUT_ALLOWLIST', { infer: true }),
@@ -52,22 +58,12 @@ export class CheckoutAllowlist {
   }
 
   /** The account's email, or null when there is no such account. */
-  async emailOf(
-    userId: string,
-    db: UserReader = this.prisma,
-  ): Promise<string | null> {
-    const user = await db.user.findUnique({
-      where: { id: userId },
-      select: { email: true },
-    });
-    return user?.email ?? null;
+  async emailOf(userId: string): Promise<string | null> {
+    return (await profileById(this.identity, userId))?.email ?? null;
   }
 
-  async allowsUser(
-    userId: string,
-    db: UserReader = this.prisma,
-  ): Promise<boolean> {
+  async allowsUser(userId: string): Promise<boolean> {
     if (this.allowlist.size === 0) return false;
-    return this.allowsEmail(await this.emailOf(userId, db));
+    return this.allowsEmail(await this.emailOf(userId));
   }
 }

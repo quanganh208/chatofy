@@ -8,7 +8,10 @@ const instantSchema = z.string().datetime({ offset: true }).nullable();
 export const identityAuthStateSchema = z.object({
   /** When the password last changed; a token issued before it is revoked. */
   passwordChangedAt: instantSchema,
-  /** When every session was ended at once; a token issued before it is revoked. */
+  /**
+   * When every session was ended at once; a token issued before it is
+   * revoked. Always null until identity records a revoke-all instant.
+   */
   sessionsRevokedAt: instantSchema,
 });
 export type IdentityAuthState = z.infer<typeof identityAuthStateSchema>;

@@ -17,6 +17,8 @@ export const identityUserProfileSchema = z.object({
   email: z.string(),
   name: z.string().nullable(),
   locale: z.string().nullable(),
+  /** Storage key of the profile photo; the caller signs its own URL. */
+  avatarKey: z.string().nullable(),
 });
 export type IdentityUserProfile = z.infer<typeof identityUserProfileSchema>;
 

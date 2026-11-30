@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { StorageModule } from '../../../libs/storage/storage.module';
-import { SummarizationModule } from '../summarization/summarization.module';
+import { SummarizationModule } from '../../../libs/minutes-core/summarization.module';
 import { CONVERSATION_STORE } from './interfaces/conversation-store.interface';
 import { PrismaConversationStore } from './stores/prisma-conversation.store';
 import { ConversationsController } from './conversations.controller';

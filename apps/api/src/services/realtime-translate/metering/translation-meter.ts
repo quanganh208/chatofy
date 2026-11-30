@@ -95,13 +95,18 @@ export class TranslationMeter {
     return this.turnSockets.size;
   }
 
-  /** A verified socket connected; `onStop` ends its turns when credit runs out. */
+  /**
+   * A verified socket connected; `onStop` ends its turns when credit runs out.
+   * `accessToken` is the token it was verified with, which its leases are
+   * opened on behalf of.
+   */
   attach(
     socket: StreamSocket,
     userId: string,
     onStop: (reason: CreditStopReason) => void,
+    accessToken?: string,
   ): void {
-    this.connections.set(socket, newConnection(userId, onStop));
+    this.connections.set(socket, newConnection(userId, onStop, accessToken));
   }
 
   /**

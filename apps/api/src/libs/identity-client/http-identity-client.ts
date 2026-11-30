@@ -1,0 +1,107 @@
+import {
+  identityAuthStateSchema,
+  identityUserLookupResponseSchema,
+  type IdentityUserProfile,
+} from '@chatofy/types/internal';
+import type { z } from 'zod';
+
+import type { TokenRevocationState } from '../auth-guard/verify-access-token';
+import {
+  internalRequest,
+  InternalTransportError,
+  type InternalCallerIdentity,
+  type InternalResponse,
+} from '../internal-http/internal-fetch';
+import type { IdentityClientPort } from './identity-client.port';
+import { IdentityUnavailableError } from './identity-unavailable.error';
+
+/** Identity answers from one indexed read; past this it is treated as down. */
+export const IDENTITY_TIMEOUT_MS = 1_500;
+
+export interface HttpIdentityClientOptions {
+  baseUrl: string;
+  identity: InternalCallerIdentity;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+/**
+ * Identity over its internal API. 404 on the auth state is a user who is
+ * gone (`null`); a timeout, a refused connection, a 5xx or an answer that
+ * does not parse is `IdentityUnavailableError`, so an outage can never read
+ * as a revocation.
+ */
+export class HttpIdentityClient implements IdentityClientPort {
+  constructor(private readonly options: HttpIdentityClientOptions) {}
+
+  async authState(userId: string): Promise<TokenRevocationState | null> {
+    const res = await this.call(
+      'GET',
+      `/internal/identity/users/${encodeURIComponent(userId)}/auth-state`,
+    );
+    if (res.status === 404) return null;
+    const state = this.parse(res, identityAuthStateSchema);
+    return {
+      passwordChangedAt: state.passwordChangedAt
+        ? new Date(state.passwordChangedAt)
+        : null,
+    };
+  }
+
+  async profilesByIds(ids: readonly string[]): Promise<IdentityUserProfile[]> {
+    if (ids.length === 0) return [];
+    const res = await this.call('POST', '/internal/identity/users/lookup', {
+      ids: [...ids],
+    });
+    return this.parse(res, identityUserLookupResponseSchema).users;
+  }
+
+  async profileByEmail(email: string): Promise<IdentityUserProfile | null> {
+    const res = await this.call('POST', '/internal/identity/users/lookup', {
+      email,
+    });
+    return this.parse(res, identityUserLookupResponseSchema).users[0] ?? null;
+  }
+
+  private async call(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+  ): Promise<InternalResponse> {
+    try {
+      return await internalRequest(
+        {
+          baseUrl: this.options.baseUrl,
+          identity: this.options.identity,
+          timeoutMs: this.options.timeoutMs ?? IDENTITY_TIMEOUT_MS,
+          ...(this.options.fetchImpl
+            ? { fetchImpl: this.options.fetchImpl }
+            : {}),
+        },
+        method,
+        path,
+        body,
+      );
+    } catch (err) {
+      if (err instanceof InternalTransportError) {
+        throw new IdentityUnavailableError(err.message, { cause: err });
+      }
+      throw err;
+    }
+  }
+
+  /** The success envelope's `data`, checked against its contract. */
+  private parse<T>(res: InternalResponse, schema: z.ZodType<T>): T {
+    if (res.status < 200 || res.status >= 300) {
+      throw new IdentityUnavailableError(`identity answered ${res.status}`);
+    }
+    const data = (res.body as { data?: unknown } | null)?.data;
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) {
+      throw new IdentityUnavailableError(
+        'identity answered outside its contract',
+      );
+    }
+    return parsed.data;
+  }
+}

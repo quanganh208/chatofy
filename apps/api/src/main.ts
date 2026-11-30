@@ -8,6 +8,7 @@ import {
   DEFAULT_WEB_BASE_URL,
   type Env,
 } from './libs/common/config/env.schema';
+import { applyServiceEdge } from './libs/internal-http/apply-service-edge';
 import { requestIdMiddleware } from './libs/common/middleware/request-id.middleware';
 import { registerNarrowBodyLimits } from './libs/common/middleware/narrow-body-limits';
 import { getSmtpConfig } from './libs/mail/mail.module';
@@ -98,6 +99,9 @@ async function bootstrap(): Promise<void> {
 
   // Correlation id for every HTTP request (Express 5: app.use, not forRoutes).
   app.use(requestIdMiddleware);
+
+  // The `/internal` path gate and the request-credential scope.
+  applyServiceEdge(app);
 
   // Global pipeline (filter + interceptors + validation pipe) is registered as
   // DI providers in CommonModule so they also load in module-based e2e tests.
