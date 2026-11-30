@@ -190,10 +190,20 @@ jobs:
           # shellcheck disable=SC2086 # word splitting is how the flags are passed
           SERVICES=$(docker compose -f "$COMPOSE_FILE" \
             --env-file "${{ steps.ctx.outputs.env_file }}" $PROFILE_ARGS config --services)
+          #
+          # Each build is retried, up to 3 attempts with 15 s then 45 s between,
+          # but ONLY when it failed on a transient network error: the host's
+          # resolver sometimes answers "server misbehaving" or times out for a
+          # few seconds, and resolving the `# syntax=` frontend image is the
+          # first registry lookup a build makes, so that blip used to fail the
+          # deploy where a plain rerun passed. Any other build error fails on
+          # the first attempt. scripts/retry-transient-build.mjs holds the list
+          # of errors it treats as transient; its tests run in CI.
           for service in $SERVICES; do
             echo "::group::build $service"
             # shellcheck disable=SC2086 # word splitting is how the flags are passed
-            docker compose -f "$COMPOSE_FILE" --env-file "${{ steps.ctx.outputs.env_file }}" \
+            node scripts/retry-transient-build.mjs -- \
+              docker compose -f "$COMPOSE_FILE" --env-file "${{ steps.ctx.outputs.env_file }}" \
               $PROFILE_ARGS build "$service"
             echo "::endgroup::"
           done
