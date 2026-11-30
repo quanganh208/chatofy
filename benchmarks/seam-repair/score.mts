@@ -6,7 +6,7 @@
 // bar is "no wrong word added" and a WER delta can hide one.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { wordsLostAtSeam } from '../../apps/api/src/modules/translate/session/seam-word-repair.ts';
+import { wordsLostAtSeam } from '../../apps/api/src/services/realtime-translate/translate/session/seam-word-repair.ts';
 
 interface Short {
   width: number;
@@ -64,12 +64,7 @@ function distance(a: string[], b: string[]): number {
  * Whether Scribe said these words, in a row, more often around the cut than the
  * two turns already do. Said once and kept once is a duplicate, not a recovery.
  */
-function heardNearby(
-  words: ScribeWord[],
-  cutMs: number,
-  inserted: string,
-  kept: string,
-): boolean {
+function heardNearby(words: ScribeWord[], cutMs: number, inserted: string, kept: string): boolean {
   const near = words
     .filter((word) => Math.abs(word.start - cutMs / 1000) <= SEARCH_S)
     .flatMap((word) => norm(word.text));
@@ -96,9 +91,7 @@ for (const { conv, texts, seams: found } of rows) {
   const scribe = JSON.parse(readFileSync(join(dir!, `${conv}.json`), 'utf8')) as {
     words: ScribeWord[];
   };
-  const words = scribe.words.filter(
-    (word) => word.type === 'word' && !word.text.includes('['),
-  );
+  const words = scribe.words.filter((word) => word.type === 'word' && !word.text.includes('['));
   const ref = words.flatMap((word) => norm(word.text));
   refWords += ref.length;
   seams += found.length;
@@ -108,7 +101,12 @@ for (const { conv, texts, seams: found } of rows) {
     const lost = wordsLostAtSeam(texts[seam.turn]!, texts[seam.turn + 1]!, seam.clip);
     if (lost) {
       repaired[seam.turn + 1] = `${lost} ${repaired[seam.turn + 1]}`;
-      const ok = heardNearby(words, seam.cutMs, lost, `${texts[seam.turn]} ${texts[seam.turn + 1]}`);
+      const ok = heardNearby(
+        words,
+        seam.cutMs,
+        lost,
+        `${texts[seam.turn]} ${texts[seam.turn + 1]}`,
+      );
       inserted.push(`${ok ? 'ok   ' : 'check'} ${conv} ${Math.round(seam.cutMs)}ms: ${lost}`);
     }
     for (const short of seam.shorts) {

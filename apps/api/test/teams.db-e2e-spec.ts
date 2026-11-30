@@ -20,7 +20,7 @@ import {
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
 

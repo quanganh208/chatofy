@@ -8,13 +8,13 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { authSessionSchema, extensionCodeSchema } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
+import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
-import { PRIMARY_SIGN_IN_MAX_AGE_SECONDS } from '../src/modules/auth/primary-sign-in-freshness';
+import { PRIMARY_SIGN_IN_MAX_AGE_SECONDS } from '../src/libs/auth-guard/primary-sign-in-freshness';
 import { errorBody, successBody } from './utils/response-body';
 
 const verifier = () => randomBytes(32).toString('base64url');

@@ -44,7 +44,7 @@ export const RULES = [
   // The sidecar's Python splitter test reads the api's case file, so the two
   // splitters cannot drift apart unseen.
   [
-    /^apps\/api\/src\/modules\/translate\/audio\/clause-splitter\.cases\.json$/,
+    /^apps\/api\/src\/services\/realtime-translate\/translate\/audio\/clause-splitter\.cases\.json$/,
     ['node', 'api', 'sidecar'],
   ],
   [/^apps\/api\//, ['node', 'api']],

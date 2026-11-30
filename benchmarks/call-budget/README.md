@@ -9,7 +9,7 @@ the app — same convention as `benchmarks/error-analysis` and
 ## What it reads
 
 Every paid model request the translation host makes writes one line
-(`apps/api/src/modules/translate/providers/llm-call-log.ts`):
+(`apps/api/src/libs/ai-provider-registry/llm-call-log.ts`):
 
 ```
 llm kind=translate purpose=speculation host=commandcode model=deepseek/deepseek-v4-flash-fast ms=1878 ok=1 in=412 out=31 cached=384 h=a1b2c3d4

@@ -14,14 +14,14 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { ServerEvent } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
+import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { AiProvidersFactory } from '../src/modules/translate/providers/ai-providers.factory';
-import { SpeechLanguageSupport } from '../src/modules/translate/providers/speech-language-support';
-import { encodePcm16Wav } from '../src/modules/translate/audio/wav-codec';
-import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
+import { SpeechLanguageSupport } from '../src/services/realtime-translate/translate/providers/speech-language-support';
+import { encodePcm16Wav } from '../src/services/realtime-translate/translate/audio/wav-codec';
+import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */

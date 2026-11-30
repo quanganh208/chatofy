@@ -1,6 +1,6 @@
 """The ported splitter must agree with the app's, including its edge cases.
 
-These are the cases `apps/api/src/modules/translate/audio/clause-splitter.ts`
+These are the cases `apps/api/src/services/realtime-translate/translate/audio/clause-splitter.ts`
 calls out in its own comments. If the app's rule changes and this port does not,
 a test here fails rather than the TTFA baseline quietly drifting.
 """

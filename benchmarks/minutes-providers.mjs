@@ -15,7 +15,7 @@ import { readApiKey } from './translation-providers.mjs';
  * The two hosts that write minutes, as the API registers them.
  *
  * These mirror the `summarization` entries in
- * `apps/api/src/modules/translate/providers/register-default-providers.ts` and
+ * `apps/api/src/libs/ai-provider-registry/register-default-providers.ts` and
  * `DEFAULT_MODELS` in `gemini-summarization-provider.ts`; change them together.
  * The harness measures one host at a time, so the API's failover from Command
  * Code to Gemini is deliberately not reproduced here.

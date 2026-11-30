@@ -5,8 +5,8 @@ import type {
   PasswordHashWrite,
   UserRecord,
   UserRepository,
-} from '../../src/modules/users/interfaces/user-repository.interface';
-import { UserAlreadyExistsError } from '../../src/modules/users/interfaces/user-repository.interface';
+} from '../../src/services/identity/users/interfaces/user-repository.interface';
+import { UserAlreadyExistsError } from '../../src/services/identity/users/interfaces/user-repository.interface';
 
 /** What the database stores; the public shape drops `passwordHash`. */
 interface Row extends UserRecord {

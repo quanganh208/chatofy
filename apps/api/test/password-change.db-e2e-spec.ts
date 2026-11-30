@@ -11,25 +11,25 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import {
   USER_REPOSITORY,
   type UserRepository,
-} from '../src/modules/users/interfaces/user-repository.interface';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+} from '../src/services/identity/users/interfaces/user-repository.interface';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
   type MailSender,
-} from '../src/modules/mail/interfaces/mail-sender.interface';
-import { AVATAR_STORAGE } from '../src/modules/storage/interfaces/avatar-storage.interface';
-import { DisabledAvatarStorage } from '../src/modules/storage/disabled-avatar-storage';
+} from '../src/libs/mail/interfaces/mail-sender.interface';
+import { AVATAR_STORAGE } from '../src/libs/storage/interfaces/avatar-storage.interface';
+import { DisabledAvatarStorage } from '../src/libs/storage/disabled-avatar-storage';
 import {
   REDIS_CLIENT,
   type RedisClient,
-} from '../src/modules/redis/redis-client.provider';
+} from '../src/services/identity/redis/redis-client.provider';
 import {
   familyKey,
   hashRefreshToken,
   tokenKey,
-} from '../src/modules/auth/refresh/refresh-token-secret';
-import { AuthService } from '../src/modules/auth/auth.service';
-import { PurposeTokenService } from '../src/modules/auth/purpose-token';
+} from '../src/services/identity/auth/refresh/refresh-token-secret';
+import { AuthService } from '../src/services/identity/auth/auth.service';
+import { PurposeTokenService } from '../src/services/identity/auth/purpose-token';
 import { successBody } from './utils/response-body';
 
 /**

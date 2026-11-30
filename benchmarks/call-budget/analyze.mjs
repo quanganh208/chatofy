@@ -5,7 +5,7 @@
 //     | node benchmarks/call-budget/analyze.mjs > results/<tag>/summary.md
 //
 // Reads stdin, writes Markdown to stdout, writes nothing to disk. It parses the
-// `llm kind=…` lines `apps/api/src/modules/translate/providers/llm-call-log.ts`
+// `llm kind=…` lines `apps/api/src/libs/ai-provider-registry/llm-call-log.ts`
 // writes, the `TurnMetricsRecorder` turn lines, and the existing correction
 // lines. No line carries transcript text, so neither does this report.
 import { fileURLToPath } from 'node:url';

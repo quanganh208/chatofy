@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
-import type { Env } from '../config/env.schema';
+import type { Env } from '../libs/common/config/env.schema';
 
 /**
  * Wraps PrismaClient with NestJS lifecycle hooks.

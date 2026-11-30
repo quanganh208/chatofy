@@ -1,6 +1,6 @@
 """Clause-level synthesis units, for an engine that can only stream per sentence.
 
-A port of `apps/api/src/modules/translate/audio/clause-splitter.ts`, which is
+A port of `apps/api/src/services/realtime-translate/translate/audio/clause-splitter.ts`, which is
 the source of truth: its header carries the measurements that justify splitting
 at all, and `clause-splitter.cases.json` beside it is the fixture both
 implementations are tested against (`test_clause_splitter.py` here).

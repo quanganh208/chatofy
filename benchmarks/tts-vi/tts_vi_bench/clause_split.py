@@ -1,6 +1,6 @@
 """Port of the app's clause splitter, so the incumbent is timed as it ships.
 
-`apps/api/src/modules/translate/audio/clause-splitter.ts` splits translated text
+`apps/api/src/services/realtime-translate/translate/audio/clause-splitter.ts` splits translated text
 at clause boundaries *in front of* the engine, purely to cut time-to-first-audio.
 Its header records the measured effect: 0.648s -> 0.340s, 0.907s -> 0.393s,
 1.061s -> 0.813s.

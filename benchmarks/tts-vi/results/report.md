@@ -185,7 +185,7 @@ twenty-five in the opposite direction.
 
 **The comparison must be against clause-split, not whole-sentence.** The app
 already splits translated text in front of the engine
-(`apps/api/src/modules/translate/audio/clause-splitter.ts`). Using the
+(`apps/api/src/services/realtime-translate/translate/audio/clause-splitter.ts`). Using the
 whole-sentence figure as the baseline would have overstated the incumbent by
 roughly 1.7× and manufactured a ZeroTTS win.
 

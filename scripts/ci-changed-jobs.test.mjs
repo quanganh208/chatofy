@@ -67,9 +67,9 @@ describe('reads that cross a package boundary', () => {
     }
     assert.ok(lanesFor('benchmarks/speaker-id/recorder/index.html').includes('node')); // web recorder-parity
     assert.ok(
-      lanesFor('apps/api/src/modules/translate/audio/clause-splitter.cases.json').includes(
-        'sidecar',
-      ),
+      lanesFor(
+        'apps/api/src/services/realtime-translate/translate/audio/clause-splitter.cases.json',
+      ).includes('sidecar'),
     );
     for (const path of ['.prettierrc.cjs', '.prettierignore', '.editorconfig']) {
       assert.deepEqual(selectLanes([path]), only('node'), path); // eslint-plugin-prettier

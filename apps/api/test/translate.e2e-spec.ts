@@ -6,14 +6,14 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { translateResponseSchema } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
+import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, successBody } from './utils/response-body';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { AiProvidersFactory } from '../src/modules/translate/providers/ai-providers.factory';
-import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
+import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */

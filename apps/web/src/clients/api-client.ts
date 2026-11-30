@@ -761,5 +761,5 @@ export async function checkHealth(signal?: AbortSignal): Promise<void> {
   healthSchema.parse(await response.json());
 }
 
-/** The raw probe body, mirrored from `apps/api/src/modules/health/dto/health.dto.ts`. */
+/** The raw probe body, mirrored from `apps/api/src/libs/health/dto/health.dto.ts`. */
 const healthSchema = z.object({ status: z.literal('ok'), time: z.string() });

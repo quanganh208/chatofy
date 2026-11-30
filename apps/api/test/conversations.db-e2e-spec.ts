@@ -29,8 +29,8 @@ import {
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
-import { registerNarrowBodyLimits } from '../src/common/middleware/narrow-body-limits';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
+import { registerNarrowBodyLimits } from '../src/libs/common/middleware/narrow-body-limits';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, successBody } from './utils/response-body';
 import {
@@ -38,11 +38,11 @@ import {
   ConversationAudioUnavailableError,
   type ConversationAudioStorage,
   type ConversationAudioObject,
-} from '../src/modules/storage/interfaces/conversation-audio-storage.interface';
+} from '../src/libs/storage/interfaces/conversation-audio-storage.interface';
 import {
   CONVERSATION_STORE,
   type ConversationStore,
-} from '../src/modules/conversations/interfaces/conversation-store.interface';
+} from '../src/services/workspace/conversations/interfaces/conversation-store.interface';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;

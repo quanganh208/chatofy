@@ -8,11 +8,11 @@ import type {
   ConversationStore,
   ConversationWrite,
   ListConversationsQuery,
-} from '../../src/modules/conversations/interfaces/conversation-store.interface';
+} from '../../src/services/workspace/conversations/interfaces/conversation-store.interface';
 import {
   conversationKind,
   speakersOf,
-} from '../../src/modules/conversations/stores/conversation-display-facts';
+} from '../../src/services/workspace/conversations/stores/conversation-display-facts';
 
 /**
  * A ConversationStore that keeps conversations in a Map.

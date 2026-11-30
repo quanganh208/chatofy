@@ -3,8 +3,8 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { HealthModule } from '../src/modules/health/health.module';
-import { HealthDto } from '../src/modules/health/dto/health.dto';
+import { HealthModule } from '../src/libs/health/health.module';
+import { HealthDto } from '../src/libs/health/dto/health.dto';
 import { readBody } from './utils/response-body';
 
 /**

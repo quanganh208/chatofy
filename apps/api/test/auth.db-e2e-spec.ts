@@ -26,20 +26,20 @@ import {
   USER_REPOSITORY,
   UserAlreadyExistsError,
   type UserRepository,
-} from '../src/modules/users/interfaces/user-repository.interface';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+} from '../src/services/identity/users/interfaces/user-repository.interface';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
   type MailDispatch,
   type MailSender,
-} from '../src/modules/mail/interfaces/mail-sender.interface';
-import { PurposeTokenService } from '../src/modules/auth/purpose-token';
-import { AVATAR_STORAGE } from '../src/modules/storage/interfaces/avatar-storage.interface';
-import { DisabledAvatarStorage } from '../src/modules/storage/disabled-avatar-storage';
+} from '../src/libs/mail/interfaces/mail-sender.interface';
+import { PurposeTokenService } from '../src/services/identity/auth/purpose-token';
+import { AVATAR_STORAGE } from '../src/libs/storage/interfaces/avatar-storage.interface';
+import { DisabledAvatarStorage } from '../src/libs/storage/disabled-avatar-storage';
 import {
   AUTH_ADAPTER,
   type AuthAdapter,
-} from '../src/modules/auth/interfaces/auth-adapter.interface';
+} from '../src/libs/auth-guard/auth-adapter.interface';
 import { errorBody, successBody } from './utils/response-body';
 
 /**
