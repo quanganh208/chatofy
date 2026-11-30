@@ -10,6 +10,7 @@ lints, renders and validates these charts.
 | `values/<svc>.yaml`           | Per-service values: identity, workspace, billing, conference, realtime-translate, web, local-stt, local-tts.                    |
 | `chatofy-routing/`            | Traefik IngressRoutes and Middleware, the ingress NetworkPolicies, and the HelmChartConfig that sets Traefik's trusted proxies. |
 | `check-rendered-manifests.sh` | Renders everything and asserts the invariants below; also proves the charts' own guards refuse bad values.                      |
+| `*.py`                        | The check's assertions, including the comparison with the API's split-env and internal-route tables.                            |
 
 ## Install
 
@@ -18,14 +19,20 @@ The image tag is a commit SHA from `images.yml` (`ghcr.io/quanganh208/chatofy-<s
 
 ```bash
 helm upgrade --install identity deploy/helm/chatofy-service -n chatofy \
-  -f deploy/helm/values/identity.yaml --set image.tag=<sha>
+  -f deploy/helm/values/identity.yaml --set image.tag=<sha> --timeout 10m
 helm upgrade --install chatofy-routing deploy/helm/chatofy-routing -n chatofy
 ```
 
+Always pass `--timeout 10m` to a service install or upgrade. Helm waits on the
+migrate hook within that timeout (its default is 5m). The Job's own
+`activeDeadlineSeconds` is 480 s, image pull included, so a stuck migration
+fails as a Job with its logs kept, before Helm stops waiting.
+
 Release order: billing, identity, workspace, conference, web, then local-stt,
 local-tts and realtime-translate. The routing chart writes
-`kube-system/traefik`'s HelmChartConfig, so it needs cluster-admin; set
-`traefik.manageConfig=false` for a namespace-scoped install.
+`kube-system/traefik`'s HelmChartConfig and a NetworkPolicy in `kube-system`,
+so it needs cluster-admin. For a namespace-scoped install, set both
+`traefik.manageConfig=false` and `traefik.restrictWebEntrypoint=false`.
 
 ## What the charts enforce
 
@@ -42,6 +49,15 @@ local-tts and realtime-translate. The routing chart writes
 - **Secrets stay out of values.** `env` refuses `*DATABASE_URL`,
   `INTERNAL_TOKEN_*`, `AUTH_JWT_*` keys, `AUTH_SECRET` and `REDIS_URL`; those live in
   `<svc>-env`. No release gets `DATABASE_URL`.
+- **Required keys are named, not implied.** The keys a split service cannot
+  run without are listed in `secretEnv`: `REDIS_URL`, its `<SVC>_DATABASE_URL`
+  and its `INTERNAL_TOKEN_*`. Each is read with a `secretKeyRef`, not
+  `envFrom`, so a key missing from the Secret stops the pod
+  (`CreateContainerConfigError`). Otherwise it would boot on a default:
+  `REDIS_URL` unset means `redis://localhost:6379`, which silently drops
+  revokes and events. The check compares each service's env names with
+  `SPLIT_REQUIREMENTS` in `apps/api/src/libs/common/config/require-split-env.ts`,
+  parsed from the source.
 - **Socket services.** `socketService: true` (conference, realtime-translate)
   forces one replica and `Recreate`: the revoke consumer group delivers each
   event to one consumer, so a second pod would keep sockets open after a revoke.
@@ -56,15 +72,63 @@ local-tts and realtime-translate. The routing chart writes
 - **Migrations.** identity, workspace, billing and conference run
   `chatofy-migrate` (same tag as the service) as a `pre-install,pre-upgrade`
   hook with `SERVICE` and `<SVC>_DATABASE_URL`. A failed migration fails the
-  upgrade and leaves the running pods alone.
-- **Network.** Each service's port admits Traefik (kube-system) plus the callers its
-  internal routes allow: identity gets workspace, billing, conference and
+  upgrade and leaves the running pods alone. By default the job uses the
+  runtime URL from `<svc>-env`. That works because of how
+  `deploy/db-split/01-roles-and-schemas.sql` and `03-grants.sql` set up the
+  roles: one role per service (`<svc>_svc`) both migrates and runs. It owns
+  its schema and every table in it, so it has the DDL rights the migration
+  needs and nothing outside its schema. The trade-off is that the running
+  service holds DDL rights on its own schema. To separate them, point
+  `migrate.databaseUrlSecretName` at a Secret with an owner role's URL and
+  narrow the runtime role.
+- **Network.** The namespace denies all ingress by default
+  (`defaultDenyIngress`, on). Each service's port admits Traefik (kube-system)
+  only if it is publicly routed, plus the callers its internal routes allow: identity gets workspace, billing, conference and
   realtime-translate, and billing gets workspace, conference and
   realtime-translate. `/internal` shares the port, so the token and the
   routing protect the path. The speech sidecars admit realtime-translate only.
   Pods carry `chatofy.db-client` (the four schema owners and their migrate
   jobs) and `chatofy.redis-client` (the five API services) for the infra
-  chart's Postgres and Redis policies.
+  chart's Postgres and Redis policies. Any other pod added to the namespace
+  (Mailpit, for example) needs its own allow policy. The check compares each
+  policy's callers with `INTERNAL_ROUTES` in
+  `apps/api/src/libs/internal-http/internal-route-allowlist.ts`.
+- **Kubelet probes under default-deny.** k3s enforces NetworkPolicy with
+  kube-router, which puts an ACCEPT for traffic from the pod's own node
+  (`-m addrtype --src-type LOCAL`) ahead of every pod's policy chain
+  (`setupPodNetpolRules` in kube-router's `pkg/controllers/netpol/pod.go`).
+  Probes come from that node, so no policy needs to name it. This is read
+  from source, not observed. Confirm on the cluster that pods go Ready with
+  the policies applied.
+
+## Client address and Traefik
+
+The services rate-limit auth per client IP and trust `TRUST_PROXY_HOPS: 2`
+proxies: cloudflared, then Traefik. That count is safe only if nobody but
+cloudflared can hand Traefik an `X-Forwarded-For`. The entry path is
+Cloudflare to cloudflared (a Deployment in this namespace, on the cloud node)
+to `traefik.kube-system:80`. The routing chart closes the other ways in:
+
+- **Traefik's Service is ClusterIP.** k3s's ServiceLB would otherwise publish
+  `:80` on every node through forwarding pods that live in the pod network. A
+  client reaching a node directly would then arrive from a `10.42.x` address
+  inside the trusted range, with any `X-Forwarded-For` it liked. The planned k3s
+  server flags also pass `--disable servicelb`; this does not rely on that.
+- **trustedIPs is one node's pod CIDR, not `10.42.0.0/16`.** Pod IPs change,
+  so the trust is the cloud node's pod CIDR, where cloudflared is pinned. The
+  default `10.42.0.0/24` is what k3s gives the first node, the server. Set it
+  from `kubectl get node -l site=cloud -o jsonpath='{.items[0].spec.podCIDR}'`.
+  The on-prem node's pods fall outside it. The check refuses anything wider
+  than a /24.
+- **Only cloudflared reaches Traefik's web entrypoint.** Other pods on the
+  cloud node share that /24, so a NetworkPolicy in `kube-system`
+  (`traefik.restrictWebEntrypoint`) admits only pods labelled
+  `app.kubernetes.io/name=cloudflared` in `chatofy` to Traefik's container port 8000. Traefik's other ports stay open as k3s ships them. This fails closed:
+  the infra chart's cloudflared must carry that label, or the public site goes
+  dark rather than open.
+
+What remains trusted is the cloud node itself, since kube-router accepts
+node-local traffic. Whoever is root there already holds the cluster.
 
 ## Secrets
 
@@ -98,8 +162,11 @@ config refuses a URL without it.
   boot without one until the schema makes them optional for split mains.
 - The `chatofy-migrate` and `chatofy-web` images must be published before
   their releases can pull them.
-- k3s's network-policy controller has to let kubelet probes reach the pods.
-  Confirm this on the cluster before applying the routing chart's policies.
+- Confirm that pods pass their probes with the default-deny policy applied
+  (see "Kubelet probes under default-deny" above). Confirm that the
+  cloud node's `spec.podCIDR` matches `traefik.trustedIPs`, that the
+  cloudflared pod carries `app.kubernetes.io/name=cloudflared`, and that
+  Traefik's `web` entrypoint listens on container port 8000.
 
 ## Checking locally
 

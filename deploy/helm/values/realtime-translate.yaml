@@ -19,6 +19,12 @@ dbClient: false
 redisClient: true
 
 envSecretName: realtime-translate-env
+# Required keys, read explicitly so a missing one stops the pod rather than
+# falling back to a default (REDIS_URL would mean localhost). They mirror
+# what the split entrypoint demands; the check script compares the two.
+secretEnv:
+  - REDIS_URL
+  - INTERNAL_TOKEN_REALTIME_TRANSLATE
 
 env:
   SERVICE_NAME: realtime-translate

@@ -12,6 +12,14 @@
 #     startup, liveness and readiness probes, and every image a pinned tag;
 #   - each service is placed on its site (and only on-prem ones tolerate the
 #     on-prem taint);
+#   - each split service is given, by name, exactly the keys requireSplitEnv
+#     demands (apps/api/src/libs/common/config/require-split-env.ts), REDIS_URL
+#     included, with its secrets read from a Secret;
+#   - the namespace denies ingress by default, each service admits Traefik
+#     only if it is publicly routed and exactly the callers the internal route
+#     allowlist names, and Traefik's web entrypoint admits cloudflared alone;
+#   - Traefik's Service is ClusterIP and it trusts X-Forwarded-For only from a
+#     single node's pod CIDR;
 #   - the charts themselves refuse the misconfigurations above.
 #
 # Usage: deploy/helm/check-rendered-manifests.sh [output-dir]
@@ -77,10 +85,16 @@ must_refuse "catch-all prefix" "catch-all" \
   chatofy-routing "$routing_chart" --set 'apiRoutes[0].prefixes[0]=/'
 must_refuse "internal prefix" "internal API publicly" \
   chatofy-routing "$routing_chart" --set 'apiRoutes[0].prefixes[0]=/Internal'
+must_refuse "node-published Traefik" "must be ClusterIP" \
+  chatofy-routing "$routing_chart" --set traefik.serviceType=LoadBalancer
+must_refuse "secretEnv without a Secret" "envSecretName, which is empty" \
+  realtime-translate "$service_chart" -f "$values/realtime-translate.yaml" --set image.tag="$tag" \
+  --set envSecretName=
 if [[ $refusals -gt 0 ]]; then
   echo "$refusals chart guard(s) did not hold"
   exit 1
 fi
 echo "chart guards OK"
 
-python3 "$here/check-rendered-manifests.py" "$out"
+# -B: write no bytecode cache into the repo.
+python3 -B "$here/check-rendered-manifests.py" "$out"

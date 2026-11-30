@@ -96,16 +96,49 @@ networkPolicies:
     fromTraefik: false
     callers: [realtime-translate]
 
+# Every pod in this namespace refuses ingress unless a policy above (or the
+# infra chart's Postgres/Redis policies) admits it. kubelet probes still reach
+# the pods: kube-router, k3s's policy engine, accepts traffic whose source is
+# the pod's own node (an `addrtype --src-type LOCAL` ACCEPT ahead of every
+# pod's policy chain). Confirm on the cluster that probes pass with this on;
+# turn it off only to diagnose.
+defaultDenyIngress: true
+
 # k3s's bundled Traefik.
 traefik:
   namespace: kube-system
   podLabels:
     app.kubernetes.io/name: traefik
-  # Only cloudflared's forwarded headers are believed, and cloudflared runs in
-  # the pod network. An X-Forwarded-For from any other peer is overwritten, so
-  # a client cannot choose the address the auth throttle keys on.
+  # The entry path is Cloudflare -> cloudflared (a Deployment in this
+  # namespace, pinned to the cloud node) -> traefik.kube-system:80. Traefik
+  # keeps an incoming X-Forwarded-For only from trustedIPs and overwrites it
+  # from anyone else, which is what makes the services' TRUST_PROXY_HOPS
+  # count safe. A pod IP is not stable, so trust is the cloud node's pod CIDR
+  # (where cloudflared runs), not the whole cluster's 10.42.0.0/16: the on-prem
+  # node's pods are outside it. Set it to
+  #   kubectl get node -l site=cloud -o jsonpath='{.items[0].spec.podCIDR}'
+  # k3s hands the first node (the server, i.e. the cloud VM) 10.42.0.0/24.
   trustedIPs:
-    - 10.42.0.0/16
-  # Writes kube-system/traefik's HelmChartConfig. Needs cluster-admin; turn it
-  # off for an install that may only touch the chatofy namespace.
+    - 10.42.0.0/24
+  # Traefik's Service type. ClusterIP, never LoadBalancer: k3s's ServiceLB
+  # would publish :80 on every node, and its forwarding pods sit in the pod
+  # network, so a client reaching a node directly would arrive from a trusted
+  # 10.42.x address and could forge X-Forwarded-For. Only cloudflared needs
+  # to reach Traefik, over the ClusterIP.
+  serviceType: ClusterIP
+  # Writes kube-system/traefik's HelmChartConfig (service type and trusted
+  # IPs). Needs cluster-admin; turn it off for an install that may only touch
+  # the chatofy namespace.
   manageConfig: true
+  # A NetworkPolicy in kube-system letting only cloudflared reach Traefik's
+  # web entrypoint, so no other pod in the trusted CIDR can hand Traefik a
+  # forged X-Forwarded-For. Every other Traefik port stays open as before (its
+  # own probes, metrics). Fails closed: if cloudflared does not carry
+  # cloudflaredPodLabels, the public site is unreachable, not unprotected.
+  restrictWebEntrypoint: true
+  # The container port of the `web` entrypoint in k3s's Traefik chart (the
+  # Service maps :80 to it).
+  webContainerPort: 8000
+  cloudflaredNamespace: chatofy
+  cloudflaredPodLabels:
+    app.kubernetes.io/name: cloudflared

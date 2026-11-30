@@ -14,6 +14,17 @@ must not hold.
 {{- fail "env.PORT is set from .Values.port" }}
 {{- end }}
 {{- end }}
+{{- if and .Values.secretEnv (not .Values.envSecretName) }}
+{{- fail "secretEnv reads from envSecretName, which is empty" }}
+{{- end }}
+{{- range .Values.secretEnv }}
+{{- if hasKey $.Values.env . }}
+{{- fail (printf "%s is in both env and secretEnv" .) }}
+{{- end }}
+{{- if and $.Values.jwtSigning.enabled (has . $.Values.jwtSigning.keys) }}
+{{- fail (printf "%s comes from jwtSigning, not secretEnv" .) }}
+{{- end }}
+{{- end }}
 {{- if and .Values.jwtSigning.enabled (ne $name "identity") }}
 {{- fail (printf "jwtSigning is identity's alone; %s verifies tokens through identity's JWKS" $name) }}
 {{- end }}
@@ -94,6 +105,13 @@ spec:
             {{- range $key, $value := .Values.env }}
             - name: {{ $key }}
               value: {{ $value | toString | quote }}
+            {{- end }}
+            {{- range .Values.secretEnv }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.envSecretName }}
+                  key: {{ . }}
             {{- end }}
             {{- if .Values.jwtSigning.enabled }}
             {{- range .Values.jwtSigning.keys }}

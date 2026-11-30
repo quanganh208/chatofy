@@ -1,7 +1,15 @@
 {{- if .Values.traefik.manageConfig }}
-# Overrides values of the Traefik that k3s installs. Traefik keeps an incoming
-# X-Forwarded-For only from these peers (cloudflared, in the pod network) and
-# overwrites it from anyone else, so the services' TRUST_PROXY_HOPS count holds.
+# Overrides values of the Traefik that k3s installs:
+# - a ClusterIP Service, so ServiceLB publishes nothing on the nodes and the
+#   only way in is cloudflared over the cluster network;
+# - X-Forwarded-For kept only from the cloud node's pod CIDR (cloudflared) and
+#   overwritten from anyone else, so the services' TRUST_PROXY_HOPS holds.
+{{- if not (eq .Values.traefik.serviceType "ClusterIP") }}
+{{- fail "traefik.serviceType must be ClusterIP: a node-published Traefik lets clients arrive from trusted pod addresses" }}
+{{- end }}
+{{- if empty .Values.traefik.trustedIPs }}
+{{- fail "traefik.trustedIPs is required: the cloud node's pod CIDR" }}
+{{- end }}
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -12,6 +20,8 @@ metadata:
     app.kubernetes.io/part-of: chatofy
 spec:
   valuesContent: |-
+    service:
+      type: {{ .Values.traefik.serviceType }}
     ports:
       web:
         forwardedHeaders:

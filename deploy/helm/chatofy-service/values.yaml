@@ -52,9 +52,18 @@ redisClient: false
 env: {}
 
 # The Secret loaded with envFrom: database URLs, internal tokens, Redis URL,
-# provider keys. Created out of band (see deploy/k8s/secrets.example.env).
-# Empty means none.
+# provider keys. Created out of band; its keys are listed in the Secrets table
+# of deploy/helm/README.md. Empty means none.
 envSecretName: ''
+
+# Keys read one by one from envSecretName as explicit secretKeyRef env vars,
+# not through envFrom. Use it for every key a service cannot run without
+# (REDIS_URL, <SVC>_DATABASE_URL, INTERNAL_TOKEN_*): a key missing from the
+# Secret then stops the pod with CreateContainerConfigError instead of the
+# process falling back to a default (REDIS_URL silently means localhost), and
+# the rendered manifest names every required key, so the check script can
+# compare it with what the split entrypoint demands.
+secretEnv: []
 
 # The access-token signing material. Only identity may enable this; the
 # template refuses it on any other service. The keys are read from a Secret of
@@ -82,7 +91,10 @@ migrate:
   databaseUrlSecretName: ''
   # A failing migration blocks the upgrade; it is not retried blind.
   backoffLimit: 0
-  activeDeadlineSeconds: 600
+  # Kept under the `helm upgrade --timeout 10m` the README prescribes, so the
+  # Job itself fails (and says why) before Helm gives up waiting on it. It
+  # includes the image pull.
+  activeDeadlineSeconds: 480
   resources:
     requests:
       cpu: 100m

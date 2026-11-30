@@ -5,7 +5,8 @@ Run by check-rendered-manifests.sh, which renders every chart into one
 directory and passes it here. Each check names what it protects; any failure
 exits 1 after listing every problem found.
 
-Needs PyYAML.
+Needs PyYAML. Reads the API source (the split-env and internal-route tables)
+from the repository this file lives in.
 """
 
 from __future__ import annotations
@@ -15,6 +16,15 @@ import sys
 from pathlib import Path
 
 import yaml
+
+from rendered_contract_checks import (
+    check_network_policies,
+    check_split_env,
+    check_traefik_config,
+)
+from split_service_contract import SourceChanged
+
+REPO = Path(__file__).resolve().parents[2]
 
 API_HOST = "chatofy-next-api.quanganh208.dev"
 SOCKET_SERVICES = {"conference", "realtime-translate"}
@@ -262,6 +272,12 @@ def main() -> None:
     rendered = load(Path(sys.argv[1]))
     check_routing(rendered)
     check_workloads(rendered)
+    try:
+        problems.extend(check_split_env(rendered, REPO))
+        problems.extend(check_network_policies(rendered, REPO))
+    except SourceChanged as err:
+        fail(f"cannot read the API's contract tables ({err}); update split_service_contract.py")
+    problems.extend(check_traefik_config(rendered))
     if problems:
         print(f"{len(problems)} problem(s) in the rendered manifests:")
         for problem in problems:

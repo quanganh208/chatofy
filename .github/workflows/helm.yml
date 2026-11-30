@@ -13,11 +13,17 @@ on:
     # Not a required check, so a path filter cannot leave a merge waiting.
     paths:
       - deploy/helm/**
+      # The check compares the charts with these two contract tables.
+      - apps/api/src/libs/common/config/require-split-env.ts
+      - apps/api/src/libs/internal-http/internal-route-allowlist.ts
       - .github/workflows/helm.yml
   push:
     branches: [main]
     paths:
       - deploy/helm/**
+      # The check compares the charts with these two contract tables.
+      - apps/api/src/libs/common/config/require-split-env.ts
+      - apps/api/src/libs/internal-http/internal-route-allowlist.ts
       - .github/workflows/helm.yml
 
 concurrency:

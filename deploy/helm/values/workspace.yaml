@@ -9,6 +9,13 @@ dbClient: true
 redisClient: true
 
 envSecretName: workspace-env
+# Required keys, read explicitly so a missing one stops the pod rather than
+# falling back to a default (REDIS_URL would mean localhost). They mirror
+# what the split entrypoint demands; the check script compares the two.
+secretEnv:
+  - WORKSPACE_DATABASE_URL
+  - REDIS_URL
+  - INTERNAL_TOKEN_WORKSPACE
 
 migrate:
   enabled: true

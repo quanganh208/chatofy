@@ -776,7 +776,9 @@ Prod is the compose stack above.
   its own `<svc>-env` Secret, and only identity reads the signing key. The four
   schema owners run a `chatofy-migrate` hook before each install and upgrade.
   Conference and realtime-translate each run one pod with `Recreate`.
-- `chatofy-routing` holds the Traefik routes and the NetworkPolicies. Each
+- `chatofy-routing` holds the Traefik routes and the NetworkPolicies (default-deny
+  ingress, per-caller allows). It also makes Traefik ClusterIP-only, trusting
+  forwarded headers from cloudflared's node alone. Each
   public path is listed explicitly, and the root route is an exact `Path('/')`.
   There is no catch-all, and `/internal` in any spelling answers 404.
 - `.github/workflows/helm.yml` lints, renders and validates both charts on

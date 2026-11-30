@@ -10,6 +10,16 @@ dbClient: true
 redisClient: true
 
 envSecretName: identity-env
+# Required keys, read explicitly so a missing one stops the pod rather than
+# falling back to a default (REDIS_URL would mean localhost). They mirror
+# what the split entrypoint demands; the check script compares the two.
+secretEnv:
+  - IDENTITY_DATABASE_URL
+  - REDIS_URL
+  - INTERNAL_TOKEN_WORKSPACE
+  - INTERNAL_TOKEN_BILLING
+  - INTERNAL_TOKEN_CONFERENCE
+  - INTERNAL_TOKEN_REALTIME_TRANSLATE
 # The only release that may read the signing Secret. The others verify access
 # tokens through identity's JWKS.
 jwtSigning:

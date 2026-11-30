@@ -42,3 +42,59 @@ spec:
               app.kubernetes.io/part-of: chatofy
         {{- end }}
 {{- end }}
+{{- if .Values.defaultDenyIngress }}
+---
+# Nothing in the namespace accepts a connection unless a policy admits it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  labels:
+    app.kubernetes.io/name: chatofy-routing
+    app.kubernetes.io/part-of: chatofy
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+{{- end }}
+{{- if .Values.traefik.restrictWebEntrypoint }}
+{{- $web := int .Values.traefik.webContainerPort }}
+---
+# Traefik's web entrypoint admits cloudflared alone; its other ports (probes,
+# metrics) stay open as k3s ships them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: traefik-web-from-cloudflared
+  namespace: {{ .Values.traefik.namespace }}
+  labels:
+    app.kubernetes.io/name: chatofy-routing
+    app.kubernetes.io/part-of: chatofy
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml .Values.traefik.podLabels | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ $web }}
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.traefik.cloudflaredNamespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.traefik.cloudflaredPodLabels | nindent 14 }}
+    - ports:
+        - protocol: TCP
+          port: 1
+          endPort: {{ sub $web 1 }}
+        - protocol: TCP
+          port: {{ add $web 1 }}
+          endPort: 65535
+        - protocol: UDP
+          port: 1
+          endPort: 65535
+{{- end }}
