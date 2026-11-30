@@ -221,6 +221,30 @@ describe('WebSocket upgrade auth (e2e)', () => {
     }
   });
 
+  it('answers GET /auth/me with a 5xx, never 401, while the revocation read fails', async () => {
+    // The web signs a user out on a 401 from /auth/me, so an outage must not
+    // look like one. The status is pinned exactly: a change is a decision.
+    const own = await registerAndLogin(app);
+    const repo = app.get<InMemoryUserRepository>(USER_REPOSITORY);
+    const original = repo.findAuthStateById.bind(repo);
+    const read = vi
+      .spyOn(repo, 'findAuthStateById')
+      .mockImplementation((id) =>
+        id === own.userId
+          ? Promise.reject(new Error('connection refused'))
+          : original(id),
+      );
+    try {
+      const res = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('authorization', `Bearer ${own.accessToken}`);
+      expect(read).toHaveBeenCalledWith(own.userId);
+      expect(res.status).toBe(500);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it('refuses a connection offering no subprotocol at all', async () => {
     expect((await attemptUpgrade(port, undefined)).status).toBe(401);
   });

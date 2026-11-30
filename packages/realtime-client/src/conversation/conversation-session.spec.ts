@@ -1998,6 +1998,18 @@ describe('ConversationSession', () => {
       expect(h.statuses.at(-1)).toBe('idle');
     });
 
+    it('an outage close (1013) from the server reconnects rather than ending', async () => {
+      // The server closes 1013 when it could not check the token (identity or
+      // its database down), not because the token is bad; only 1008 is final.
+      const h = reconnecting();
+      await h.session.start(startOptions);
+      freezeClock();
+      h.socket().drop(1013, 'Try again later');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(h.sockets).toHaveLength(2);
+      expect(h.statuses.at(-1)).toBe('listening');
+    });
+
     it('finish during reconnecting stops', async () => {
       const h = reconnecting();
       await h.session.start(startOptions);

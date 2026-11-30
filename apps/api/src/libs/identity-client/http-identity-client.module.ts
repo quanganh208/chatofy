@@ -14,7 +14,9 @@ export const IDENTITY_JWKS_SOURCE = Symbol('IDENTITY_JWKS_SOURCE');
 /**
  * `IDENTITY_CLIENT` over identity's internal API, for a split service. Reads
  * `IDENTITY_SERVICE_URL` and this service's caller token from the raw
- * environment, which `requireSplitEnv` has already checked.
+ * environment. `requireSplitEnv` checks them, but nothing calls it until each
+ * split service boots from its own entrypoint, so until then a missing value
+ * surfaces only on the first call.
  */
 @Global()
 @Module({
