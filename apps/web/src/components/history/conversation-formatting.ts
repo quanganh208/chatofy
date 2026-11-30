@@ -1,5 +1,6 @@
 import type { Translate } from '@chatofy/i18n';
 import type { ConversationSummary, ConversationTurn } from '@chatofy/types';
+import { formatDateWithMonth } from '@/lib/date-format';
 
 /** One run of consecutive conversations that share a calendar day. */
 export interface DayGroup {
@@ -110,7 +111,7 @@ function dayLabel(date: Date, locale: string): string {
     const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
     return relative.charAt(0).toLocaleUpperCase(locale) + relative.slice(1);
   }
-  return date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'short' });
+  return formatDateWithMonth(locale, date, { weekday: 'long', day: 'numeric' });
 }
 
 /** Whole calendar days between today and `date`, negative into the past. */

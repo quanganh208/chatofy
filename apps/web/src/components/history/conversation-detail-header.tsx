@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { Conversation } from '@chatofy/types';
 import { useLocale } from '@/i18n/provider';
+import { formatDateWithMonth } from '@/lib/date-format';
 import { ConversationMetaLine } from './conversation-meta-line';
 
 interface ConversationDetailHeaderProps {
@@ -31,8 +32,9 @@ export function ConversationDetailHeader({ conversation, leading }: Conversation
         <ConversationMetaLine
           conversation={conversation}
           showTimeRange
-          leading={new Date(conversation.startedAt).toLocaleDateString(locale, {
-            dateStyle: 'medium',
+          leading={formatDateWithMonth(locale, new Date(conversation.startedAt), {
+            year: 'numeric',
+            day: 'numeric',
           })}
         />
       </div>
