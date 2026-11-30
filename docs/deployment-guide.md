@@ -113,10 +113,30 @@ checkout(head_sha) → check prod.env → build → seed weights → pg_dump →
 - **migrate as its own step** — a failed migration aborts before any running container is replaced, so the old stack keeps serving. It runs from the image's `builder` target, because `prisma` is a devDependency and is not in the runtime image.
 - **tunnel smoke asserts the CSP** names the production API origin. A 200 on the page is not sufficient evidence: a stale web image serves a healthy-looking page whose policy names the wrong origin, and the browser then blocks every request.
 
-The API build passes no `SERVICE` build argument, so it gets the monolith image.
-Per-service images (`--build-arg SERVICE=<svc>`) are built and published to GHCR
-by `.github/workflows/images.yml` on every push to `main`; nothing deploys them
-yet. See [Per-service images](./architecture/modules-extension-ci.md#cicd).
+The API build passes no `SERVICE` build argument and no target, so it gets the
+monolith image. `.github/workflows/images.yml` builds and publishes the split
+stack's images to GHCR on every push to `main`, for amd64 and arm64; nothing
+deploys them yet:
+
+- `chatofy-<svc>:<sha>`: one per API service (`--build-arg SERVICE=<svc>`).
+- `chatofy-migrate:<sha>`: the Prisma CLI and every service's schema and
+  chain (`--target migrate`). Run it as
+  `docker run -e SERVICE=<svc> -e <SVC>_DATABASE_URL='postgresql://<svc>_svc:…@host/db?schema=<svc>' ghcr.io/<owner>/chatofy-migrate:<sha>`.
+  It runs `migrate deploy` by default. The only other commands it accepts are
+  `migrate status` and `migrate resolve --applied|--rolled-back <migration>`.
+  It refuses anything else, including `--config`, `--schema` and `--url`.
+- `chatofy-web:<env>-<sha>`: `staging` and `prod`, each with its own API
+  origin baked in. The origins come from the repository variables
+  `STAGING_API_BASE_URL` / `PROD_API_BASE_URL`, and the R2 origins from
+  `STAGING_R2_PUBLIC_BASE_URL` / `PROD_R2_PUBLIC_BASE_URL`. Prod falls back to
+  the origins above. Until `STAGING_API_BASE_URL` is set
+  (`gh variable set STAGING_API_BASE_URL --body https://<host>`), staging web
+  is skipped with a notice and not published. Prod builds and publishes on
+  its own either way. Once staging is enabled it also needs
+  `STAGING_R2_PUBLIC_BASE_URL`, or its legs fail before building: an image
+  without the R2 origin blocks every avatar in its CSP `img-src`.
+
+See [Per-service images](./architecture/modules-extension-ci.md#cicd).
 
 Runs are serialized (`concurrency: deploy-prod`, never cancelling in progress —
 a run can be sitting between backup and migrate) and bounded by

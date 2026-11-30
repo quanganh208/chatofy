@@ -1,24 +1,34 @@
 name: Images
 
-# Per-service container images for the split API, for linux/amd64 and
-# linux/arm64, plus the amd64-only speech sidecars.
+# Container images for the split stack, for linux/amd64 and linux/arm64: one
+# per API service, the migrate image that runs their Prisma chains, and the web
+# app once per environment. Plus the amd64-only speech sidecars.
 #
-# A pull request builds every image and checks it on both architectures, and
-# pushes nothing. A push to main builds the same images and publishes
-# ghcr.io/<owner>/chatofy-<svc>:<sha>, the API ones as two-platform manifest
-# lists. Nothing here deploys: prod still runs the monolith, which deploy.yml
-# builds from the same Dockerfile with no SERVICE argument.
+# A pull request builds the images its diff can reach and checks each on both
+# architectures, and pushes nothing. A push to main builds every image and
+# publishes, as two-platform manifest lists:
+#
+#   ghcr.io/<owner>/chatofy-<svc>:<sha>       identity, workspace, billing,
+#                                             conference, realtime-translate
+#   ghcr.io/<owner>/chatofy-migrate:<sha>
+#   ghcr.io/<owner>/chatofy-web:<env>-<sha>   env: staging, prod
+#
+# Nothing here deploys: prod still runs the monolith, which deploy.yml builds
+# from the same Dockerfiles with no SERVICE argument and no target.
 
 on:
   pull_request:
     branches: [main]
     # Not a required check, so a path filter cannot leave a merge waiting. Each
-    # path is something a service image is built from.
+    # path is something an image is built or checked from.
     paths:
       - apps/api/**
+      - apps/web/**
       - packages/**
+      - deploy/db-split/**
       - services/local-stt/**
       - services/local-tts/**
+      - scripts/publish-image-manifest.sh
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -41,8 +51,46 @@ permissions:
   contents: read
 
 jobs:
+  # Which image families a pull request's diff can reach, so a web change does
+  # not build ten API legs and an API change does not build four web ones. A
+  # push to main runs nothing here and leaves the outputs empty, and every
+  # consumer compares against 'false', so empty, a crash and a timeout all mean
+  # "build it".
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    outputs:
+      api: ${{ steps.select.outputs.api }}
+      web: ${{ steps.select.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          # The PR merge commit and both parents: HEAD^1 is the base.
+          fetch-depth: 2
+
+      - name: Select images
+        id: select
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          # Not a merge commit means HEAD^1 is not the base; stop, and build all.
+          git rev-parse --verify --quiet 'HEAD^2' > /dev/null
+          shared=(packages package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json
+            .npmrc .dockerignore scripts/publish-image-manifest.sh .github/workflows/images.yml)
+          reaches() {
+            if git diff --quiet 'HEAD^1' HEAD -- "${shared[@]}" "$@"; then echo false; else echo true; fi
+          }
+          api=$(reaches apps/api deploy/db-split)
+          web=$(reaches apps/web)
+          { echo "api=$api"; echo "web=$web"; } >> "$GITHUB_OUTPUT"
+
   api:
     name: API ${{ matrix.service }} (${{ matrix.arch }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
     # Native runners for each architecture: argon2 is compiled during the
     # install, and emulated arm64 would be slow and would not prove the binary
     # runs on real arm64 hardware.
@@ -130,10 +178,124 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The Prisma CLI and every service's schema and chain, no application code
+  # (`--target migrate` of the API Dockerfile). Checked on each architecture
+  # against a monolith database split exactly as production will be: each
+  # schema-owning service, as its own role, resolves its baseline, then reads
+  # up to date and deploys nothing. The split is a few seconds of SQL, so both
+  # architectures run all of it rather than a reduced check on arm64.
+  migrate:
+    name: Migrate (${{ matrix.arch }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: chatofy
+          POSTGRES_PASSWORD: chatofy
+          POSTGRES_DB: chatofy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # The split's SQL reads its passwords with \getenv, which needs psql 15+;
+      # Ubuntu 24.04's client is 16. Installed only where the runner image
+      # lacks one.
+      - name: Ensure psql
+        run: |
+          command -v psql > /dev/null ||
+            { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends postgresql-client; }
+          psql --version
+
+      # mode=min: the builder stages this image starts from are rebuilt from a
+      # fresh source copy on every commit anyway, and their layers would cost
+      # the shared 10 GB cache a few GB per architecture.
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: migrate
+          platforms: linux/${{ matrix.arch }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          load: true
+          tags: chatofy-migrate:check
+          cache-from: type=gha,scope=migrate-${{ matrix.arch }}
+          cache-to: type=gha,mode=min,scope=migrate-${{ matrix.arch }}
+
+      - name: Check against a split database
+        env:
+          PG_ADMIN_URL: postgresql://chatofy:chatofy@localhost:5432
+        run: apps/api/scripts/check-migrate-image.sh chatofy-migrate:check
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name
+        id: name
+        if: github.event_name == 'push'
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "image=ghcr.io/${OWNER,,}/chatofy-migrate" >> "$GITHUB_OUTPUT"
+
+      - name: Push by digest
+        id: push
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: migrate
+          platforms: linux/${{ matrix.arch }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          outputs: type=image,name=${{ steps.name.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=migrate-${{ matrix.arch }}
+
+      - name: Record digest
+        if: github.event_name == 'push'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: digests-migrate-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Published together: a service tag without the migrate tag of the same SHA
+  # could not be rolled out, so one failing leg holds back all six.
   api-manifest:
-    name: API ${{ matrix.service }} manifest
+    name: API ${{ matrix.image }} manifest
     if: github.event_name == 'push'
-    needs: api
+    needs: [api, migrate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -142,11 +304,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [identity, workspace, billing, conference, realtime-translate]
+        image: [identity, workspace, billing, conference, realtime-translate, migrate]
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/publish-image-manifest.sh
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v8
         with:
-          pattern: digests-${{ matrix.service }}-*
+          pattern: digests-${{ matrix.image }}-*
           path: ${{ runner.temp }}/digests
           merge-multiple: true
 
@@ -158,25 +325,206 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish ${{ matrix.service }}:${{ github.sha }}
-        working-directory: ${{ runner.temp }}/digests
+      - name: Publish chatofy-${{ matrix.image }}:${{ github.sha }}
         env:
           OWNER: ${{ github.repository_owner }}
-          SERVICE: ${{ matrix.service }}
+          IMAGE: ${{ matrix.image }}
           SHA: ${{ github.sha }}
+        run: scripts/publish-image-manifest.sh "$RUNNER_TEMP/digests" "ghcr.io/${OWNER,,}/chatofy-${IMAGE}" "$SHA"
+
+  # The web app, once per environment. Next inlines NEXT_PUBLIC_API_BASE_URL
+  # into the client bundle and next.config.ts derives the CSP from it at build
+  # time, so an environment is a separate image, never a runtime setting.
+  web:
+    name: Web ${{ matrix.env }} (${{ matrix.arch }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [staging, prod]
+        arch: [amd64, arm64]
+    steps:
+      # Repository variables, when set, override everything here. Prod falls
+      # back to the origins prod.env carries (docs/deployment-guide.md), so it
+      # always builds. Staging has no fallback: a staging image is only worth
+      # building with its real origin, so while STAGING_API_BASE_URL is unset
+      # the staging legs skip every later step and pass, on pull requests and
+      # on main alike. A built environment must also have its R2 public origin
+      # (prod falls back to the documented one): an image without it ships a
+      # CSP that blocks every avatar, so an enabled staging with
+      # STAGING_R2_PUBLIC_BASE_URL unset fails here, before it builds.
+      - name: Origins
+        id: origins
+        env:
+          ENV_NAME: ${{ matrix.env }}
+          STAGING_API: ${{ vars.STAGING_API_BASE_URL }}
+          STAGING_R2: ${{ vars.STAGING_R2_PUBLIC_BASE_URL }}
+          PROD_API: ${{ vars.PROD_API_BASE_URL || 'https://chatofy-api.quanganh208.dev' }}
+          PROD_R2: ${{ vars.PROD_R2_PUBLIC_BASE_URL || 'https://chatofy-cdn.quanganh208.dev' }}
         run: |
           set -euo pipefail
-          image="ghcr.io/${OWNER,,}/chatofy-${SERVICE}"
-          digests=(*)
-          [[ ${#digests[@]} -eq 2 ]] || { echo "::error::expected 2 digests, found ${#digests[@]}"; exit 1; }
-          docker buildx imagetools create -t "$image:$SHA" \
-            $(printf "$image@sha256:%s " "${digests[@]}")
-          inspect=$(docker buildx imagetools inspect "$image:$SHA")
-          echo "$inspect"
-          for platform in linux/amd64 linux/arm64; do
-            grep -q "Platform: *$platform" <<<"$inspect" ||
-              { echo "::error::$image:$SHA has no $platform"; exit 1; }
-          done
+          case $ENV_NAME in
+            staging) api=$STAGING_API r2=$STAGING_R2 ;;
+            prod) api=$PROD_API r2=$PROD_R2 ;;
+            *) echo "::error::unknown environment $ENV_NAME"; exit 1 ;;
+          esac
+          if [[ -z $api ]]; then
+            echo "::notice::staging web is not built or published until the repository variable STAGING_API_BASE_URL is set (gh variable set STAGING_API_BASE_URL --body https://<staging-api-host>)"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # An origin, nothing more: a path or trailing slash would break the
+          # CSP source expression next.config.ts builds from it.
+          origin='^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
+          [[ $api =~ $origin ]] || { echo "::error::$ENV_NAME API origin must look like https://host[:port], got '$api'"; exit 1; }
+          [[ $r2 =~ $origin ]] || { echo "::error::$ENV_NAME R2 public origin must be set and look like https://host[:port], got '$r2' (repository variable ${ENV_NAME^^}_R2_PUBLIC_BASE_URL)"; exit 1; }
+          { echo "build=true"; echo "api=$api"; echo "r2=$r2"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.origins.outputs.build == 'true'
+
+      - uses: docker/setup-buildx-action@v4
+        if: steps.origins.outputs.build == 'true'
+
+      # mode=min for the same reason as the migrate image: the builder layers
+      # are rebuilt per commit, and four scopes of them would crowd the cache.
+      - name: Build
+        if: steps.origins.outputs.build == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=${{ steps.origins.outputs.api }}
+            R2_PUBLIC_BASE_URL=${{ steps.origins.outputs.r2 }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          load: true
+          tags: chatofy-web:check
+          cache-from: type=gha,scope=web-${{ matrix.env }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=min,scope=web-${{ matrix.env }}-${{ matrix.arch }}
+
+      - name: Check the baked origins
+        if: steps.origins.outputs.build == 'true'
+        env:
+          API: ${{ steps.origins.outputs.api }}
+          R2: ${{ steps.origins.outputs.r2 }}
+        run: apps/web/scripts/check-web-image.sh chatofy-web:check "$API" "$R2"
+
+      - name: Log in to GHCR
+        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name
+        id: name
+        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "image=ghcr.io/${OWNER,,}/chatofy-web" >> "$GITHUB_OUTPUT"
+
+      - name: Push by digest
+        id: push
+        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=${{ steps.origins.outputs.api }}
+            R2_PUBLIC_BASE_URL=${{ steps.origins.outputs.r2 }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          outputs: type=image,name=${{ steps.name.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=web-${{ matrix.env }}-${{ matrix.arch }}
+
+      - name: Record digest
+        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        with:
+          name: digests-web-${{ matrix.env }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Each environment publishes from its own two legs' digests, so a failed or
+  # skipped staging leg never holds back prod: the job runs whatever the web
+  # legs concluded, and the publish script fails an environment unless both of
+  # its architectures pushed a digest.
+  web-manifest:
+    name: Web ${{ matrix.env }} manifest
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [staging, prod]
+    steps:
+      # The same rule as the build legs: no staging origin, nothing to publish.
+      - name: Enabled
+        id: enabled
+        env:
+          ENV_NAME: ${{ matrix.env }}
+          STAGING_API: ${{ vars.STAGING_API_BASE_URL }}
+        run: |
+          if [[ $ENV_NAME == staging && -z $STAGING_API ]]; then
+            echo "::notice::staging web is not published until the repository variable STAGING_API_BASE_URL is set"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.enabled.outputs.publish == 'true'
+        with:
+          sparse-checkout: scripts/publish-image-manifest.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        if: steps.enabled.outputs.publish == 'true'
+        with:
+          pattern: digests-web-${{ matrix.env }}-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+        if: steps.enabled.outputs.publish == 'true'
+
+      - uses: docker/login-action@v4
+        if: steps.enabled.outputs.publish == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish chatofy-web:${{ matrix.env }}-${{ github.sha }}
+        if: steps.enabled.outputs.publish == 'true'
+        env:
+          OWNER: ${{ github.repository_owner }}
+          ENV_NAME: ${{ matrix.env }}
+          SHA: ${{ github.sha }}
+        run: scripts/publish-image-manifest.sh "$RUNNER_TEMP/digests" "ghcr.io/${OWNER,,}/chatofy-web" "$ENV_NAME-$SHA"
 
   # The speech sidecars, amd64 only: they serve from the on-prem desktop, and
   # their wheels (sherpa-onnx, onnxruntime) are not tried on arm64. Their
