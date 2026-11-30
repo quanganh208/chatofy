@@ -16,6 +16,9 @@
 # node modules, run from dist/services/<svc>/main.js. Without the arg this is
 # the monolith image, unchanged. .github/workflows/images.yml builds the
 # services for amd64 and arm64.
+#
+# `--target migrate` builds the chatofy-migrate image instead: the Prisma CLI
+# and the per-service schemas and chains, no application code.
 ARG SERVICE=monolith
 
 # ── Stage 1: builder ──────────────────────────────────────────────────────────
@@ -173,6 +176,40 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 
 CMD ["sh", "-c", "exec node \"$SERVICE_MAIN\""]
+
+# ── Migrate image: `--target migrate` ─────────────────────────────────────────
+# The Prisma CLI and every chain under apps/api/prisma, and no application
+# code, for running one split service's migrations as that service's own role
+# (scripts/migrate-image-entrypoint.sh takes SERVICE and <SVC>_DATABASE_URL).
+# Only `--target migrate` reaches these two stages: the default build ends at
+# the last stage below and depends on neither.
+#
+# The packages are copied out of the builder's frozen-lockfile install, not
+# installed again, so the CLI here is the one the lockfile pins. `prisma` is a
+# devDependency, which is why the service images cannot run it; the configs
+# also import dotenv and @prisma/adapter-pg.
+FROM builder AS migrate-tree
+RUN set -eu; \
+    cd apps/api; \
+    node scripts/collect-migrate-image-packages.mjs /migrate prisma dotenv @prisma/adapter-pg; \
+    cp -a prisma /migrate/prisma; \
+    cp scripts/migrate-image-entrypoint.sh /migrate/migrate-image-entrypoint.sh; \
+    chmod 0755 /migrate/migrate-image-entrypoint.sh
+
+FROM runner-base AS migrate
+# No update check or telemetry call from a migration job, which may have no
+# egress beyond the database.
+ENV CHECKPOINT_DISABLE=1 \
+    PRISMA_HIDE_UPDATE_MESSAGE=1
+
+# Owned by root and read-only to the runtime user: nothing here writes into
+# its own tree.
+COPY --from=migrate-tree /migrate ./
+
+USER nestjs
+
+ENTRYPOINT ["/app/migrate-image-entrypoint.sh"]
+CMD ["migrate", "deploy"]
 
 # One name per split service, so the final stage can pick one by SERVICE.
 FROM runner-service AS runner-identity
