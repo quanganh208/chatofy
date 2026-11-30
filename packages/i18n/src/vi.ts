@@ -1473,12 +1473,12 @@ export const vi: Messages = {
   'web.extensionConnect.expired':
     'Liên kết đăng nhập này đã hết hạn. Bạn bấm “Đăng nhập trên web” trong tiện ích lần nữa.',
   'web.extensionConnect.failed': 'Chưa kết nối được tiện ích. Bạn thử lại nhé.',
-  'web.extensionConnect.reauthTitle': 'Xác nhận đó là bạn',
-  'web.extensionConnect.reauthBody':
-    'Bạn đã đăng nhập từ một lúc trước. Hãy nhập lại mật khẩu để kết nối tiện ích.',
-  'web.extensionConnect.reauthGoogle':
-    'Nếu bạn đăng nhập bằng Google, hãy chọn “Tiếp tục với Google”.',
+  'web.extensionConnect.reauthTitle': 'Xác nhận là bạn',
+  'web.extensionConnect.reauthBody': 'Bạn đăng nhập đã lâu. Nhập lại mật khẩu để kết nối tiện ích.',
+  'web.extensionConnect.reauthGoogle': 'Nếu bạn đăng nhập bằng Google, chọn “Tiếp tục với Google”',
   'web.extensionConnect.reauthSubmit': 'Xác nhận và kết nối',
+  'web.extensionConnect.accountChanged':
+    'Bạn đang đăng nhập bằng {email}, không phải {previous}. Kết nối sẽ dùng tài khoản {email}.',
 
   'extension.languagePair.label': 'Ngôn ngữ',
   'extension.languagePair.me': 'Bạn nói',

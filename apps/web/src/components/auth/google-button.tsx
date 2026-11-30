@@ -70,7 +70,19 @@ export function GoogleButton() {
  * `next` on the query string to read. `redirectTo` must be a root-relative path
  * this app built; Auth.js clamps it to this origin either way.
  */
-export function GoogleSignInButton({ id, redirectTo }: { id: string; redirectTo: string }) {
+export function GoogleSignInButton({
+  id,
+  redirectTo,
+  authorizationParams,
+  beforeSignIn,
+}: {
+  id: string;
+  redirectTo: string;
+  /** Passed to Google's authorization request, e.g. `{ prompt: 'select_account' }`. */
+  authorizationParams?: Record<string, string>;
+  /** Runs just before the browser leaves for Google. */
+  beforeSignIn?: () => void;
+}) {
   const t = useTranslate();
   return (
     <Button
@@ -78,7 +90,10 @@ export function GoogleSignInButton({ id, redirectTo }: { id: string; redirectTo:
       type="button"
       variant="outline"
       className="w-full"
-      onClick={() => void signIn('google', { redirectTo })}
+      onClick={() => {
+        beforeSignIn?.();
+        void signIn('google', { redirectTo }, authorizationParams);
+      }}
     >
       <GoogleMark />
       {t('web.auth.continueWithGoogle')}

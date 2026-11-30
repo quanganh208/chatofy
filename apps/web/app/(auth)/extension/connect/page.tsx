@@ -33,9 +33,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ExtensionConnectPage({
   searchParams,
 }: {
-  searchParams: Promise<{ challenge?: string | string[] }>;
+  searchParams: Promise<{ challenge?: string | string[]; error?: string | string[] }>;
 }) {
-  const { challenge: raw } = await searchParams;
+  const { challenge: raw, error } = await searchParams;
   // A repeated `?challenge=` arrives as an array; no extension sends one.
   const challenge = typeof raw === 'string' ? raw : undefined;
   const t = await getT();
@@ -61,6 +61,9 @@ export default async function ExtensionConnectPage({
       email={session?.user?.email ?? ''}
       challenge={challenge}
       googleSignIn={googleConfigured}
+      // Set by `auth.ts` when a Google re-auth started here was refused. Only the
+      // two values it writes are honoured; anything else is ignored.
+      reauthError={error === 'google' || error === 'server' ? error : undefined}
     />
   );
 }

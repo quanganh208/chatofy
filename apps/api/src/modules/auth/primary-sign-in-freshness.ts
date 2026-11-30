@@ -7,9 +7,17 @@ import type { AuthClaims } from './interfaces/auth-adapter.interface';
  * instant is recorded on the refresh family and copied into every access token
  * the family mints as `auth_time`, so a renewal KEEPS the original time and
  * only signing in again moves it. Ten minutes covers "signed in, then pressed
- * Connect" while denying a stolen fifteen-minute access token — or a family
- * renewed by a script for days — the power to mint a thirty-day extension
- * family on its own.
+ * Connect".
+ *
+ * WHAT THIS STOPS: an access token taken OFF the device — copied out of a log,
+ * a crash report or a one-shot XSS — can no longer be traded for a thirty-day
+ * extension family, and neither can a session kept alive by renewal alone.
+ *
+ * WHAT IT DOES NOT STOP: a script running in the victim's browser. It can mint
+ * in the ten minutes after any ordinary sign-in, and it can start a Google
+ * round trip of its own — the Google provider sends no `prompt`, so a signed-in
+ * Google user comes back silently with a fresh `auth_time`. Both are accepted;
+ * see docs/architecture/authentication.md.
  */
 export const PRIMARY_SIGN_IN_MAX_AGE_SECONDS = 10 * 60;
 

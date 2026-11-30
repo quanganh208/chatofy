@@ -10,6 +10,7 @@ import { AuthField } from '@/components/auth/auth-field';
 import { GoogleSignInButton } from '@/components/auth/google-button';
 import { useTranslate } from '@/i18n/provider';
 import { connectReturnPath } from '@/lib/extension-sign-in';
+import { saveGoogleReauthAccount } from '@/lib/google-reauth-account';
 import { formText } from '@/lib/form-text';
 
 /**
@@ -30,15 +31,18 @@ export function ExtensionConnectReauth({
   email,
   challenge,
   googleSignIn,
+  initialError,
   onConfirmed,
 }: {
   email: string;
   challenge: string;
   googleSignIn: boolean;
+  /** Shown on arrival: why a Google re-auth that came back here was refused. */
+  initialError?: string;
   onConfirmed: () => void;
 }) {
   const t = useTranslate();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | undefined>(initialError);
   const [submitting, setSubmitting] = useState(false);
 
   return (
@@ -119,9 +123,15 @@ export function ExtensionConnectReauth({
             <p className="text-muted-foreground text-hint">
               {t('web.extensionConnect.reauthGoogle')}
             </p>
+            {/* `select_account` so the reader sees which Google account they are
+                confirming with. A courtesy, not a control: a script can start the
+                same round trip without it (see docs, authentication). The account
+                is remembered so a different one coming back is pointed out. */}
             <GoogleSignInButton
               id="extension-reauth-google"
               redirectTo={connectReturnPath(challenge)}
+              authorizationParams={{ prompt: 'select_account' }}
+              beforeSignIn={() => saveGoogleReauthAccount(challenge, email)}
             />
           </>
         ) : null}

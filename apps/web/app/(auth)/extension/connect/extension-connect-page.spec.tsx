@@ -16,7 +16,10 @@ class Redirected extends Error {
   }
 }
 
-async function loadPage(session: unknown, query: { challenge?: string | string[] }) {
+async function loadPage(
+  session: unknown,
+  query: { challenge?: string | string[]; error?: string | string[] },
+) {
   vi.resetModules();
   vi.doMock('@/../auth', () => ({ auth: () => Promise.resolve(session) }));
   vi.doMock('next/navigation', () => ({
@@ -26,7 +29,7 @@ async function loadPage(session: unknown, query: { challenge?: string | string[]
   }));
   vi.doMock('next-auth/react', () => ({ signOut: vi.fn() }));
   vi.doMock('@/clients/api-client', () => ({ authedFetch: vi.fn() }));
-  vi.doMock('@/config/server-env', () => ({ googleConfigured: false }));
+  vi.doMock('@/config/server-env', () => ({ googleConfigured: true }));
   vi.doMock('@/i18n/server', async () => {
     const { createTranslator, en } = await import('@chatofy/i18n');
     return { getT: () => Promise.resolve(createTranslator(en)) };
@@ -90,5 +93,20 @@ describe('the extension connect page', () => {
     expect(html).toContain('data-extension-connect="confirm"');
     expect(html).toContain('reader@example.com');
     expect(html).toContain('id="extension-connect"');
+  });
+
+  it('opens on the re-auth step with the reason after a refused Google re-auth', async () => {
+    const { html } = await loadPage(SIGNED_IN, { challenge: CHALLENGE, error: 'google' });
+    expect(html).toContain('data-extension-connect="reauth"');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(doc.querySelector('#extension-reauth-error')?.textContent).toBe(
+      en['web.auth.googleRefused'],
+    );
+    expect(doc.querySelector('#extension-reauth-google')).not.toBeNull();
+  });
+
+  it('ignores an error value auth.ts never writes', async () => {
+    const { html } = await loadPage(SIGNED_IN, { challenge: CHALLENGE, error: 'toString' });
+    expect(html).toContain('data-extension-connect="confirm"');
   });
 });

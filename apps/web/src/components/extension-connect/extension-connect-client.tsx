@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ApiClientError } from '@chatofy/api-client';
 import type { MessageKey } from '@chatofy/i18n';
@@ -14,6 +14,8 @@ import {
   isReauthRequired,
   loginReturningTo,
 } from '@/lib/extension-sign-in';
+import { clearGoogleReauthAccount, peekGoogleReauthAccount } from '@/lib/google-reauth-account';
+import type { GoogleRefusal } from '@/lib/google-refusal-redirect';
 import { clearPendingExtensionConnect } from '@/lib/pending-extension-connect';
 import { signOutOfChatofy } from '@/lib/sign-out';
 
@@ -24,6 +26,15 @@ import { signOutOfChatofy } from '@/lib/sign-out';
  */
 export type ConnectView =
   'confirm' | 'connecting' | 'reauth' | 'connected' | 'expired' | 'failed' | 'unreachable';
+
+/** Storage is read once per render and never pushes changes to this page. */
+const subscribeNever = () => () => {};
+
+/** What a refused Google re-auth says, back on the step it was started from. */
+const GOOGLE_REFUSAL_COPY = {
+  google: 'web.auth.googleRefused',
+  server: 'web.auth.signInUnavailable',
+} as const satisfies Record<GoogleRefusal, MessageKey>;
 
 /** The sentence a dead end says. Each ends the flow on this page. */
 const DEAD_END_COPY = {
@@ -44,18 +55,35 @@ const DEAD_END_COPY = {
  * most ten minutes old; an older one is sent through `reauth`, which signs in again
  * and asks once more. `googleSignIn` is whether this deployment offers Google, the
  * same server-side fact `/login` reads.
+ *
+ * `reauthError` is set when a Google re-auth was refused and `auth.ts` sent the reader
+ * back here instead of to `/login`: the page opens on the step, saying why.
  */
 export function ExtensionConnectClient({
   email,
   challenge,
   googleSignIn,
+  reauthError,
 }: {
   email: string;
   challenge: string;
   googleSignIn: boolean;
+  reauthError?: GoogleRefusal;
 }) {
   const t = useTranslate();
-  const [view, setView] = useState<ConnectView>('confirm');
+  const [view, setView] = useState<ConnectView>(reauthError ? 'reauth' : 'confirm');
+  // Back from a Google re-auth: Google may have returned a DIFFERENT account, which
+  // has replaced the web session. The step saved the account it was confirming; when
+  // that differs from who is signed in now, the confirm step says so before anything
+  // is minted, so Connect approves the new account knowingly. Null on the server,
+  // where sessionStorage does not exist.
+  const startedAs = useSyncExternalStore(
+    subscribeNever,
+    () => peekGoogleReauthAccount(challenge),
+    () => null,
+  );
+  const previousEmail =
+    startedAs !== null && startedAs.toLowerCase() !== email.toLowerCase() ? startedAs : null;
 
   // Signed in and back here: a return the register form kept for a new account has
   // done its job, and must not steer a later sign-in on this device.
@@ -64,6 +92,9 @@ export function ExtensionConnectClient({
   }, []);
 
   const connect = async () => {
+    // Pressing Connect is the reader acting on the account shown, so the saved one
+    // has done its job.
+    clearGoogleReauthAccount();
     setView('connecting');
     let code: string;
     try {
@@ -127,6 +158,7 @@ export function ExtensionConnectClient({
         email={email}
         challenge={challenge}
         googleSignIn={googleSignIn}
+        initialError={reauthError ? t(GOOGLE_REFUSAL_COPY[reauthError]) : undefined}
         onConfirmed={() => void connect()}
       />
     );
@@ -143,6 +175,11 @@ export function ExtensionConnectClient({
       </div>
       <div className="flex flex-col gap-4" data-extension-connect={view}>
         <p className="text-prose break-words">{t('web.extensionConnect.signedInAs', { email })}</p>
+        {previousEmail !== null ? (
+          <p role="status" className="text-prose break-words" data-account-changed>
+            {t('web.extensionConnect.accountChanged', { email, previous: previousEmail })}
+          </p>
+        ) : null}
         <AuthAlert
           id="extension-connect-error"
           message={view === 'failed' ? t('web.extensionConnect.failed') : undefined}

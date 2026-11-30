@@ -16,7 +16,14 @@ const EMAIL = 'reader@example.com';
 const createExtensionSignInCode = vi.fn<(challenge: string) => Promise<unknown>>();
 const deliver = vi.fn<(code: string) => Promise<DeliveryOutcome>>();
 const signOut = vi.fn<(options: unknown) => Promise<void>>();
-const signIn = vi.fn<(provider: string, options: Record<string, unknown>) => Promise<unknown>>();
+const signIn =
+  vi.fn<
+    (
+      provider: string,
+      options: Record<string, unknown>,
+      authorizationParams?: Record<string, string>,
+    ) => Promise<unknown>
+  >();
 
 vi.mock('@/clients/extension-sign-in-api-client', () => ({
   createExtensionSignInCode: (challenge: string) => createExtensionSignInCode(challenge),
@@ -28,7 +35,14 @@ vi.mock('@/lib/extension-sign-in', async () => {
 });
 vi.mock('next-auth/react', () => ({
   signOut: (options: unknown) => signOut(options),
-  signIn: (provider: string, options: Record<string, unknown>) => signIn(provider, options),
+  signIn: (
+    provider: string,
+    options: Record<string, unknown>,
+    authorizationParams?: Record<string, string>,
+  ) =>
+    authorizationParams === undefined
+      ? signIn(provider, options)
+      : signIn(provider, options, authorizationParams),
 }));
 
 const { ExtensionConnectClient } = await import('./extension-connect-client');
@@ -39,6 +53,7 @@ let container: HTMLElement;
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
   createExtensionSignInCode.mockReset();
@@ -54,12 +69,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount({ googleSignIn = false }: { googleSignIn?: boolean } = {}) {
+function mount({
+  googleSignIn = false,
+  email = EMAIL,
+  reauthError,
+}: {
+  googleSignIn?: boolean;
+  email?: string;
+  reauthError?: 'google' | 'server';
+} = {}) {
   root = createRoot(container);
   act(() => {
     root?.render(
       <LocaleProvider>
-        <ExtensionConnectClient email={EMAIL} challenge={CHALLENGE} googleSignIn={googleSignIn} />
+        <ExtensionConnectClient
+          email={email}
+          challenge={CHALLENGE}
+          googleSignIn={googleSignIn}
+          reauthError={reauthError}
+        />
       </LocaleProvider>,
     );
   });
@@ -282,9 +310,72 @@ describe('ExtensionConnectClient', () => {
         google?.click();
         await Promise.resolve();
       });
-      expect(signIn).toHaveBeenCalledWith('google', {
-        redirectTo: `/extension/connect?challenge=${CHALLENGE}`,
+      // `select_account` so the reader sees which account they are choosing.
+      expect(signIn).toHaveBeenCalledWith(
+        'google',
+        { redirectTo: `/extension/connect?challenge=${CHALLENGE}` },
+        { prompt: 'select_account' },
+      );
+    });
+
+    it.each([
+      ['google', 'web.auth.googleRefused'],
+      ['server', 'web.auth.signInUnavailable'],
+    ] as const)(
+      'opens on the step, saying why, when a Google re-auth came back refused (%s)',
+      (reauthError, key) => {
+        mount({ googleSignIn: true, reauthError });
+        expect(state()).toBe('reauth');
+        expect(container.querySelector('#extension-reauth-error')?.textContent).toBe(en[key]);
+        expect(createExtensionSignInCode).not.toHaveBeenCalled();
+      },
+    );
+
+    it('points out a different account coming back from Google, before minting', async () => {
+      createExtensionSignInCode.mockRejectedValue(reauthRequired());
+      signIn.mockResolvedValue(undefined);
+      mount({ googleSignIn: true });
+      await press('#extension-connect');
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('#extension-reauth-google')?.click();
+        await Promise.resolve();
       });
+      act(() => root?.unmount());
+      root = undefined;
+
+      // The round trip returns as another account; the page loads afresh.
+      const other = 'someone.else@example.com';
+      mount({ email: other });
+      expect(state()).toBe('confirm');
+      expect(container.querySelector('[data-account-changed]')?.textContent).toBe(
+        en['web.extensionConnect.accountChanged']
+          .replaceAll('{email}', other)
+          .replace('{previous}', EMAIL),
+      );
+      // Nothing is minted until the reader presses Connect for the account shown.
+      expect(createExtensionSignInCode).toHaveBeenCalledTimes(1);
+      expect(container.querySelectorAll('.bg-primary')).toHaveLength(1);
+    });
+
+    it('says nothing when the same account comes back, and forgets it on Connect', async () => {
+      createExtensionSignInCode.mockRejectedValue(reauthRequired());
+      signIn.mockResolvedValue(undefined);
+      mount({ googleSignIn: true });
+      await press('#extension-connect');
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('#extension-reauth-google')?.click();
+        await Promise.resolve();
+      });
+      act(() => root?.unmount());
+      root = undefined;
+
+      mount({ email: EMAIL.toUpperCase() });
+      expect(container.querySelector('[data-account-changed]')).toBeNull();
+      expect(sessionStorage.length).toBe(1);
+
+      createExtensionSignInCode.mockReturnValue(new Promise(() => {}));
+      await press('#extension-connect');
+      expect(sessionStorage.length).toBe(0);
     });
   });
 

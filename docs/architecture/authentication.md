@@ -330,12 +330,27 @@ is useless without the verifier the extension never sent anywhere.
 #### Minting a code needs a recent sign-in
 
 A live access token is not enough to mint a code. Without a further check, anyone
-holding one (an XSS on the web origin, say) could mint a code for a challenge of
-their own and turn a fifteen-minute credential into a thirty-day family. So
-`POST /auth/extension/code` also requires a **primary sign-in, meaning a password
-or a Google id_token, within the last ten minutes**
-(`PRIMARY_SIGN_IN_MAX_AGE_SECONDS` in
+holding one could mint a code for a challenge of their own and turn a
+fifteen-minute credential into a thirty-day family. So `POST /auth/extension/code`
+also requires a **primary sign-in, meaning a password or a Google id_token, within
+the last ten minutes** (`PRIMARY_SIGN_IN_MAX_AGE_SECONDS` in
 `apps/api/src/modules/auth/primary-sign-in-freshness.ts`).
+
+**What it protects against, and what it does not.** The gate stops a token taken
+**off the device**: one copied out of a log or a crash report, or lifted by a
+one-shot XSS and replayed elsewhere. It also stops a session that is only being
+kept alive by renewal. It does **not** stop a script running in the victim's
+browser, which can act as the reader does. Two limits are accepted:
+
+- **Silent Google round trip.** The Google provider in `apps/web/auth.ts` sets no
+  `prompt`, so a script can start `signIn('google')` itself. A user already
+  signed in to Google comes back without seeing anything, with a fresh
+  `auth_time`. The re-auth step's own Google button passes
+  `prompt: 'select_account'` so the reader sees which account they are choosing,
+  but that is a courtesy: a script simply leaves it out.
+- **The window after an ordinary sign-in.** For ten minutes after any password or
+  Google sign-in, a script in that browser can mint a code without any further
+  step.
 
 - **Where the time lives.** Login, Google sign-in and a password change (which
   checks the current password in the same request) stamp `authTime` on the new
@@ -358,6 +373,26 @@ or a Google id_token, within the last ten minutes**
   account already signed in, which writes a fresh session into the cookie, and
   the page then asks for the code again. Google (when configured) is the
   ordinary OAuth round trip back to the same page, where Connect then succeeds.
+- **A refused Google re-auth comes back to the step.** `auth.ts` normally sends a
+  refused Google sign-in to `/login?error=…`. That page sends a signed-in visitor
+  home, which would drop the extension's challenge. So when the sign-in was
+  returning to `/extension/connect` with a valid challenge (read from Auth.js's
+  callback-url cookie), the refusal goes back there with `&error=google|server`,
+  and the page opens on the step with the reason
+  (`apps/web/src/lib/google-refusal-redirect.ts`).
+- **Google re-auth is not bound to the account.** Google's chooser can return a
+  different account, and that replaces the web session. The page cannot prevent
+  this, because the round trip has already happened when it loads. It notices
+  instead: the step remembers the email it was confirming (sessionStorage), and
+  if a different account comes back, the confirm step says so before anything is
+  minted. The reader then approves the new account with the ordinary Connect,
+  which names it. Refusing outright was rejected, because the reader is signed in
+  as the new account either way, and a refusal would only make them start over.
+- **One browser, one family.** Any sign-in pass over a live session revokes the
+  family it replaces, best-effort (`apps/web/src/lib/replaced-session-revocation.ts`).
+  Auth.js gives the `jwt` callback a fresh token on sign-in, so the old refresh
+  token is read from the request's previous session cookie. Without this, every
+  password re-auth would leave a thirty-day family valid and held by nobody.
 
 No schema change: families live in Redis, and a family without the field reads
 as stale.

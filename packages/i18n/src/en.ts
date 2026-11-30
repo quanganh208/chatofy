@@ -1778,6 +1778,8 @@ export const en = {
     'You signed in a while ago. Enter your password again to connect the extension.',
   'web.extensionConnect.reauthGoogle': 'If you sign in with Google, continue with Google instead.',
   'web.extensionConnect.reauthSubmit': 'Confirm and connect',
+  'web.extensionConnect.accountChanged':
+    'You’re now signed in as {email}, not {previous}. Connect will link the extension to {email}.',
 
   // The language pair picker's words; the language names are `common.languageName.*`.
   'extension.languagePair.label': 'Languages',
