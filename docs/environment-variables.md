@@ -405,6 +405,7 @@ service that lacks one or leaves a selection on its in-process value.
 | `IDENTITY_CLIENT`, `IDENTITY_SERVICE_URL` | `http` and identity's base URL. Every split service except identity.                                                                                                                                                                                                                                                           |
 | `CREDIT_LEDGER`, `BILLING_SERVICE_URL`    | `http` and billing's base URL. Workspace, conference and realtime-translate.                                                                                                                                                                                                                                                   |
 | `INTERNAL_TOKEN_<CALLER>`                 | One random token of at least 32 characters per calling service (`WORKSPACE`, `BILLING`, `CONFERENCE`, `REALTIME_TRANSLATE`). A caller holds only its own; identity and billing hold the tokens of the callers they answer. Which caller may call which route is `apps/api/src/libs/internal-http/internal-route-allowlist.ts`. |
+| `EVENT_TRANSPORT`                         | `redis-stream` in every split service. LLM usage and session revokes travel between services on Redis streams (`REDIS_URL`). The monolith ignores it and stays in-process.                                                                                                                                                     |
 
 ## Known risks
 

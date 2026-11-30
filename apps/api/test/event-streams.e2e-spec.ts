@@ -23,6 +23,8 @@ import {
   type RedisClient,
 } from '../src/libs/redis/redis-client.provider';
 import { EventStreamsModule } from '../src/libs/event-streams/event-streams.module';
+import { StreamLlmCallSinkModule } from '../src/libs/llm-usage/stream-llm-call-sink.module';
+import { currentLlmCallSink } from '../src/libs/llm-usage/llm-call-sink.port';
 import {
   EVENT_FIELD,
   StreamPublisher,
@@ -337,5 +339,40 @@ describe('Redis stream publisher and consumer (e2e)', () => {
     expect(outcome.id).toEqual(expect.any(String));
     expect(await redis.xLen(KEY)).toBe(1);
     expect(shared.isOpen).toBe(false);
+  });
+
+  it('flushes LLM calls still buffered at shutdown into the stream', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [StreamLlmCallSinkModule],
+    }).compile();
+    const app = moduleRef.createNestApplication({ logger: false });
+    await app.init();
+    await until(() => app.get<RedisClient>(REDIS_CLIENT).isReady, 5_000);
+
+    const promptHash = `shutdown-${randomUUID()}`;
+    currentLlmCallSink()!.record(
+      {
+        kind: 'translate',
+        host: 'h',
+        model: 'm',
+        ms: 1,
+        ok: true,
+        promptHash,
+      },
+      { userId: 'u' },
+    );
+    // Well inside the flush interval: only the shutdown flush can send it.
+    await app.close();
+
+    expect(currentLlmCallSink()).toBeNull();
+    const entries = await redis.xRange(
+      streamKeyFor('llm-call.recorded'),
+      '-',
+      '+',
+    );
+    const ours = (entries ?? []).filter((e) =>
+      (e.message[EVENT_FIELD] ?? '').includes(promptHash),
+    );
+    expect(ours).toHaveLength(1);
   });
 });

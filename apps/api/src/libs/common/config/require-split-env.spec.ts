@@ -18,6 +18,7 @@ const complete: NodeJS.ProcessEnv = {
   INTERNAL_TOKEN_REALTIME_TRANSLATE: token('r'),
   // Presence only: env validation loads and self-tests the key.
   AUTH_JWT_PRIVATE_KEY: 'a-key-line',
+  EVENT_TRANSPORT: 'redis-stream',
 };
 const envFor = (service: SplitService, overrides: NodeJS.ProcessEnv = {}) => ({
   ...complete,
@@ -91,6 +92,17 @@ describe('requireSplitEnv', () => {
       ),
     ).toThrow(/INTERNAL_TOKEN_CONFERENCE/);
   });
+
+  it.each(SPLIT_SERVICES)(
+    'refuses %s on the in-process event transport, set or defaulted',
+    (service) => {
+      for (const EVENT_TRANSPORT of ['inprocess', undefined]) {
+        expect(() =>
+          requireSplitEnv(service, envFor(service, { EVENT_TRANSPORT })),
+        ).toThrow(/EVENT_TRANSPORT must be redis-stream/);
+      }
+    },
+  );
 
   it('refuses a process whose SERVICE_NAME names another service', () => {
     expect(() => requireSplitEnv('billing', envFor('workspace'))).toThrow(

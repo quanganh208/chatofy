@@ -10,6 +10,7 @@ import { RemoteAuthModule } from '../../libs/identity-client/remote-auth.module'
 import { PrismaModule } from '../../prisma/prisma.module';
 import { BillingServiceModule } from './billing-service.module';
 import { BillingInternalModule } from './internal/billing-internal.module';
+import { LlmCallConsumerModule } from './usage/llm-call-consumer.module';
 
 /**
  * Billing as its own process: the ledger, payments and usage records, and the
@@ -25,6 +26,7 @@ import { BillingInternalModule } from './internal/billing-internal.module';
     AuthGuardModule.forRoot({ adapter: RemoteAuthModule }),
     BillingServiceModule,
     BillingInternalModule,
+    LlmCallConsumerModule,
     HealthModule,
     MetaModule,
   ],

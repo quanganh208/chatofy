@@ -88,6 +88,11 @@ export function requireSplitEnv(
       );
     }
   }
+  // Fail closed: a split service on the in-process transport would publish
+  // into nothing and consume nothing, silently.
+  if (env.EVENT_TRANSPORT !== 'redis-stream') {
+    problems.push('EVENT_TRANSPORT must be redis-stream');
+  }
   if (service === 'identity') {
     // A split identity signs EdDSA, so no other service ever needs a secret
     // that could also sign. HS256 here would mint tokens nothing split can
