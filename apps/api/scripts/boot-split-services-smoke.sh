@@ -17,9 +17,11 @@
 #     tables; realtime-translate, which owns none, accepts the same token.
 #
 # Each process gets a clean environment (`env -i`), so nothing the caller
-# exports leaks in. DATABASE_URL points at a port nothing listens on: the env
-# schema still requires one, and a split service that read it instead of its
-# own URL would fail here rather than quietly answer from another database.
+# exports leaks in. No DATABASE_URL at all: a split service needs only its own
+# `<SVC>_DATABASE_URL`, and one that reached for the monolith's URL instead
+# would fail to boot here rather than quietly answer from another database.
+# (A repo-root .env is still read by every service; run this from a checkout
+# without one, or one without DATABASE_URL, to prove that last point.)
 # Secrets are generated per run and never printed.
 #
 # It writes one throwaway login into identity's schema and deletes it on exit.
@@ -93,7 +95,6 @@ service_env() {
     "PATH=$PATH" "HOME=$HOME"
     "PORT=${PORT[$s]}" "SERVICE_NAME=$s" "EVENT_TRANSPORT=redis-stream"
     "REDIS_URL=$REDIS_URL" "AUTH_JWT_SECRET=$JWT_SECRET"
-    "DATABASE_URL=postgresql://unused:unused@127.0.0.1:1/unused"
     "CLOUDFLARE_REALTIME_APP_ID=placeholder" "CLOUDFLARE_REALTIME_APP_SECRET=placeholder"
   )
   case $s in
@@ -169,6 +170,13 @@ for s in "${SERVICES[@]}"; do
   done
   echo "ok: $s /health 200 on port ${PORT[$s]}"
 done
+for s in "${SERVICES[@]}"; do
+  # requireSplitEnv warns when DATABASE_URL is present; none was passed.
+  if grep -q 'DATABASE_URL is set' "$LOG_DIR/$s.log"; then
+    fail "$s saw a DATABASE_URL nobody passed it"
+  fi
+done
+echo 'ok: every split service booted with no DATABASE_URL'
 
 # 3. A user in identity's schema, written as identity's role.
 email="split-smoke-$(random_token | cut -c1-12)@smoke.test"

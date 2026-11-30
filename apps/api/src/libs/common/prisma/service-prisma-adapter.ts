@@ -37,7 +37,7 @@ export const SPLIT_SEARCH_PATH: Record<DatabaseService, string> = {
 export function servicePrismaAdapter(
   service: DatabaseService,
   mode: DatabaseMode | null,
-  monolithUrl: string,
+  monolithUrl: string | undefined,
 ): PrismaPg {
   const split = (mode ?? 'split') === 'split';
   const db = serviceDatabase(

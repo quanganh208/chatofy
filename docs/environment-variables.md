@@ -54,7 +54,7 @@ D = dev root `.env`, P = prod.env. "Pinned" means compose sets it per service;
 
 | Key                                                                                | Read by                                 | Required                                        | Default                          | D                | P                   |
 | ---------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------- | -------------------------------- | ---------------- | ------------------- |
-| `DATABASE_URL`                                                                     | api, prisma, bench-user script          | yes                                             | —                                | ✓                | pinned              |
+| `DATABASE_URL`                                                                     | api, prisma, bench-user script          | monolith + credits CLI; never a split service   | —                                | ✓                | pinned              |
 | `AUTH_JWT_SECRET`                                                                  | api                                     | yes (≥32 chars)                                 | —                                | ✓                | ✓                   |
 | `AUTH_JWT_PRIVATE_KEY`                                                             | api (identity)                          | no; access tokens are EdDSA when set            | — (HS256 under the secret)       | —                | —                   |
 | `AUTH_JWT_SIGN_ALG`                                                                | api (identity)                          | no; `HS256` is the rollback                     | EdDSA with a key, else HS256     | —                | —                   |
@@ -398,6 +398,16 @@ them, so they are in neither template. They are read from the raw environment,
 not `envSchema`, and `requireSplitEnv(service)` in
 `apps/api/src/libs/common/config/require-split-env.ts` refuses to boot a split
 service that lacks one or leaves a selection on its in-process value.
+
+A split service needs no `DATABASE_URL`, so a split deployment's Secrets should
+not carry the monolith's whole-database URL. The env schema leaves it optional;
+the monolith's clients (`requireMonolithDatabaseUrl` in
+`apps/api/src/libs/common/prisma/service-database.ts`) and the credits CLI
+refuse to start without it. A split service that finds one in its environment
+still boots, ignores it, and logs a warning to remove it: refusing would break
+a deployment still carrying it from before. A repo-root `.env` is loaded after
+that check, so a local split run picks up its `DATABASE_URL` silently and
+still never reads it.
 
 | Key                                       | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

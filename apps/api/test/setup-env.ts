@@ -28,7 +28,8 @@ if (!process.env.AUTH_JWT_PRIVATE_KEY) {
 }
 
 // Most suites mock every Prisma client outright and never open a connection; the URL
-// only has to parse as a URL so env validation passes.
+// only has to be present and parse, because the monolith's clients refuse to be
+// built without one.
 process.env.DATABASE_URL ??= 'postgresql://test:test@localhost:5432/test';
 
 // The refresh-token families. UNLIKE the two above this one has to point at a

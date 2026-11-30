@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 import {
   INTERNAL_CALLERS,
   internalTokenEnvKey,
@@ -80,6 +82,27 @@ export function isHttpUrl(value: string | undefined): boolean {
 }
 
 /**
+ * What a split configuration may hold but should not, for `requireSplitEnv` to
+ * log. Never a refusal: a key here is harmless to the service, only a
+ * credential that should not be where it is.
+ *
+ * `DATABASE_URL` is the monolith's whole-database URL. A split service never
+ * reads it — its clients take only `<SVC>_DATABASE_URL`, and in split mode
+ * nothing falls back to the monolith URL — so one in a split deployment's
+ * environment is a credential to every service's tables, held by a container with
+ * no use for it. Warned rather than refused, so a deployment that still
+ * carries it from before keeps booting while its Secret is cleaned up.
+ */
+export function splitEnvWarnings(env: NodeJS.ProcessEnv): string[] {
+  return env.DATABASE_URL
+    ? [
+        'DATABASE_URL is set but a split service never reads it; ' +
+          "remove the monolith's whole-database URL from this deployment",
+      ]
+    : [];
+}
+
+/**
  * Throws, naming every problem at once, unless `env` is a complete split
  * configuration for `service`. Reads the raw environment rather than the
  * validated config, because the monolith's schema defaults are exactly what
@@ -133,4 +156,6 @@ export function requireSplitEnv(
       `${service} cannot start split:\n  ${problems.join('\n  ')}`,
     );
   }
+  const logger = new Logger(`${service} split env`);
+  for (const warning of splitEnvWarnings(env)) logger.warn(warning);
 }

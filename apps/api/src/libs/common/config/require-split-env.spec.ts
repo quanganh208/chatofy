@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   requireSplitEnv,
+  splitEnvWarnings,
   SPLIT_SERVICES,
   type SplitService,
 } from './require-split-env';
@@ -28,6 +30,10 @@ const envFor = (service: SplitService, overrides: NodeJS.ProcessEnv = {}) => ({
   ...complete,
   SERVICE_NAME: service,
   ...overrides,
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('requireSplitEnv', () => {
@@ -128,9 +134,49 @@ describe('requireSplitEnv', () => {
     );
   });
 
+  it.each(SPLIT_SERVICES)(
+    'lets %s boot with no DATABASE_URL, and warns about none',
+    (service) => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const env = envFor(service);
+      expect(env).not.toHaveProperty('DATABASE_URL');
+      expect(() => requireSplitEnv(service, env)).not.toThrow();
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(SPLIT_SERVICES)(
+    'boots %s with a DATABASE_URL set, but warns that it should go',
+    (service) => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      expect(() =>
+        requireSplitEnv(
+          service,
+          envFor(service, { DATABASE_URL: 'postgresql://app@db/chatofy' }),
+        ),
+      ).not.toThrow();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /DATABASE_URL is set but a split service never reads it/,
+        ),
+      );
+    },
+  );
+
   it('names every problem at once', () => {
     expect(() => requireSplitEnv('workspace', {})).toThrow(
       /SERVICE_NAME[\s\S]*IDENTITY_CLIENT[\s\S]*CREDIT_LEDGER[\s\S]*INTERNAL_TOKEN_WORKSPACE/,
     );
+  });
+});
+
+describe('splitEnvWarnings', () => {
+  it('has nothing to say about a split environment without DATABASE_URL', () => {
+    expect(splitEnvWarnings({ ...complete, DATABASE_URL: '' })).toEqual([]);
+    expect(splitEnvWarnings(complete)).toEqual([]);
   });
 });

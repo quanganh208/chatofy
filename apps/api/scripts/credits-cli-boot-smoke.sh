@@ -13,7 +13,9 @@
 #   - `credits-cost-report.js`, which only reads, boots the CLI's module (the
 #     monolith database mode, both Prisma clients, the ledger) and exits 0;
 #   - with BILLING_DATABASE_URL set, the same command exits non-zero and says
-#     why, before connecting anywhere.
+#     why, before connecting anywhere;
+#   - with DATABASE_URL blank, it refuses too: the env schema lets a split
+#     service go without one, but the CLI works only on the monolith's database.
 #
 # Each run gets a clean environment (`env -i`), so nothing the caller exports
 # leaks in. The CLI still loads the repo's root .env itself, so a local run
@@ -61,4 +63,18 @@ if ! grep -q 'BILLING_DATABASE_URL is set' <<<"$out"; then
   exit 1
 fi
 echo "credits:cost-report refused a split billing deployment:"
+echo "$out"
+
+# Blank rather than absent, so the root .env the CLI loads cannot fill it in.
+if out=$(cost_report DATABASE_URL= 2>&1); then
+  echo "credits:cost-report ran with no DATABASE_URL:" >&2
+  echo "$out" >&2
+  exit 1
+fi
+if ! grep -q 'DATABASE_URL is not set' <<<"$out"; then
+  echo "credits:cost-report failed with no DATABASE_URL, but not naming it:" >&2
+  echo "$out" >&2
+  exit 1
+fi
+echo "credits:cost-report refused to run without DATABASE_URL:"
 echo "$out"

@@ -11,6 +11,10 @@
  * that silently reached the monolith's `public` tables would answer from the
  * wrong data, and nothing would fail. Like every split-only key, the URL comes
  * from the raw environment, not the env schema.
+ *
+ * The converse holds too: `DATABASE_URL` is optional in the env schema, since
+ * a split deployment carries none, so the monolith requires it here, where it
+ * is read, and refuses to build a client without it.
  */
 export const DATABASE_SERVICES = [
   'identity',
@@ -33,14 +37,32 @@ export function serviceDatabaseUrlKey(service: DatabaseService): string {
   return `${service.toUpperCase()}_DATABASE_URL`;
 }
 
+/**
+ * The monolith's `DATABASE_URL`, or a refusal to boot naming it. Every reader
+ * of the whole-database URL goes through here — the services' clients in
+ * monolith mode and the credits CLI's legacy client — so none of them can
+ * hand an absent URL to the driver and fail later, at the first query.
+ */
+export function requireMonolithDatabaseUrl(url: string | undefined): string {
+  if (!url) {
+    throw new Error(
+      "DATABASE_URL must be set: the monolith reaches every service's data through it",
+    );
+  }
+  return url;
+}
+
 export function serviceDatabase(
   service: DatabaseService,
   mode: DatabaseMode,
-  monolithUrl: string,
+  monolithUrl: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): ServiceDatabase {
   if (mode === 'monolith') {
-    return { connectionString: monolithUrl, schema: 'public' };
+    return {
+      connectionString: requireMonolithDatabaseUrl(monolithUrl),
+      schema: 'public',
+    };
   }
   const key = serviceDatabaseUrlKey(service);
   const url = env[key];
