@@ -10,7 +10,34 @@ lints, renders and validates these charts.
 | `values/<svc>.yaml`           | Per-service values: identity, workspace, billing, conference, realtime-translate, web, local-stt, local-tts.                    |
 | `chatofy-routing/`            | Traefik IngressRoutes and Middleware, the ingress NetworkPolicies, and the HelmChartConfig that sets Traefik's trusted proxies. |
 | `check-rendered-manifests.sh` | Renders everything and asserts the invariants below; also proves the charts' own guards refuse bad values.                      |
+| `chatofy-infra/`              | Postgres, Redis, the cloudflared connector, the nightly encrypted backup to R2, and the Postgres/Redis NetworkPolicies.         |
+| `check-infra-manifests.sh`    | Renders the infra chart with the routing chart and asserts the invariants in "The infra chart" below.                           |
 | `*.py`                        | The check's assertions, including the comparison with the API's split-env and internal-route tables.                            |
+
+## The infra chart
+
+`chatofy-infra` is installed once, before the services, with a values file kept
+outside the repo (`backup.ageRecipient` at least). The k3s bootstrap that comes
+before it is in [`../k3s/README.md`](../k3s/README.md).
+
+- **Cloud node only.** Every pod selects `site=cloud` and tolerates nothing.
+  This is not a value: Traefik's `trustedIPs` is the cloud node's pod CIDR, so
+  cloudflared must run there.
+- **cloudflared** carries `app.kubernetes.io/name=cloudflared`, the label the
+  routing chart's kube-system policy admits to Traefik. The tunnel is
+  remotely managed; its hostnames point at
+  `http://traefik.kube-system.svc.cluster.local:80`. The infra chart never
+  writes Traefik's HelmChartConfig; the routing chart owns it.
+- **Postgres 16** (1 GiB, 20 GiB local-path) admits only `chatofy.db-client`
+  pods; **Redis 8** (append-only, compose prod's `maxmemory`, 512 MiB, password
+  from a Secret) admits only `chatofy.redis-client` pods.
+- **Backup.** At 02:00 Asia/Saigon, `pg_dump -Fc` streams into `age -r` and the
+  ciphertext goes to the private `chatofy-db-backups` bucket with a
+  bucket-scoped token; the newest 14 are kept. The decrypting key exists only
+  on the operator's desktop (`deploy/k3s/restore-drill.sh`).
+- **Secrets by reference.** The chart renders no Secret.
+  [`chatofy-infra/secrets.example.yaml`](chatofy-infra/secrets.example.yaml)
+  lists the four it reads, keys only.
 
 ## Install
 
@@ -172,7 +199,9 @@ config refuses a URL without it.
 
 ```bash
 deploy/helm/check-rendered-manifests.sh            # needs helm, python3 + PyYAML
+deploy/helm/check-infra-manifests.sh               # same tools
 ```
 
-CI runs the same check, `helm lint --strict` per values file, and kubeconform.
+CI runs the same checks, `helm lint --strict` per values file, kubeconform,
+and shellcheck over `deploy/k3s/*.sh`.
 It pins the tool versions and the CRD schema commit in `.github/workflows/helm.yml`.

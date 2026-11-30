@@ -801,12 +801,27 @@ Prod is the compose stack above.
   forwarded headers from cloudflared's node alone. Each
   public path is listed explicitly, and the root route is an exact `Path('/')`.
   There is no catch-all, and `/internal` in any spelling answers 404.
-- `.github/workflows/helm.yml` lints, renders and validates both charts on
-  every change, and runs `deploy/helm/check-rendered-manifests.sh` without a
-  cluster.
+- `chatofy-infra` is the cloud side the services run on: Postgres 16, Redis 8,
+  the cloudflared connector of a new staging tunnel, and a nightly
+  `pg_dump -Fc` encrypted with `age` on the way out and uploaded to the private
+  R2 bucket `chatofy-db-backups` (never the public media bucket). Every pod is
+  pinned to the cloud node, and the chart renders no Secret.
+- `.github/workflows/helm.yml` lints, renders and validates the three charts
+  on every change, runs `deploy/helm/check-rendered-manifests.sh` and
+  `check-infra-manifests.sh` without a cluster, and shellchecks
+  `deploy/k3s/*.sh`.
+
+The cluster itself is bootstrapped by the scripts in `deploy/k3s/`: a pinned
+k3s server on the cloud node and an agent on the desktop, joined over
+Tailscale (`flannel-iface: tailscale0`, pod MTU 1230 under Tailscale's 1280),
+with `--disable servicelb` and secrets encryption on. The desktop agent runs
+natively under systemd beside Docker Desktop and checks that compose prod
+still answers after it starts. The admin kubeconfig is the operator's alone.
 
 [`deploy/helm/README.md`](../deploy/helm/README.md) covers install order,
-the Secret layout, and what must be true before the first install.
+the Secret layout, and what must be true before the first install;
+[`deploy/k3s/README.md`](../deploy/k3s/README.md) is the bootstrap runbook,
+the restore drill and the rollback.
 
 ## Known gaps
 

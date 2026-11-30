@@ -1,0 +1,120 @@
+{{- $ctx := dict "name" "postgres" "root" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-bootstrap
+  labels:
+    {{- include "chatofy-infra.labels" $ctx | nindent 4 }}
+data:
+  pg-bootstrap.sql: |
+    {{- .Files.Get "scripts/pg-bootstrap.sql" | required "scripts/pg-bootstrap.sql is missing from the chart" | nindent 4 }}
+---
+# ClusterIP only: the services reach postgres.<namespace>:5432 inside the
+# cluster, and the NetworkPolicy admits only chatofy.db-client pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    {{- include "chatofy-infra.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "chatofy-infra.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    {{- include "chatofy-infra.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chatofy-infra.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chatofy-infra.selectorLabels" $ctx | nindent 8 }}
+      annotations:
+        # A changed bootstrap script only matters on an empty data directory,
+        # but the annotation keeps the rendered pod honest about what it mounts.
+        checksum/bootstrap: {{ .Files.Get "scripts/pg-bootstrap.sql" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # A fast shutdown checkpoints before the kill.
+      terminationGracePeriodSeconds: 60
+      {{- include "chatofy-infra.cloudPlacement" . | nindent 6 }}
+      securityContext:
+        {{- include "chatofy-infra.podSecurityContext" (dict "uid" 70) | nindent 8 }}
+      containers:
+        - name: postgres
+          image: {{ include "chatofy-infra.image" (dict "root" . "image" "postgres") }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          securityContext:
+            {{- include "chatofy-infra.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "postgres.superuserSecret.name is required" .Values.postgres.superuserSecret.name }}
+                  key: {{ required "postgres.superuserSecret.key is required" .Values.postgres.superuserSecret.key }}
+            # A subdirectory: the volume root belongs to the provisioner, and
+            # initdb wants a directory it can create with mode 0700.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+          # Over TCP, so the probes pass only once the real server is up, not
+          # the socket-only server the entrypoint runs during first-boot init.
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: bootstrap
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: postgres-bootstrap
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "chatofy-infra.selectorLabels" $ctx | nindent 10 }}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.postgres.storageClassName }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage }}

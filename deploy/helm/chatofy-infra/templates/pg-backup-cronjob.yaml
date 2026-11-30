@@ -1,0 +1,229 @@
+{{- if .Values.backup.enabled }}
+{{- /*
+Nightly encrypted dump of the whole database to a private R2 bucket.
+
+  fetch-age  downloads the pinned age release and checks its sha256;
+  dump       pg_dump -Fc piped straight into `age -r <recipient>`, so the
+             plaintext dump is never written anywhere;
+  upload     copies the .dump.age to R2 with the private ACL, then deletes
+             all but the newest `keep` dumps.
+
+The cluster holds only the age recipient (a public key). The private key that
+decrypts the dumps stays on the operator's desktop; deploy/k3s/restore-drill.sh
+uses it there.
+*/ -}}
+{{- $ctx := dict "name" "pg-backup" "root" . -}}
+{{- $b := .Values.backup -}}
+{{- $recipient := required "backup.ageRecipient is required: the age public key (age1...) the dumps are encrypted to" $b.ageRecipient -}}
+{{- if not (regexMatch "^age1[02-9ac-hj-np-z]{58}$" $recipient) }}
+{{- fail "backup.ageRecipient is not an age public key (age1...). Never put the private key in values: it stays on the operator's desktop" }}
+{{- end }}
+{{- $keep := int $b.keep -}}
+{{- if lt $keep 1 }}
+{{- fail "backup.keep must be at least 1" }}
+{{- end }}
+{{- $bucket := required "backup.bucket is required" $b.bucket -}}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$" $bucket) }}
+{{- fail "backup.bucket is not a valid R2 bucket name" }}
+{{- end }}
+{{- $r2 := required "backup.r2SecretName is required" $b.r2SecretName -}}
+{{- $sha := $b.age.sha256 -}}
+{{- if not (and (regexMatch "^[0-9a-f]{64}$" (toString $sha.amd64)) (regexMatch "^[0-9a-f]{64}$" (toString $sha.arm64))) }}
+{{- fail "backup.age.sha256.amd64 and .arm64 must be sha256 hex digests" }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pg-backup
+  labels:
+    {{- include "chatofy-infra.labels" $ctx | nindent 4 }}
+spec:
+  schedule: {{ $b.schedule | quote }}
+  timeZone: {{ required "backup.timeZone is required" $b.timeZone | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ int $b.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "chatofy-infra.selectorLabels" $ctx | nindent 12 }}
+            # Admitted to Postgres by its NetworkPolicy, like the services.
+            chatofy.db-client: "true"
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          {{- include "chatofy-infra.cloudPlacement" . | nindent 10 }}
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: fetch-age
+              image: {{ include "chatofy-infra.image" (dict "root" . "image" "curl") }}
+              imagePullPolicy: {{ .Values.imagePullPolicy }}
+              securityContext:
+                {{- include "chatofy-infra.containerSecurityContext" . | nindent 16 }}
+                runAsUser: 100
+                runAsGroup: 101
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  case "$(uname -m)" in
+                    aarch64 | arm64) arch=arm64 sum="$AGE_SHA256_ARM64" ;;
+                    x86_64 | amd64) arch=amd64 sum="$AGE_SHA256_AMD64" ;;
+                    *) echo "no age build is pinned for $(uname -m)" >&2; exit 1 ;;
+                  esac
+                  cd /tools
+                  curl -fsSL --retry 3 -o age.tgz \
+                    "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-${arch}.tar.gz"
+                  echo "${sum}  age.tgz" | sha256sum -c -
+                  tar -xzOf age.tgz age/age > age
+                  chmod 0755 age
+                  rm age.tgz
+                  ./age --version
+              env:
+                - name: AGE_VERSION
+                  value: {{ required "backup.age.version is required" $b.age.version | quote }}
+                - name: AGE_SHA256_AMD64
+                  value: {{ $sha.amd64 | quote }}
+                - name: AGE_SHA256_ARM64
+                  value: {{ $sha.arm64 | quote }}
+              resources:
+                {{- toYaml $b.resources | nindent 16 }}
+              volumeMounts:
+                - name: tools
+                  mountPath: /tools
+            - name: dump
+              image: {{ include "chatofy-infra.image" (dict "root" . "image" "postgres") }}
+              imagePullPolicy: {{ .Values.imagePullPolicy }}
+              securityContext:
+                {{- include "chatofy-infra.containerSecurityContext" . | nindent 16 }}
+                runAsUser: 70
+                runAsGroup: 70
+              # pipefail: a pg_dump that dies halfway fails the job instead of
+              # uploading a truncated (but validly encrypted) file.
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  set -o pipefail
+                  name="chatofy-$(date -u +%Y%m%dT%H%M%SZ).dump.age"
+                  pg_dump --format=custom --no-password \
+                    | /tools/age --encrypt --recipient "$AGE_RECIPIENT" --output "/work/${name}.partial"
+                  mv "/work/${name}.partial" "/work/${name}"
+                  ls -l "/work/${name}"
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: PGPORT
+                  value: "5432"
+                - name: PGUSER
+                  value: postgres
+                - name: PGDATABASE
+                  value: {{ include "chatofy-infra.database" . }}
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.postgres.superuserSecret.name }}
+                      key: {{ .Values.postgres.superuserSecret.key }}
+                - name: AGE_RECIPIENT
+                  value: {{ $recipient | quote }}
+              resources:
+                {{- toYaml $b.resources | nindent 16 }}
+              volumeMounts:
+                - name: tools
+                  mountPath: /tools
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+          containers:
+            - name: upload
+              image: {{ include "chatofy-infra.image" (dict "root" . "image" "rclone") }}
+              imagePullPolicy: {{ .Values.imagePullPolicy }}
+              securityContext:
+                {{- include "chatofy-infra.containerSecurityContext" . | nindent 16 }}
+                runAsUser: 65534
+                runAsGroup: 65534
+              # Lexical order of chatofy-<UTC timestamp> is chronological, so
+              # the newest `keep` are the first lines of a reverse sort. The
+              # prune runs only after the new dump is uploaded and verified.
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  set -o pipefail
+                  export RCLONE_CONFIG_R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+                  set -- /work/chatofy-*.dump.age
+                  if [ "$#" -ne 1 ] || [ ! -s "$1" ]; then
+                    echo "expected exactly one non-empty encrypted dump in /work" >&2
+                    exit 1
+                  fi
+                  name="$(basename "$1")"
+                  rclone copyto "$1" "r2:${BUCKET}/${name}"
+                  echo "uploaded ${name}"
+                  rclone lsf "r2:${BUCKET}" --files-only --include 'chatofy-*.dump.age' \
+                    | sort -r | tail -n "+$((KEEP + 1))" \
+                    | while IFS= read -r old; do
+                        rclone deletefile "r2:${BUCKET}/${old}"
+                        echo "deleted ${old}"
+                      done
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: BUCKET
+                  value: {{ $bucket | quote }}
+                - name: KEEP
+                  value: {{ $keep | quote }}
+                - name: RCLONE_CONFIG_R2_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_R2_PROVIDER
+                  value: Cloudflare
+                - name: RCLONE_CONFIG_R2_ENV_AUTH
+                  value: "false"
+                # Objects are private. R2 serves nothing anonymously unless the
+                # bucket itself is made public, which this bucket never is.
+                - name: RCLONE_CONFIG_R2_ACL
+                  value: private
+                # The token is scoped to this one bucket: it may not list or
+                # create buckets, so rclone must not try.
+                - name: RCLONE_CONFIG_R2_NO_CHECK_BUCKET
+                  value: "true"
+                - name: R2_ACCOUNT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $r2 }}
+                      key: R2_ACCOUNT_ID
+                - name: RCLONE_CONFIG_R2_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $r2 }}
+                      key: R2_ACCESS_KEY_ID
+                - name: RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $r2 }}
+                      key: R2_SECRET_ACCESS_KEY
+              resources:
+                {{- toYaml $b.resources | nindent 16 }}
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                  readOnly: true
+          volumes:
+            - name: tools
+              emptyDir:
+                sizeLimit: 64Mi
+            - name: work
+              emptyDir:
+                sizeLimit: {{ $b.workDirSizeLimit }}
+{{- end }}
