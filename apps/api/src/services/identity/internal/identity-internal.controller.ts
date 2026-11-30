@@ -55,7 +55,7 @@ export class IdentityInternalController {
     if (!state) return null;
     return {
       passwordChangedAt: state.passwordChangedAt?.toISOString() ?? null,
-      sessionsRevokedAt: null,
+      sessionsRevokedAt: state.sessionsRevokedAt?.toISOString() ?? null,
     };
   }
 

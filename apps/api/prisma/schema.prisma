@@ -69,6 +69,8 @@ model User {
   // Deliberately not `@updatedAt`: that flips on any write, so editing a display
   // name would sign the user out everywhere.
   passwordChangedAt DateTime?
+  /// Every access token issued before this is revoked (refresh-token reuse).
+  sessionsRevokedAt DateTime?
   // The language this account's MAIL is written in.
   //
   // `User.preferredLanguage` was dropped in c9c8e6a because nothing read it and

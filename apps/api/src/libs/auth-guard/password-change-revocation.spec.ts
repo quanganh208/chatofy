@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isRevokedByPasswordChange } from './password-change-revocation';
+import {
+  isAccessTokenRevoked,
+  isRevokedByPasswordChange,
+  revocationStampNow,
+} from './password-change-revocation';
 
 /** What `PasswordResetService` actually writes: ceiled to the next whole second. */
 const changedAtFor = (wallClockSeconds: number): Date =>
@@ -60,4 +64,51 @@ describe('isRevokedByPasswordChange', () => {
       ).toBe(true);
     },
   );
+});
+
+describe('isAccessTokenRevoked', () => {
+  const at = (seconds: number) => new Date(seconds * 1000);
+
+  it('revokes on either stamp, by the same rule', () => {
+    expect(
+      isAccessTokenRevoked(99, {
+        passwordChangedAt: null,
+        sessionsRevokedAt: at(100),
+      }),
+    ).toBe(true);
+    expect(
+      isAccessTokenRevoked(99, {
+        passwordChangedAt: at(100),
+        sessionsRevokedAt: null,
+      }),
+    ).toBe(true);
+    expect(
+      isAccessTokenRevoked(100, {
+        passwordChangedAt: at(100),
+        sessionsRevokedAt: at(100),
+      }),
+    ).toBe(false);
+  });
+
+  it('reads a missing sessions stamp as never, not as a crash', () => {
+    expect(isAccessTokenRevoked(1, { passwordChangedAt: null })).toBe(false);
+  });
+
+  it('still refuses a token with no iat once either stamp exists', () => {
+    expect(
+      isAccessTokenRevoked(undefined, {
+        passwordChangedAt: null,
+        sessionsRevokedAt: at(100),
+      }),
+    ).toBe(true);
+  });
+});
+
+describe('revocationStampNow', () => {
+  it('is a whole second, never before now', () => {
+    const before = Date.now();
+    const stamp = revocationStampNow().getTime();
+    expect(stamp % 1000).toBe(0);
+    expect(stamp).toBeGreaterThanOrEqual(before - (before % 1000));
+  });
 });

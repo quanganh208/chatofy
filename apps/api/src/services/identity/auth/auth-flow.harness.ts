@@ -67,6 +67,7 @@ export function mockUsers(): Mocked<UserRepository> {
     findByGoogleSub: vi.fn(),
     findCredentialsByEmail: vi.fn(),
     findAuthStateById: vi.fn(),
+    revokeAllSessions: vi.fn(),
     findCredentialsById: vi.fn(),
     create: vi.fn(),
     linkGoogleSub: vi.fn(),

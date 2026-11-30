@@ -412,6 +412,49 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
       expect(await redis.hGet(familyKey(familyId), 'revoked')).toBe('1');
     });
 
+    it('ends every access token issued before a reuse, but not the user`s other devices', async () => {
+      // The persisted half of reuse: the thief's already-minted access token
+      // dies with the family, while a sibling device renews once and carries
+      // on, inside the stamp's own second included.
+      const session = await signIn('reuse-stamp');
+      const sibling = await app
+        .get(RefreshTokenStore)
+        .issueFamily(session.userId);
+      mintedFamilies.push(sibling.familyId);
+      mintedTokens.push(sibling.refreshToken);
+
+      const first = successBody(
+        await refresh(session.refreshToken).expect(200),
+        authTokenSchema,
+      ).data;
+      const me = (token: string) =>
+        request(app.getHttpServer())
+          .get('/auth/me')
+          .set('authorization', `Bearer ${token}`);
+      await me(first.accessToken).expect(200);
+      if (first.refreshToken === undefined) throw new Error('no successor');
+      await refresh(first.refreshToken).expect(200);
+      await ageBeyondGrace(session.refreshToken);
+      await refresh(session.refreshToken).expect(401);
+
+      await me(first.accessToken).expect(401);
+      const renewed = successBody(
+        await refresh(sibling.refreshToken).expect(200),
+        authTokenSchema,
+      ).data;
+      await me(renewed.accessToken).expect(200);
+
+      const stamp = (await users.findAuthStateById(session.userId))
+        ?.sessionsRevokedAt;
+      expect(stamp).toBeInstanceOf(Date);
+      expect(stamp!.getTime() % 1000).toBe(0);
+      // Only ever forward.
+      await users.revokeAllSessions(session.userId, new Date(0));
+      expect(
+        (await users.findAuthStateById(session.userId))?.sessionsRevokedAt,
+      ).toEqual(stamp);
+    });
+
     it('does NOT close sockets for an orphaned token', async () => {
       const session = await signIn('orphan-sockets');
       const closed: string[] = [];

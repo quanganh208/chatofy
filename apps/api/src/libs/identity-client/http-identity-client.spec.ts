@@ -21,13 +21,15 @@ const client = (fetchImpl: typeof fetch) =>
 describe('HttpIdentityClient', () => {
   it('reads the auth state, as dates', async () => {
     const at = '2026-11-30T01:02:03.000Z';
+    const revoked = '2026-11-30T02:00:00.000Z';
     const fetchImpl = vi
       .fn()
       .mockResolvedValue(
-        answer(200, { passwordChangedAt: at, sessionsRevokedAt: null }),
+        answer(200, { passwordChangedAt: at, sessionsRevokedAt: revoked }),
       );
     await expect(client(fetchImpl).authState('u 1')).resolves.toEqual({
       passwordChangedAt: new Date(at),
+      sessionsRevokedAt: new Date(revoked),
     });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       'http://identity/internal/identity/users/u%201/auth-state',

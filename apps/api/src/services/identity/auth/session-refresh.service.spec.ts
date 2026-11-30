@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ServiceUnavailableException,
   UnauthorizedException,
@@ -33,12 +33,18 @@ describe('SessionRefreshService', () => {
   let auth: Mocked<AuthAdapter>;
   /** Held separately so assertions never read the method off the mock object. */
   let issueToken: ReturnType<typeof vi.fn<IssueToken>>;
-  let users: Mocked<Pick<UsersService, 'findAuthStateById'>>;
+  let users: Mocked<
+    Pick<UsersService, 'findAuthStateById' | 'revokeAllSessions'>
+  >;
   let store: Mocked<
     Pick<RefreshTokenStore, 'rotate' | 'revokeFamily' | 'revokeByToken'>
   >;
   let terminator: Mocked<Pick<SessionTerminator, 'terminate'>>;
   let service: SessionRefreshService;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   beforeEach(() => {
     issueToken = vi.fn<IssueToken>().mockResolvedValue('fresh.access.token');
@@ -48,9 +54,12 @@ describe('SessionRefreshService', () => {
       issueToken,
     };
     users = {
-      findAuthStateById: vi
-        .fn()
-        .mockResolvedValue({ id: 'user_1', passwordChangedAt: null }),
+      findAuthStateById: vi.fn().mockResolvedValue({
+        id: 'user_1',
+        passwordChangedAt: null,
+        sessionsRevokedAt: null,
+      }),
+      revokeAllSessions: vi.fn().mockResolvedValue(new Date()),
     };
     store = {
       rotate: vi.fn().mockResolvedValue(rotated()),
@@ -120,6 +129,12 @@ describe('SessionRefreshService', () => {
       // A password change stamps the family it mints up to a second ahead of the
       // clock. A renewal inside that second must not hand back `iat = now`, which
       // the gate would refuse on its first use.
+      // The clock is pinned: crossing a second boundary mid-test would make
+      // the stamp "now" and the call carry no issuedAtSeconds.
+      vi.useFakeTimers({
+        now: new Date('2026-11-30T10:00:00.400Z'),
+        toFake: ['Date'],
+      });
       const ahead = Math.floor(Date.now() / 1000) + 1;
       store.rotate.mockResolvedValue(rotated({ familyIssuedAt: ahead }));
 
@@ -132,6 +147,43 @@ describe('SessionRefreshService', () => {
       expect(new Date(token.expiresAt).getTime()).toBe(
         (ahead + ACCESS_TOKEN_TTL_SECONDS) * 1000,
       );
+    });
+
+    it('never mints a token before a sessions-revoke stamp in its own second', async () => {
+      // Reuse on another device stamps a second ahead of the clock. This
+      // family survives it, and its renewal must not be dead on arrival.
+      // The clock is pinned: crossing a second boundary mid-test would make
+      // the stamp "now" and the call carry no issuedAtSeconds.
+      vi.useFakeTimers({
+        now: new Date('2026-11-30T10:00:00.400Z'),
+        toFake: ['Date'],
+      });
+      const stamp = Math.floor(Date.now() / 1000) + 1;
+      users.findAuthStateById.mockResolvedValue({
+        id: 'user_1',
+        passwordChangedAt: null,
+        sessionsRevokedAt: new Date(stamp * 1000),
+      });
+
+      await service.refresh('presented');
+
+      expect(issueToken.mock.calls[0]).toEqual([
+        'user_1',
+        { issuedAtSeconds: stamp },
+      ]);
+    });
+
+    it('is not refused by a sessions-revoke stamp: only the reused family dies', async () => {
+      users.findAuthStateById.mockResolvedValue({
+        id: 'user_1',
+        passwordChangedAt: null,
+        sessionsRevokedAt: new Date((FAMILY_ISSUED_AT + 100) * 1000),
+      });
+
+      await expect(service.refresh('presented')).resolves.toMatchObject({
+        accessToken: 'fresh.access.token',
+      });
+      expect(store.revokeFamily).not.toHaveBeenCalled();
     });
 
     it('returns no profile, so a renewal cannot overwrite an edited one', async () => {
@@ -168,6 +220,7 @@ describe('SessionRefreshService', () => {
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',
         passwordChangedAt: new Date((FAMILY_ISSUED_AT + 1) * 1000),
+        sessionsRevokedAt: null,
       });
 
       await expect(service.refresh('presented')).rejects.toBeInstanceOf(
@@ -182,6 +235,7 @@ describe('SessionRefreshService', () => {
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',
         passwordChangedAt: new Date(FAMILY_ISSUED_AT * 1000),
+        sessionsRevokedAt: null,
       });
 
       await expect(service.refresh('presented')).resolves.toMatchObject({
@@ -250,6 +304,45 @@ describe('SessionRefreshService', () => {
         UnauthorizedException,
       );
       expect(terminator.terminate).toHaveBeenCalledWith('user_1');
+    });
+
+    it('stamps the sessions revoke on reuse BEFORE it closes the sockets', async () => {
+      // The other order lets a closed socket redial with the token it held
+      // and pass the upgrade before the stamp exists.
+      store.rotate.mockResolvedValue({ outcome: 'reuse', userId: 'user_1' });
+      const order: string[] = [];
+      users.revokeAllSessions.mockImplementation(() => {
+        order.push('stamp');
+        return Promise.resolve(new Date());
+      });
+      terminator.terminate.mockImplementation(() => {
+        order.push('close');
+        return 1;
+      });
+
+      await expect(service.refresh('presented')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(order).toEqual(['stamp', 'close']);
+      const at = users.revokeAllSessions.mock.calls[0]![1];
+      expect(at.getTime() % 1000).toBe(0);
+      expect(at.getTime()).toBeGreaterThanOrEqual(Date.now() - 1000);
+    });
+
+    it('still closes the sockets and refuses when the stamp cannot be written', async () => {
+      store.rotate.mockResolvedValue({ outcome: 'reuse', userId: 'user_1' });
+      users.revokeAllSessions.mockRejectedValue(new Error('db down'));
+
+      await expect(service.refresh('presented')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(terminator.terminate).toHaveBeenCalledWith('user_1');
+    });
+
+    it('writes no stamp for an orphaned token', async () => {
+      store.rotate.mockResolvedValue({ outcome: 'orphaned' });
+      await expect(service.refresh('presented')).rejects.toThrow();
+      expect(users.revokeAllSessions).not.toHaveBeenCalled();
     });
 
     it('does not read the user row on a terminal verdict', async () => {
