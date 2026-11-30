@@ -62,7 +62,7 @@ const QUIT_TIMEOUT_MS = 2000;
  *
  * A separate provider rather than a method on the client because the client is
  * a plain object from `createClient` and Nest only calls lifecycle hooks on
- * providers it constructed. Requires `app.enableShutdownHooks()` in main.ts —
+ * providers it constructed. Requires `app.enableShutdownHooks()` in create-service-app.ts —
  * without it the hook never fires on SIGTERM and this is decoration.
  *
  * `onApplicationShutdown`, not `onModuleDestroy`. Nest already destroys a

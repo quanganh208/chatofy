@@ -49,7 +49,7 @@ function configuredPort(value: unknown): number | undefined {
 
 /**
  * Reads the four SMTP_* values as one unit; `undefined` unless every one is
- * present AND non-blank. Exported so main.ts's production boot check asks this
+ * present AND non-blank. Exported so the production boot check asks this
  * module the same question it asks itself, instead of restating the rule a
  * second time.
  */

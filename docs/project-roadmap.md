@@ -91,7 +91,7 @@ code change, not a doc edit.
   `narrow-body-limits.ts`; "three of four" mail purposes in `mail-sender.interface.ts`;
   the 0.38–0.58 "entirely below 0.50" line in `auto-attribution.ts`; the
   `docker-compose.prod.yml` header saying missing values expand to empty; the R2 boot
-  warning in `apps/api/src/main.ts` naming avatars only.
+  warning in `apps/api/src/libs/common/bootstrap/create-service-app.ts` naming avatars only.
 - **Speaker-attribution seed-perturbation minimum** — the architecture doc says 96/94
   exact, `auto-attribution.ts` says 90/89. Needs a re-run to settle.
 - **Video meetings** — live without a flag; the two-network run (#208) and a

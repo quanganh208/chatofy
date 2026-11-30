@@ -152,10 +152,11 @@ export class GuardedMailSender implements MailSender {
     }
 
     // Cooldown and budget are recorded on a SUCCESSFUL send only. There is no
-    // SIGTERM drain in main.ts, so a deploy kills sends mid-flight; crediting
-    // those against the window would leave a user staring at a UI that
-    // confirmed three sends that never happened, and would let a failed
-    // attempt itself count against the volume budget for nothing delivered.
+    // SIGTERM drain in create-service-app.ts, so a deploy kills sends
+    // mid-flight; crediting those against the window would leave a user
+    // staring at a UI that confirmed three sends that never happened, and
+    // would let a failed attempt itself count against the volume budget for
+    // nothing delivered.
     try {
       await this.inner.send(dispatch);
     } catch (error) {
