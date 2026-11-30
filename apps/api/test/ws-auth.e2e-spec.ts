@@ -221,7 +221,7 @@ describe('WebSocket upgrade auth (e2e)', () => {
     }
   });
 
-  it('answers GET /auth/me with a 5xx, never 401, while the revocation read fails', async () => {
+  it('answers GET /auth/me with 500, never 401, while the revocation read fails', async () => {
     // The web signs a user out on a 401 from /auth/me, so an outage must not
     // look like one. The status is pinned exactly: a change is a decision.
     const own = await registerAndLogin(app);
