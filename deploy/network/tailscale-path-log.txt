@@ -1,0 +1,15 @@
+== 2026-11-30T13:29:09Z quanganh208-Z590-UD-AC -> chatofy-cloud
+-- netcheck
+	* UDP: true
+	* IPv4: yes, 183.81.58.166:43551
+	* MappingVariesByDestIP: false
+	* PortMapping: 
+	* Nearest DERP: Hong Kong
+-- path (tailscale ping)
+pong from chatofy-cloud (100.97.100.48) via 138.2.81.62:41641 in 45ms
+pong from chatofy-cloud (100.97.100.48) via 138.2.81.62:41641 in 46ms
+pong from chatofy-cloud (100.97.100.48) via 138.2.81.62:41641 in 45ms
+-- RTT over 200 pings (ICMP over the tailnet)
+replies 195/200  p50 45.4 ms  p95 46.3 ms  max 47.8 ms
+-- largest don't-fragment payload
+payload 1252 bytes -> path MTU 1280
