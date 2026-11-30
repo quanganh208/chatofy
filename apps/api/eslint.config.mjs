@@ -25,7 +25,7 @@ const SERVICES = [
  * reach, and the edge. Delete an entry when its edge is gone; the list is meant
  * to end empty. Specs follow the file they test.
  */
-const BOUNDARY_ALLOWLIST = [
+export const BOUNDARY_ALLOWLIST = [
   // CREDIT_LEDGER, resolved in-process from billing's CreditsModule.
   { files: ['src/libs/minutes-core/minutes-pass.ts'], reach: ['billing'] },
   {

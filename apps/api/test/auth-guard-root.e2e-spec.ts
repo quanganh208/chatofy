@@ -5,6 +5,7 @@ import { WsAdapter } from '@nestjs/platform-ws';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
+import { currentLlmCallSink } from '../src/libs/llm-usage/llm-call-sink.port';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
@@ -15,12 +16,16 @@ import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 const LOGIN_LIMIT = 10;
 
 /**
+ * What a composition root must wire that no feature suite would notice missing.
+ *
  * The global guard and the throttler root live in `AuthGuardModule`, not in
- * identity's AuthModule, so a composition root that forgot it would serve every
- * route unauthenticated and every throttled route unthrottled. This boots the
- * monolith's `AppModule` and checks both are still in force.
+ * identity's AuthModule, so a root that forgot it would serve every route
+ * unauthenticated and every throttled route unthrottled. The LLM-call sink is
+ * bound by billing's `UsageModule`; a root without it boots fine and every model
+ * call is only logged, so cost rows stop silently. This boots the monolith's
+ * `AppModule` and checks all three are in force.
  */
-describe('Auth guard root (e2e)', () => {
+describe('Composition root wiring (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
@@ -42,6 +47,10 @@ describe('Auth guard root (e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('binds the LLM-call sink, so paid calls are written as rows', () => {
+    expect(currentLlmCallSink()).not.toBeNull();
   });
 
   it('refuses a protected route without a token', async () => {
