@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2034 # the constants are read by the scripts that source this file
+# Shared by the deploy/k3s scripts; sourced, not run.
+#
+# Both nodes join over Tailscale: the node IP is the tailscale0 address and
+# flannel's VXLAN runs over that interface. The k3s version and its install
+# script are pinned here, once, so the two nodes can never drift apart.
+
+# The k3s release both nodes run. Bump both here and in the kubeconform
+# KUBERNETES_VERSION of .github/workflows/helm.yml together.
+readonly K3S_VERSION="v1.37.2+k3s1"
+# install.sh from that release's tag, not get.k3s.io (which serves master).
+# The installer itself verifies the k3s binary against the release's sha256sum.
+readonly K3S_INSTALL_URL="https://raw.githubusercontent.com/k3s-io/k3s/v1.37.2%2Bk3s1/install.sh"
+readonly K3S_INSTALL_SHA256="ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b"
+
+readonly TS_IFACE=tailscale0
+readonly K3S_CONFIG_DIR=/etc/rancher/k3s
+readonly K3S_CONFIG="$K3S_CONFIG_DIR/config.yaml"
+# VXLAN adds 50 bytes; flannel derives its MTU from the interface's.
+readonly VXLAN_OVERHEAD=50
+
+log() { printf '%s\n' "$*" >&2; }
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+require_root() {
+  [[ $EUID -eq 0 ]] || die "run as root (sudo $0 ...)"
+}
+
+require_commands() {
+  local cmd
+  for cmd in "$@"; do
+    command -v "$cmd" >/dev/null 2>&1 || die "$cmd is not installed"
+  done
+}
+
+# A Tailscale (CGNAT 100.64.0.0/10) IPv4 address, nothing else.
+is_tailscale_ip() {
+  [[ $1 =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.([0-9]{1,3})\.([0-9]{1,3})$ ]] &&
+    ((BASH_REMATCH[2] <= 255 && BASH_REMATCH[3] <= 255))
+}
+
+# This host's tailscale0 IPv4, checked against the interface itself so a
+# stale `tailscale ip` answer cannot put the node on the wrong address.
+tailscale_ipv4() {
+  local ip
+  ip="$(tailscale ip -4 2>/dev/null | head -n 1)" || true
+  [[ -n $ip ]] || die "tailscale has no IPv4 address; is this host logged in to the tailnet?"
+  is_tailscale_ip "$ip" || die "tailscale reported '$ip', which is not a 100.64.0.0/10 address"
+  ip -4 -o addr show dev "$TS_IFACE" 2>/dev/null | grep -qF " $ip/" ||
+    die "$ip is not on $TS_IFACE"
+  printf '%s\n' "$ip"
+}
+
+# The version of the installed k3s binary, or nothing.
+installed_k3s_version() {
+  command -v k3s >/dev/null 2>&1 || return 0
+  k3s --version 2>/dev/null | awk 'NR == 1 { print $3 }'
+}
+
+# Writes $2 to $1 (mode 0600) when it differs. Exit 0 if it changed.
+write_if_changed() {
+  local path="$1" content="$2" tmp
+  if [[ -f $path ]] && [[ "$(cat "$path")" == "$content" ]]; then
+    return 1
+  fi
+  install -d -m 0755 "$(dirname "$path")"
+  tmp="$(mktemp "$path.XXXXXX")"
+  printf '%s\n' "$content" >"$tmp"
+  chmod 0600 "$tmp"
+  mv -f "$tmp" "$path"
+  return 0
+}
+
+# Downloads the pinned install.sh and runs it with the given INSTALL_K3S_EXEC.
+# The installer reads $K3S_CONFIG itself; no flags are passed on its command
+# line, so none end up in the systemd unit or the process list.
+run_k3s_installer() {
+  local exec="$1" dir status=0
+  dir="$(mktemp -d)"
+  if ! curl -fsSL --retry 3 -o "$dir/install.sh" "$K3S_INSTALL_URL"; then
+    rm -rf "$dir"
+    die "could not download $K3S_INSTALL_URL"
+  fi
+  if ! echo "$K3S_INSTALL_SHA256  $dir/install.sh" | sha256sum -c --quiet -; then
+    rm -rf "$dir"
+    die "install.sh does not match the pinned digest"
+  fi
+  INSTALL_K3S_VERSION="$K3S_VERSION" INSTALL_K3S_EXEC="$exec" sh "$dir/install.sh" || status=$?
+  rm -rf "$dir"
+  ((status == 0)) || die "the k3s installer failed (exit $status)"
+}
+
+# Flannel takes its MTU from $TS_IFACE. Tailscale's is 1280 (measured on the
+# path between the two nodes), so pods should get 1230. A larger pod MTU
+# black-holes big packets across the sites, which shows up as WebSocket
+# frames that stall rather than as errors.
+check_flannel_mtu() {
+  local env_file=/run/flannel/subnet.env iface_mtu flannel_mtu i
+  iface_mtu="$(cat "/sys/class/net/$TS_IFACE/mtu")"
+  for i in $(seq 1 60); do
+    [[ -s $env_file ]] && break
+    [[ $i -eq 60 ]] && die "$env_file did not appear within 120 s; is flannel running?"
+    sleep 2
+  done
+  flannel_mtu="$(sed -n 's/^FLANNEL_MTU=//p' "$env_file")"
+  [[ $flannel_mtu =~ ^[0-9]+$ ]] || die "no FLANNEL_MTU in $env_file"
+  if ((flannel_mtu > iface_mtu - VXLAN_OVERHEAD)); then
+    die "flannel MTU $flannel_mtu exceeds $TS_IFACE MTU $iface_mtu minus $VXLAN_OVERHEAD; see deploy/k3s/README.md (MTU)"
+  fi
+  log "flannel MTU $flannel_mtu over $TS_IFACE MTU $iface_mtu: OK"
+}

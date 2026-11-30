@@ -1,0 +1,64 @@
+{{- /*
+Who may connect to the infrastructure. The service chart labels the pods that
+may: chatofy.db-client on the four schema owners and their migrate jobs (and
+the backup job here), chatofy.redis-client on the five API services.
+realtime-translate runs on-prem and never carries chatofy.db-client.
+The routing chart's default-deny covers the rest of the namespace; these
+policies isolate Postgres, Redis and cloudflared on their own as well.
+*/ -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-db-clients
+  labels:
+    {{- include "chatofy-infra.labels" (dict "name" "postgres" "root" .) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "chatofy-infra.selectorLabels" (dict "name" "postgres" "root" .) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 5432
+      from:
+        - podSelector:
+            matchLabels:
+              chatofy.db-client: "true"
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-redis-clients
+  labels:
+    {{- include "chatofy-infra.labels" (dict "name" "redis" "root" .) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "chatofy-infra.selectorLabels" (dict "name" "redis" "root" .) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 6379
+      from:
+        - podSelector:
+            matchLabels:
+              chatofy.redis-client: "true"
+---
+# cloudflared only dials out. Its metrics port answers the kubelet's probes,
+# which kube-router admits as node-local traffic, and nobody else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudflared-no-ingress
+  labels:
+    {{- include "chatofy-infra.labels" (dict "name" "cloudflared" "root" .) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "chatofy-infra.selectorLabels" (dict "name" "cloudflared" "root" .) | nindent 6 }}
+  policyTypes:
+    - Ingress

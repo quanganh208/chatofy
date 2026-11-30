@@ -1,0 +1,11 @@
+apiVersion: v2
+name: chatofy-infra
+description: >-
+  The cloud-side infrastructure the split Chatofy services run on: Postgres 16
+  and Redis 8 StatefulSets, the cloudflared connector of the staging tunnel,
+  the nightly age-encrypted Postgres backup to a private R2 bucket, and the
+  NetworkPolicies that admit only labelled clients to Postgres and Redis.
+  Every pod is pinned to the cloud node. Secrets are referenced, never held.
+type: application
+version: 0.1.0
+appVersion: 'split'

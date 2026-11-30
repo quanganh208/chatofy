@@ -1,0 +1,127 @@
+# Cloud-side infrastructure for the split services. Every workload in this
+# chart is pinned to the cloud node (`site=cloud`): that is a template
+# constant, not a value, because the routing chart's Traefik trust
+# (`traefik.trustedIPs`, the cloud node's pod /24) and the "no database client
+# on-prem" rule both depend on it.
+#
+# Nothing secret goes in here. Each workload names a Secret created out of band
+# (see secrets.example.yaml for the keys); this chart never renders a Secret.
+
+# Images are pinned to an exact version. A floating tag (`16-alpine`, `latest`)
+# would change Postgres or Redis under a running cluster on the next pull; the
+# chart refuses `latest` and an empty tag.
+images:
+  postgres:
+    repository: postgres
+    tag: 16.16-alpine3.24
+  redis:
+    repository: redis
+    tag: 8.8.4-alpine3.23
+  cloudflared:
+    repository: cloudflare/cloudflared
+    tag: '2026.11.2'
+  # The backup's upload step (S3 API, Cloudflare provider).
+  rclone:
+    repository: rclone/rclone
+    tag: '1.76.0'
+  # The backup's first step fetches the pinned age binary with it.
+  curl:
+    repository: curlimages/curl
+    tag: '8.23.0'
+imagePullPolicy: IfNotPresent
+
+postgres:
+  # 20 GiB on the cloud node's local-path provisioner (k3s's bundled one).
+  storage: 20Gi
+  storageClassName: local-path
+  # The superuser password. The services never use it: each has its own role
+  # and <SVC>_DATABASE_URL. The backup job dumps as this role.
+  superuserSecret:
+    name: postgres-superuser
+    key: POSTGRES_PASSWORD
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi
+
+redis:
+  # The same as compose prod (docker-compose.prod.yml): an append-only file,
+  # 256 MB of data, and errors instead of eviction, because the event streams
+  # and refresh-token families must not be dropped silently.
+  maxmemory: 256mb
+  maxmemoryPolicy: noeviction
+  storage: 2Gi
+  storageClassName: local-path
+  # Clients put the same password in their REDIS_URL (<svc>-env Secrets).
+  # Only A-Z a-z 0-9 . _ ~ + / = - are accepted: it is written into a redis
+  # config line at start, and the pod refuses anything else.
+  passwordSecret:
+    name: redis-auth
+    key: REDIS_PASSWORD
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+cloudflared:
+  # Two connectors of the same tunnel, so an upgrade or a crash never takes the
+  # staging hostnames down. Both on the cloud node (see the header).
+  replicas: 2
+  # A remotely-managed tunnel: its public hostnames and their origin
+  # (http://traefik.kube-system.svc.cluster.local:80) are set in the
+  # Cloudflare dashboard, not here.
+  tokenSecret:
+    name: cloudflared-tunnel
+    key: TUNNEL_TOKEN
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+backup:
+  enabled: true
+  # 02:00 in Asia/Saigon, whatever the node's clock zone is.
+  schedule: '0 2 * * *'
+  timeZone: Asia/Saigon
+  # The age PUBLIC key (`age1...`) the dumps are encrypted to. Required. Its
+  # private key lives only on the operator's desktop
+  # (~/.config/chatofy/backup-age.key, mode 0600), never in the cluster, so
+  # nothing here can read a backup back. The chart refuses anything that is
+  # not an age recipient, including a pasted private key.
+  ageRecipient: ''
+  # age is fetched from its GitHub release and checked against these digests
+  # (GitHub's published asset digests) before it runs.
+  age:
+    version: v1.3.2
+    sha256:
+      amd64: cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10
+      arm64: 6b8dc4333c53a5a57c9e5834e3a48f92605d7154014cd07269ff3327db5d37f4
+  # A private R2 bucket for dumps alone: no public access, no custom domain,
+  # and a token scoped to this bucket only. Never the media bucket, which is
+  # public-read. Objects are uploaded with the private ACL.
+  bucket: chatofy-db-backups
+  # R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY of that token.
+  r2SecretName: pg-backup-r2
+  # How many dumps to keep; older ones are deleted after a successful upload.
+  keep: 14
+  # Scratch space for the encrypted dump between the dump and upload steps.
+  # The plaintext dump is never written: pg_dump streams straight into age.
+  workDirSizeLimit: 10Gi
+  activeDeadlineSeconds: 3600
+  # Every container of the backup pod gets these.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
