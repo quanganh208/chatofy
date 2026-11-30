@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { Env } from '../../../libs/common/config/env.schema';
+import { Env } from '../common/config/env.schema';
 import {
   REDIS_CLIENT,
   RedisConnectionLifecycle,
@@ -10,9 +10,10 @@ import {
 /**
  * The API's Redis seam: exports ONLY `REDIS_CLIENT`.
  *
- * Imported by AuthModule and nowhere else. It is NOT registered in AppModule —
- * a second import would give two modules ownership of one connection, and the
- * only consumer today is the refresh-token store.
+ * Imported by every module that needs Redis. It is a static module, so Nest
+ * builds it once however many modules import it: one connection, one owner of
+ * its shutdown. A consumer that blocks on a read takes `client.duplicate()`
+ * instead of holding this one (see libs/event-streams).
  */
 @Module({
   imports: [ConfigModule],

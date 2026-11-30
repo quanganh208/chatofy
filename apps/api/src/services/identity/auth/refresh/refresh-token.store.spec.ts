@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RedisClient } from '../../redis/redis-client.provider';
+import type { RedisClient } from '../../../../libs/redis/redis-client.provider';
 import { RefreshTokenStore } from './refresh-token.store';
 import {
   REFRESH_TOKEN_TTL_SECONDS,
