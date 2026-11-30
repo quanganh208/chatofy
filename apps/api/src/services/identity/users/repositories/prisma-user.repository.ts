@@ -174,13 +174,32 @@ export class PrismaUserRepository implements UserRepository {
 
   async findAuthStateById(id: string): Promise<UserAuthState | null> {
     // Not RECORD_SELECT: this read runs on every authenticated request and
-    // every socket upgrade, and the two columns it names are the whole answer.
+    // every socket upgrade, and the columns it names are the whole answer.
     // Selecting the row would carry fields the caller has no use for into the
     // hottest read in the auth path.
     return this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, passwordChangedAt: true },
+      select: { id: true, passwordChangedAt: true, sessionsRevokedAt: true },
     });
+  }
+
+  async revokeAllSessions(id: string, at: Date): Promise<Date | null> {
+    // A conditional write, not read-then-write: the stamp may only move
+    // forward, and the WHERE makes that one atomic statement, so two reuses
+    // racing cannot let the earlier one win. Through the client rather than raw
+    // SQL so the Date is bound exactly as every other DateTime column is.
+    await this.prisma.user.updateMany({
+      where: {
+        id,
+        OR: [{ sessionsRevokedAt: null }, { sessionsRevokedAt: { lt: at } }],
+      },
+      data: { sessionsRevokedAt: at },
+    });
+    const row = await this.prisma.user.findUnique({
+      where: { id },
+      select: { sessionsRevokedAt: true },
+    });
+    return row?.sessionsRevokedAt ?? null;
   }
 
   async findCredentialsById(id: string): Promise<UserCredentials | null> {

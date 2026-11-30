@@ -116,6 +116,22 @@ as classic one-time rotation. What is given up is that a thief presenting a toke
 _after_ the victim has already rotated gets one 15-minute access token instead of
 zero.
 
+**A reuse also ends every access token issued before it.** The `reuse` branch
+writes `User.sessionsRevokedAt` before it closes the sockets. The stamp is ceiled
+to the next whole second and only ever moves forward. Every access-token check
+(REST, socket upgrade, socket re-check, extension-code redeem) then refuses a
+token whose `iat` predates it, by the same rule as `passwordChangedAt`. So a
+thief's already-minted access token dies with the family, and a closed socket
+cannot redial with it.
+
+Refresh families are **not** checked against it: reuse proves possession of one
+family, and a stamp that ended every family would let any spent token sign the
+user out everywhere. The user's other devices get a 401 on their old access
+token, renew once, and carry on. A renewal is clamped so its `iat` is never
+before the stamp, otherwise a renewal inside the stamp's own second would be
+dead on arrival. If the write fails, the reuse is still refused and the sockets
+still close; the failure is logged as an error.
+
 **Stated because it is a real cost:** `SessionTerminator.terminate()` closes every
 connection that user holds on **all** devices, not just the compromised family —
 there is no family-to-socket mapping to scope it with. So one unauthenticated

@@ -272,6 +272,28 @@ describe('ExtensionSignInService', () => {
       );
     });
 
+    it('refuses a code minted before a sessions revoke (refresh-token reuse)', async () => {
+      // A thief's access token can mint a code; redeeming it after the reuse
+      // was caught must not yield a fresh 30-day family.
+      vi.useFakeTimers({ now: new Date('2026-11-28T10:00:00.000Z') });
+      const v = verifier();
+      const { code } = await service.issueCode(
+        'user_1',
+        fresh(),
+        challengeOf(v),
+      );
+      users.findAuthStateById.mockResolvedValue({
+        id: 'user_1',
+        passwordChangedAt: null,
+        sessionsRevokedAt: new Date('2026-11-28T10:00:05.000Z'),
+      });
+
+      await expect(service.redeem(code, v)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(auth.sessionFor).not.toHaveBeenCalled();
+    });
+
     it('accepts a code minted after the change', async () => {
       vi.useFakeTimers({ now: new Date('2026-11-28T10:00:30.000Z') });
       users.findAuthStateById.mockResolvedValue({

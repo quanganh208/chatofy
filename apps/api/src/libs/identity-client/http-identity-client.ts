@@ -48,6 +48,9 @@ export class HttpIdentityClient implements IdentityClientPort {
       passwordChangedAt: state.passwordChangedAt
         ? new Date(state.passwordChangedAt)
         : null,
+      sessionsRevokedAt: state.sessionsRevokedAt
+        ? new Date(state.sessionsRevokedAt)
+        : null,
     };
   }
 

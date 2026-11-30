@@ -142,7 +142,8 @@ describe('JwtAuthAdapter with an Ed25519 key', () => {
       jwt,
       new AccessTokenKeyring(key, 'EdDSA'),
     );
-    const read = () => Promise.resolve({ passwordChangedAt: null });
+    const read = () =>
+      Promise.resolve({ passwordChangedAt: null, sessionsRevokedAt: null });
     const opts = { expiredUpTo: { maxAgeSeconds: 3600 } };
     const iat = nowSeconds() - 1800;
     const ed = await adapter.issueToken('user_1', { issuedAtSeconds: iat });

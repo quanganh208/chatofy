@@ -13,6 +13,7 @@ interface Row extends UserRecord {
   passwordHash: string | null;
   googleSub: string | null;
   passwordChangedAt: Date | null;
+  sessionsRevokedAt: Date | null;
 }
 
 /**
@@ -36,6 +37,7 @@ export class InMemoryUserRepository implements UserRepository {
       passwordHash: _hash,
       googleSub: _sub,
       passwordChangedAt: _changed,
+      sessionsRevokedAt: _revoked,
       ...record
     } = row;
     return { ...record };
@@ -81,8 +83,22 @@ export class InMemoryUserRepository implements UserRepository {
   async findAuthStateById(id: string): Promise<UserAuthState | null> {
     const row = this.rows.get(id);
     return row
-      ? { id: row.id, passwordChangedAt: row.passwordChangedAt }
+      ? {
+          id: row.id,
+          passwordChangedAt: row.passwordChangedAt,
+          sessionsRevokedAt: row.sessionsRevokedAt,
+        }
       : null;
+  }
+
+  async revokeAllSessions(id: string, at: Date): Promise<Date | null> {
+    const row = this.rows.get(id);
+    if (!row) return null;
+    // Only ever forward, as the Prisma implementation's GREATEST.
+    if (!row.sessionsRevokedAt || row.sessionsRevokedAt < at) {
+      row.sessionsRevokedAt = at;
+    }
+    return row.sessionsRevokedAt;
   }
 
   async findCredentialsById(id: string): Promise<UserCredentials | null> {
@@ -151,6 +167,7 @@ export class InMemoryUserRepository implements UserRepository {
       // Null on creation, as the column is. A row is only ever stamped by a
       // completed reset.
       passwordChangedAt: null,
+      sessionsRevokedAt: null,
     };
     this.rows.set(row.id, row);
     return InMemoryUserRepository.toRecord(row);

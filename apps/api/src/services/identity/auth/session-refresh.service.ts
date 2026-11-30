@@ -12,7 +12,10 @@ import {
   type AuthAdapter,
 } from '../../../libs/auth-guard/auth-adapter.interface';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.service';
-import { isRevokedByPasswordChange } from '../../../libs/auth-guard/password-change-revocation';
+import {
+  isRevokedByPasswordChange,
+  revocationStampNow,
+} from '../../../libs/auth-guard/password-change-revocation';
 import { RefreshTokenStore } from './refresh/refresh-token.store';
 import { SessionTerminator } from './session-terminator';
 
@@ -80,6 +83,13 @@ export class SessionRefreshService {
         // meeting everywhere. Accepted deliberately: leaving a thief streaming
         // the victim's audio through a revocation is worse, and reaching an
         // orphaned token already implies profile or physical access.
+        //
+        // The stamp is written BEFORE the sockets close. Every access token
+        // issued before it is then refused, the thief's included, so a socket
+        // closed below cannot redial with the token it already held. The other
+        // way round, it would pass the upgrade in the gap. A failed write still
+        // closes the sockets and refuses: the family is dead either way.
+        await this.revokeAllSessionsQuietly(rotation.userId);
         const closed = this.terminator.terminate(rotation.userId);
         this.logger.warn(
           `refresh token reuse detected for ${rotation.userId}; family revoked, ${closed} socket(s) closed`,
@@ -140,8 +150,20 @@ export class SessionRefreshService {
     // stamped up to a second ahead of the clock (see PasswordChangeService), so a
     // renewal inside that second would otherwise mint `iat = now` — before the
     // stamp — and hand back a token the gate refuses on its first use.
+    //
+    // Nor earlier than a sessions-revoke stamp. Reuse on another device ends
+    // every access token issued before it, but not this family; a renewal
+    // inside the stamp's own second would otherwise be dead on arrival, and the
+    // web retries a request only once.
     const nowSeconds = Math.floor(Date.now() / 1000);
-    const issuedAtSeconds = Math.max(nowSeconds, rotation.familyIssuedAt);
+    const revokedAtSeconds = state.sessionsRevokedAt
+      ? Math.floor(state.sessionsRevokedAt.getTime() / 1000)
+      : 0;
+    const issuedAtSeconds = Math.max(
+      nowSeconds,
+      rotation.familyIssuedAt,
+      revokedAtSeconds,
+    );
     return {
       // `auth_time` is the FAMILY's, unchanged: a renewal proves possession of
       // a refresh token, not of a password, so it must never make a session
@@ -196,6 +218,17 @@ export class SessionRefreshService {
     } catch (err) {
       this.logger.error(`refresh store unavailable: ${errorText(err)}`);
       throw new ServiceUnavailableException();
+    }
+  }
+
+  /** Reuse is refused whatever happens here; a failed write is logged, never a 5xx. */
+  private async revokeAllSessionsQuietly(userId: string): Promise<void> {
+    try {
+      await this.users.revokeAllSessions(userId, revocationStampNow());
+    } catch (err) {
+      this.logger.error(
+        `could not record the sessions revoke for ${userId}; access tokens issued before it stay valid until they expire: ${errorText(err)}`,
+      );
     }
   }
 

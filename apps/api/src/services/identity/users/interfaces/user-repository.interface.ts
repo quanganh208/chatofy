@@ -89,6 +89,11 @@ export interface UserAuthState {
    * against a token's `iat` — see `JwtAuthAdapter.verifyToken`.
    */
   passwordChangedAt: Date | null;
+  /**
+   * When every session was last ended at once (refresh-token reuse), or null.
+   * Revokes ACCESS tokens issued before it; see `isRevokedBySessionsRevoke`.
+   */
+  sessionsRevokedAt: Date | null;
 }
 
 /** Which unique column refused a write. */
@@ -152,15 +157,23 @@ export interface UserRepository {
   /** The one read that returns secret material — see UserCredentials. */
   findCredentialsByEmail(email: string): Promise<UserCredentials | null>;
   /**
-   * The per-request revocation read: id and `passwordChangedAt`, nothing else.
+   * The per-request revocation read: id and the two revocation stamps,
+   * nothing else.
    *
    * Narrow on purpose. This runs on every authenticated request and every socket
    * upgrade, and it returns a value that must never reach a response — so it
-   * returns the two fields the check needs and cannot carry a third.
+   * returns the fields the check needs and cannot carry another.
    *
    * Null means the row is gone, which the auth path treats as "no identity".
    */
   findAuthStateById(id: string): Promise<UserAuthState | null>;
+  /**
+   * Ends every session issued before `at`: sets `sessionsRevokedAt` to `at`,
+   * or leaves a later stamp in place, in ONE statement, so two concurrent
+   * revokes cannot move it backwards. Returns the stamp now stored, or null
+   * when the row is gone.
+   */
+  revokeAllSessions(id: string, at: Date): Promise<Date | null>;
   /**
    * Credentials by id rather than by email — what a redeemed reset token has.
    *

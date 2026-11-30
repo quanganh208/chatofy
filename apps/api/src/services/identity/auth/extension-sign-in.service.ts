@@ -9,7 +9,7 @@ import type { AuthSession, ExtensionCode } from '@chatofy/types';
 import { CodedHttpException } from '../../../libs/common/exceptions/coded-http.exception';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
-import { isRevokedByPasswordChange } from '../../../libs/auth-guard/password-change-revocation';
+import { isAccessTokenRevoked } from '../../../libs/auth-guard/password-change-revocation';
 import { isPrimarySignInFresh } from '../../../libs/auth-guard/primary-sign-in-freshness';
 import {
   type ExtensionCodeEntry,
@@ -101,11 +101,12 @@ export class ExtensionSignInService {
     //
     // A Postgres fault here propagates as 5xx, like everywhere else in auth;
     // only a missing row or a revoked code is a refusal.
+    //
+    // And the sessions-revoke gate. A code is minted by an access token, so a
+    // thief holding one from a reused family could otherwise trade it for a
+    // fresh 30-day family that the revoke never saw.
     const state = await this.users.findAuthStateById(entry.userId);
-    if (
-      state === null ||
-      isRevokedByPasswordChange(entry.issuedAt, state.passwordChangedAt)
-    ) {
+    if (state === null || isAccessTokenRevoked(entry.issuedAt, state)) {
       throw new UnauthorizedException(CODE_REFUSED);
     }
 

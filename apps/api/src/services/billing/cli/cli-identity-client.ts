@@ -43,7 +43,7 @@ export function cliIdentityClient(prisma: PrismaService): IdentityClientPort {
     authState: (userId) =>
       prisma.user.findUnique({
         where: { id: userId },
-        select: { passwordChangedAt: true },
+        select: { passwordChangedAt: true, sessionsRevokedAt: true },
       }),
     profilesByIds: async (ids) =>
       (
