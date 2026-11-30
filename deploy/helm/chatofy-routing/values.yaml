@@ -1,0 +1,111 @@
+hosts:
+  api: chatofy-next-api.quanganh208.dev
+  web: chatofy-next.quanganh208.dev
+
+# cloudflared reaches Traefik over plain HTTP inside the cluster; TLS ends at
+# Cloudflare's edge.
+entryPoints:
+  - web
+
+# Every public API path, by the service that answers it. Each prefix is a
+# Traefik PathPrefix and each exactPath a Path. There is deliberately no
+# catch-all: a path not listed here gets Traefik's own 404, which is what keeps
+# /internal (and every service's /docs, /health of a non-identity service, and
+# anything added later) off the public hostname. "/" is refused as a prefix;
+# the root meta route is the exact Path `/`.
+apiRoutes:
+  - service: identity
+    port: 3000
+    exactPaths:
+      - /
+    prefixes:
+      - /health
+      - /auth
+      - /me/preferences
+  - service: workspace
+    port: 3000
+    prefixes:
+      - /conversations
+      - /translation-contexts
+      - /glossaries
+      - /teams
+      - /team-invites
+  - service: billing
+    port: 3000
+    prefixes:
+      - /billing
+  - service: conference
+    port: 3000
+    prefixes:
+      - /conference
+      - /ws/conference
+  - service: realtime-translate
+    port: 3000
+    prefixes:
+      - /translate
+      - /ws/translate
+
+# The web hostname is the Next.js app's alone, so every path on it goes there.
+web:
+  service: web
+  port: 3001
+
+# Where blocked /internal requests are sent, rewritten to a path no service
+# serves, so they answer 404 like any unknown path. Traefik has no built-in
+# "respond 404" (its noop service answers 418).
+blockedPath:
+  service: identity
+  port: 3000
+  rewriteTo: /__not-found
+
+# Who may open a connection to each service's port. /internal shares the port
+# with the public routes, so the policy is per caller, not per path: Traefik
+# for the public routes plus the callers the internal route allowlist admits.
+# The internal token and the routing above protect the path itself.
+networkPolicies:
+  - service: identity
+    port: 3000
+    fromTraefik: true
+    callers: [workspace, billing, conference, realtime-translate]
+  - service: billing
+    port: 3000
+    fromTraefik: true
+    callers: [workspace, conference, realtime-translate]
+  - service: workspace
+    port: 3000
+    fromTraefik: true
+    callers: []
+  - service: conference
+    port: 3000
+    fromTraefik: true
+    callers: []
+  - service: realtime-translate
+    port: 3000
+    fromTraefik: true
+    callers: []
+  - service: web
+    port: 3001
+    fromTraefik: true
+    callers: []
+  - service: local-stt
+    port: 8002
+    fromTraefik: false
+    callers: [realtime-translate]
+  - service: local-tts
+    port: 8003
+    fromTraefik: false
+    callers: [realtime-translate]
+
+# k3s's bundled Traefik.
+traefik:
+  namespace: kube-system
+  podLabels:
+    app.kubernetes.io/name: traefik
+  # Only cloudflared's forwarded headers are believed, and cloudflared runs in
+  # the pod network. An X-Forwarded-For from any other peer is overwritten, so
+  # a client cannot choose the address the auth throttle keys on.
+  trustedIPs:
+    - 10.42.0.0/16
+  # Writes kube-system/traefik's HelmChartConfig. Needs cluster-admin; turn it
+  # off for an install that may only touch the chatofy namespace.
+  manageConfig: true

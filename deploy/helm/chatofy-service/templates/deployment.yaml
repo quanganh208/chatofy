@@ -1,0 +1,142 @@
+{{- $name := include "chatofy-service.name" . -}}
+{{- /*
+Keys that are always secret. They belong in envSecretName (or, for identity's
+signing material, jwtSigning), never in plain values committed to the repo.
+DATABASE_URL is refused outright: a split service reads only its own
+<SVC>_DATABASE_URL, and a whole-database URL in its env is a credential it
+must not hold.
+*/ -}}
+{{- range $key, $_ := .Values.env }}
+{{- if or (hasSuffix "DATABASE_URL" $key) (hasPrefix "INTERNAL_TOKEN_" $key) (has $key (list "AUTH_JWT_PRIVATE_KEY" "AUTH_JWT_SECRET" "AUTH_SECRET" "REDIS_URL")) }}
+{{- fail (printf "env.%s is secret: put it in the %s Secret, not in values" $key (default "service env" $.Values.envSecretName)) }}
+{{- end }}
+{{- if eq $key "PORT" }}
+{{- fail "env.PORT is set from .Values.port" }}
+{{- end }}
+{{- end }}
+{{- if and .Values.jwtSigning.enabled (ne $name "identity") }}
+{{- fail (printf "jwtSigning is identity's alone; %s verifies tokens through identity's JWKS" $name) }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chatofy-service.labels" . | nindent 4 }}
+spec:
+  {{- if .Values.socketService }}
+  # Exactly one pod, and never two at once, not even during an upgrade.
+  # Session revocation reaches this service through its own consumer group on
+  # the user.sessions.revoke stream, and a group delivers each event to ONE
+  # consumer. A second pod (or a rolling update's overlap) would miss half the
+  # revokes and keep those sockets open after a password reset or sign-out.
+  # Conference also keeps its room registry in process memory.
+  replicas: 1
+  strategy:
+    type: Recreate
+  {{- else }}
+  replicas: {{ .Values.replicas }}
+  strategy:
+    {{- if eq .Values.strategy "Recreate" }}
+    type: Recreate
+    {{- else if eq .Values.strategy "RollingUpdate" }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    {{- else }}
+    {{- fail "strategy must be RollingUpdate or Recreate" }}
+    {{- end }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "chatofy-service.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chatofy-service.podLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "chatofy-service.podSecurityContext" . | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "chatofy-service.imageRef" (dict "image" .Values.image "fallbackTag" "" "what" "image") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "chatofy-service.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.port | quote }}
+            {{- range $key, $value := .Values.env }}
+            - name: {{ $key }}
+              value: {{ $value | toString | quote }}
+            {{- end }}
+            {{- if .Values.jwtSigning.enabled }}
+            {{- range .Values.jwtSigning.keys }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.jwtSigning.secretName }}
+                  key: {{ . }}
+            {{- end }}
+            {{- end }}
+          {{- with .Values.envSecretName }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- with .Values.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

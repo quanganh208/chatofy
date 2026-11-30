@@ -1,0 +1,42 @@
+# realtime-translate: POST /translate and the /ws/translate socket. Runs on
+# the on-prem desktop beside the speech sidecars it streams audio to. Owns no
+# schema, so it is no Postgres client.
+name: realtime-translate
+image:
+  repository: ghcr.io/quanganh208/chatofy-realtime-translate
+
+# One pod, Recreate: see templates/deployment.yaml.
+socketService: true
+
+nodeSelector:
+  site: onprem
+tolerations:
+  - key: site
+    operator: Equal
+    value: onprem
+    effect: NoSchedule
+dbClient: false
+redisClient: true
+
+envSecretName: realtime-translate-env
+
+env:
+  SERVICE_NAME: realtime-translate
+  NODE_ENV: production
+  EVENT_TRANSPORT: redis-stream
+  IDENTITY_CLIENT: http
+  IDENTITY_SERVICE_URL: http://identity.chatofy.svc:3000
+  CREDIT_LEDGER: http
+  BILLING_SERVICE_URL: http://billing.chatofy.svc:3000
+  LOCAL_STT_URL: http://local-stt.chatofy.svc:8002
+  LOCAL_TTS_URL: http://local-tts.chatofy.svc:8003
+  WEB_BASE_URL: https://chatofy-next.quanganh208.dev
+  TRUST_PROXY_HOPS: '2'
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 2000m
+    memory: 1Gi

@@ -1,0 +1,65 @@
+# local-stt: the speech-to-text sidecar, on the on-prem desktop, reading the
+# weights compose already seeded under ~/chatofy/models/stt (read-only; no
+# seed job here).
+#
+# 0 replicas by default: compose's prod speech stack runs on the same host, and
+# both at once leave the desktop short of memory. Scale up only for a test, and
+# stop compose speech before running this in prod.
+name: local-stt
+image:
+  repository: ghcr.io/quanganh208/chatofy-local-stt
+
+replicas: 0
+# Never two 5 GiB pods at once on one host.
+strategy: Recreate
+port: 8002
+
+nodeSelector:
+  site: onprem
+tolerations:
+  - key: site
+    operator: Equal
+    value: onprem
+    effect: NoSchedule
+
+runAsUser: 1000
+runAsGroup: 1000
+
+env:
+  LOCAL_STT_THREADS: '4'
+  LOCAL_STT_CONCURRENCY: '4'
+
+probes:
+  path: /healthz
+  startup:
+    periodSeconds: 5
+    timeoutSeconds: 5
+    # 5 s x 120 = the same 600 s start period compose allows for model load.
+    failureThreshold: 120
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 5
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+resources:
+  requests:
+    cpu: 1000m
+    memory: 3Gi
+  limits:
+    cpu: 4000m
+    # Compose's measured ceiling (docker-compose.prod.yml local-stt).
+    memory: 5120Mi
+
+volumes:
+  - name: models
+    hostPath:
+      path: /home/quanganh208/chatofy/models/stt
+      type: Directory
+volumeMounts:
+  - name: models
+    mountPath: /app/models
+    readOnly: true

@@ -1,0 +1,133 @@
+# Defaults for one Chatofy service. Each service's own values live in
+# deploy/helm/values/<svc>.yaml; the image tag is passed at install time:
+#
+#   helm upgrade --install identity deploy/helm/chatofy-service -n chatofy \
+#     -f deploy/helm/values/identity.yaml --set image.tag=<git-sha>
+
+# The service this release runs. Names the Deployment, the Service (so callers
+# reach it at http://<name>.<namespace>.svc:<port>) and the
+# app.kubernetes.io/name label the routing chart's NetworkPolicies select on.
+name: ''
+
+image:
+  repository: ''
+  # A commit SHA. Required, and `latest` is refused: a moving tag makes a
+  # rollback restore whatever was pushed last rather than what ran before.
+  tag: ''
+  pullPolicy: IfNotPresent
+
+# The GHCR packages are public, so no pull secret is needed by default.
+imagePullSecrets: []
+
+# Ignored when socketService is true (see templates/deployment.yaml).
+replicas: 1
+
+# RollingUpdate keeps a stateless service answering through an upgrade.
+# Recreate is for services that must never run two pods at once.
+strategy: RollingUpdate
+
+# A service holding live user sockets (conference, realtime-translate). Forces
+# one replica and the Recreate strategy whatever replicas/strategy say.
+socketService: false
+
+# The port the process listens on. Set as the PORT env var, the container port
+# and the Service port, so the three cannot disagree.
+port: 3000
+
+# Pod placement. The cloud node is labelled site=cloud; the on-prem desktop is
+# labelled site=onprem and tainted site=onprem:NoSchedule, so a pod lands there
+# only when it both selects the label and tolerates the taint.
+nodeSelector:
+  site: cloud
+tolerations: []
+affinity: {}
+
+# Pod labels the infra chart's NetworkPolicies select on: Postgres admits only
+# chatofy.db-client=true, Redis only chatofy.redis-client=true.
+dbClient: false
+redisClient: false
+
+# Non-secret environment, rendered as plain env vars. Secret values never go
+# here; the template refuses the keys that are always secret.
+env: {}
+
+# The Secret loaded with envFrom: database URLs, internal tokens, Redis URL,
+# provider keys. Created out of band (see deploy/k8s/secrets.example.env).
+# Empty means none.
+envSecretName: ''
+
+# The access-token signing material. Only identity may enable this; the
+# template refuses it on any other service. The keys are read from a Secret of
+# their own so that no other release ever references it.
+jwtSigning:
+  enabled: false
+  secretName: identity-jwt-signing
+  keys:
+    - AUTH_JWT_PRIVATE_KEY
+    - AUTH_JWT_SECRET
+
+# Applies this service's Prisma migrations before every install and upgrade,
+# as a Helm hook Job. Only the four services that own a schema (identity,
+# workspace, billing, conference) enable it.
+migrate:
+  enabled: false
+  image:
+    repository: ghcr.io/quanganh208/chatofy-migrate
+    # Empty means the same tag as the service image, so the migration chain
+    # always matches the code that is about to run against it.
+    tag: ''
+  # Where the job reads <NAME>_DATABASE_URL from. Empty means envSecretName.
+  # The URL must carry ?schema=<name>, which the service's prisma.config.ts
+  # enforces.
+  databaseUrlSecretName: ''
+  # A failing migration blocks the upgrade; it is not retried blind.
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+# Every container is probed and bounded; the check script fails a release
+# without these.
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 1000m
+    memory: 384Mi
+
+# Kubernetes ignores the image's Docker HEALTHCHECK, so the probes are declared
+# here. /health is liveness-only in the API: it answers once the process is up,
+# and a bad database URL already fails the boot in onModuleInit.
+probes:
+  path: /health
+  startup:
+    periodSeconds: 2
+    timeoutSeconds: 3
+    # 2 s x 60 = two minutes to boot.
+    failureThreshold: 60
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 2
+
+# The images run as a numeric non-root user (nestjs and nextjs are 1001, the
+# speech sidecars' app user 1000); runAsNonRoot needs the number to verify it.
+runAsUser: 1001
+runAsGroup: 1001
+
+# Extra volumes, as raw pod spec entries (the speech sidecars mount their model
+# directories from the desktop).
+volumes: []
+volumeMounts: []
+
+terminationGracePeriodSeconds: 30

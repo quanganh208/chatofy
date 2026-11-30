@@ -1,0 +1,20 @@
+{{- if .Values.traefik.manageConfig }}
+# Overrides values of the Traefik that k3s installs. Traefik keeps an incoming
+# X-Forwarded-For only from these peers (cloudflared, in the pod network) and
+# overwrites it from anyone else, so the services' TRUST_PROXY_HOPS count holds.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: {{ .Values.traefik.namespace }}
+  labels:
+    app.kubernetes.io/name: chatofy-routing
+    app.kubernetes.io/part-of: chatofy
+spec:
+  valuesContent: |-
+    ports:
+      web:
+        forwardedHeaders:
+          trustedIPs:
+            {{- toYaml .Values.traefik.trustedIPs | nindent 12 }}
+{{- end }}

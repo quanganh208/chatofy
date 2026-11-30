@@ -11,3 +11,6 @@ pnpm-lock.yaml
 .claude
 .agentkit
 kits
+
+# Helm templates are Go templates, not YAML a formatter can parse
+deploy/helm/*/templates

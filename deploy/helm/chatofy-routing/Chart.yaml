@@ -1,0 +1,10 @@
+apiVersion: v2
+name: chatofy-routing
+description: >-
+  Public routing for the split Chatofy services on k3s: Traefik IngressRoutes
+  with one explicit rule per public path (no catch-all, /internal never
+  routed), the ingress NetworkPolicies in front of every service, and the
+  Traefik trusted-proxy setting.
+type: application
+version: 0.1.0
+appVersion: 'split'

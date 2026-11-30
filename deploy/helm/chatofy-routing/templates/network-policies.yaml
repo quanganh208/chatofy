@@ -1,0 +1,44 @@
+{{- /*
+One ingress policy per service: its port is open to Traefik (for the public
+routes) and to the services named as its callers, and to nothing else. Postgres
+and Redis are admitted by label in the infra chart, not here.
+*/ -}}
+{{- range .Values.networkPolicies }}
+{{- if and (not .fromTraefik) (empty .callers) }}
+{{- fail (printf "networkPolicies %s admits nobody" .service) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .service }}-ingress
+  labels:
+    app.kubernetes.io/name: chatofy-routing
+    app.kubernetes.io/part-of: chatofy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .service }}
+      app.kubernetes.io/part-of: chatofy
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ .port }}
+      from:
+        {{- if .fromTraefik }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Values.traefik.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $.Values.traefik.podLabels | nindent 14 }}
+        {{- end }}
+        {{- range .callers }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+              app.kubernetes.io/part-of: chatofy
+        {{- end }}
+{{- end }}
