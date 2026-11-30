@@ -338,11 +338,10 @@ thành giọng nói và gửi về dạng luồng. Cuối cùng, bước hậu b
 
 ![Hình 2.8. Biểu đồ tuần tự tham gia phòng họp](hinh/hinh-2-8-tuan-tu-tham-gia-hop.png)
 
-Hình 2.8 cho thấy API đứng giữa trình duyệt và SFU trong mọi bước đàm phán. Sau `conference.join`, API ghi người
-tham gia vào cơ sở dữ liệu rồi chuyển tiếp hai lượt đàm phán SDP tới Cloudflare qua HTTPS: một phiên phát để đẩy
-audio/video của người dùng lên, và một phiên nhận để kéo track của những người khác về, có thêm bước
-`conference.media.renegotiate` để trình duyệt trả SDP answer. Sau khi đàm phán xong, media đi trực tiếp giữa trình
-duyệt và SFU qua WebRTC, còn phụ đề và giọng dịch vẫn đi qua `/ws/conference`. Khi người dùng rời phòng, API cập
+Hình 2.8 cho thấy API đứng giữa client và SFU trong mọi bước đàm phán. Sau `conference.join`, API ghi người tham
+gia vào cơ sở dữ liệu rồi chuyển tiếp hai lượt đàm phán SDP tới Cloudflare qua HTTPS. Phiên phát đẩy audio/video của
+người dùng lên. Phiên nhận kéo track của những người khác về, và cần thêm bước `conference.media.renegotiate` để
+client trả SDP answer. Sau khi đàm phán xong, media đi trực tiếp giữa client và SFU qua WebRTC, còn phụ đề và giọng dịch vẫn đi qua `/ws/conference`. Khi người dùng rời phòng, API cập
 nhật thời điểm rời (`leftAt`).
 
 Hình cũng có các nhánh lỗi. Phòng không tồn tại hoặc đã kết thúc thì `conference.join` bị từ chối với mã

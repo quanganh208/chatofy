@@ -13,8 +13,10 @@ có dịch, và cuộc gọi trên Google Meet, Zoom, Facebook qua tiện ích C
   thật, độ trễ trung vị là 1,54 s khi bản dịch suy đoán được dùng lại và 2,16 s khi không.
 - **Tiếng nói chạy cục bộ trên CPU:** đạt. Nhận dạng tiếng Việt cục bộ nhanh hơn dịch vụ đám mây 13,3 lần với cùng độ chính
   xác từ; tổng hợp tiếng Việt dạng luồng phát âm thanh đầu tiên sau khoảng 0,2 s.
-- **Hội thoại hai chiều Việt–Anh:** đạt. Lượt nói từ 1,5 giây trở lên được nhận đúng ngôn ngữ trong toàn bộ 85 lượt phát lại;
-  nhãn ngôn ngữ hiện ra trong 3,3 s (p95) trên production.
+- **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ, đạt một phần phần gán người nói. Lượt nói từ 1,5 giây trở
+  lên được nhận đúng ngôn ngữ trong toàn bộ 85 lượt phát lại; nhãn ngôn ngữ hiện ra trong 3,3 s (p95) trên production. Gán
+  người nói đúng 0,921 trên 8 hội thoại production cũ, nhưng hội thoại chỉ có một người nói vẫn có lúc bị tách thành hai
+  người (mục 3.7, mục 4.5.5).
 - **Dùng chung luồng dịch cho ba tình huống:** đạt; họp video và tiện ích Chrome dùng lại cùng luồng xử lý và cùng package
   client với trang dịch, và ứng dụng di động cũng dùng lại các package này.
 - **Đánh giá bằng thực nghiệm tái lập được:** đạt, với khoảng 25 bộ đo và 8.215 test tự động.

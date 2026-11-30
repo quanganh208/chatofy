@@ -162,54 +162,69 @@ _(Ký và ghi rõ họ tên)_
 
 # DANH MỤC KÝ HIỆU VÀ TỪ VIẾT TẮT
 
-| Từ viết tắt | Tiếng Anh                                      | Tiếng Việt                               |
-| ----------- | ---------------------------------------------- | ---------------------------------------- |
-| AI          | Artificial Intelligence                        | Trí tuệ nhân tạo                         |
-| API         | Application Programming Interface              | Giao diện lập trình ứng dụng             |
-| ASR         | Automatic Speech Recognition                   | Nhận dạng tiếng nói tự động              |
-| CER         | Character Error Rate                           | Tỷ lệ lỗi ký tự                          |
-| CI/CD       | Continuous Integration / Continuous Deployment | Tích hợp liên tục / Triển khai liên tục  |
-| CPU         | Central Processing Unit                        | Bộ xử lý trung tâm                       |
-| CSP         | Content Security Policy                        | Chính sách bảo mật nội dung              |
-| e2e         | End-to-end                                     | Đầu-cuối                                 |
-| EAS         | Expo Application Services                      | Dịch vụ build ứng dụng di động của Expo  |
-| GPU         | Graphics Processing Unit                       | Bộ xử lý đồ hoạ                          |
-| HTTP(S)     | Hypertext Transfer Protocol (Secure)           | Giao thức truyền siêu văn bản (bảo mật)  |
-| ICE         | Interactive Connectivity Establishment         | Thiết lập kết nối tương tác              |
-| ITN         | Inverse Text Normalization                     | Chuẩn hoá văn bản ngược                  |
-| JWT         | JSON Web Token                                 | Token web dạng JSON                      |
-| LID         | Language Identification                        | Nhận diện ngôn ngữ                       |
-| LLM         | Large Language Model                           | Mô hình ngôn ngữ lớn                     |
-| MCU         | Multipoint Control Unit                        | Bộ điều khiển đa điểm                    |
-| MOS         | Mean Opinion Score                             | Điểm đánh giá trung bình                 |
-| MQM         | Multidimensional Quality Metrics               | Thước đo chất lượng đa chiều             |
-| MT          | Machine Translation                            | Dịch máy                                 |
-| NAT         | Network Address Translation                    | Chuyển đổi địa chỉ mạng                  |
-| ONNX        | Open Neural Network Exchange                   | Định dạng trao đổi mô hình nơ-ron mở     |
-| ORM         | Object-Relational Mapping                      | Ánh xạ đối tượng – quan hệ               |
-| p50 / p95   | 50th / 95th percentile                         | Trung vị / phân vị 95                    |
-| PCM         | Pulse-Code Modulation                          | Điều chế xung mã                         |
-| PKCE        | Proof Key for Code Exchange                    | Khoá chứng minh khi đổi mã xác thực      |
-| QR          | Quick Response (code)                          | Mã phản hồi nhanh                        |
-| RAM         | Random-Access Memory                           | Bộ nhớ truy cập ngẫu nhiên               |
-| REST        | Representational State Transfer                | Kiến trúc truyền trạng thái đại diện     |
-| RNN-T       | Recurrent Neural Network Transducer            | Bộ chuyển đổi mạng nơ-ron hồi quy        |
-| RTF         | Real-Time Factor                               | Hệ số thời gian thực                     |
-| RTT         | Round-Trip Time                                | Thời gian khứ hồi                        |
-| SDP         | Session Description Protocol                   | Giao thức mô tả phiên                    |
-| SFU         | Selective Forwarding Unit                      | Bộ chuyển tiếp chọn lọc                  |
-| STT         | Speech-to-Text                                 | Chuyển tiếng nói thành văn bản           |
-| STUN        | Session Traversal Utilities for NAT            | Tiện ích vượt NAT cho phiên              |
-| TCP         | Transmission Control Protocol                  | Giao thức điều khiển truyền vận          |
-| TDT         | Token-and-Duration Transducer                  | Transducer dự đoán token và thời lượng   |
-| TTFA        | Time to First Audio                            | Thời gian tới âm thanh đầu tiên          |
-| TTS         | Text-to-Speech                                 | Tổng hợp tiếng nói                       |
-| TURN        | Traversal Using Relays around NAT              | Vượt NAT bằng máy chủ chuyển tiếp        |
-| UDP         | User Datagram Protocol                         | Giao thức gói dữ liệu người dùng         |
-| VAD         | Voice Activity Detection                       | Phát hiện hoạt động giọng nói            |
-| VPS         | Virtual Private Server                         | Máy chủ riêng ảo                         |
-| WebRTC      | Web Real-Time Communication                    | Truyền thông thời gian thực trên web     |
-| WER         | Word Error Rate                                | Tỷ lệ lỗi từ                             |
+| Từ viết tắt | Tiếng Anh                                                                        | Tiếng Việt                                                     |
+| ----------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| AI          | Artificial Intelligence                                                          | Trí tuệ nhân tạo                                               |
+| API         | Application Programming Interface                                                | Giao diện lập trình ứng dụng                                   |
+| ASR         | Automatic Speech Recognition                                                     | Nhận dạng tiếng nói tự động                                    |
+| BLEU        | Bilingual Evaluation Understudy                                                  | Thước đo dịch máy theo trùng khớp n-gram                       |
+| CER         | Character Error Rate                                                             | Tỷ lệ lỗi ký tự                                                |
+| CI/CD       | Continuous Integration / Continuous Deployment                                   | Tích hợp liên tục / Triển khai liên tục                        |
+| COMET       | Crosslingual Optimized Metric for Evaluation of Translation                      | Thước đo chất lượng dịch dựa trên mô hình nơ-ron               |
+| CPU         | Central Processing Unit                                                          | Bộ xử lý trung tâm                                             |
+| CRX         | Chrome Extension package                                                         | Tệp đóng gói tiện ích Chrome                                   |
+| CSP         | Content Security Policy                                                          | Chính sách bảo mật nội dung                                    |
+| e2e         | End-to-end                                                                       | Đầu-cuối                                                       |
+| EAS         | Expo Application Services                                                        | Dịch vụ build ứng dụng di động của Expo                        |
+| GPU         | Graphics Processing Unit                                                         | Bộ xử lý đồ hoạ                                                |
+| HTTP(S)     | Hypertext Transfer Protocol (Secure)                                             | Giao thức truyền siêu văn bản (bảo mật)                        |
+| ICE         | Interactive Connectivity Establishment                                           | Thiết lập kết nối tương tác                                    |
+| IDOR        | Insecure Direct Object Reference                                                 | Truy cập trực tiếp đối tượng không an toàn                     |
+| IP          | Internet Protocol                                                                | Giao thức Internet                                             |
+| ITN         | Inverse Text Normalization                                                       | Chuẩn hoá văn bản ngược                                        |
+| ITU-T       | International Telecommunication Union – Telecommunication Standardization Sector | Bộ phận tiêu chuẩn viễn thông của Liên minh Viễn thông Quốc tế |
+| JSON        | JavaScript Object Notation                                                       | Định dạng dữ liệu JSON                                         |
+| JWT         | JSON Web Token                                                                   | Token web dạng JSON                                            |
+| LID         | Language Identification                                                          | Nhận diện ngôn ngữ                                             |
+| LLM         | Large Language Model                                                             | Mô hình ngôn ngữ lớn                                           |
+| MCU         | Multipoint Control Unit                                                          | Bộ điều khiển đa điểm                                          |
+| MOS         | Mean Opinion Score                                                               | Điểm đánh giá trung bình                                       |
+| MQM         | Multidimensional Quality Metrics                                                 | Thước đo chất lượng đa chiều                                   |
+| MT          | Machine Translation                                                              | Dịch máy                                                       |
+| NAT         | Network Address Translation                                                      | Chuyển đổi địa chỉ mạng                                        |
+| ONNX        | Open Neural Network Exchange                                                     | Định dạng trao đổi mô hình nơ-ron mở                           |
+| ORM         | Object-Relational Mapping                                                        | Ánh xạ đối tượng – quan hệ                                     |
+| p50 / p95   | 50th / 95th percentile                                                           | Trung vị / phân vị 95                                          |
+| PCM         | Pulse-Code Modulation                                                            | Điều chế xung mã                                               |
+| PKCE        | Proof Key for Code Exchange                                                      | Khoá chứng minh khi đổi mã xác thực                            |
+| QR          | Quick Response (code)                                                            | Mã phản hồi nhanh                                              |
+| RAM         | Random-Access Memory                                                             | Bộ nhớ truy cập ngẫu nhiên                                     |
+| REST        | Representational State Transfer                                                  | Kiến trúc truyền trạng thái đại diện                           |
+| RMS         | Root Mean Square                                                                 | Căn quân phương                                                |
+| RNN-T       | Recurrent Neural Network Transducer                                              | Bộ chuyển đổi mạng nơ-ron hồi quy                              |
+| RTF         | Real-Time Factor                                                                 | Hệ số thời gian thực                                           |
+| RTT         | Round-Trip Time                                                                  | Thời gian khứ hồi                                              |
+| SDP         | Session Description Protocol                                                     | Giao thức mô tả phiên                                          |
+| SFU         | Selective Forwarding Unit                                                        | Bộ chuyển tiếp chọn lọc                                        |
+| SHA         | Secure Hash Algorithm                                                            | Thuật toán băm an toàn                                         |
+| SMTP        | Simple Mail Transfer Protocol                                                    | Giao thức truyền thư đơn giản                                  |
+| SRT         | SubRip Subtitle                                                                  | Định dạng tệp phụ đề SubRip                                    |
+| STT         | Speech-to-Text                                                                   | Chuyển tiếng nói thành văn bản                                 |
+| STUN        | Session Traversal Utilities for NAT                                              | Tiện ích vượt NAT cho phiên                                    |
+| TCP         | Transmission Control Protocol                                                    | Giao thức điều khiển truyền vận                                |
+| TDNN        | Time Delay Neural Network                                                        | Mạng nơ-ron trễ thời gian                                      |
+| TDT         | Token-and-Duration Transducer                                                    | Transducer dự đoán token và thời lượng                         |
+| TTFA        | Time to First Audio                                                              | Thời gian tới âm thanh đầu tiên                                |
+| TTS         | Text-to-Speech                                                                   | Tổng hợp tiếng nói                                             |
+| TURN        | Traversal Using Relays around NAT                                                | Vượt NAT bằng máy chủ chuyển tiếp                              |
+| UDP         | User Datagram Protocol                                                           | Giao thức gói dữ liệu người dùng                               |
+| URL         | Uniform Resource Locator                                                         | Địa chỉ định vị tài nguyên                                     |
+| VAD         | Voice Activity Detection                                                         | Phát hiện hoạt động giọng nói                                  |
+| VPS         | Virtual Private Server                                                           | Máy chủ riêng ảo                                               |
+| WAV         | Waveform Audio File Format                                                       | Định dạng tệp âm thanh dạng sóng                               |
+| WCAG        | Web Content Accessibility Guidelines                                             | Hướng dẫn về khả năng truy cập nội dung web                    |
+| WebRTC      | Web Real-Time Communication                                                      | Truyền thông thời gian thực trên web                           |
+| WER         | Word Error Rate                                                                  | Tỷ lệ lỗi từ                                                   |
 
 # MỞ ĐẦU
 
@@ -913,11 +928,10 @@ thành giọng nói và gửi về dạng luồng. Cuối cùng, bước hậu b
 
 ![Hình 2.8. Biểu đồ tuần tự tham gia phòng họp](hinh/hinh-2-8-tuan-tu-tham-gia-hop.png)
 
-Hình 2.8 cho thấy API đứng giữa trình duyệt và SFU trong mọi bước đàm phán. Sau `conference.join`, API ghi người
-tham gia vào cơ sở dữ liệu rồi chuyển tiếp hai lượt đàm phán SDP tới Cloudflare qua HTTPS: một phiên phát để đẩy
-audio/video của người dùng lên, và một phiên nhận để kéo track của những người khác về, có thêm bước
-`conference.media.renegotiate` để trình duyệt trả SDP answer. Sau khi đàm phán xong, media đi trực tiếp giữa trình
-duyệt và SFU qua WebRTC, còn phụ đề và giọng dịch vẫn đi qua `/ws/conference`. Khi người dùng rời phòng, API cập
+Hình 2.8 cho thấy API đứng giữa client và SFU trong mọi bước đàm phán. Sau `conference.join`, API ghi người tham
+gia vào cơ sở dữ liệu rồi chuyển tiếp hai lượt đàm phán SDP tới Cloudflare qua HTTPS. Phiên phát đẩy audio/video của
+người dùng lên. Phiên nhận kéo track của những người khác về, và cần thêm bước `conference.media.renegotiate` để
+client trả SDP answer. Sau khi đàm phán xong, media đi trực tiếp giữa client và SFU qua WebRTC, còn phụ đề và giọng dịch vẫn đi qua `/ws/conference`. Khi người dùng rời phòng, API cập
 nhật thời điểm rời (`leftAt`).
 
 Hình cũng có các nhánh lỗi. Phòng không tồn tại hoặc đã kết thúc thì `conference.join` bị từ chối với mã
@@ -1958,6 +1972,10 @@ trợ chế độ sáng và tối, và được kiểm tra ở ba kích thước
 được kiểm tra tự động: mỗi trạng thái màn hình có tối đa một nút dùng màu nhấn chính, và tối đa hai bề mặt nổi (mục
 4.5.3).
 
+Mô tả trong mục này được đối chiếu với bản production ngày 30/11/2026. Ảnh và các màn hình chụp khi đối chiếu được lưu
+trong thư mục `bang-chung/doi-chieu-giao-dien-261130/` của báo cáo. Sảnh chờ, phòng họp và màn hình kết thúc họp (Hình
+4.8–4.10) không được đối chiếu lại vì phải tạo phòng họp mới trên production; các ảnh này chụp ngày 19/11 và 28/11/2026.
+
 ### 4.4.1 Trang giới thiệu
 
 ![Hình 4.1. Trang giới thiệu](anh/anh-4-1-trang-gioi-thieu.png)
@@ -1988,9 +2006,9 @@ Hình 4.4 được chụp trên production ở phút thứ hai của lần đo h
 tiếng Anh phát qua micro giả, nên mọi lượt đều nằm bên tiếng Anh; văn bản, bản dịch và nhãn ngôn ngữ trên ảnh là đầu ra
 thật của hệ thống.
 
-Thanh bên trái là điều hướng chính: dịch một chiều, dịch hai chiều, cuộc họp, lịch sử, bảng thuật ngữ, cài đặt, cùng
-số credit còn lại. Thanh dưới cùng có nút bắt đầu hội thoại (nút duy nhất dùng màu nhấn trên màn hình), các nút toàn
-màn hình, phụ đề và hiển thị.
+Thanh bên trái là điều hướng chính: dịch một chiều, dịch hai chiều, cuộc họp, lịch sử, bảng thuật ngữ, trang tải tiện
+ích trình duyệt, cài đặt, cùng số credit còn lại. Thanh dưới cùng có dòng trạng thái nghe, nút bắt đầu hội thoại (nút
+duy nhất dùng màu nhấn trên màn hình), ô chọn ngữ cảnh AI cho cuộc hội thoại, và các nút toàn màn hình, phụ đề, hiển thị.
 
 Màn hình dịch gồm hai tấm: văn bản nguồn và bản dịch. Trong lúc người dùng nói, văn bản nguồn hiện dần theo từng lần cập
 nhật, bản dịch tạm xuất hiện phía sau; khi lượt kết thúc, chữ tạm chuyển dần thành chữ chính thức thay vì bị thay thế đột
@@ -2070,11 +2088,13 @@ bản hiện tại là 0.6.1.
 
 ![Hình 4.12. Hộp thoại cài đặt, mục Tài khoản](anh/anh-4-12-cai-dat.png)
 
-![Hình 4.13. Hộp thoại cài đặt, mục Thanh toán](anh/anh-4-13-credit.png)
+![Hình 4.13. Hộp thoại cài đặt, mục Điểm và gói](anh/anh-4-13-credit.png)
 
 Cài đặt là một hộp thoại mở trên trang hiện tại, chia thành ba nhóm: cá nhân (chung, dịch), không gian làm việc (nhóm,
-ngữ cảnh AI) và tài khoản (tài khoản, thanh toán). Mục Thanh toán hiển thị số credit còn lại, phân bổ giữa credit của gói
-và credit nạp thêm, và hai gói Miễn phí, Pro.
+ngữ cảnh AI) và tài khoản (tài khoản, điểm và gói). Giao diện tiếng Việt gọi credit là "điểm". Mục Điểm và gói hiển thị
+số điểm còn lại, phân bổ giữa điểm của gói (làm mới mỗi tháng) và điểm nạp thêm (không hết hạn), cùng hai gói: Miễn phí
+với 120 điểm mỗi tháng, và Pro với 600 điểm mỗi chu kỳ, giá 9,99 US$ mỗi tháng qua thẻ hoặc 249.000 đ cho 30 ngày qua
+VietQR.
 
 ### 4.4.9 Ứng dụng di động
 
@@ -2279,7 +2299,7 @@ với người dùng.
 
 <!--
 Đã chụp (19/11/2026, bản local, 1440×900, chế độ sáng, tiếng Việt, tài khoản thử demo.baocao@example.com):
-4.1, 4.3, 4.7, 4.8, 4.9, 4.12, 4.13 — thư mục anh/. 4.2 chụp lại 29/11/2026 trên production. 4.4 chụp 30/11/2026 trên production trong lần đo 10 phút (giọng tổng hợp tiếng Anh). 4.11 thay ngày 30/11/2026 bằng ảnh của bộ test e2e tiện ích (bản 0.6.1, dữ liệu mẫu). 4.5, 4.6, 4.10, 4.11 chụp ngày 28/11/2026 trên production (1440×881, riêng 4.6 ở 1440×900, tài khoản thử B22DCCN748, dữ liệu từ kịch bản đọc thật); mã cuộc họp trong 4.11 đã được làm mờ.
+4.1, 4.8, 4.9, 4.12 — thư mục anh/. 4.3, 4.7, 4.13 chụp lại 30/11/2026 trên production (tài khoản thử B22DCCN748), khi đối chiếu mô tả giao diện. 4.2 chụp lại 29/11/2026 trên production. 4.4 chụp 30/11/2026 trên production trong lần đo 10 phút (giọng tổng hợp tiếng Anh). 4.11 thay ngày 30/11/2026 bằng ảnh của bộ test e2e tiện ích (bản 0.6.1, dữ liệu mẫu). 4.5, 4.6, 4.10, 4.11 chụp ngày 28/11/2026 trên production (1440×881, riêng 4.6 ở 1440×900, tài khoản thử B22DCCN748, dữ liệu từ kịch bản đọc thật); mã cuộc họp trong 4.11 đã được làm mờ.
 Danh sách ảnh ban đầu:
 4.1 /  ·  4.2 /login  ·  4.3 /translate/one-way khi đang dịch  ·  4.4 /translate/two-way khi đang dịch
 4.5 /history  ·  4.6 /history/[id]  ·  4.7 /glossary  ·  4.8 /conference sảnh  ·  4.9 phòng họp 2 người có phụ đề
@@ -2303,8 +2323,10 @@ có dịch, và cuộc gọi trên Google Meet, Zoom, Facebook qua tiện ích C
   thật, độ trễ trung vị là 1,54 s khi bản dịch suy đoán được dùng lại và 2,16 s khi không.
 - **Tiếng nói chạy cục bộ trên CPU:** đạt. Nhận dạng tiếng Việt cục bộ nhanh hơn dịch vụ đám mây 13,3 lần với cùng độ chính
   xác từ; tổng hợp tiếng Việt dạng luồng phát âm thanh đầu tiên sau khoảng 0,2 s.
-- **Hội thoại hai chiều Việt–Anh:** đạt. Lượt nói từ 1,5 giây trở lên được nhận đúng ngôn ngữ trong toàn bộ 85 lượt phát lại;
-  nhãn ngôn ngữ hiện ra trong 3,3 s (p95) trên production.
+- **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ, đạt một phần phần gán người nói. Lượt nói từ 1,5 giây trở
+  lên được nhận đúng ngôn ngữ trong toàn bộ 85 lượt phát lại; nhãn ngôn ngữ hiện ra trong 3,3 s (p95) trên production. Gán
+  người nói đúng 0,921 trên 8 hội thoại production cũ, nhưng hội thoại chỉ có một người nói vẫn có lúc bị tách thành hai
+  người (mục 3.7, mục 4.5.5).
 - **Dùng chung luồng dịch cho ba tình huống:** đạt; họp video và tiện ích Chrome dùng lại cùng luồng xử lý và cùng package
   client với trang dịch, và ứng dụng di động cũng dùng lại các package này.
 - **Đánh giá bằng thực nghiệm tái lập được:** đạt, với khoảng 25 bộ đo và 8.215 test tự động.

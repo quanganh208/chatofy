@@ -136,6 +136,10 @@ trợ chế độ sáng và tối, và được kiểm tra ở ba kích thước
 được kiểm tra tự động: mỗi trạng thái màn hình có tối đa một nút dùng màu nhấn chính, và tối đa hai bề mặt nổi (mục
 4.5.3).
 
+Mô tả trong mục này được đối chiếu với bản production ngày 30/11/2026. Ảnh và các màn hình chụp khi đối chiếu được lưu
+trong thư mục `bang-chung/doi-chieu-giao-dien-261130/` của báo cáo. Sảnh chờ, phòng họp và màn hình kết thúc họp (Hình
+4.8–4.10) không được đối chiếu lại vì phải tạo phòng họp mới trên production; các ảnh này chụp ngày 19/11 và 28/11/2026.
+
 ### 4.4.1 Trang giới thiệu
 
 ![Hình 4.1. Trang giới thiệu](anh/anh-4-1-trang-gioi-thieu.png)
@@ -166,9 +170,9 @@ Hình 4.4 được chụp trên production ở phút thứ hai của lần đo h
 tiếng Anh phát qua micro giả, nên mọi lượt đều nằm bên tiếng Anh; văn bản, bản dịch và nhãn ngôn ngữ trên ảnh là đầu ra
 thật của hệ thống.
 
-Thanh bên trái là điều hướng chính: dịch một chiều, dịch hai chiều, cuộc họp, lịch sử, bảng thuật ngữ, cài đặt, cùng
-số credit còn lại. Thanh dưới cùng có nút bắt đầu hội thoại (nút duy nhất dùng màu nhấn trên màn hình), các nút toàn
-màn hình, phụ đề và hiển thị.
+Thanh bên trái là điều hướng chính: dịch một chiều, dịch hai chiều, cuộc họp, lịch sử, bảng thuật ngữ, trang tải tiện
+ích trình duyệt, cài đặt, cùng số credit còn lại. Thanh dưới cùng có dòng trạng thái nghe, nút bắt đầu hội thoại (nút
+duy nhất dùng màu nhấn trên màn hình), ô chọn ngữ cảnh AI cho cuộc hội thoại, và các nút toàn màn hình, phụ đề, hiển thị.
 
 Màn hình dịch gồm hai tấm: văn bản nguồn và bản dịch. Trong lúc người dùng nói, văn bản nguồn hiện dần theo từng lần cập
 nhật, bản dịch tạm xuất hiện phía sau; khi lượt kết thúc, chữ tạm chuyển dần thành chữ chính thức thay vì bị thay thế đột
@@ -248,11 +252,13 @@ bản hiện tại là 0.6.1.
 
 ![Hình 4.12. Hộp thoại cài đặt, mục Tài khoản](anh/anh-4-12-cai-dat.png)
 
-![Hình 4.13. Hộp thoại cài đặt, mục Thanh toán](anh/anh-4-13-credit.png)
+![Hình 4.13. Hộp thoại cài đặt, mục Điểm và gói](anh/anh-4-13-credit.png)
 
 Cài đặt là một hộp thoại mở trên trang hiện tại, chia thành ba nhóm: cá nhân (chung, dịch), không gian làm việc (nhóm,
-ngữ cảnh AI) và tài khoản (tài khoản, thanh toán). Mục Thanh toán hiển thị số credit còn lại, phân bổ giữa credit của gói
-và credit nạp thêm, và hai gói Miễn phí, Pro.
+ngữ cảnh AI) và tài khoản (tài khoản, điểm và gói). Giao diện tiếng Việt gọi credit là "điểm". Mục Điểm và gói hiển thị
+số điểm còn lại, phân bổ giữa điểm của gói (làm mới mỗi tháng) và điểm nạp thêm (không hết hạn), cùng hai gói: Miễn phí
+với 120 điểm mỗi tháng, và Pro với 600 điểm mỗi chu kỳ, giá 9,99 US$ mỗi tháng qua thẻ hoặc 249.000 đ cho 30 ngày qua
+VietQR.
 
 ### 4.4.9 Ứng dụng di động
 
@@ -457,7 +463,7 @@ với người dùng.
 
 <!--
 Đã chụp (19/11/2026, bản local, 1440×900, chế độ sáng, tiếng Việt, tài khoản thử demo.baocao@example.com):
-4.1, 4.3, 4.7, 4.8, 4.9, 4.12, 4.13 — thư mục anh/. 4.2 chụp lại 29/11/2026 trên production. 4.4 chụp 30/11/2026 trên production trong lần đo 10 phút (giọng tổng hợp tiếng Anh). 4.11 thay ngày 30/11/2026 bằng ảnh của bộ test e2e tiện ích (bản 0.6.1, dữ liệu mẫu). 4.5, 4.6, 4.10, 4.11 chụp ngày 28/11/2026 trên production (1440×881, riêng 4.6 ở 1440×900, tài khoản thử B22DCCN748, dữ liệu từ kịch bản đọc thật); mã cuộc họp trong 4.11 đã được làm mờ.
+4.1, 4.8, 4.9, 4.12 — thư mục anh/. 4.3, 4.7, 4.13 chụp lại 30/11/2026 trên production (tài khoản thử B22DCCN748), khi đối chiếu mô tả giao diện. 4.2 chụp lại 29/11/2026 trên production. 4.4 chụp 30/11/2026 trên production trong lần đo 10 phút (giọng tổng hợp tiếng Anh). 4.11 thay ngày 30/11/2026 bằng ảnh của bộ test e2e tiện ích (bản 0.6.1, dữ liệu mẫu). 4.5, 4.6, 4.10, 4.11 chụp ngày 28/11/2026 trên production (1440×881, riêng 4.6 ở 1440×900, tài khoản thử B22DCCN748, dữ liệu từ kịch bản đọc thật); mã cuộc họp trong 4.11 đã được làm mờ.
 Danh sách ảnh ban đầu:
 4.1 /  ·  4.2 /login  ·  4.3 /translate/one-way khi đang dịch  ·  4.4 /translate/two-way khi đang dịch
 4.5 /history  ·  4.6 /history/[id]  ·  4.7 /glossary  ·  4.8 /conference sảnh  ·  4.9 phòng họp 2 người có phụ đề

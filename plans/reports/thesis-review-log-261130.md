@@ -164,3 +164,13 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Chép kịch bản và kết quả thô kiểm thử 30/11 vào bang-chung/kiem-thu-production-261130/ (không chứa thông tin đăng nhập).
 - Kết luận: thêm hai hạn chế có bằng chứng (rớt kết nối trong lần đo 10 phút; bucket bản ghi âm đọc công khai).
 - Build: 112 trang, 26/26 ảnh.
+
+## Vòng 17 (23:15–23:40, 30/11/2026): thực hiện kế hoạch hoàn thiện (phần B và C)
+
+- B1: danh mục viết tắt thêm 15 mục (BLEU, COMET, CRX, IDOR, IP, ITU-T, JSON, RMS, SHA, SMTP, SRT, TDNN, URL, WAV, WCAG), xếp theo chữ cái, tổng 61.
+- B3: Kết luận tách mục tiêu hai chiều thành nhận diện ngôn ngữ (đạt) và gán người nói (đạt một phần, dẫn Bảng 3.14 và mục 4.5.5).
+- B4: 49/49 tài liệu được trích (kể cả khoảng [a]–[b]), thứ tự lần đầu 1 → 49.
+- B5: tách câu dài ở đoạn Hình 2.8; 'liền mạch' ở chương 3 là thuật ngữ, giữ.
+- B2: đối chiếu mục 4.4.1–4.4.8 với production (23 ảnh, lưu ở bang-chung/doi-chieu-giao-dien-261130/, bỏ ảnh có email): sửa thanh bên (thêm Tiện ích trình duyệt), thanh dưới (trạng thái, ô ngữ cảnh AI), mục Cài đặt (thẻ Điểm và gói, giá gói); thay Hình 4.3, 4.7, 4.13. Sảnh chờ, phòng họp, kết thúc họp (4.8–4.10) chưa đối chiếu vì phải tạo phòng.
+- B6/C: build 113 trang, 26/26 ảnh, PDF xuất được; trong docx không còn 'TODO', không bảng nào rộng quá vùng chữ, không ảnh phóng to, không tiêu đề treo cuối trang.
+- Còn lại cho nhóm: ảnh di động 4.14–4.17, bảng phân công, số liệu bối cảnh (tuỳ chọn), lời cảm ơn và ngày, trang bìa, đổi mật khẩu tài khoản test.
