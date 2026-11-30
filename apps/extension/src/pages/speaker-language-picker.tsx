@@ -18,7 +18,7 @@ import { languageName } from './capture-choice-labels';
  * The call's languages, asked by who speaks them: "You speak" and "They speak",
  * a swap between the two, then both directions spelled out underneath.
  *
- * Extension-local rather than the shared `LanguagePairPicker`, whose "Source" and
+ * Extension-local rather than web's `LanguagePairPicker`, whose "Source" and
  * "Translation" never said whose speech each side was. It stores the same pair
  * (`speaker-languages.ts` maps one onto the other), so nothing reading the
  * account changes. The selects are fields and the swap an outline, so the

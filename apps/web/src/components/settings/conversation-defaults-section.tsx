@@ -6,7 +6,8 @@ import {
   type LanguagePair,
   type SessionLanguagePair,
 } from '@chatofy/types';
-import { LanguagePairPicker, Skeleton } from '@chatofy/ui/react';
+import { Skeleton } from '@chatofy/ui/react';
+import { LanguagePairPicker } from '@/components/language/language-pair-picker';
 import { SettingsSection, SettingsSectionRow } from './settings-section';
 import { ContextPicker } from '@/components/translate/context-picker';
 import { DisplaySettingsPanel } from '@/components/translate/display-settings-panel';
