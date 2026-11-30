@@ -11,11 +11,17 @@ import { REDIS_CLIENT, type RedisClient } from '../redis/redis-client.provider';
 
 /**
  * Entries kept per stream. `~` lets Redis trim at a node boundary, so a
- * stream holds about this many, never far fewer. Past it the oldest entries
- * are lost even if a consumer has not read them: both events today are
- * telemetry or best-effort (the session revoke is also persisted), never money.
+ * stream holds about this many, never far fewer.
+ *
+ * Acknowledged entries are not deleted, so every stream sits near this size
+ * for good: measured at 4.5 MiB per 10k LLM-call entries (456 bytes each), on
+ * a prod Redis capped at 256 MiB with `noeviction` that also holds every
+ * refresh token. 20k is about 9 MiB, and at 2-5k calls an hour it still
+ * covers 4-10 hours of billing being down. Past it the oldest entries are
+ * lost even unread: both events are telemetry or best effort (the session
+ * revoke is also persisted), never money.
  */
-export const EVENT_STREAM_MAXLEN = 100_000;
+export const EVENT_STREAM_MAXLEN = 20_000;
 
 /** The field of a stream entry that holds the JSON envelope. */
 export const EVENT_FIELD = 'event';

@@ -33,10 +33,15 @@ export interface StreamConsumerOptions<T extends ServiceEventType> {
   consumer?: string;
   batchSize?: number;
   blockMs?: number;
-  /** An entry pending this long is taken over, from a crashed consumer or a failed batch. */
+  /**
+   * An entry pending this long is taken over, from a crashed consumer or a
+   * failed batch. Checked every half of it, so the wait is at most 1.5 ×.
+   */
   claimIdleMs?: number;
   /** The pause after a Redis error before the loop tries again. */
   retryDelayMs?: number;
+  /** How long `stop()` waits for a batch in progress before closing anyway. */
+  stopTimeoutMs?: number;
 }
 
 type StreamEntry = { id: string; message: Record<string, string> };
@@ -63,6 +68,7 @@ export class StreamConsumer<T extends ServiceEventType> {
   private readonly blockMs: number;
   private readonly claimIdleMs: number;
   private readonly retryDelayMs: number;
+  private readonly stopTimeoutMs: number;
 
   private connection: RedisClient | null = null;
   private loop: Promise<void> | null = null;
@@ -80,6 +86,7 @@ export class StreamConsumer<T extends ServiceEventType> {
     this.blockMs = options.blockMs ?? 2_000;
     this.claimIdleMs = options.claimIdleMs ?? 60_000;
     this.retryDelayMs = options.retryDelayMs ?? 1_000;
+    this.stopTimeoutMs = options.stopTimeoutMs ?? 5_000;
     this.logger = new Logger(`StreamConsumer:${options.group}`);
   }
 
@@ -112,9 +119,52 @@ export class StreamConsumer<T extends ServiceEventType> {
     this.stopping = true;
     // A blocking read, or a connect that never settles while Redis is
     // unreachable, would hold the loop; tearing the socket down ends both.
+    // The loop sets `reading` and checks `stopping` in one synchronous step,
+    // so either it sees `stopping` or this sees `reading`.
     if (this.reading || !this.connection.isReady) this.destroyConnection();
-    await this.loop;
+    // Bounded: a hung handler or a command on a black-holed socket must not
+    // hold shutdown. What it had not acknowledged stays pending.
+    const stopped = await Promise.race([
+      this.loop.then(() => true),
+      delay(this.stopTimeoutMs).then(() => false),
+    ]);
+    if (stopped) await this.leaveGroupIfIdle();
+    else
+      this.logger.warn(
+        `not stopped after ${this.stopTimeoutMs} ms; closing anyway`,
+      );
     this.destroyConnection();
+  }
+
+  /**
+   * Removes this consumer's name from the group when it holds nothing
+   * pending, so names do not pile up across restarts. One with pending
+   * entries stays: deleting it would drop them.
+   */
+  private async leaveGroupIfIdle(): Promise<void> {
+    // On the shared client: this one's own connection is usually gone by now,
+    // cut out of its blocking read, and the shared one closes only after
+    // every onModuleDestroy.
+    if (!this.shared.isReady || !this.groupReady) return;
+    try {
+      const mine = await this.shared.xPendingRange(
+        this.key,
+        this.options.group,
+        '-',
+        '+',
+        1,
+        { consumer: this.consumer },
+      );
+      if (mine.length === 0) {
+        await this.shared.xGroupDelConsumer(
+          this.key,
+          this.options.group,
+          this.consumer,
+        );
+      }
+    } catch {
+      // Best effort: a stale name costs a line in XINFO, nothing else.
+    }
   }
 
   private destroyConnection(): void {
@@ -132,9 +182,15 @@ export class StreamConsumer<T extends ServiceEventType> {
         if (!this.groupReady) await this.ensureGroup();
         if (Date.now() >= nextClaimAt) {
           await this.reclaim();
-          nextClaimAt = Date.now() + this.claimIdleMs;
+          // Half the idle threshold, so an abandoned entry waits at most
+          // 1.5 × claimIdleMs, not 2 ×.
+          nextClaimAt = Date.now() + this.claimIdleMs / 2;
         }
         this.reading = true;
+        if (this.stopping) {
+          this.reading = false;
+          break;
+        }
         const read = await this.connection!.xReadGroup(
           this.options.group,
           this.consumer,
@@ -142,7 +198,8 @@ export class StreamConsumer<T extends ServiceEventType> {
           { COUNT: this.batchSize, BLOCK: this.blockMs },
         );
         this.reading = false;
-        if (this.stopping) break;
+        // Handled even when stopping: stop() waits for a batch in hand, and
+        // the connection is still open, since a cut read rejects instead.
         const entries = (read ?? []).flatMap(
           (stream) => (stream?.messages ?? []) as StreamEntry[],
         );
@@ -150,6 +207,11 @@ export class StreamConsumer<T extends ServiceEventType> {
       } catch (err) {
         this.reading = false;
         if (this.stopping) break;
+        // The stream or the group was deleted under us (a FLUSHALL, a DEL,
+        // a Redis that does not persist): recreate it on the next pass.
+        if (err instanceof Error && err.message.startsWith('NOGROUP')) {
+          this.groupReady = false;
+        }
         this.logger.warn(
           `read failed, retrying: ${err instanceof Error ? err.message : String(err)}`,
         );

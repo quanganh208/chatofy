@@ -3,11 +3,11 @@
 // envelope, then the payload against the schema its `type` names.
 import { z } from 'zod';
 
-const instant = z.string().datetime({ offset: true });
+const instant = z.iso.datetime({ offset: true });
 
 export const serviceEventEnvelopeSchema = z.object({
   /** Unique per event; a consumer that sees one twice may drop the second. */
-  id: z.string().uuid(),
+  id: z.uuid(),
   type: z.string().min(1),
   occurredAt: instant,
   payload: z.unknown(),

@@ -175,6 +175,72 @@ describe('Redis stream publisher and consumer (e2e)', () => {
     expect(taken).toEqual([id]);
   });
 
+  it('recreates its group after the stream is deleted under it', async () => {
+    const seen: string[] = [];
+    consume(async (events) => {
+      seen.push(...events.map((e) => e.payload.userId));
+    });
+    await publisher.publish(TYPE, revoke('before'));
+    await until(() => seen.includes('before'));
+
+    await redis.del(KEY);
+    // Published until the recreated group picks one up: an entry added
+    // before the group exists again would be read from 0 anyway.
+    await until(async () => {
+      await publisher.publish(TYPE, revoke('after'));
+      return seen.includes('after');
+    }, 5_000);
+  });
+
+  it('finishes and acknowledges a batch in hand when stopped', async () => {
+    let entered = false;
+    let finish: () => void = () => {};
+    const done: string[] = [];
+    const consumer = consume(async (events) => {
+      entered = true;
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      done.push(...events.map((e) => e.id));
+    });
+    const id = await publisher.publish(TYPE, revoke('in-hand'));
+    await until(() => entered);
+
+    const stopping = consumer.stop();
+    finish();
+    await stopping;
+
+    expect(done).toEqual([id]);
+    expect(await pendingCount()).toBe(0);
+  });
+
+  it('gives up on a handler that never returns, leaving its batch pending', async () => {
+    let entered = false;
+    const consumer = consume(
+      () => {
+        entered = true;
+        return new Promise<void>(() => {});
+      },
+      { stopTimeoutMs: 200 },
+    );
+    await publisher.publish(TYPE, revoke('hung'));
+    await until(() => entered);
+
+    const started = Date.now();
+    await consumer.stop();
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(await pendingCount()).toBe(1);
+  });
+
+  it('removes its name from the group on a clean stop', async () => {
+    const consumer = consume(async () => {}, { consumer: 'leaving' });
+    await publisher.publish(TYPE, revoke('x'));
+    await until(async () => (await pendingCount()) === 0);
+    await consumer.stop();
+    const names = (await redis.xInfoConsumers(KEY, group)).map((c) => c.name);
+    expect(names).not.toContain('leaving');
+  });
+
   it('acknowledges a malformed entry without handing it to the handler', async () => {
     const seen: string[] = [];
     consume(async (events) => {
