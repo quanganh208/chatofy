@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../../identity/auth/auth.module';
-import { CreditsModule } from '../../billing/credits/credits.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { SummarizationModule } from '../summarization/summarization.module';
 import { MINUTES_STORE } from './interfaces/minutes-store.interface';
@@ -29,13 +27,7 @@ import { MinutesService } from './minutes.service';
  * it.
  */
 @Module({
-  imports: [
-    AuthModule,
-    ConversationsModule,
-    SummarizationModule,
-    // A run is paid for in credits, and refunded when it fails.
-    CreditsModule,
-  ],
+  imports: [ConversationsModule, SummarizationModule],
   controllers: [MinutesController],
   providers: [
     { provide: MINUTES_STORE, useClass: PrismaMinutesStore },

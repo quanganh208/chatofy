@@ -1,7 +1,7 @@
 import type {
-  CreditLedgerPort,
+  CreditLedgerClientPort,
   LeaseState,
-} from '../../billing/credits/credit-ledger.port';
+} from '../../../libs/credit-ledger-client/credit-ledger-client.port';
 import {
   clearRetry,
   leaseTouched,
@@ -19,7 +19,7 @@ import type { UserLedgerGate } from './user-ledger-gate';
  */
 export class MeterLeaseSync {
   constructor(
-    private readonly ledger: CreditLedgerPort,
+    private readonly ledger: CreditLedgerClientPort,
     private readonly gate: UserLedgerGate,
   ) {}
 

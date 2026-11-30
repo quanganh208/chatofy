@@ -10,7 +10,7 @@ import {
   MailBudgetClass,
   MailPurpose,
 } from '../../../libs/mail/interfaces/mail-sender.interface';
-import { AuthMailer } from './auth-mailer';
+import { AuthMailer } from '../../../libs/mail/auth-mailer';
 import { normalizeEmail } from '../../../libs/auth-guard/normalize-email';
 import { PasswordHasher } from './password-hasher';
 import { PurposeTokenService } from './purpose-token';

@@ -42,6 +42,16 @@
         "types": "./dist/events/index.d.cts",
         "default": "./dist/events/index.cjs"
       }
+    },
+    "./internal": {
+      "import": {
+        "types": "./dist/internal/index.d.ts",
+        "default": "./dist/internal/index.js"
+      },
+      "require": {
+        "types": "./dist/internal/index.d.cts",
+        "default": "./dist/internal/index.cjs"
+      }
     }
   },
   "main": "./dist/index.cjs",

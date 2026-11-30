@@ -7,7 +7,7 @@ import type {
   MailDispatch,
   MailSender,
 } from '../../../libs/mail/interfaces/mail-sender.interface';
-import { AuthMailer } from './auth-mailer';
+import { AuthMailer } from '../../../libs/mail/auth-mailer';
 import { PasswordHasher } from './password-hasher';
 import { PurposeTokenService } from './purpose-token';
 import type { UserRecord } from '../users/interfaces/user-repository.interface';

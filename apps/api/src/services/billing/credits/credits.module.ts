@@ -39,8 +39,11 @@ function prismaCreditLedger(
 
 /**
  * Credits: the ledger, leases, the plan catalogue, the reaper, the billing
- * read endpoints, and the payment rails (Polar, SePay) with their webhooks. Consumers inject `CREDIT_LEDGER`; the fast e2e suites
- * override that token with the in-memory ledger.
+ * read endpoints, and the payment rails (Polar, SePay) with their webhooks.
+ * Billing's own code injects `CREDIT_LEDGER`; other services inject
+ * `CREDIT_LEDGER_CLIENT`, which the monolith binds to this same ledger through
+ * `InProcessCreditLedgerClientModule`. The fast e2e suites override
+ * `CREDIT_LEDGER` with the in-memory ledger, and that reaches both.
  */
 @Module({
   controllers: [

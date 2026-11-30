@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../../identity/auth/auth.module';
 import { StorageModule } from '../../../libs/storage/storage.module';
 import { SummarizationModule } from '../summarization/summarization.module';
 import { CONVERSATION_STORE } from './interfaces/conversation-store.interface';
@@ -24,7 +23,7 @@ import { ConversationsService } from './conversations.service';
   // decides whether R2 is configured, so importing it — rather than reading env
   // here — is what keeps the deployment question in one place.
   // SummarizationModule, not MinutesModule: that one imports this one.
-  imports: [AuthModule, StorageModule, SummarizationModule],
+  imports: [StorageModule, SummarizationModule],
   controllers: [ConversationsController],
   providers: [
     ConversationsService,

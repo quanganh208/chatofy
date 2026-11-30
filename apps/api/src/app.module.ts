@@ -7,6 +7,7 @@ import { MetaModule } from './libs/health/meta/meta.module';
 import { StorageModule } from './libs/storage/storage.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { BillingServiceModule } from './services/billing/billing-service.module';
+import { InProcessCreditLedgerClientModule } from './services/billing/credits/in-process-credit-ledger-client.module';
 import { ConferenceServiceModule } from './services/conference/conference-service.module';
 import { IdentityServiceModule } from './services/identity/identity-service.module';
 import { AuthModule } from './services/identity/auth/auth.module';
@@ -32,6 +33,9 @@ import { WorkspaceServiceModule } from './services/workspace/workspace-service.m
     RealtimeTranslateServiceModule,
     ConferenceServiceModule,
     BillingServiceModule,
+    // CREDIT_LEDGER_CLIENT for the meter, minutes and translate, bound to
+    // billing's ledger in this process. A split service binds it over HTTP.
+    InProcessCreditLedgerClientModule,
     HealthModule,
     MetaModule,
   ],
