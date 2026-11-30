@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ConferencePrismaService } from '../../src/services/conference/prisma/conference-prisma.service';
+import { IdentityPrismaService } from '../../src/services/identity/prisma/identity-prisma.service';
 import { WorkspacePrismaService } from '../../src/services/workspace/prisma/workspace-prisma.service';
 
 /**
@@ -14,6 +15,7 @@ export const DATABASE_CLIENTS = [
   PrismaService,
   ConferencePrismaService,
   WorkspacePrismaService,
+  IdentityPrismaService,
 ] as const;
 
 /**

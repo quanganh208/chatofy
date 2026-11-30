@@ -5,6 +5,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../src/libs/common/config/env.schema';
 import type { DatabaseMode } from '../src/libs/common/prisma/service-database';
 import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
+import { IdentityPrismaService } from '../src/services/identity/prisma/identity-prisma.service';
 import { WorkspacePrismaService } from '../src/services/workspace/prisma/workspace-prisma.service';
 
 // What a split service does with its own schema, against a real Postgres: the
@@ -20,18 +21,22 @@ const config = {
   get: () => DATABASE_URL,
 } as unknown as ConfigService<Env, true>;
 
-type ServiceClient = ConferencePrismaService | WorkspacePrismaService;
+type ServiceClient =
+  ConferencePrismaService | WorkspacePrismaService | IdentityPrismaService;
 
 interface ServiceCase {
-  service: 'conference' | 'workspace';
+  service: 'conference' | 'workspace' | 'identity';
   table: string;
+  /** The column each case's rows are told apart by. */
+  column: string;
   build: (mode: DatabaseMode | null) => ServiceClient;
-  create: (client: ServiceClient, ownerId: string) => Promise<unknown>;
-  countOwned: (client: ServiceClient, ownerId: string) => Promise<number>;
+  create: (client: ServiceClient, owner: string) => Promise<unknown>;
+  countOwned: (client: ServiceClient, owner: string) => Promise<number>;
 }
 
 const asConference = (c: ServiceClient) => c as ConferencePrismaService;
 const asWorkspace = (c: ServiceClient) => c as WorkspacePrismaService;
+const asIdentity = (c: ServiceClient) => c as IdentityPrismaService;
 
 /** `languages` is NOT NULL with no default; the stores always set it. */
 const conversation = (ownerId: string) => ({
@@ -45,6 +50,7 @@ const conversation = (ownerId: string) => ({
 const conference: ServiceCase = {
   service: 'conference',
   table: 'Conference',
+  column: 'ownerId',
   build: (mode) => new ConferencePrismaService(config, mode),
   create: (c, ownerId) =>
     asConference(c).conference.create({ data: { ownerId } }),
@@ -55,6 +61,7 @@ const conference: ServiceCase = {
 const workspace: ServiceCase = {
   service: 'workspace',
   table: 'Conversation',
+  column: 'ownerId',
   build: (mode) => new WorkspacePrismaService(config, mode),
   create: (c, ownerId) =>
     asWorkspace(c).conversation.create({ data: conversation(ownerId) }),
@@ -62,18 +69,27 @@ const workspace: ServiceCase = {
     asWorkspace(c).conversation.count({ where: { ownerId } }),
 };
 
-describe.each([conference, workspace])(
+const identity: ServiceCase = {
+  service: 'identity',
+  table: 'User',
+  column: 'email',
+  build: (mode) => new IdentityPrismaService(config, mode),
+  create: (c, email) => asIdentity(c).user.create({ data: { email } }),
+  countOwned: (c, email) => asIdentity(c).user.count({ where: { email } }),
+};
+
+describe.each([conference, workspace, identity])(
   '$service client in a split deployment (db-e2e)',
   (svc) => {
     const key = `${svc.service.toUpperCase()}_DATABASE_URL`;
     let monolith: ServiceClient;
     let split: ServiceClient;
     let savedUrl: string | undefined;
-    const ownerId = `split-${randomUUID()}`;
+    const ownerId = `split-${randomUUID()}@db-e2e.example.com`;
 
     const countIn = async (schema: string) => {
       const [row] = await monolith.$queryRawUnsafe<{ n: bigint }[]>(
-        `SELECT count(*) AS n FROM ${schema}."${svc.table}" WHERE "ownerId" = $1`,
+        `SELECT count(*) AS n FROM ${schema}."${svc.table}" WHERE "${svc.column}" = $1`,
         ownerId,
       );
       return Number(row?.n);
@@ -102,7 +118,7 @@ describe.each([conference, workspace])(
         `DROP SCHEMA IF EXISTS ${svc.service} CASCADE`,
       );
       await monolith?.$executeRawUnsafe(
-        `DELETE FROM public."${svc.table}" WHERE "ownerId" = $1`,
+        `DELETE FROM public."${svc.table}" WHERE "${svc.column}" = $1`,
         ownerId,
       );
       await monolith?.$disconnect();
@@ -120,6 +136,21 @@ describe.each([conference, workspace])(
 
       expect(await countIn('public')).toBe(1);
       expect(await svc.countOwned(split, ownerId)).toBe(1);
+    });
+
+    // Raw SQL is not qualified by the client; the split connection's own
+    // search_path sends it to the service's schema. The connecting role here
+    // has no such default, so only the connection setting can make this pass.
+    it('sends unqualified raw SQL to its own schema', async () => {
+      await svc.create(split, `raw-${ownerId}`);
+      await svc.create(split, `raw2-${ownerId}`);
+
+      const [row] = await split.$queryRawUnsafe<{ n: bigint }[]>(
+        `SELECT count(*) AS n FROM "${svc.table}" WHERE "${svc.column}" LIKE $1`,
+        `%${ownerId}`,
+      );
+      // 1 + 2 here in the service's schema; public holds just the monolith's 1.
+      expect(Number(row?.n)).toBe(3);
     });
 
     it('refuses to start without its own URL, rather than falling back', () => {

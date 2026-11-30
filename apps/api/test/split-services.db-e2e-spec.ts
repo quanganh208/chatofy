@@ -20,6 +20,11 @@ import { BillingAppModule } from '../src/services/billing/billing-app.module';
 import { StreamPublisher } from '../src/libs/event-streams/stream-publisher';
 import { StreamLlmCallSink } from '../src/libs/llm-usage/stream-llm-call-sink';
 import { PrismaService } from '../src/prisma/prisma.service';
+import {
+  deployServiceSchema,
+  dropServiceSchema,
+  serviceSchemaUrl,
+} from './utils/service-schema';
 import { IdentityAppModule } from '../src/services/identity/identity-app.module';
 import {
   registerAndLogin,
@@ -78,6 +83,10 @@ describe('split identity and billing (db-e2e)', () => {
       saved[key] = process.env[key];
       process.env[key] = value;
     }
+    // A split identity reads only its own schema, built here by its own chain.
+    deployServiceSchema('identity');
+    saved.IDENTITY_DATABASE_URL = process.env.IDENTITY_DATABASE_URL;
+    process.env.IDENTITY_DATABASE_URL = serviceSchemaUrl('identity');
     identity = await boot(IdentityAppModule);
     process.env.IDENTITY_SERVICE_URL = identity.url;
     billing = await boot(BillingAppModule);
@@ -92,11 +101,15 @@ describe('split identity and billing (db-e2e)', () => {
   afterAll(async () => {
     await billing?.app.close();
     await identity?.app.close();
-    for (const [key, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+    try {
+      dropServiceSchema('identity');
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      delete process.env.IDENTITY_SERVICE_URL;
     }
-    delete process.env.IDENTITY_SERVICE_URL;
   });
 
   describe("identity's internal API", () => {

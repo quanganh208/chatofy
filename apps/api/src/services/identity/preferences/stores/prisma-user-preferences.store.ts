@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { UserPreferences } from '@chatofy/types';
-import type { Prisma } from '@prisma/client';
-import { PrismaService } from '../../../../prisma/prisma.service';
+import type { Prisma } from '../../generated/prisma/client';
+import { IdentityPrismaService } from '../../prisma/identity-prisma.service';
 import type {
   StoredPreferences,
   UserPreferencesStore,
@@ -13,7 +13,7 @@ import type {
  */
 @Injectable()
 export class PrismaUserPreferencesStore implements UserPreferencesStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: IdentityPrismaService) {}
 
   async read(userId: string): Promise<StoredPreferences | null> {
     const user = await this.prisma.user.findUnique({

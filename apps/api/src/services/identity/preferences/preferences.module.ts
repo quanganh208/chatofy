@@ -4,6 +4,7 @@ import { USER_PREFERENCES_STORE } from './interfaces/user-preferences-store.inte
 import { PreferencesController } from './preferences.controller';
 import { PreferencesService } from './preferences.service';
 import { PrismaUserPreferencesStore } from './stores/prisma-user-preferences.store';
+import { IdentityPrismaModule } from '../prisma/identity-prisma.module';
 
 /**
  * Account preferences — the one document every client syncs its settings with.
@@ -12,7 +13,7 @@ import { PrismaUserPreferencesStore } from './stores/prisma-user-preferences.sto
  * a deployment choice, and the token is what lets a spec substitute a double.
  */
 @Module({
-  imports: [AuthModule],
+  imports: [IdentityPrismaModule, AuthModule],
   controllers: [PreferencesController],
   providers: [
     PreferencesService,
