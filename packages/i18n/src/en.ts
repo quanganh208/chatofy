@@ -2030,9 +2030,12 @@ export const en = {
     'What you say isn’t reaching the call. Reload the call tab and start Chatofy again.',
   'extension.error.contextsSignIn': 'Sign in to use an AI Context',
   'extension.error.contextsLoadFailed': 'Couldn’t load your AI Contexts. Try again.',
-  // {action} is `extension.settings.allowMicrophone`, quoted as the button reads.
+  // Names both places that hold the grant button, each quoted as it reads there:
+  // {popupAllow} is the popup's (`extension.popup.allowMicrophone`), shown over a call tab;
+  // {action} is the settings page's (`extension.settings.allowMicrophone`), in the section
+  // {translation} names (`extension.options.translation`).
   'extension.error.microphoneBlocked':
-    'Chrome hasn’t given Chatofy your microphone. Open the Chatofy popup and click “{action}”.',
+    'Chrome hasn’t given Chatofy your microphone. Click “{popupAllow}” in the popup over your call tab, or “{action}” in the extension’s settings under “{translation}”.',
 
   // The page that raises Chrome's microphone prompt.
   'extension.microphone.pageTitle': 'Chatofy — microphone access',

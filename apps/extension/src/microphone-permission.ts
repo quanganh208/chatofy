@@ -30,10 +30,16 @@ const PERMISSION_PAGE = 'microphone.html';
  * One string because two surfaces report it — the popup before a capture starts and
  * the overlay when one fails mid-meeting — and a user who reads both should not have
  * to work out that they describe the same missing grant.
+ *
+ * It names both places that can raise the prompt, each by the label its own button
+ * carries: the popup over a call tab says "Allow", the settings page, under
+ * Translation, says "Allow microphone".
  */
 export function microphoneBlockedMessage(): string {
   return t('extension.error.microphoneBlocked', {
+    popupAllow: t('extension.popup.allowMicrophone'),
     action: t('extension.settings.allowMicrophone'),
+    translation: t('extension.options.translation'),
   });
 }
 

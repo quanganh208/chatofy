@@ -1601,7 +1601,7 @@ export const zh: Messages = {
   'extension.error.contextsSignIn': '登录后才能使用 AI 语境',
   'extension.error.contextsLoadFailed': '没能加载 AI 语境，请重试。',
   'extension.error.microphoneBlocked':
-    'Chrome 还没允许 Chatofy 使用你的麦克风。请打开 Chatofy 弹出窗口，选择“{action}”。',
+    'Chrome 还没允许 Chatofy 使用你的麦克风。请在通话标签页上的弹出窗口里点击“{popupAllow}”，或在扩展程序的设置里打开“{translation}”，点击“{action}”。',
 
   'extension.microphone.pageTitle': 'Chatofy：麦克风权限',
   'extension.microphone.title': '麦克风权限',
