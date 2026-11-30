@@ -17,6 +17,9 @@ import { HttpCreditLedger } from '../src/libs/credit-ledger-client/http-credit-l
 import { requestCredential } from '../src/libs/credit-ledger-client/request-credential';
 import { applyServiceEdge } from '../src/libs/internal-http/apply-service-edge';
 import { BillingAppModule } from '../src/services/billing/billing-app.module';
+import { StreamPublisher } from '../src/libs/event-streams/stream-publisher';
+import { StreamLlmCallSink } from '../src/libs/llm-usage/stream-llm-call-sink';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { IdentityAppModule } from '../src/services/identity/identity-app.module';
 import {
   registerAndLogin,
@@ -34,6 +37,7 @@ const TOKENS = {
 const SPLIT_ENV: Record<string, string> = {
   ...TOKENS,
   SERVICE_NAME: 'billing',
+  EVENT_TRANSPORT: 'redis-stream',
 };
 
 async function boot(
@@ -379,6 +383,63 @@ describe('split identity and billing (db-e2e)', () => {
         headers: { authorization: `Bearer ${hs}` },
       });
       expect(res.status).toBe(401);
+    });
+  });
+
+  describe('LLM usage over the stream', () => {
+    /** Polls the table, so the case waits for the consumer instead of a guess. */
+    const rowsFor = async (promptHash: string, want: number) => {
+      const prisma = billing.app.get(PrismaService);
+      const deadline = Date.now() + 10_000;
+      for (;;) {
+        const rows = await prisma.llmCallRecord.findMany({
+          where: { promptHash },
+        });
+        if (rows.length >= want || Date.now() > deadline) return rows;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    };
+
+    it('writes a call another service published, attributed and once', async () => {
+      // What a split translate or conference process runs as its sink.
+      const sink = new StreamLlmCallSink(billing.app.get(StreamPublisher));
+      const promptHash = `stream-${run}`;
+      sink.record(
+        {
+          kind: 'translate',
+          purpose: 'final',
+          host: 'commandcode',
+          model: 'm',
+          ms: 12,
+          ok: true,
+          inputTokens: 10,
+          outputTokens: 2,
+          promptHash,
+        },
+        { userId: alice.userId, sessionId: 's-1' },
+      );
+      await sink.flush();
+
+      const [row] = await rowsFor(promptHash, 1);
+      expect(row).toMatchObject({
+        userId: alice.userId,
+        sessionId: 's-1',
+        inputTokens: 10,
+      });
+
+      // A redelivery, or a batch republished after a partial outage, then a
+      // marker: one consumer reads in order, so once the marker is written
+      // the duplicate has been handled.
+      const { createdAt: _createdAt, ...payload } = row!;
+      const publisher = billing.app.get(StreamPublisher);
+      await publisher.publish('llm-call.recorded', payload);
+      await publisher.publish('llm-call.recorded', {
+        ...payload,
+        id: `marker-${run}`,
+        promptHash: `marker-${run}`,
+      });
+      expect(await rowsFor(`marker-${run}`, 1)).toHaveLength(1);
+      expect(await rowsFor(promptHash, 1)).toHaveLength(1);
     });
   });
 
