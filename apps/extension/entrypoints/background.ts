@@ -41,7 +41,10 @@ import { followLocale, loadLocale } from '../src/stored-locale';
 import { applyLocale, locale, t } from '../src/i18n';
 import { isSettingsSection } from '../src/pages/settings-sections';
 import { listVoiceCatalog } from '../src/voice-catalog';
-import { createWorkerCaptureStartRoutes } from '../src/worker-capture-start-routes';
+import {
+  createWorkerCaptureStartRoutes,
+  type WorkerCaptureStartRoutes,
+} from '../src/worker-capture-start-routes';
 import { createWorkerVoiceChange } from '../src/worker-voice-change';
 import { loadSetupProgress, missingRequiredStep, openWelcome } from '../src/setup-progress';
 import { noticeAdmitsStart, unreadNoticeMessage } from '../src/recording-notice-refusal';
@@ -442,20 +445,27 @@ async function refreshSettingsHint(): Promise<void> {
  * that window, and a change made in it must still reach the capture: a voice
  * as soon as `begin` is sent, and the pair, the outbound switch and mic
  * processing by a reopen once the start answers.
+ *
+ * Built when the worker starts, not at module scope: `wxt prepare` loads this
+ * file with the worker body stripped, and a module-scope value referring to
+ * `reopenCapture` would keep the whole start path, and its imports, alive.
  */
-const startRoutes = createWorkerCaptureStartRoutes({
-  loadSettings: (pair) => loadSettings(pair),
-  reopen: reopenCapture,
-  remember: rememberRoomPair,
-  recordAccountPair: async (pair) => {
-    const recorded = await recordSyncedFields({ languagePair: pair });
-    const { apiBaseUrl } = await loadSettings();
-    await applyRecordedChange(recorded, apiBaseUrl, { reopen: false });
-  },
-  runningTabId: () => (publisher.capturing ? activeTabId : null),
-  clearMismatch: () => publisher.clearMismatch(),
-});
-const { startWindow } = startRoutes;
+let startRoutes: WorkerCaptureStartRoutes;
+
+function createStartRoutes(): WorkerCaptureStartRoutes {
+  return createWorkerCaptureStartRoutes({
+    loadSettings: (pair) => loadSettings(pair),
+    reopen: reopenCapture,
+    remember: rememberRoomPair,
+    recordAccountPair: async (pair) => {
+      const recorded = await recordSyncedFields({ languagePair: pair });
+      const { apiBaseUrl } = await loadSettings();
+      await applyRecordedChange(recorded, apiBaseUrl, { reopen: false });
+    },
+    runningTabId: () => (publisher.capturing ? activeTabId : null),
+    clearMismatch: () => publisher.clearMismatch(),
+  });
+}
 
 /**
  * A voice change from any surface: kept when asked, and handed to a running
@@ -472,7 +482,7 @@ const voiceChange = createWorkerVoiceChange({
     await refreshSettingsHint();
     publisher.republish();
   },
-  isCapturing: () => publisher.capturing || startWindow.beginSent,
+  isCapturing: () => publisher.capturing || startRoutes.startWindow.beginSent,
   sendToOffscreen: (message) => {
     void chrome.runtime.sendMessage(message).catch(() => undefined);
   },
@@ -555,7 +565,7 @@ async function startCapture(
       // B's popup too.
       publisher.reset({ reopening });
       relayFailures.resetRelay();
-      startWindow.handOver(target, pickMark);
+      startRoutes.startWindow.handOver(target, pickMark);
       // Tell the tab we are leaving that it is no longer being captured, before
       // `activeTabId` moves. Otherwise its overlay keeps showing the recording
       // indicator for a capture that has moved elsewhere.
@@ -575,7 +585,7 @@ async function startCapture(
     begin: async (streamId, target, settings) => {
       // Before the send, so a change forwarded in the same moment is not lost:
       // landing ahead of `begin` it is overwritten, and `resendVoice` repairs it.
-      const startId = startWindow.begun(settings);
+      const startId = startRoutes.startWindow.begun(settings);
       // Past every refusal: from here this IS the call's pair, for its reopens,
       // its voice changes and what its panel shows.
       setCapturePair(settings.languagePair);
@@ -601,7 +611,7 @@ async function startCapture(
 }
 
 async function stopCapture(): Promise<void> {
-  startWindow.close();
+  startRoutes.startWindow.close();
   setCapturePair(undefined);
   await offscreen.endCapture();
   // A stop this worker performed is authoritative — there is nothing left to ask
@@ -763,6 +773,7 @@ async function applySiteEnablement(next: SiteEnablement): Promise<void> {
 }
 
 export default defineBackground(() => {
+  startRoutes = createStartRoutes();
   localeReady = loadLocale();
   // Applied live here, unlike a page: the worker holds nothing formatted that a
   // change would strand, and the next string it produces is simply in the new
