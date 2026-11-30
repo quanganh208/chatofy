@@ -43,6 +43,9 @@ export function ExtensionConnectReauth({
 }) {
   const t = useTranslate();
   const [error, setError] = useState<string | undefined>(initialError);
+  // True only for a failure of the password typed here. A Google refusal shown on
+  // arrival is not about this field, so it must not mark it invalid.
+  const [passwordRejected, setPasswordRejected] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   return (
@@ -67,9 +70,11 @@ export function ExtensionConnectReauth({
             const password = formText(new FormData(event.currentTarget), 'password');
             setSubmitting(true);
             setError(undefined);
+            setPasswordRejected(false);
             void signIn('credentials', { email, password, redirect: false }).then((result) => {
               if (result?.error) {
                 setSubmitting(false);
+                setPasswordRejected(true);
                 // The login form's split, for the same reason: a fault on the
                 // server must not read as a wrong password.
                 setError(
@@ -98,7 +103,7 @@ export function ExtensionConnectReauth({
             label={t('common.auth.password')}
             icon={LockIcon}
             revealable
-            errorId={error ? 'extension-reauth-error' : undefined}
+            errorId={passwordRejected ? 'extension-reauth-error' : undefined}
             type="password"
             required
             maxLength={AUTH_LIMITS.maxPassword}

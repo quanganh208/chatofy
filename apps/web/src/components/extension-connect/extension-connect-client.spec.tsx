@@ -319,14 +319,20 @@ describe('ExtensionConnectClient', () => {
     });
 
     it.each([
-      ['google', 'web.auth.googleRefused'],
-      ['server', 'web.auth.signInUnavailable'],
+      ['google', 'web.extensionConnect.reauthGoogleRefused'],
+      ['server', 'web.extensionConnect.reauthUnavailable'],
     ] as const)(
       'opens on the step, saying why, when a Google re-auth came back refused (%s)',
       (reauthError, key) => {
         mount({ googleSignIn: true, reauthError });
         expect(state()).toBe('reauth');
         expect(container.querySelector('#extension-reauth-error')?.textContent).toBe(en[key]);
+        // Not about the password: the field is not marked invalid or pointed at it.
+        const field = container.querySelector('#extension-reauth-password');
+        expect(field?.getAttribute('aria-invalid')).not.toBe('true');
+        expect(field?.getAttribute('aria-describedby') ?? '').not.toContain(
+          'extension-reauth-error',
+        );
         expect(createExtensionSignInCode).not.toHaveBeenCalled();
       },
     );

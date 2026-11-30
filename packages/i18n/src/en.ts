@@ -1778,6 +1778,10 @@ export const en = {
     'You signed in a while ago. Enter your password again to connect the extension.',
   'web.extensionConnect.reauthGoogle': 'If you sign in with Google, continue with Google instead.',
   'web.extensionConnect.reauthSubmit': 'Confirm and connect',
+  'web.extensionConnect.reauthGoogleRefused':
+    'Couldn’t confirm with that Google account. If you have a password for this email, enter it above.',
+  'web.extensionConnect.reauthUnavailable':
+    'Sign-in isn’t working right now. That’s a problem on our side, not with your account. Try again soon, or enter your password above.',
   'web.extensionConnect.accountChanged':
     'You’re now signed in as {email}, not {previous}. Connect will link the extension to {email}.',
 

@@ -100,7 +100,7 @@ describe('the extension connect page', () => {
     expect(html).toContain('data-extension-connect="reauth"');
     const doc = new DOMParser().parseFromString(html, 'text/html');
     expect(doc.querySelector('#extension-reauth-error')?.textContent).toBe(
-      en['web.auth.googleRefused'],
+      en['web.extensionConnect.reauthGoogleRefused'],
     );
     expect(doc.querySelector('#extension-reauth-google')).not.toBeNull();
   });

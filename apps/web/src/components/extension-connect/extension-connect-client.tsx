@@ -32,8 +32,8 @@ const subscribeNever = () => () => {};
 
 /** What a refused Google re-auth says, back on the step it was started from. */
 const GOOGLE_REFUSAL_COPY = {
-  google: 'web.auth.googleRefused',
-  server: 'web.auth.signInUnavailable',
+  google: 'web.extensionConnect.reauthGoogleRefused',
+  server: 'web.extensionConnect.reauthUnavailable',
 } as const satisfies Record<GoogleRefusal, MessageKey>;
 
 /** The sentence a dead end says. Each ends the flow on this page. */

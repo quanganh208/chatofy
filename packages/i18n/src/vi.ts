@@ -1475,8 +1475,12 @@ export const vi: Messages = {
   'web.extensionConnect.failed': 'Chưa kết nối được tiện ích. Bạn thử lại nhé.',
   'web.extensionConnect.reauthTitle': 'Xác nhận là bạn',
   'web.extensionConnect.reauthBody': 'Bạn đăng nhập đã lâu. Nhập lại mật khẩu để kết nối tiện ích.',
-  'web.extensionConnect.reauthGoogle': 'Nếu bạn đăng nhập bằng Google, chọn “Tiếp tục với Google”',
+  'web.extensionConnect.reauthGoogle': 'Nếu bạn đăng nhập bằng Google, chọn “Tiếp tục với Google”.',
   'web.extensionConnect.reauthSubmit': 'Xác nhận và kết nối',
+  'web.extensionConnect.reauthGoogleRefused':
+    'Không xác nhận được bằng tài khoản Google này. Nếu email này đã có mật khẩu, bạn nhập mật khẩu ở trên nhé.',
+  'web.extensionConnect.reauthUnavailable':
+    'Hiện chưa đăng nhập được. Lỗi ở phía chúng tôi, không phải do tài khoản của bạn. Bạn thử lại sau ít phút, hoặc nhập mật khẩu ở trên.',
   'web.extensionConnect.accountChanged':
     'Bạn đang đăng nhập bằng {email}, không phải {previous}. Kết nối sẽ dùng tài khoản {email}.',
 

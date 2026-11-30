@@ -8,7 +8,6 @@ import { refreshAccessToken } from '@/lib/refresh-access-token';
 import { applyRenewal } from '@/lib/session-renewal';
 import { requestPasswordChange, type ChangePasswordFailure } from '@/lib/change-password-handoff';
 import { callbackUrlFromCookies, googleRefusalRedirect } from '@/lib/google-refusal-redirect';
-import { previousRefreshToken, revokeReplacedFamily } from '@/lib/replaced-session-revocation';
 
 /**
  * NextAuth as a thin session shell over the Nest API.
@@ -396,15 +395,11 @@ function buildAuthConfig({
        */
       async jwt({ token, user, trigger }) {
         if (user && 'accessToken' in user) {
-          // A sign-in over a live session (the extension's "confirm it's you" step,
-          // or signing in again in a signed-in tab) replaces the cookie's family.
-          // End the old one rather than leave it valid and held by nobody. Bounded
-          // and best-effort inside both helpers, so it never fails the sign-in.
-          await revokeReplacedFamily(
-            await previousRefreshToken(request, serverEnv.AUTH_SECRET),
-            user.refreshToken as string | undefined,
-            revokeRefreshFamily,
-          );
+          // A sign-in over a live session replaces the cookie's family and leaves
+          // the old one to expire. Do NOT revoke it here: a `/api/auth/session`
+          // read sent with the OLD cookie can land after this response and write
+          // the old cookie back, and a revoked family would then sign the reader
+          // out on its next renewal. Nothing holds the orphan, so it is harmless.
           token.accessToken = user.accessToken as string;
           token.refreshToken = user.refreshToken;
           token.expiresAt = user.expiresAt;

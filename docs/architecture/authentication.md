@@ -388,11 +388,14 @@ browser, which can act as the reader does. Two limits are accepted:
   minted. The reader then approves the new account with the ordinary Connect,
   which names it. Refusing outright was rejected, because the reader is signed in
   as the new account either way, and a refusal would only make them start over.
-- **One browser, one family.** Any sign-in pass over a live session revokes the
-  family it replaces, best-effort (`apps/web/src/lib/replaced-session-revocation.ts`).
-  Auth.js gives the `jwt` callback a fresh token on sign-in, so the old refresh
-  token is read from the request's previous session cookie. Without this, every
-  password re-auth would leave a thirty-day family valid and held by nobody.
+- **The replaced family is left to expire.** A password re-auth writes a new
+  family into the cookie, and the old one is not revoked. Revoking it was tried and
+  removed: a `/api/auth/session` read sent with the OLD cookie can land after the
+  sign-in response and write the old cookie back. With that family revoked, the
+  reader's next renewal would then sign them out. The orphan is harmless by
+  comparison: its token lived only in the httpOnly cookie that was just
+  overwritten, so nothing can present it, and it expires at the family's 30-day
+  cap.
 
 No schema change: families live in Redis, and a family without the field reads
 as stale.
