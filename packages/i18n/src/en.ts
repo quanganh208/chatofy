@@ -1319,7 +1319,7 @@ export const en = {
     'A Facebook call opens in a window with no toolbar, so there’s no icon to click. Start Chatofy there with Alt+Shift+C or the right-click menu.',
   'web.extensionPage.useVoiceTitle': 'Let the others hear you translated',
   'web.extensionPage.useVoiceBody':
-    'Turn on “{setting}” in the popup over your call tab, or any time in the extension’s settings (“{settingsPage}” in the popup), under “{translation}”. Chatofy opens a page where your browser asks for your microphone, just once. The first time, reload the call page, then start Chatofy again with Alt+Shift+C or the right-click menu. While it runs, the others hear your translation read aloud instead of your own voice.',
+    'Turn on “{setting}” in the popup over your call tab. You can also turn it on any time in the extension’s settings: click “{settingsPage}” in the popup and open “{translation}”. If Chrome hasn’t allowed the microphone yet, click “{popupAllow}” (“{action}” in the settings): Chatofy opens a page where your browser asks, just once. The first time, reload the call page, then start Chatofy again with Alt+Shift+C or the right-click menu. While it runs, the others hear your translation read aloud instead of your own voice.',
   'web.extensionPage.useCredits':
     'Translating a call uses credits from your Chatofy account, just like the website. The popup shows how many you have left.',
   'web.extensionPage.usePricing': 'See pricing',
@@ -1364,7 +1364,7 @@ export const en = {
     'Connects to your Chatofy account to translate and to show your credits.',
   'web.extensionPage.permMicrophoneLabel': 'Microphone',
   'web.extensionPage.permMicrophone':
-    'An extension can’t ask for this when you add it. If you turn on “{setting}”, Chatofy opens its own page and your browser asks you there, just once.',
+    'An extension can’t ask for this when you add it. If you turn on “{setting}” and Chrome hasn’t allowed the microphone yet, click “{popupAllow}” (“{action}” in the extension’s settings): Chatofy opens its own page and your browser asks you there, just once.',
   'web.extensionPage.permissionsOff':
     'You can turn Chatofy off for Google Meet, Zoom or Facebook in the extension’s settings: click “{settingsPage}” in the popup and open “{sites}”. To take its access away entirely, open “Details” for Chatofy at chrome://extensions and change “Site access”.',
   'web.extensionPage.troubleTitle': 'If something isn’t working',

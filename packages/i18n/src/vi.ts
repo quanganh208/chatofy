@@ -1040,7 +1040,7 @@ export const vi: Messages = {
     'Cuộc gọi Facebook mở trong cửa sổ không có thanh công cụ, nên không có biểu tượng để bấm. Ở đó, bạn bật Chatofy bằng Alt+Shift+C hoặc menu chuột phải.',
   'web.extensionPage.useVoiceTitle': 'Cho người khác nghe bản dịch lời bạn',
   'web.extensionPage.useVoiceBody':
-    'Bật “{setting}” trong cửa sổ Chatofy khi đang ở tab cuộc gọi, hoặc bất cứ lúc nào trong phần cài đặt của tiện ích (bấm “{settingsPage}” trong cửa sổ Chatofy), ở mục “{translation}”. Chatofy mở một trang để trình duyệt hỏi bạn có cho dùng micro không, và chỉ hỏi một lần. Lần đầu bật tuỳ chọn này, bạn tải lại trang cuộc gọi rồi bật lại Chatofy bằng Alt+Shift+C hoặc menu chuột phải. Khi Chatofy chạy, người khác nghe giọng đọc bản dịch thay cho giọng thật của bạn.',
+    'Bật “{setting}” trong cửa sổ Chatofy khi đang ở thẻ cuộc gọi. Bạn cũng có thể bật bất cứ lúc nào trong phần cài đặt của tiện ích: bấm “{settingsPage}” trong cửa sổ Chatofy rồi mở mục “{translation}”. Nếu Chrome chưa cho dùng micro, bạn bấm “{popupAllow}” (hoặc “{action}” trong phần cài đặt): Chatofy mở một trang để trình duyệt hỏi, và chỉ hỏi một lần. Lần đầu bật tuỳ chọn này, bạn tải lại trang cuộc gọi rồi bật lại Chatofy bằng Alt+Shift+C hoặc menu chuột phải. Khi Chatofy chạy, người khác nghe giọng đọc bản dịch thay cho giọng thật của bạn.',
   'web.extensionPage.useCredits':
     'Dịch cuộc gọi cũng trừ điểm trong tài khoản Chatofy, như khi dùng trên web. Cửa sổ Chatofy cho biết bạn còn bao nhiêu điểm.',
   'web.extensionPage.usePricing': 'Xem bảng giá',
@@ -1085,7 +1085,7 @@ export const vi: Messages = {
     'Kết nối tới tài khoản Chatofy của bạn để dịch và hiện số điểm còn lại.',
   'web.extensionPage.permMicrophoneLabel': 'Micro',
   'web.extensionPage.permMicrophone':
-    'Tiện ích không thể xin quyền này lúc bạn thêm vào trình duyệt. Khi bạn bật “{setting}”, Chatofy mở một trang riêng để trình duyệt hỏi bạn, và chỉ hỏi một lần.',
+    'Tiện ích không thể xin quyền này lúc bạn thêm vào trình duyệt. Khi bạn bật “{setting}” mà Chrome chưa cho dùng micro, bạn bấm “{popupAllow}” (hoặc “{action}” trong phần cài đặt của tiện ích): Chatofy mở một trang riêng để trình duyệt hỏi bạn, và chỉ hỏi một lần.',
   'web.extensionPage.permissionsOff':
     'Bạn có thể tắt Chatofy riêng cho Google Meet, Zoom hoặc Facebook trong phần cài đặt của tiện ích: bấm “{settingsPage}” trong cửa sổ Chatofy rồi mở mục “{sites}”. Muốn thu hồi hẳn quyền truy cập, bạn mở chrome://extensions, bấm “Chi tiết” ở mục Chatofy rồi chỉnh phần “Quyền truy cập vào trang web”.',
   'web.extensionPage.troubleTitle': 'Khi gặp trục trặc',
@@ -1094,7 +1094,7 @@ export const vi: Messages = {
     'Có thể tiện ích khác đã dùng tổ hợp phím này, nên trình duyệt không gán cho Chatofy nữa. Bạn tự đặt phím tắt ở chrome://extensions/shortcuts, hoặc dùng menu chuột phải.',
   'web.extensionPage.troubleMicrophoneQuestion': 'Người khác không nghe được bản dịch lời tôi nói',
   'web.extensionPage.troubleMicrophoneAnswer':
-    'Bạn kiểm tra xem đã bật “{setting}” và đã tải lại trang cuộc gọi chưa. Nếu trước đó trình duyệt đã chặn micro thì sẽ không hỏi lại nữa. Khi đó, bạn mở chrome://settings/content/microphone, gỡ Chatofy khỏi danh sách bị chặn, rồi bấm “{popupAllow}” trong cửa sổ Chatofy khi đang ở tab cuộc gọi, hoặc bấm “{action}” trong phần cài đặt của tiện ích, ở mục “{translation}”.',
+    'Bạn kiểm tra xem đã bật “{setting}” và đã tải lại trang cuộc gọi chưa. Nếu trước đó trình duyệt đã chặn micro thì sẽ không hỏi lại nữa. Khi đó, bạn mở chrome://settings/content/microphone, gỡ Chatofy khỏi danh sách bị chặn, rồi bấm “{popupAllow}” trong cửa sổ Chatofy khi đang ở thẻ cuộc gọi, hoặc bấm “{action}” trong phần cài đặt của tiện ích, ở mục “{translation}”.',
   'web.extensionPage.troubleZoomQuestion': 'Trên Zoom không có gì xảy ra',
   'web.extensionPage.troubleZoomAnswer':
     'Ứng dụng Zoom trên máy tính không phải thẻ trình duyệt, nên Chatofy không dùng được ở đó. Bạn mở liên kết cuộc gọi Zoom và chọn tham gia từ trình duyệt.',
