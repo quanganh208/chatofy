@@ -1,6 +1,7 @@
 import {
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,6 +12,11 @@ import {
   type TeamRole,
 } from '@chatofy/types';
 import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  IDENTITY_CLIENT,
+  profileById,
+  type IdentityClientPort,
+} from '../../../libs/identity-client/identity-client.port';
 import type { TeamScope } from '../../../libs/common/library-scope/library-scope';
 import type { Env } from '../../../libs/common/config/env.schema';
 import { TeamAccessService } from './team-access.service';
@@ -43,6 +49,7 @@ export class TeamMembersService {
     private readonly prisma: PrismaService,
     private readonly access: TeamAccessService,
     private readonly config: ConfigService<Env, true>,
+    @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClientPort,
   ) {}
 
   /** Read through the config service, as `AuthService` does, so an unset base yields no URL. */
@@ -56,10 +63,9 @@ export class TeamMembersService {
       orderBy: { joinedAt: 'asc' },
       select: { id: true, userId: true, role: true, joinedAt: true },
     });
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: members.map((m) => m.userId) } },
-      select: { id: true, name: true, email: true, avatarKey: true },
-    });
+    const users = await this.identity.profilesByIds(
+      members.map((m) => m.userId),
+    );
     const byId = new Map(users.map((u) => [u.id, u]));
     // A member whose account is gone has nothing to show, so the row is skipped.
     return members.flatMap((member) => {
@@ -74,7 +80,7 @@ export class TeamMembersService {
     memberId: string,
     role: Exclude<TeamRole, 'owner'>,
   ): Promise<TeamMemberEntry> {
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       await lockTeam(tx, scope.teamId);
       const target = await tx.teamMember.findFirst({
         where: { id: memberId, teamId: scope.teamId },
@@ -84,17 +90,17 @@ export class TeamMembersService {
       if (target.role === 'owner') {
         throw new ConflictException("The owner's role cannot be changed.");
       }
-      const updated = await tx.teamMember.update({
+      return tx.teamMember.update({
         where: { id: target.id },
         data: { role },
         select: { id: true, userId: true, role: true, joinedAt: true },
       });
-      const user = await tx.user.findUniqueOrThrow({
-        where: { id: updated.userId },
-        select: { name: true, email: true, avatarKey: true },
-      });
-      return this.toMemberEntry(updated, user, scope);
     });
+    // After the commit: the profile is identity's, and only renders the
+    // response, so it is not read while the team lock is held.
+    const user = await profileById(this.identity, updated.userId);
+    if (user === null) throw new NotFoundException('Member not found.');
+    return this.toMemberEntry(updated, user, scope);
   }
 
   /**

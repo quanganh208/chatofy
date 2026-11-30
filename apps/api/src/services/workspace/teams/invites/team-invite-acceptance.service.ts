@@ -1,4 +1,5 @@
 import {
+  Inject,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -15,6 +16,11 @@ import {
   type TeamSummary,
 } from '@chatofy/types';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import {
+  IDENTITY_CLIENT,
+  profileById,
+  type IdentityClientPort,
+} from '../../../../libs/identity-client/identity-client.port';
 import { CodedHttpException } from '../../../../libs/common/exceptions/coded-http.exception';
 import { normalizeEmail } from '../../../../libs/auth-guard/normalize-email';
 import { TeamAccessService } from '../team-access.service';
@@ -60,6 +66,7 @@ export class TeamInviteAcceptanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: TeamAccessService,
+    @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClientPort,
   ) {}
 
   async preview(userId: string, token: string): Promise<InvitePreviewResponse> {
@@ -73,10 +80,7 @@ export class TeamInviteAcceptanceService {
       };
     }
     const status = await statusOf(this.prisma, invite, userId);
-    const inviter = await this.prisma.user.findUnique({
-      where: { id: invite.invitedById },
-      select: { email: true },
-    });
+    const inviter = await profileById(this.identity, invite.invitedById);
     const role = inviteRoleSchema.safeParse(invite.role);
     return {
       status,
@@ -162,10 +166,7 @@ export class TeamInviteAcceptanceService {
       },
     });
     if (invite === null) throw new NotFoundException(NOT_VALID);
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { email: true },
-    });
+    const user = await profileById(this.identity, userId);
     return {
       invite,
       emailMatches:
