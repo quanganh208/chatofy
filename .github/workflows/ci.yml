@@ -430,6 +430,18 @@ jobs:
           SERVICES_DATABASE_URL=$admin \
             node scripts/check-service-schemas-match-monolith.mts
 
+      # The split database above, served by the five services as they will
+      # run: each from its own compiled entrypoint, as its own role, with
+      # nothing from this job's environment. Each must refuse to start without
+      # its split configuration, then answer /health and one real request.
+      - name: Boot every split service on the split database
+        env:
+          SPLIT_DB_ADDRESS: localhost:5432/chatofy_split
+          SPLIT_ROLE_PASSWORD: ci
+        run: |
+          pnpm --filter api build
+          apps/api/scripts/boot-split-services-smoke.sh
+
       - name: Run the database-backed suites
         run: pnpm --filter api test:e2e:db
 
