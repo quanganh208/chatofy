@@ -1678,7 +1678,7 @@ export const vi: Messages = {
   'extension.error.contextsSignIn': 'Đăng nhập để dùng Ngữ cảnh AI',
   'extension.error.contextsLoadFailed': 'Chưa tải được Ngữ cảnh AI của bạn. Bạn thử lại nhé.',
   'extension.error.microphoneBlocked':
-    'Chrome chưa cho Chatofy dùng micro. Bạn mở cửa sổ Chatofy và bấm “{action}” nhé.',
+    'Chrome chưa cho Chatofy dùng micro. Bạn bấm “{popupAllow}” trong cửa sổ Chatofy khi đang ở thẻ cuộc gọi, hoặc bấm “{action}” trong phần cài đặt của tiện ích, ở mục “{translation}” nhé.',
 
   'extension.microphone.pageTitle': 'Chatofy: quyền dùng micro',
   'extension.microphone.title': 'Quyền dùng micro',
