@@ -27,7 +27,7 @@ if (!process.env.AUTH_JWT_PRIVATE_KEY) {
     .toString('base64');
 }
 
-// Most suites mock PrismaService outright and never open a connection; the URL
+// Most suites mock every Prisma client outright and never open a connection; the URL
 // only has to parse as a URL so env validation passes.
 process.env.DATABASE_URL ??= 'postgresql://test:test@localhost:5432/test';
 

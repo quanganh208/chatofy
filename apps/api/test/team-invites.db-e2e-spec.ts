@@ -27,7 +27,7 @@ import {
   teamResponseSchema,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { PrismaClient } from '@prisma/client';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
@@ -44,6 +44,7 @@ import {
 import { IdentityUnavailableError } from '../src/libs/identity-client/identity-unavailable.error';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, successBody } from './utils/response-body';
+import { openWholeDatabaseClient } from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -54,7 +55,7 @@ const ago = (ms: number) => new Date(Date.now() - ms);
 
 describe('Team invites (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   const identities: Identity[] = [];
   let O: Identity;
   let A: Identity;
@@ -87,7 +88,7 @@ describe('Team invites (db-e2e)', () => {
     app.use(requestIdMiddleware);
     await app.init();
 
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     O = await who('owner');
     A = await who('admin');
     M = await who('member');
@@ -114,6 +115,7 @@ describe('Team invites (db-e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   beforeEach(() => {

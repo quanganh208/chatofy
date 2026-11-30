@@ -12,8 +12,9 @@ import { DiscoveryService } from '@nestjs/core';
  * Sized per client rather than split evenly: billing's ledger transactions wait
  * on per-account advisory locks while holding a connection, so it keeps the 20
  * the single client has always had; the others need less. `legacy` is the
- * monolith client, which still serves every service not yet moved to its own;
- * it shrinks once only the billing CLI's identity read is left on it.
+ * whole-database client, now opened only by the credits CLI for its `User`
+ * lookup; no server composition root builds it, so the monolith holds the four
+ * service pools alone.
  */
 export const POOL_SIZE = {
   legacy: 20,

@@ -25,19 +25,20 @@ import {
   type MeetingMinutesDraft,
 } from '@chatofy/ai-providers';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { PrismaClient } from '@prisma/client';
 import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
 import { PrismaConferenceMinutesStore } from '../src/services/conference/conference/stores/prisma-conference-minutes.store';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
+import { openWholeDatabaseClient } from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 describe('Conference minutes (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   // Conference rows go through conference's own client, as the code under test does.
   let conferenceDb: ConferencePrismaService;
   let owner: Identity;
@@ -77,7 +78,7 @@ describe('Conference minutes (db-e2e)', () => {
     app.use(requestIdMiddleware);
     await app.init();
 
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     conferenceDb = app.get(ConferencePrismaService);
     owner = await registerAndLogin(app, {
       email: `owner-${run}@db-e2e.example.com`,
@@ -97,6 +98,7 @@ describe('Conference minutes (db-e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   beforeEach(() => {

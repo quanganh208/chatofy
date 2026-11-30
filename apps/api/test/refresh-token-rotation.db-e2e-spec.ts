@@ -8,7 +8,7 @@ import { App } from 'supertest/types';
 import { authSessionSchema, authTokenSchema } from '@chatofy/types';
 import * as argon2 from 'argon2';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { PrismaClient } from '@prisma/client';
 import {
   USER_REPOSITORY,
   type UserRepository,
@@ -33,6 +33,7 @@ import {
 import { SessionTerminator } from '../src/libs/session-revocation/session-terminator';
 import { RefreshTokenStore } from '../src/services/identity/auth/refresh/refresh-token.store';
 import { successBody } from './utils/response-body';
+import { openWholeDatabaseClient } from './utils/whole-database-client';
 
 /**
  * Rotation against a REAL Redis and a REAL Postgres.
@@ -50,7 +51,7 @@ import { successBody } from './utils/response-body';
  */
 describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let users: UserRepository;
   let redis: RedisClient;
 
@@ -76,7 +77,7 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
     app.useWebSocketAdapter(new WsAdapter(app));
     app.use(requestIdMiddleware);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     users = app.get<UserRepository>(USER_REPOSITORY);
     redis = app.get<RedisClient>(REDIS_CLIENT);
   });
@@ -122,6 +123,7 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
       await redis.del([...keys]);
     }
     await app.close();
+    await prisma.$disconnect();
   });
 
   /**

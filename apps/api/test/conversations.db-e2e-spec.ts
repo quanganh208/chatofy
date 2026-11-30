@@ -28,7 +28,7 @@ import {
   type Conversation,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { PrismaClient } from '@prisma/client';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerNarrowBodyLimits } from '../src/libs/common/middleware/narrow-body-limits';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
@@ -43,6 +43,7 @@ import {
   CONVERSATION_STORE,
   type ConversationStore,
 } from '../src/services/workspace/conversations/interfaces/conversation-store.interface';
+import { openWholeDatabaseClient } from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -78,7 +79,7 @@ interface SaveConversationBody {
 
 describe('Conversation history (db-e2e)', () => {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let alice: Identity;
   let bob: Identity;
   // Constructed at describe time, not in a hook: the module factory above closes
@@ -119,7 +120,7 @@ describe('Conversation history (db-e2e)', () => {
     app.useBodyParser('json', { limit: '12mb' });
     await app.init();
 
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     alice = await registerAndLogin(app, {
       email: `alice-${run}@conv-db-e2e.example.com`,
     });
@@ -134,6 +135,7 @@ describe('Conversation history (db-e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   it('saves a conversation and reads it back after a fresh app instance', async () => {

@@ -8,7 +8,7 @@ import { HealthDto } from '../src/libs/health/dto/health.dto';
 import { readBody } from './utils/response-body';
 
 /**
- * Minimal e2e smoke test for the health endpoint. No PrismaModule import and no
+ * Minimal e2e smoke test for the health endpoint. No Prisma module import and no
  * database mock: liveness answers from process state alone, which is the whole
  * point of keeping it separate from anything that touches a dependency.
  */
