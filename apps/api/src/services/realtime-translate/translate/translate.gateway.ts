@@ -26,6 +26,7 @@ import {
   handleProtocols,
   tokenFromUpgradeRequest,
   verifiedUserId,
+  closeCodeForFailedRecheck,
 } from '../../../libs/auth-guard/ws-auth';
 import { TranslationSessionService } from './services/translation-session.service';
 import type { StreamSocket } from './session/stream-socket';
@@ -554,14 +555,25 @@ export class TranslateGateway
     const token = tokenFromUpgradeRequest(req);
     if (token === null) return;
 
-    void this.auth.verifyToken(token).catch(() => {
-      this.logger.warn('closing a socket revoked during its own upgrade');
+    void this.auth.verifyToken(token).catch((err: unknown) => {
+      // 1008 for a revoked token; 1013 when the check itself could not run,
+      // which the client reconnects after instead of giving up.
+      const code = closeCodeForFailedRecheck(err);
+      this.logger.warn(
+        code === 1008
+          ? 'closing a socket revoked during its own upgrade'
+          : 'closing a socket whose re-check could not run; the client may retry',
+      );
       const held = this.socketsByUser.get(userId);
       held?.delete(client);
       if (held?.size === 0) this.socketsByUser.delete(userId);
       try {
-        if (client.close) client.close(1008, 'Credentials changed');
-        else client.terminate?.();
+        if (client.close) {
+          client.close(
+            code,
+            code === 1008 ? 'Credentials changed' : 'Try again later',
+          );
+        } else client.terminate?.();
       } catch {
         // Already gone. Nothing to do, and nothing worth logging twice.
       }

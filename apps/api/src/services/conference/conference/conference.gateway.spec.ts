@@ -5,6 +5,11 @@ import {
   MAX_CONFERENCE_AUDIO_PAYLOAD_CHARS,
 } from '@chatofy/types';
 import { InMemoryConferencePrisma } from '../../../../test/utils/in-memory-conference-prisma';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { WS_SUBPROTOCOL } from '@chatofy/types';
 import type { AuthAdapter } from '../../../libs/auth-guard/auth-adapter.interface';
 import { SessionTerminator } from '../../identity/auth/session-terminator';
 import type { TextTranslationService } from '../../../libs/text-translation/text-translation.service';
@@ -104,9 +109,8 @@ function buildHarness() {
         Object.fromEntries(targets.map((t) => [t, `[${t}] ${text}`])),
       ),
   } as unknown as TextTranslationService;
-  const auth = {
-    verifyToken: vi.fn().mockResolvedValue({ sub: 'unused' }),
-  } as unknown as AuthAdapter;
+  const verifyToken = vi.fn().mockResolvedValue({ sub: 'unused' });
+  const auth = { verifyToken } as unknown as AuthAdapter;
 
   const sockets = new ConferenceSocketRegistry();
   const sfu = new ConferenceSfuSignaling(
@@ -168,6 +172,7 @@ function buildHarness() {
     conferences,
     gateway,
     terminator,
+    verifyToken,
     connect,
     join,
   };
@@ -195,6 +200,34 @@ describe('ConferenceGateway', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  describe('the re-check after registration', () => {
+    const connectWithToken = async () => {
+      const ws = new FakeSocket();
+      h.gateway.handleConnection(ws, {
+        headers: { 'sec-websocket-protocol': `${WS_SUBPROTOCOL}, a.token` },
+        [VERIFIED_USER_ID]: 'alice',
+      });
+      await flush();
+      return ws;
+    };
+
+    it('closes with 1008 when the token was revoked in the window', async () => {
+      h.verifyToken.mockRejectedValue(new UnauthorizedException());
+      expect((await connectWithToken()).closedWith).toEqual({
+        code: 1008,
+        reason: 'Credentials changed',
+      });
+    });
+
+    it('closes with 1013, which the leg restarts after, when the check could not run', async () => {
+      h.verifyToken.mockRejectedValue(new ServiceUnavailableException());
+      expect((await connectWithToken()).closedWith).toEqual({
+        code: 1013,
+        reason: 'Try again later',
+      });
+    });
   });
 
   describe('join', () => {

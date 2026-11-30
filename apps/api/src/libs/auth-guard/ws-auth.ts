@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import type { IncomingMessage } from 'node:http';
 import { WS_SUBPROTOCOL, tokenFromSubprotocols } from '@chatofy/types';
 
@@ -66,6 +66,23 @@ export function verifiedUserId(req: unknown): string | undefined {
 }
 
 /**
+ * Whether a failed token check means "this credential is no good" (refuse:
+ * 401 at the upgrade, 1008 on a live socket) rather than "the check itself
+ * could not run" (a fault: 503, 1013). The verifier collapses every bad-token
+ * case to a 401; anything else — the revocation read failing, identity
+ * unreachable — is infrastructure. Reading it as a refusal would end a
+ * signed-in user's conversation for good over a blip: clients reconnect after
+ * 1013 and never after 1008.
+ */
+export function isAuthRefusal(err: unknown): boolean {
+  return err instanceof HttpException && [401, 403].includes(err.getStatus());
+}
+
+/** The close code for a live socket whose re-check failed with `err`. */
+export const closeCodeForFailedRecheck = (err: unknown): 1008 | 1013 =>
+  isAuthRefusal(err) ? 1008 : 1013;
+
+/**
  * Refuses an unauthenticated WebSocket **at the HTTP upgrade**, before a socket
  * exists.
  *
@@ -79,9 +96,11 @@ export function verifiedUserId(req: unknown): string | undefined {
  * this inside `handleUpgrade` and aborts before it ever constructs a WebSocket,
  * so there is no socket, no bound handler, and no race to gate.
  *
- * Every failure — no header, no token, a bad token, or a verifier that throws —
- * lands on the same `cb(false, 401)`. Errors are handled inside the callback, so
- * nothing escapes as a floating rejection.
+ * No header, no token or a refused token lands on `cb(false, 401)`. A
+ * verifier that fails for any other reason (see `isAuthRefusal`) is a fault
+ * and lands on `cb(false, 503)`, so a client that can read the status does not
+ * mistake an outage for a dead session. Errors are handled inside the
+ * callback, so nothing escapes as a floating rejection.
  */
 export function createVerifyClient(verify: TokenVerifier, logger?: Logger) {
   return function verifyClient(info: UpgradeInfo, cb: VerifyCallback): void {
@@ -105,9 +124,13 @@ export function createVerifyClient(verify: TokenVerifier, logger?: Logger) {
         cb(true);
       },
       (err: unknown) => {
-        logger?.debug(
-          `refused a socket upgrade: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        const message = err instanceof Error ? err.message : String(err);
+        if (!isAuthRefusal(err)) {
+          logger?.warn(`could not check a socket upgrade: ${message}`);
+          cb(false, 503, 'Service Unavailable');
+          return;
+        }
+        logger?.debug(`refused a socket upgrade: ${message}`);
         cb(false, 401, 'Unauthorized');
       },
     );

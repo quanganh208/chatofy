@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock, Mocked } from 'vitest';
 import { WsException } from '@nestjs/websockets';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { WS_SUBPROTOCOL } from '@chatofy/types';
 import type { AuthAdapter } from '../../../libs/auth-guard/auth-adapter.interface';
 import { SessionTerminator } from '../../identity/auth/session-terminator';
 import { VERIFIED_USER_ID } from '../../../libs/auth-guard/ws-auth';
@@ -598,6 +603,38 @@ describe('TranslateGateway', () => {
       gateway.handleConnection(client, req);
       return client;
     }
+
+    describe('the re-check after registration', () => {
+      /** A socket whose upgrade carried a token, as a real upgrade does. */
+      async function connectedWithToken() {
+        const client = { send: vi.fn(), close: vi.fn() };
+        const req: Record<string | symbol, unknown> = {
+          headers: { 'sec-websocket-protocol': `${WS_SUBPROTOCOL}, a.token` },
+          [VERIFIED_USER_ID]: 'user_1',
+        };
+        gateway.handleConnection(client, req);
+        // The re-check is fire-and-forget; let its rejection settle.
+        await new Promise((r) => setImmediate(r));
+        return client;
+      }
+
+      it('closes with 1008 when the token was revoked in the window', async () => {
+        auth.verifyToken.mockRejectedValue(new UnauthorizedException());
+        const client = await connectedWithToken();
+        expect(client.close).toHaveBeenCalledWith(1008, 'Credentials changed');
+      });
+
+      it('closes with 1013, which the client retries, when the check could not run', async () => {
+        auth.verifyToken.mockRejectedValue(new ServiceUnavailableException());
+        const client = await connectedWithToken();
+        expect(client.close).toHaveBeenCalledWith(1013, 'Try again later');
+      });
+
+      it('leaves the socket open when the check passes', async () => {
+        const client = await connectedWithToken();
+        expect(client.close).not.toHaveBeenCalled();
+      });
+    });
 
     it("closes a user's open socket when their credentials change", () => {
       const client = connected('user_1');
