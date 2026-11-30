@@ -88,6 +88,17 @@ export function requireSplitEnv(
       );
     }
   }
+  if (service === 'identity') {
+    // A split identity signs EdDSA, so no other service ever needs a secret
+    // that could also sign. HS256 here would mint tokens nothing split can
+    // verify. Only presence is checked; env validation loads the key itself.
+    if (!env.AUTH_JWT_PRIVATE_KEY) {
+      problems.push('AUTH_JWT_PRIVATE_KEY must be set');
+    }
+    if (env.AUTH_JWT_SIGN_ALG === 'HS256') {
+      problems.push('AUTH_JWT_SIGN_ALG must not be HS256');
+    }
+  }
   if (problems.length > 0) {
     throw new Error(
       `${service} cannot start split:\n  ${problems.join('\n  ')}`,

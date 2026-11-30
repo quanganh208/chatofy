@@ -16,6 +16,8 @@ const complete: NodeJS.ProcessEnv = {
   INTERNAL_TOKEN_BILLING: token('b'),
   INTERNAL_TOKEN_CONFERENCE: token('c'),
   INTERNAL_TOKEN_REALTIME_TRANSLATE: token('r'),
+  // Presence only: env validation loads and self-tests the key.
+  AUTH_JWT_PRIVATE_KEY: 'a-key-line',
 };
 const envFor = (service: SplitService, overrides: NodeJS.ProcessEnv = {}) => ({
   ...complete,
@@ -65,6 +67,21 @@ describe('requireSplitEnv', () => {
       ).toThrow(/BILLING_SERVICE_URL/);
     },
   );
+
+  it('refuses identity without a signing key, or signing HS256', () => {
+    expect(() =>
+      requireSplitEnv(
+        'identity',
+        envFor('identity', { AUTH_JWT_PRIVATE_KEY: undefined }),
+      ),
+    ).toThrow(/AUTH_JWT_PRIVATE_KEY must be set/);
+    expect(() =>
+      requireSplitEnv(
+        'identity',
+        envFor('identity', { AUTH_JWT_SIGN_ALG: 'HS256' }),
+      ),
+    ).toThrow(/AUTH_JWT_SIGN_ALG must not be HS256/);
+  });
 
   it('refuses identity when a caller it answers has no token', () => {
     expect(() =>

@@ -9,6 +9,7 @@ import { WsAdapter } from '@nestjs/platform-ws';
 import { request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { JwtService } from '@nestjs/jwt';
+import { decodeProtectedHeader } from 'jose';
 import { AppModule } from '../src/app.module';
 import { HttpIdentityClient } from '../src/libs/identity-client/http-identity-client';
 import { IdentityUnavailableError } from '../src/libs/identity-client/identity-unavailable.error';
@@ -107,6 +108,22 @@ describe('split identity and billing (db-e2e)', () => {
         passwordChangedAt: null,
         sessionsRevokedAt: null,
       });
+    });
+
+    it('publishes the public key its access tokens name by kid', async () => {
+      const res = await fetch(`${identity.url}/internal/identity/jwks`, {
+        headers: as('conference', TOKENS.INTERNAL_TOKEN_CONFERENCE),
+      });
+      expect(res.status).toBe(200);
+      const { keys } = await dataOf<{ keys: Record<string, unknown>[] }>(res);
+      expect(keys).toHaveLength(1);
+      expect(keys[0]).toMatchObject({
+        kty: 'OKP',
+        crv: 'Ed25519',
+        kid: decodeProtectedHeader(alice.accessToken).kid,
+      });
+      // The public half only.
+      expect(keys[0]).not.toHaveProperty('d');
     });
 
     it('answers a user who does not exist with null, not a 404', async () => {
@@ -269,16 +286,17 @@ describe('split identity and billing (db-e2e)', () => {
     });
 
     it('accepts an expired token for open-lease, which a live socket outlives', async () => {
-      const expired = expiredTokenFor(identity.app, alice.userId);
+      const expired = await expiredTokenFor(identity.app, alice.userId);
       const res = await openLeaseRaw(expired, alice.userId, `k-expired-${run}`);
       expect(res.status).toBe(200);
     });
 
     it('refuses an open-lease token issued more than a day ago', async () => {
-      const issuedAt = Math.floor(Date.now() / 1000) - 25 * 60 * 60;
-      const stale = identity.app
-        .get(JwtService)
-        .sign({ sub: alice.userId, iat: issuedAt }, { expiresIn: '15m' });
+      const stale = await expiredTokenFor(
+        identity.app,
+        alice.userId,
+        25 * 60 * 60,
+      );
       const res = await openLeaseRaw(stale, alice.userId, `k-stale-${run}`);
       expect(res.status).toBe(403);
     });
@@ -311,7 +329,7 @@ describe('split identity and billing (db-e2e)', () => {
     });
 
     it('refuses an expired token for a debit', async () => {
-      const expired = expiredTokenFor(identity.app, alice.userId);
+      const expired = await expiredTokenFor(identity.app, alice.userId);
       await expect(
         requestCredential.run({ accessToken: expired }, () =>
           ledger().debit({
@@ -333,6 +351,34 @@ describe('split identity and billing (db-e2e)', () => {
       const b = await dataOf<{ leaseId: string }>(retry);
       expect(a.leaseId).toEqual(expect.any(String));
       expect(b.leaseId).toBe(a.leaseId);
+    });
+  });
+
+  describe("billing's user auth", () => {
+    it('accepts the EdDSA token identity issued, verified by its published key', async () => {
+      expect(decodeProtectedHeader(alice.accessToken).alg).toBe('EdDSA');
+      const res = await fetch(`${billing.url}/billing/me`, {
+        headers: { authorization: alice.bearer },
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it("refuses an HS256 token, even one signed with identity's own secret", async () => {
+      // Identity still accepts these during the move; a split service holds
+      // no secret and must not.
+      const hs = identity.app
+        .get(JwtService)
+        .sign({ sub: alice.userId }, { expiresIn: '15m' });
+      expect(
+        await identity.app
+          .get(JwtService)
+          .verifyAsync(hs)
+          .then(() => true),
+      ).toBe(true);
+      const res = await fetch(`${billing.url}/billing/me`, {
+        headers: { authorization: `Bearer ${hs}` },
+      });
+      expect(res.status).toBe(401);
     });
   });
 

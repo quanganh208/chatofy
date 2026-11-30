@@ -11,11 +11,13 @@ import {
 import {
   identityUserLookupRequestSchema,
   type IdentityAuthState,
+  type IdentityJwks,
   type IdentityUserLookupResponse,
 } from '@chatofy/types/internal';
 
 import { Public } from '../../../libs/auth-guard/public.decorator';
 import { InternalGuard } from '../../../libs/internal-http/internal.guard';
+import { AccessTokenKeyring } from '../auth/access-token-keyring';
 import { UsersService } from '../users/users.service';
 import { toIdentityProfile } from './identity-profile.mapper';
 
@@ -28,7 +30,22 @@ import { toIdentityProfile } from './identity-profile.mapper';
 @UseGuards(InternalGuard)
 @Controller('internal/identity')
 export class IdentityInternalController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly keyring: AccessTokenKeyring,
+  ) {}
+
+  /**
+   * The public key access tokens are signed with. Empty when identity has no
+   * Ed25519 key, which a verifier reads as identity being unusable — never as
+   * "no token is valid" (see `JwksKeyCache`).
+   */
+  @Public()
+  @Get('jwks')
+  jwks(): IdentityJwks {
+    const key = this.keyring.signingKey;
+    return { keys: key ? [key.jwk] : [] };
+  }
 
   @Public()
   @Get('users/:id/auth-state')
