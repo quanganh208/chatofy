@@ -72,12 +72,17 @@ function checkSchemaFiles(): void {
 }
 
 const CATALOG_QUERIES = {
+  // format_type keeps the modifiers (`timestamp(3)`, `varchar(n)`).
   column: `
-    SELECT c.table_name || '.' || c.column_name || ' ' || c.udt_name
-      || CASE WHEN c.is_nullable = 'NO' THEN ' not null' ELSE '' END
-      || COALESCE(' default ' || c.column_default, '') AS item
-    FROM information_schema.columns c
-    WHERE c.table_schema = ANY($1) AND c.table_name <> '_prisma_migrations'`,
+    SELECT cl.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod)
+      || CASE WHEN a.attnotnull THEN ' not null' ELSE '' END
+      || COALESCE(' default ' || pg_get_expr(d.adbin, d.adrelid), '') AS item
+    FROM pg_attribute a
+    JOIN pg_class cl ON cl.oid = a.attrelid AND cl.relkind = 'r'
+    JOIN pg_namespace n ON n.oid = cl.relnamespace
+    LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+    WHERE n.nspname = ANY($1) AND cl.relname <> '_prisma_migrations'
+      AND a.attnum > 0 AND NOT a.attisdropped`,
   index: `
     SELECT indexdef AS item FROM pg_indexes
     WHERE schemaname = ANY($1) AND tablename <> '_prisma_migrations'`,
@@ -95,9 +100,14 @@ const CATALOG_QUERIES = {
 // is in the monolith database and the service schemas are not.
 const SCHEMA_NAMES = new RegExp(`\\b(public|${SERVICES.join('|')})\\.`, 'g');
 
+/**
+ * `planSchema` holds `Plan`, the one table a chain seeds: its rows are compared
+ * too, since a baseline that forgot the seed passes every catalog query.
+ */
 async function catalog(
   url: string,
   schemas: string[],
+  planSchema: string,
 ): Promise<Map<string, number>> {
   const adapter = await new PrismaPg({ connectionString: url }).connect();
   try {
@@ -114,6 +124,15 @@ async function catalog(
         items.set(key, (items.get(key) ?? 0) + 1);
       }
     }
+    const seed = await adapter.queryRaw({
+      sql: `SELECT to_jsonb(p)::text FROM "${planSchema}"."Plan" p`,
+      args: [],
+      argTypes: [],
+    });
+    for (const [row] of seed.rows as [string][]) {
+      const key = `seed: Plan ${row}`;
+      items.set(key, (items.get(key) ?? 0) + 1);
+    }
     return items;
   } finally {
     await adapter.dispose();
@@ -124,8 +143,8 @@ async function checkDatabases(
   monolithUrl: string,
   servicesUrl: string,
 ): Promise<void> {
-  const monolith = await catalog(monolithUrl, ['public']);
-  const services = await catalog(servicesUrl, [...SERVICES]);
+  const monolith = await catalog(monolithUrl, ['public'], 'public');
+  const services = await catalog(servicesUrl, [...SERVICES], 'billing');
   for (const [item, count] of monolith) {
     if ((services.get(item) ?? 0) !== count)
       problems.push(`only in the monolith chain: ${item}`);

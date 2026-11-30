@@ -351,9 +351,9 @@ jobs:
             -c 'CREATE DATABASE chatofy_services_shadow'
           psql -h localhost -U chatofy -d chatofy_services_shadow -v ON_ERROR_STOP=1 \
             -c 'CREATE EXTENSION pg_trgm'
-          psql -h localhost -U chatofy -d chatofy_services -v ON_ERROR_STOP=1 \
-            -v identity_password=ci -v workspace_password=ci \
-            -v billing_password=ci -v conference_password=ci \
+          IDENTITY_SVC_PASSWORD=ci WORKSPACE_SVC_PASSWORD=ci \
+          BILLING_SVC_PASSWORD=ci CONFERENCE_SVC_PASSWORD=ci \
+            psql -h localhost -U chatofy -d chatofy_services -v ON_ERROR_STOP=1 \
             -f deploy/db-split/01-roles-and-schemas.sql
           cd apps/api
           for s in identity workspace billing conference; do

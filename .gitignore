@@ -142,5 +142,5 @@ worktrees/
 **/benchmarks/conference/results/
 
 # Per-service Prisma clients, generated from apps/api/prisma/<svc>/schema.prisma
-# by `pnpm --filter api prisma:generate` (also run on install).
+# by `pnpm --filter api prisma:generate`; install generates only the monolith's.
 apps/api/src/services/*/generated/

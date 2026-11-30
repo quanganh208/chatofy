@@ -27,6 +27,12 @@ export function serviceSchemaConfig(service: ServiceSchema) {
   const key = `${service.toUpperCase()}_DATABASE_URL`;
   const url = process.env[key];
   if (!url) throw new Error(`${key} is not set`);
+  // Without it Prisma keeps its history in `public._prisma_migrations`, the
+  // monolith chain's table: a run against the monolith URL would leave a
+  // failed `0_init_<svc>` row there and block the next monolith deploy.
+  if (new URL(url).searchParams.get('schema') !== service) {
+    throw new Error(`${key} must carry ?schema=${service}`);
+  }
   const shadow = process.env.SHADOW_DATABASE_URL
     ? new URL(process.env.SHADOW_DATABASE_URL)
     : null;
