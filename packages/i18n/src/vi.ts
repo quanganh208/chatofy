@@ -1087,7 +1087,7 @@ export const vi: Messages = {
   'web.extensionPage.permMicrophone':
     'Tiện ích không thể xin quyền này lúc bạn thêm vào trình duyệt. Khi bạn bật “{setting}”, Chatofy mở một trang riêng để trình duyệt hỏi bạn, và chỉ hỏi một lần.',
   'web.extensionPage.permissionsOff':
-    'Bạn có thể tắt Chatofy riêng cho Google Meet, Zoom hoặc Facebook ở mục “{runsOn}” trong cửa sổ Chatofy. Muốn thu hồi hẳn quyền truy cập, bạn mở chrome://extensions, bấm “Chi tiết” ở mục Chatofy rồi chỉnh phần “Quyền truy cập vào trang web”.',
+    'Bạn có thể tắt Chatofy riêng cho Google Meet, Zoom hoặc Facebook trong phần cài đặt của tiện ích: bấm “{settingsPage}” trong cửa sổ Chatofy rồi mở mục “{sites}”. Muốn thu hồi hẳn quyền truy cập, bạn mở chrome://extensions, bấm “Chi tiết” ở mục Chatofy rồi chỉnh phần “Quyền truy cập vào trang web”.',
   'web.extensionPage.troubleTitle': 'Khi gặp trục trặc',
   'web.extensionPage.troubleShortcutQuestion': 'Nhấn Alt+Shift+C mà không có gì xảy ra',
   'web.extensionPage.troubleShortcutAnswer':

@@ -62,7 +62,8 @@ export function popupLabels(t: Translate) {
   return {
     setting: t('extension.settings.outbound'),
     action: t('extension.settings.allowMicrophone'),
-    runsOn: t('extension.settings.runsOn'),
+    settingsPage: t('extension.popup.settings'),
+    sites: t('extension.options.sites'),
     start: t('extension.capture.start'),
   };
 }
