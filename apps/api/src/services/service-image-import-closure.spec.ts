@@ -30,7 +30,13 @@ const SERVICES = readdirSync(join(SRC, 'services'), { withFileTypes: true })
 const MONOLITH_ONLY = ['services/billing/cli/'];
 
 /** The monolith's default client; a service image carries only its own. */
-const MONOLITH_PRISMA_CLIENT = /^(@prisma\/client|\.prisma\/client)$/;
+// Any entry into the default client, except the runtime every generated
+// client is built on.
+const MONOLITH_PRISMA_CLIENT =
+  /^(@prisma\/client|\.prisma\/client)(\/(?!runtime\/).*)?$/;
+// The tsconfig path alias: a compiled image has no resolver for it, so any use
+// in a service's closure is an escape until the build rewrites it.
+const PATH_ALIAS = /^@\//;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -109,7 +115,11 @@ function escapingEdges(service: string, entries: string[]): string[] {
     for (const specifier of runtimeSpecifiers(file)) {
       const edge = `${toPosix(file)} -> ${specifier}`;
       if (!specifier.startsWith('.')) {
-        if (MONOLITH_PRISMA_CLIENT.test(specifier)) escapes.push(edge);
+        if (
+          MONOLITH_PRISMA_CLIENT.test(specifier) ||
+          PATH_ALIAS.test(specifier)
+        )
+          escapes.push(edge);
         continue;
       }
       const target = resolveRelative(file, specifier);

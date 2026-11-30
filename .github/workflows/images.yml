@@ -32,8 +32,9 @@ on:
     branches: [main]
 
 concurrency:
-  group: images-${{ github.ref }}
-  # A superseded PR run is waste; a main run is a publish, and is left to finish.
+  # Per commit on main, so a quick run of merges still publishes every SHA; per
+  # ref on a PR, where a superseded run is waste.
+  group: images-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
