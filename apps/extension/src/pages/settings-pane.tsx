@@ -19,8 +19,8 @@ import { useWebSignIn } from './use-web-sign-in';
  * The settings page's body: a section nav on the left, one section beside it.
  *
  * Everything the popup's scrolling settings pane held lives here now, regrouped:
- * the pair and the AI Context under Translation; the voice, "also translate what I
- * say" and the three mic switches under Audio; how the overlay draws the
+ * the pair, the AI Context, "also translate what I say" and its microphone grant
+ * under Translation; the voice and the three mic switches under Audio; how the overlay draws the
  * transcript under Display; where Chatofy runs under Sites; the credits and
  * sign-out under Account; the theme under Appearance; what lives on the web under
  * On the web; the version and the update notice under About. Two things the popup said about the tab it was
