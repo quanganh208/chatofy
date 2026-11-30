@@ -21,6 +21,9 @@
 # schema still requires one, and a split service that read it instead of its
 # own URL would fail here rather than quietly answer from another database.
 # Secrets are generated per run and never printed.
+#
+# It writes one throwaway login into identity's schema and deletes it on exit.
+# Point it only at a rehearsal database, never at one anyone keeps.
 set -euo pipefail
 
 : "${SPLIT_DB_ADDRESS:?host:port/database of the split database}"
@@ -55,6 +58,12 @@ stop_all() {
     for _ in $(seq 1 50); do kill -0 "${PID[$s]}" 2>/dev/null || break; sleep 0.2; done
     kill -KILL "${PID[$s]}" 2>/dev/null || true
   done
+  if [[ -n ${email:-} ]]; then
+    # Through stdin: psql interpolates :'email' there, never in -c.
+    echo 'DELETE FROM identity."User" WHERE email = :'"'"'email'"'"';' |
+      PGCONNECT_TIMEOUT=10 psql "$(db_admin_url identity)" --no-psqlrc -q \
+        -v email="$email" >/dev/null 2>&1 || true
+  fi
   if [[ $status -ne 0 ]]; then dump_logs; fi
   rm -rf "$LOG_DIR"
   exit "$status"
@@ -71,7 +80,10 @@ for s in "${SERVICES[@]:1}"; do TOKEN[$s]=$(random_token); done
 JWT_SECRET=$(random_token)
 JWT_PRIVATE_KEY=$(node -e "process.stdout.write(require('node:crypto').generateKeyPairSync('ed25519').privateKey.export({format:'der',type:'pkcs8'}).toString('base64'))")
 url_of() { echo "http://127.0.0.1:${PORT[$1]}"; }
-db_url_of() { echo "postgresql://${1}_svc:${SPLIT_ROLE_PASSWORD}@${SPLIT_DB_ADDRESS}?schema=$1"; }
+# Percent-encoded, so a password holding @, / or : still forms a valid URL.
+ROLE_PASSWORD_IN_URL=$(node -e "process.stdout.write(encodeURIComponent(process.argv[1]))" "$SPLIT_ROLE_PASSWORD")
+db_admin_url() { echo "postgresql://${1}_svc:${ROLE_PASSWORD_IN_URL}@${SPLIT_DB_ADDRESS}"; }
+db_url_of() { echo "$(db_admin_url "$1")?schema=$1"; }
 
 # The environment one service runs with: what requireSplitEnv asks of it, the
 # keys the env schema requires, and nothing else.
@@ -113,14 +125,19 @@ run_service() {
   local -a vars
   mapfile -t vars < <(service_env "$s")
   # Later assignments win, so a caller can unset one key by passing KEY=.
-  exec env -i "${vars[@]}" "$@" node "$OUT/$s/main.js"
+  exec "${RUN_PREFIX[@]}" env -i "${vars[@]}" "$@" node "$OUT/$s/main.js"
 }
 
 # 1. Fail closed: with its HTTP identity client (identity: its signing key)
 #    taken away, each main exits non-zero naming the gap, before Nest starts.
+#    A main that boots anyway would listen forever, so each try is bounded:
+#    exit 0, or still running at the limit (124), both mean it started.
+RUN_PREFIX=(timeout "$HEALTH_TIMEOUT_S")
 for s in "${SERVICES[@]}"; do
   if [[ $s == identity ]]; then missing=AUTH_JWT_PRIVATE_KEY; else missing=IDENTITY_CLIENT; fi
-  if (run_service "$s" "$missing=") >"$LOG_DIR/$s.log" 2>&1; then
+  code=0
+  (run_service "$s" "$missing=") >"$LOG_DIR/$s.log" 2>&1 || code=$?
+  if [[ $code -eq 0 || $code -eq 124 ]]; then
     fail "$s started without $missing"
   fi
   grep -q "$s cannot start split" "$LOG_DIR/$s.log" ||
@@ -128,6 +145,7 @@ for s in "${SERVICES[@]}"; do
   grep -q "$missing must" "$LOG_DIR/$s.log" || fail "$s did not name $missing"
   echo "ok: $s refuses to boot without $missing"
 done
+RUN_PREFIX=()
 
 # 2. Boot all five. Identity first is not required: the others reach it per
 #    request, not at boot.
@@ -156,7 +174,7 @@ done
 email="split-smoke-$(random_token | cut -c1-12)@smoke.test"
 password=$(random_token)
 hash=$(node -e "require('argon2').hash(process.argv[1]).then((h) => process.stdout.write(h))" "$password")
-PGCONNECT_TIMEOUT=10 psql "postgresql://identity_svc:${SPLIT_ROLE_PASSWORD}@${SPLIT_DB_ADDRESS}" \
+PGCONNECT_TIMEOUT=10 psql "$(db_admin_url identity)" \
   --no-psqlrc -v ON_ERROR_STOP=1 -q \
   -v email="$email" -v hash="$hash" <<'SQL'
 INSERT INTO identity."User" (id, email, "passwordHash", "updatedAt")
