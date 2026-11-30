@@ -10,7 +10,9 @@ import { HttpCreditLedger } from './http-credit-ledger';
 /**
  * `CREDIT_LEDGER_CLIENT` over billing's internal API, for a split service.
  * Reads `BILLING_SERVICE_URL` and this service's caller token from the raw
- * environment, which `requireSplitEnv` has already checked.
+ * environment; the factory throws at boot when either is missing. The rest of
+ * a split service's env is `requireSplitEnv`'s job, which nothing calls until
+ * each split service boots from its own entrypoint.
  */
 @Global()
 @Module({

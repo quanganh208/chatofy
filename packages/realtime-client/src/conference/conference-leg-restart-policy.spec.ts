@@ -29,6 +29,8 @@ describe('isRefusal', () => {
     [4999, true],
     [1000, false],
     [1006, false],
+    [1011, false],
+    [1013, false],
     [5000, false],
     [null, false],
   ])('%s -> %s', (code, refused) => {
