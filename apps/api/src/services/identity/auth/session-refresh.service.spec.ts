@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ServiceUnavailableException,
   UnauthorizedException,
@@ -41,6 +41,10 @@ describe('SessionRefreshService', () => {
   >;
   let terminator: Mocked<Pick<SessionTerminator, 'terminate'>>;
   let service: SessionRefreshService;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   beforeEach(() => {
     issueToken = vi.fn<IssueToken>().mockResolvedValue('fresh.access.token');
@@ -125,6 +129,12 @@ describe('SessionRefreshService', () => {
       // A password change stamps the family it mints up to a second ahead of the
       // clock. A renewal inside that second must not hand back `iat = now`, which
       // the gate would refuse on its first use.
+      // The clock is pinned: crossing a second boundary mid-test would make
+      // the stamp "now" and the call carry no issuedAtSeconds.
+      vi.useFakeTimers({
+        now: new Date('2026-11-30T10:00:00.400Z'),
+        toFake: ['Date'],
+      });
       const ahead = Math.floor(Date.now() / 1000) + 1;
       store.rotate.mockResolvedValue(rotated({ familyIssuedAt: ahead }));
 
@@ -142,6 +152,12 @@ describe('SessionRefreshService', () => {
     it('never mints a token before a sessions-revoke stamp in its own second', async () => {
       // Reuse on another device stamps a second ahead of the clock. This
       // family survives it, and its renewal must not be dead on arrival.
+      // The clock is pinned: crossing a second boundary mid-test would make
+      // the stamp "now" and the call carry no issuedAtSeconds.
+      vi.useFakeTimers({
+        now: new Date('2026-11-30T10:00:00.400Z'),
+        toFake: ['Date'],
+      });
       const stamp = Math.floor(Date.now() / 1000) + 1;
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',

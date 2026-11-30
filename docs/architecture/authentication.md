@@ -130,7 +130,9 @@ user out everywhere. The user's other devices get a 401 on their old access
 token, renew once, and carry on. A renewal is clamped so its `iat` is never
 before the stamp, otherwise a renewal inside the stamp's own second would be
 dead on arrival. If the write fails, the reuse is still refused and the sockets
-still close; the failure is logged as an error.
+still close; the failure is logged as an error. A fresh sign-in inside that same second is not
+clamped and is refused on first use: web recovers through its one retry,
+mobile waits out that token.
 
 **Stated because it is a real cost:** `SessionTerminator.terminate()` closes every
 connection that user holds on **all** devices, not just the compromised family —
