@@ -54,27 +54,31 @@ mới được mô hình hoá thành tác nhân.
 
 **Bảng 2.2. Yêu cầu chức năng**
 
-| Mã  | Chức năng                                                                          | Tác nhân                          |
-| --- | ---------------------------------------------------------------------------------- | --------------------------------- |
-| F01 | Đăng ký bằng email, xác thực email, đăng nhập bằng email/mật khẩu hoặc Google      | Khách                             |
-| F02 | Quên mật khẩu, đặt lại hoặc đổi mật khẩu (vô hiệu mọi phiên cũ), đăng xuất         | Người dùng                        |
-| F03 | Cập nhật hồ sơ, ảnh đại diện, ngôn ngữ giao diện và tuỳ chọn                       | Người dùng                        |
-| F04 | Dịch hội thoại một chiều (chọn ngôn ngữ nguồn hoặc tự nhận diện)                   | Người dùng                        |
-| F05 | Dịch hội thoại hai chiều Việt–Anh, tự gán ngôn ngữ và người nói cho từng lượt      | Người dùng                        |
-| F06 | Hiển thị văn bản nguồn và bản dịch trong lúc nói; đọc bản dịch bằng giọng tổng hợp | Người dùng                        |
-| F07 | Lưu hội thoại, xem, tìm kiếm, đổi tên, xoá, nghe lại bản ghi âm                    | Người dùng                        |
-| F08 | Sinh biên bản (tóm tắt, ý chính, quyết định, việc cần làm) từ hội thoại            | Người dùng                        |
-| F09 | Quản lý ngữ cảnh dịch (AI Context): chủ đề, từ khoá, văn phong, bảng thuật ngữ     | Người dùng                        |
-| F10 | Quản lý bảng thuật ngữ (glossary) và các mục thuật ngữ                             | Người dùng                        |
-| F11 | Tạo phòng họp, chia sẻ đường dẫn hoặc mã QR                                        | Chủ phòng họp                     |
-| F12 | Tham gia phòng họp, bật/tắt micro và camera, chọn ngôn ngữ nói                     | Người tham gia họp                |
-| F13 | Nhận phụ đề và giọng đọc bản dịch theo ngôn ngữ của mình trong họp                 | Người tham gia họp                |
-| F14 | Chat trong họp, tin nhắn được dịch cho từng người nhận                             | Người tham gia họp                |
-| F15 | Kết thúc họp, xem biên bản cuộc họp                                                | Chủ phòng họp, Người tham gia họp |
-| F16 | Tạo nhóm, mời thành viên qua email, đổi vai trò, xoá thành viên                    | Chủ nhóm / Quản trị nhóm          |
-| F17 | Dùng ngữ cảnh dịch và bảng thuật ngữ của nhóm                                      | Thành viên nhóm                   |
-| F18 | Xem số dư credit, lịch sử sử dụng, mua gói hoặc nạp thêm                           | Người dùng, Cổng thanh toán       |
-| F19 | Dịch cuộc gọi trên Google Meet, Zoom web, Facebook qua tiện ích Chrome             | Người dùng                        |
+| Mã  | Chức năng                                                                          | Tác nhân                          | Phạm vi   |
+| --- | ---------------------------------------------------------------------------------- | --------------------------------- | --------- |
+| F01 | Đăng ký bằng email, xác thực email, đăng nhập bằng email/mật khẩu hoặc Google      | Khách                             | Hỗ trợ    |
+| F02 | Quên mật khẩu, đặt lại hoặc đổi mật khẩu (vô hiệu mọi phiên cũ), đăng xuất         | Người dùng                        | Hỗ trợ    |
+| F03 | Cập nhật hồ sơ, ảnh đại diện, ngôn ngữ giao diện và tuỳ chọn                       | Người dùng                        | Hỗ trợ    |
+| F04 | Dịch hội thoại một chiều (chọn ngôn ngữ nguồn hoặc tự nhận diện)                   | Người dùng                        | Trọng tâm |
+| F05 | Dịch hội thoại hai chiều Việt–Anh, tự gán ngôn ngữ và người nói cho từng lượt      | Người dùng                        | Trọng tâm |
+| F06 | Hiển thị văn bản nguồn và bản dịch trong lúc nói; đọc bản dịch bằng giọng tổng hợp | Người dùng                        | Trọng tâm |
+| F07 | Lưu hội thoại, xem, tìm kiếm, đổi tên, xoá, nghe lại bản ghi âm                    | Người dùng                        | Hỗ trợ    |
+| F08 | Sinh biên bản (tóm tắt, ý chính, quyết định, việc cần làm) từ hội thoại            | Người dùng                        | Hỗ trợ    |
+| F09 | Quản lý ngữ cảnh dịch (AI Context): chủ đề, từ khoá, văn phong, bảng thuật ngữ     | Người dùng                        | Hỗ trợ    |
+| F10 | Quản lý bảng thuật ngữ (glossary) và các mục thuật ngữ                             | Người dùng                        | Hỗ trợ    |
+| F11 | Tạo phòng họp, chia sẻ đường dẫn hoặc mã QR                                        | Chủ phòng họp                     | Trọng tâm |
+| F12 | Tham gia phòng họp, bật/tắt micro và camera, chọn ngôn ngữ nói                     | Người tham gia họp                | Trọng tâm |
+| F13 | Nhận phụ đề và giọng đọc bản dịch theo ngôn ngữ của mình trong họp                 | Người tham gia họp                | Trọng tâm |
+| F14 | Chat trong họp, tin nhắn được dịch cho từng người nhận                             | Người tham gia họp                | Trọng tâm |
+| F15 | Kết thúc họp, xem biên bản cuộc họp                                                | Chủ phòng họp, Người tham gia họp | Hỗ trợ    |
+| F16 | Tạo nhóm, mời thành viên qua email, đổi vai trò, xoá thành viên                    | Chủ nhóm / Quản trị nhóm          | Hỗ trợ    |
+| F17 | Dùng ngữ cảnh dịch và bảng thuật ngữ của nhóm                                      | Thành viên nhóm                   | Hỗ trợ    |
+| F18 | Xem số dư credit, lịch sử sử dụng, mua gói hoặc nạp thêm                           | Người dùng, Cổng thanh toán       | Hỗ trợ    |
+| F19 | Dịch cuộc gọi trên Google Meet, Zoom web, Facebook qua tiện ích Chrome             | Người dùng                        | Hỗ trợ    |
+
+Cột phạm vi theo cách chia ở phần Mở đầu: các yêu cầu trọng tâm (dịch hội thoại và họp video có dịch) được
+phân tích, thiết kế và đo đạc đầy đủ ở chương 3 và 4; các yêu cầu hỗ trợ được trình bày ở mức thiết kế và giao
+diện.
 
 ### 2.1.4 Yêu cầu phi chức năng
 
@@ -93,8 +97,8 @@ mới được mô hình hoá thành tác nhân.
 | Khả dụng             | Giao diện tiếng Việt, tiếng Anh và tiếng Trung; dùng được ở chiều rộng 375, 768 và 1440 px; chữ đạt tương phản tối thiểu 4,5:1 (WCAG 2.1 mức AA) |
 | Kiểm soát chi phí AI | Mỗi tài khoản có 120 credit miễn phí mỗi tháng (1 credit = 1 phút phụ đề); hết credit thì không mở lượt dịch mới |
 
-Các yêu cầu về độ trễ, độ ổn định, chất lượng dịch và credit được đối chiếu với kết quả đo ở Bảng 4.5. Giới hạn
-tải đồng thời được đo ở mục 3.9.2. Mục 2.9 nối các yêu cầu chức năng với phần thiết kế đáp ứng chúng.
+Bảng 4.5 ở chương 4 đối chiếu từng yêu cầu trong Bảng 2.3 với phép đo hoặc test kiểm chứng nó. Mục 2.9 nối các yêu
+cầu chức năng với phần thiết kế đáp ứng chúng.
 
 ## 2.2 Biểu đồ use case
 
@@ -261,18 +265,25 @@ timestamp } }`, dùng mã trạng thái HTTP thật (không trả 200 kèm `succ
 
 **Bảng 2.10. Các module của API NestJS**
 
-| Module                               | Trách nhiệm                                                                               |
-| ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `auth`, `users`, `mail`              | Đăng ký, xác thực email, đăng nhập (email, Google, tiện ích qua mã dùng một lần), token, ảnh đại diện, gửi email |
-| `translate`                          | `POST /translate`, cổng WebSocket `/ws/translate`, phiên dịch, phân lượt, nhà cung cấp AI |
-| `conversations`                      | Lưu, liệt kê, tìm kiếm, xoá hội thoại và bản ghi âm                                       |
-| `minutes`, `summarization`           | Sinh biên bản bằng mô hình ngôn ngữ lớn                                                   |
-| `translation-contexts`, `glossaries` | Ngữ cảnh dịch và bảng thuật ngữ (cá nhân và nhóm)                                         |
-| `conference`                         | Phòng họp, cổng `/ws/conference`, điều khiển SFU, chat, biên bản họp                      |
-| `teams`                              | Nhóm, thành viên, vai trò, lời mời                                                        |
-| `credits`, `usage`                   | Sổ cái credit, đo lượng sử dụng, thanh toán, webhook                                      |
-| `preferences`                        | Tuỳ chọn tài khoản dùng chung mọi client                                                  |
-| `storage`, `redis`, `health`, `meta` | Hạ tầng: R2, Redis, kiểm tra sức khoẻ                                                     |
+| Module                               | Trách nhiệm                                                                               | Phụ thuộc trực tiếp                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `auth`, `users`, `mail`              | Đăng ký, xác thực email, đăng nhập (email, Google, tiện ích qua mã dùng một lần), token, ảnh đại diện, gửi email | `redis`, `storage`                    |
+| `translate`                          | `POST /translate`, cổng WebSocket `/ws/translate`, phiên dịch, phân lượt, nhà cung cấp AI | `auth`, `credits`, `usage`                             |
+| `conversations`                      | Lưu, liệt kê, tìm kiếm, xoá hội thoại và bản ghi âm                                       | `auth`, `storage`, `summarization`, `usage`            |
+| `minutes`, `summarization`           | Sinh biên bản bằng mô hình ngôn ngữ lớn                                                   | `auth`, `conversations`, `credits`, `usage`            |
+| `translation-contexts`, `glossaries` | Ngữ cảnh dịch và bảng thuật ngữ (cá nhân và nhóm)                                         | `auth`, `teams`                                        |
+| `conference`                         | Phòng họp, cổng `/ws/conference`, điều khiển SFU, chat, biên bản họp                      | `auth`, `credits`, `minutes`, `translate`, `usage`     |
+| `teams`                              | Nhóm, thành viên, vai trò, lời mời                                                        | `auth`                                                 |
+| `credits`, `usage`                   | Sổ cái credit, đo lượng sử dụng, thanh toán, webhook                                      | —                                                      |
+| `preferences`                        | Tuỳ chọn tài khoản dùng chung mọi client                                                  | `auth`                                                 |
+| `storage`, `redis`, `health`, `meta` | Hạ tầng: R2, Redis, kiểm tra sức khoẻ                                                     | —                                                      |
+
+Cột cuối lấy từ danh sách `imports` của từng module NestJS. Các phụ thuộc chỉ đi một chiều, từ chức năng xuống
+hạ tầng, và không có vòng: `conference` dùng `translate` và `minutes`, nhưng không module nào dùng ngược lại
+`conference`. Có một chỗ thiếu phụ thuộc là cố ý: `translate` không phụ thuộc vào `translation-contexts` hay
+`glossaries`. Client đọc ngữ cảnh dịch và thuật ngữ qua REST rồi gửi các gợi ý cần dùng kèm `client.session.start`,
+nên luồng dịch thời gian thực không phải truy vấn thư viện ở mỗi lượt, và quyền đọc thư viện chỉ được kiểm tra ở
+một chỗ.
 
 ### 2.4.4 Luồng dữ liệu một lượt dịch
 
@@ -334,6 +345,12 @@ audio/video của người dùng lên, và một phiên nhận để kéo track 
 duyệt và SFU qua WebRTC, còn phụ đề và giọng dịch vẫn đi qua `/ws/conference`. Khi người dùng rời phòng, API cập
 nhật thời điểm rời (`leftAt`).
 
+Hình cũng có các nhánh lỗi. Phòng không tồn tại hoặc đã kết thúc thì `conference.join` bị từ chối với mã
+`room_not_found` hoặc `room_ended`. SFU lỗi hoặc quá hạn thì yêu cầu phát nhận mã `sfu_unavailable`. Cùng một tài
+khoản vào phòng lần nữa (ví dụ mở thêm trên điện thoại) thì socket cũ bị đóng với mã 4000. Khi chủ phòng kết thúc
+họp, mọi socket nhận `conference.ended` rồi bị đóng với mã 4001, và client không được kết nối lại. Client ở đây là
+trình duyệt hoặc ứng dụng di động, vì cả hai nói cùng giao thức.
+
 ![Hình 2.9. Biểu đồ tuần tự làm mới token](hinh/hinh-2-9-tuan-tu-lam-moi-token.png)
 
 Hình 2.9 mô tả cơ chế refresh token xoay vòng: mỗi refresh token chỉ dùng được một lần. Khi một token đã dùng
@@ -370,8 +387,9 @@ và Hình 2.12 thể hiện các bảng nghiệp vụ chính; các bảng thanh 
 Hai quyết định thiết kế cần giải thích trước khi đọc lược đồ:
 
 - **Dữ liệu cá nhân không có khoá ngoại tới `User`.** Các cột `ownerId` của `Conversation`, `Conference`,
-  `TranslationContext` và `Glossary` là cột thường (`TeamMember.userId` cũng vậy), nên trong Hình 2.11 bảng `User` chỉ nối với
-  `UserPreferences`. Lựa chọn này có chủ ý. Mọi truy vấn lịch sử đều lọc theo `ownerId` lấy từ token đã xác thực,
+  `TranslationContext` và `Glossary` là cột thường (`TeamMember.userId` và
+  `ConferenceParticipant.userId` cũng vậy). Trong Hình 2.11 và Hình 2.12, các liên kết này được vẽ bằng nét đứt để
+  phân biệt với khoá ngoại thật (nét liền). Lựa chọn này có chủ ý. Mọi truy vấn lịch sử đều lọc theo `ownerId` lấy từ token đã xác thực,
   không bao giờ theo mã do client gửi, nên một người không đọc được dữ liệu của người khác (chống lỗi IDOR) dù không
   có phép nối nào tới bảng tài khoản. Bảng định danh và bảng lịch sử vì thế tách rời: có thể dọn lịch sử mà không
   đụng tới schema tài khoản. Cái giá là cơ sở dữ liệu không tự xoá dữ liệu theo tài khoản; việc đó thuộc về tầng
@@ -431,15 +449,15 @@ Hai quyết định thiết kế cần giải thích trước khi đọc lược
 | searchText                | String?  | Văn bản đã chuẩn hoá để tìm kiếm (chỉ mục trigram) |
 | offsetMs                  | Int?     | Vị trí của lượt trong bản ghi âm                   |
 
-**Bảng 2.14. Bảng `Conference` và `ConferenceParticipant`**
+**Bảng 2.14. Các bảng của họp video**
 
-| Bảng                  | Trường chính                                                                    | Mô tả                                                    |
-| --------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Conference            | id, ownerId, title, status, startedAt, endedAt                                  | Phòng họp và trạng thái (mặc định `waiting` khi mới tạo) |
-| ConferenceParticipant | id, conferenceId, userId, displayName, sourceLanguage, status, joinedAt, leftAt | Người tham gia và ngôn ngữ nói                           |
-| ConferenceTurn        | id, conferenceId, participantId, sourceLanguage, sourceText, translations       | Lượt nói trong họp và bản dịch                           |
-| ConferenceMessage     | id, conferenceId, participantId, text, sourceLanguage                           | Tin nhắn chat                                            |
-| ConferenceMinutes     | id, conferenceId, status, summary, keyPoints, decisions                         | Biên bản họp                                             |
+| Bảng                  | Trường chính (kiểu)                                                                                                                            | Mô tả                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Conference            | id (String), ownerId (String), title (String?), status (String), startedAt, endedAt (DateTime?)                                                | Phòng họp và trạng thái (mặc định `waiting` khi mới tạo) |
+| ConferenceParticipant | id, conferenceId, userId (String), displayName (String?), sourceLanguage (String), status (String), joinedAt (DateTime), leftAt (DateTime?)    | Người tham gia và ngôn ngữ nói (mặc định `joined`)       |
+| ConferenceTurn        | id, conferenceId, participantId (String), sourceLanguage (String), sourceText (String), translations (Json?)                                   | Lượt nói trong họp và bản dịch                           |
+| ConferenceMessage     | id, conferenceId, participantId (String), text (String), sourceLanguage (String)                                                               | Tin nhắn chat, lưu bằng ngôn ngữ gốc                      |
+| ConferenceMinutes     | id, conferenceId (String), status (String), summary (String), keyPoints, decisions (String[]), generatedAt (DateTime?)                         | Biên bản họp                                             |
 
 **Bảng 2.15. Các bảng còn lại**
 
@@ -499,7 +517,7 @@ Khi không chạy ở môi trường production, API tự sinh tài liệu OpenA
 |                  |                 | `client.turn.speculate`                                    | Báo im lặng ngắn, bắt đầu dịch suy đoán                |
 |                  |                 | `client.session.end`                                       | Đóng lượt, yêu cầu chốt và dịch                        |
 |                  | Server → Client | `server.session.ready`                                     | Lượt được chấp nhận: mã lượt, chế độ thực tế           |
-|                  |                 | `server.transcript.partial` / `.final` / `.display`        | Văn bản tạm, văn bản cuối, văn bản hiển thị            |
+|                  |                 | `server.transcript.partial` / `.delta` / `.final` / `.display` | Văn bản tạm (`.delta` tách phần đã ổn định và chưa ổn định), văn bản cuối, văn bản hiển thị |
 |                  |                 | `server.translation.delta` / `.partial` / `.polished`      | Bản dịch từng phần, bản dịch tạm, bản sau hậu biên tập |
 |                  |                 | `server.audio.frame`                                       | Âm thanh bản dịch                                      |
 |                  |                 | `server.session.ended`                                     | Lượt khép lại, kèm lý do                               |

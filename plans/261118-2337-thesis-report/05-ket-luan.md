@@ -43,6 +43,11 @@ khi chuyển từ tập kiểm tra sạch sang âm thanh thật; và một cơ c
   nói liên tục, nhánh dịch của cuộc họp bị bỏ bớt lượt.
 - **Chưa kiểm chứng đầy đủ** cuộc họp giữa hai mạng thực khác nhau (Wi-Fi và 4G), tiếng vọng trên loa ngoài của máy tính, và
   thử nghiệm với người dùng thật.
+- **Kết nối thời gian thực chưa ổn định hoàn toàn.** Trong lần đo hội thoại 10 phút trên production, kết nối WebSocket
+  rớt hai lần. Cơ chế tự nối lại giữ được mọi lượt, nhưng nguyên nhân rớt chưa được xác định và một lần đo chưa đủ để
+  biết tần suất.
+- **Bản ghi âm hội thoại** nằm trong một bucket cho đọc công khai, chỉ được bảo vệ bằng tên tệp ngẫu nhiên 64 bit; cần
+  chuyển sang bucket riêng tư trước khi đưa hệ thống ra công chúng.
 - **Ứng dụng di động** đã có các chức năng chính của web nhưng mới chạy ở bản build phát triển trên các thiết bị đã đăng
   ký, chưa phát hành lên App Store hay Google Play, và chưa nghe lại được bản ghi âm hội thoại.
 - **Tiện ích Chrome** chưa có trên Chrome Web Store; người dùng cài từ tệp zip ở chế độ nhà phát triển.

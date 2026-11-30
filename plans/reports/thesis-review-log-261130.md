@@ -137,3 +137,30 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Mục 2.6 giải thích ownerId không có khoá ngoại, translations dạng JSON, bảy nhóm bảng, danh sách cho phép thanh toán.
 - Bảng 2.17 thêm chiều Server → Client của /ws/conference; mục 2.8 thêm phân quyền, giới hạn tần suất, token WebSocket qua Sec-WebSocket-Protocol, bản ghi âm trong bucket đọc công khai.
 - Hình 2.5 thêm Google và SMTP; Hình 2.7 thêm bước cấp phép và server.session.ended. Build: 107 trang, 26/26 ảnh.
+
+## Vòng 14 (20:50, 30/11/2026): chương 2 lên 8,7
+
+- Bảng 2.10 thêm cột phụ thuộc trực tiếp, lấy từ imports của các module NestJS; nêu rõ không có vòng và translate không phụ thuộc thư viện ngữ cảnh.
+- Bảng 2.14 đổi tên thành 'Các bảng của họp video' và ghi kiểu dữ liệu.
+- Hình 2.11, 2.12 thêm nét đứt cho liên kết logic ownerId/userId (không khoá ngoại).
+- Bảng 2.2 thêm cột phạm vi (trọng tâm / hỗ trợ) theo phần Mở đầu.
+- Build: 107 trang, 26/26 ảnh. Chưa commit vòng này.
+
+## Vòng 15 (21:00–21:40, 30/11/2026): kiểm thử trên production, sửa bảng kiểm chứng, bổ sung hình
+
+- Đo hội thoại 10 phút trên production (Playwright, micro giả phát giọng tổng hợp tiếng Anh, tài khoản thử): 601 s, 103 lượt lưu, 0 server.error, 2 lần rớt WebSocket tự nối lại (7,0 s và 0,6 s), 3 lượt gửi lại đều có bản dịch; văn bản tạm trung vị 332 ms; chốt lượt tới âm thanh đầu tiên 1.466 ms p50.
+- Kiểm tra giao diện: 90 lần tải trang công khai (3 ngôn ngữ, 2 chế độ, 3 độ rộng) và 30 lần tải màn hình ứng dụng, không cuộn ngang; axe-core 0 vi phạm tương phản trên 3.972 nút, 206 nút chưa xác định.
+- Chạy lại 11 tệp test bảo mật/giới hạn tải của API: 119/119 đạt.
+- Chương 4: thêm mục 4.5.5 Kiểm thử trên production; mục 4.5.6 và Bảng 4.5 đối chiếu đủ yêu cầu phi chức năng (7 đạt, 3 đạt một phần, 2 chưa kiểm chứng); Hình 4.4 thay bằng ảnh đang dịch thật; Hình 4.11 thay bằng ảnh khung dịch 0.6.1 từ bộ test e2e (ghi rõ dữ liệu mẫu).
+- Chương 2: Hình 2.6, 2.8 vẽ lại (client web hoặc di động, nhánh lỗi room_not_found/room_ended/sfu_unavailable, mã đóng 4000/4001); Bảng 2.17 thêm server.transcript.delta (sự kiện web thật sự nhận).
+- Build: 111 trang, 26/26 ảnh. Còn TODO ảnh di động 4.14–4.17.
+
+## Vòng 16 (21:50, 30/11/2026): rà soát số liệu và bằng chứng toàn báo cáo
+
+- Rút 687 con số từ Mở đầu đến Kết luận và tìm trong docs/, benchmarks/, services/, apps/, packages/: 681 có trong nguồn; 6 còn lại đã kiểm tay (Whisper 680.000 giờ từ bài báo [10]; Zipformer 70k giờ, LID 99,6/70,7 có trong nguồn dưới dạng khác; 17,9 s là số đo hôm nay).
+- Kiểm tra cùng-xuất-hiện trên 178 dòng có từ hai số: 160 đạt; 18 dòng còn lại kiểm tay, đều có nguồn (số đo 30/11, số suy ra như 77,8 = 100 − 22,2 và 18/76 = 23,7%, hoặc dòng gộp nhiều nguồn).
+- Bảng 4.4 khớp từng dòng với log CI 46274582046 (a660e471, 13/13 job): tổng 8.215 đạt, 28 bỏ qua.
+- Sửa mục 1.2.7: các nhóm người dùng là giả định thiết kế, không có khảo sát người dùng; bỏ con số '2 đến 6 người' không có nguồn.
+- Chép kịch bản và kết quả thô kiểm thử 30/11 vào bang-chung/kiem-thu-production-261130/ (không chứa thông tin đăng nhập).
+- Kết luận: thêm hai hạn chế có bằng chứng (rớt kết nối trong lần đo 10 phút; bucket bản ghi âm đọc công khai).
+- Build: 112 trang, 26/26 ảnh.

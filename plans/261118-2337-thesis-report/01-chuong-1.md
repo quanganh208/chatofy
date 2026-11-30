@@ -104,12 +104,12 @@ nhóm, và chạy phần xử lý tiếng nói cục bộ để giảm chi phí 
 
 ### 1.2.7 Đối tượng người dùng
 
-Dựa trên khảo sát, Chatofy xác định hai nhóm người dùng chính và hai nhóm phụ:
+Từ các khoảng trống ở Bảng 1.1, đồ án đặt giả định về hai nhóm người dùng chính và hai nhóm phụ. Đây là giả định
+thiết kế để định hướng chức năng, chưa được kiểm chứng bằng khảo sát hay phỏng vấn người dùng:
 
 - **Người đi làm Việt Nam trao đổi với đối tác nói tiếng Anh hoặc tiếng Trung** (nhóm chính): cần dịch trong các
   buổi gặp trực tiếp và các cuộc gọi trên Google Meet hoặc Zoom.
-- **Nhóm làm việc đa quốc gia quy mô nhỏ, từ 2 đến 6 người** (nhóm chính): cần một phòng họp mà mỗi người nói tiếng
-  của mình.
+- **Nhóm làm việc đa quốc gia quy mô nhỏ** (nhóm chính): cần một phòng họp mà mỗi người nói tiếng của mình.
 - **Khách du lịch và người Việt ra nước ngoài** (nhóm phụ): cần hội thoại ngắn mặt đối mặt.
 - **Doanh nghiệp nhỏ có thuật ngữ chuyên ngành** (nhóm phụ): cần một bảng thuật ngữ dùng chung cho cả nhóm.
 

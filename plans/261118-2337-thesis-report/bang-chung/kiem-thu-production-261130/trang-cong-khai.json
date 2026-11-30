@@ -1,0 +1,1292 @@
+[
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 375,
+    "path": "/",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Mỗi người một thứ tiếng, vẫn hiểu nhau.",
+    "contrast": {
+      "violations": 0,
+      "passes": 75,
+      "incomplete": 4,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 375,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Bảng giá",
+    "contrast": {
+      "violations": 0,
+      "passes": 34,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 375,
+    "path": "/extension",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Dịch ngay trong cuộc gọi",
+    "contrast": {
+      "violations": 0,
+      "passes": 91,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 375,
+    "path": "/login",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Đăng nhập",
+    "contrast": {
+      "violations": 0,
+      "passes": 12,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 375,
+    "path": "/register",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Tạo tài khoản",
+    "contrast": {
+      "violations": 0,
+      "passes": 14,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 768,
+    "path": "/",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Mỗi người một thứ tiếng, vẫn hiểu nhau.",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 768,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Bảng giá",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 768,
+    "path": "/extension",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Dịch ngay trong cuộc gọi",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 768,
+    "path": "/login",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Đăng nhập",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 768,
+    "path": "/register",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Tạo tài khoản",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Mỗi người một thứ tiếng, vẫn hiểu nhau.",
+    "contrast": {
+      "violations": 0,
+      "passes": 84,
+      "incomplete": 3,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Bảng giá",
+    "contrast": {
+      "violations": 0,
+      "passes": 47,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/extension",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Dịch ngay trong cuộc gọi",
+    "contrast": {
+      "violations": 0,
+      "passes": 99,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/login",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Đăng nhập",
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/register",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Tạo tài khoản",
+    "contrast": {
+      "violations": 0,
+      "passes": 18,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Mỗi người một thứ tiếng, vẫn hiểu nhau.",
+    "contrast": {
+      "violations": 0,
+      "passes": 75,
+      "incomplete": 4,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Bảng giá",
+    "contrast": {
+      "violations": 0,
+      "passes": 34,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/extension",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Dịch ngay trong cuộc gọi",
+    "contrast": {
+      "violations": 0,
+      "passes": 91,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/login",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Đăng nhập",
+    "contrast": {
+      "violations": 0,
+      "passes": 12,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/register",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Tạo tài khoản",
+    "contrast": {
+      "violations": 0,
+      "passes": 14,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Mỗi người một thứ tiếng, vẫn hiểu nhau.",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Bảng giá",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/extension",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Dịch ngay trong cuộc gọi",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/login",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Đăng nhập",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/register",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Tạo tài khoản",
+    "contrast": null
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Mỗi người một thứ tiếng, vẫn hiểu nhau.",
+    "contrast": {
+      "violations": 0,
+      "passes": 84,
+      "incomplete": 3,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Bảng giá",
+    "contrast": {
+      "violations": 0,
+      "passes": 47,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/extension",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Dịch ngay trong cuộc gọi",
+    "contrast": {
+      "violations": 0,
+      "passes": 99,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/login",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Đăng nhập",
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "vi",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/register",
+    "status": 200,
+    "lang": "vi",
+    "overflowPx": 0,
+    "h1": "Tạo tài khoản",
+    "contrast": {
+      "violations": 0,
+      "passes": 18,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 375,
+    "path": "/",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Speak your language. Be understood in theirs.",
+    "contrast": {
+      "violations": 0,
+      "passes": 75,
+      "incomplete": 4,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 375,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Pricing",
+    "contrast": {
+      "violations": 0,
+      "passes": 34,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 375,
+    "path": "/extension",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Translation inside your calls",
+    "contrast": {
+      "violations": 0,
+      "passes": 91,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 375,
+    "path": "/login",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Sign in",
+    "contrast": {
+      "violations": 0,
+      "passes": 12,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 375,
+    "path": "/register",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Create your account",
+    "contrast": {
+      "violations": 0,
+      "passes": 14,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 768,
+    "path": "/",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Speak your language. Be understood in theirs.",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 768,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Pricing",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 768,
+    "path": "/extension",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Translation inside your calls",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 768,
+    "path": "/login",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Sign in",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 768,
+    "path": "/register",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Create your account",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Speak your language. Be understood in theirs.",
+    "contrast": {
+      "violations": 0,
+      "passes": 84,
+      "incomplete": 3,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Pricing",
+    "contrast": {
+      "violations": 0,
+      "passes": 47,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/extension",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Translation inside your calls",
+    "contrast": {
+      "violations": 0,
+      "passes": 99,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/login",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Sign in",
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/register",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Create your account",
+    "contrast": {
+      "violations": 0,
+      "passes": 18,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Speak your language. Be understood in theirs.",
+    "contrast": {
+      "violations": 0,
+      "passes": 75,
+      "incomplete": 4,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Pricing",
+    "contrast": {
+      "violations": 0,
+      "passes": 34,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/extension",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Translation inside your calls",
+    "contrast": {
+      "violations": 0,
+      "passes": 91,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/login",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Sign in",
+    "contrast": {
+      "violations": 0,
+      "passes": 12,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/register",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Create your account",
+    "contrast": {
+      "violations": 0,
+      "passes": 14,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Speak your language. Be understood in theirs.",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Pricing",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/extension",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Translation inside your calls",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/login",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Sign in",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/register",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Create your account",
+    "contrast": null
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Speak your language. Be understood in theirs.",
+    "contrast": {
+      "violations": 0,
+      "passes": 84,
+      "incomplete": 3,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Pricing",
+    "contrast": {
+      "violations": 0,
+      "passes": 47,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/extension",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Translation inside your calls",
+    "contrast": {
+      "violations": 0,
+      "passes": 99,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/login",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Sign in",
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "en",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/register",
+    "status": 200,
+    "lang": "en",
+    "overflowPx": 0,
+    "h1": "Create your account",
+    "contrast": {
+      "violations": 0,
+      "passes": 18,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 375,
+    "path": "/",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "各说各的语言，照样听得懂。",
+    "contrast": {
+      "violations": 0,
+      "passes": 74,
+      "incomplete": 4,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 375,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "价格",
+    "contrast": {
+      "violations": 0,
+      "passes": 34,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 375,
+    "path": "/extension",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "在通话里直接翻译",
+    "contrast": {
+      "violations": 0,
+      "passes": 91,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 375,
+    "path": "/login",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "登录",
+    "contrast": {
+      "violations": 0,
+      "passes": 12,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 375,
+    "path": "/register",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "注册账号",
+    "contrast": {
+      "violations": 0,
+      "passes": 14,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 768,
+    "path": "/",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "各说各的语言，照样听得懂。",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 768,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "价格",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 768,
+    "path": "/extension",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "在通话里直接翻译",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 768,
+    "path": "/login",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "登录",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 768,
+    "path": "/register",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "注册账号",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "各说各的语言，照样听得懂。",
+    "contrast": {
+      "violations": 0,
+      "passes": 83,
+      "incomplete": 3,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "价格",
+    "contrast": {
+      "violations": 0,
+      "passes": 47,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/extension",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "在通话里直接翻译",
+    "contrast": {
+      "violations": 0,
+      "passes": 99,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/login",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "登录",
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "light",
+    "width": 1440,
+    "path": "/register",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "注册账号",
+    "contrast": {
+      "violations": 0,
+      "passes": 18,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "各说各的语言，照样听得懂。",
+    "contrast": {
+      "violations": 0,
+      "passes": 74,
+      "incomplete": 4,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "价格",
+    "contrast": {
+      "violations": 0,
+      "passes": 34,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/extension",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "在通话里直接翻译",
+    "contrast": {
+      "violations": 0,
+      "passes": 91,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/login",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "登录",
+    "contrast": {
+      "violations": 0,
+      "passes": 12,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 375,
+    "path": "/register",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "注册账号",
+    "contrast": {
+      "violations": 0,
+      "passes": 14,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "各说各的语言，照样听得懂。",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "价格",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/extension",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "在通话里直接翻译",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/login",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "登录",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 768,
+    "path": "/register",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "注册账号",
+    "contrast": null
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "各说各的语言，照样听得懂。",
+    "contrast": {
+      "violations": 0,
+      "passes": 83,
+      "incomplete": 3,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/pricing",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "价格",
+    "contrast": {
+      "violations": 0,
+      "passes": 47,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/extension",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "在通话里直接翻译",
+    "contrast": {
+      "violations": 0,
+      "passes": 99,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/login",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "登录",
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "locale": "zh",
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/register",
+    "status": 200,
+    "lang": "zh-CN",
+    "overflowPx": 0,
+    "h1": "注册账号",
+    "contrast": {
+      "violations": 0,
+      "passes": 18,
+      "incomplete": 0,
+      "samples": []
+    }
+  }
+]

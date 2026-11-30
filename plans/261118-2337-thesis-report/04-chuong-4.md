@@ -160,10 +160,11 @@ phản hồi.
 
 ![Hình 4.3. Trang dịch một chiều](anh/anh-4-3-dich-mot-chieu.png)
 
-![Hình 4.4. Trang dịch hai chiều](anh/anh-4-4-dich-hai-chieu.png)
+![Hình 4.4. Trang dịch hai chiều trong lúc dịch](anh/anh-4-4-dich-hai-chieu.png)
 
-<!-- TODO nhóm: thay Hình 4.3 hoặc 4.4 bằng ảnh đang dịch thật (văn bản nguồn và bản dịch đang hiện). Máy chụp
-ảnh không build được sidecar tiếng nói (mạng chặn chứng chỉ TLS), nên chỉ chụp được trạng thái chờ. -->
+Hình 4.4 được chụp trên production ở phút thứ hai của lần đo hội thoại 10 phút (mục 4.5.5). Đầu vào là giọng tổng hợp
+tiếng Anh phát qua micro giả, nên mọi lượt đều nằm bên tiếng Anh; văn bản, bản dịch và nhãn ngôn ngữ trên ảnh là đầu ra
+thật của hệ thống.
 
 Thanh bên trái là điều hướng chính: dịch một chiều, dịch hai chiều, cuộc họp, lịch sử, bảng thuật ngữ, cài đặt, cùng
 số credit còn lại. Thanh dưới cùng có nút bắt đầu hội thoại (nút duy nhất dùng màu nhấn trên màn hình), các nút toàn
@@ -216,11 +217,14 @@ quyết định và việc cần làm.
 
 ### 4.4.7 Tiện ích Chrome
 
-![Hình 4.11. Khung dịch của tiện ích trên cuộc gọi Google Meet](anh/anh-4-11-tien-ich-meet.png)
+![Hình 4.11. Khung dịch của tiện ích bản 0.6.1, dựng bằng bộ test e2e với dữ liệu mẫu](anh/anh-4-11-tien-ich-meet.png)
 
-<!-- TODO nhóm: chụp lại Hình 4.11. Ảnh hiện tại là khung dịch cũ; giao diện tiện ích đã được làm lại từ bản 0.5.0.
-Chụp khung dịch mới trên một cuộc gọi Google Meet thật (đang dịch, có vài lượt), làm mờ mã cuộc họp, ghi đè
-anh/anh-4-11-tien-ich-meet.png. -->
+Hình 4.11 là ảnh do bộ test e2e của tiện ích (`apps/extension/e2e/run.mjs`) chụp: bản build 0.6.1 được nạp vào Chromium,
+và khung dịch được dựng trên một trang giả lập địa chỉ Google Meet với ba lượt hội thoại mẫu của bộ test, không phải một
+cuộc gọi thật. Giao diện tiện ích đang ở tiếng Anh. Ảnh dùng để minh hoạ bố cục khung dịch hiện tại.
+
+<!-- TODO nhóm (tuỳ chọn): nếu muốn, thay Hình 4.11 bằng ảnh khung dịch trên một cuộc gọi Google Meet thật (làm mờ mã cuộc
+họp), ghi đè anh/anh-4-11-tien-ich-meet.png và bỏ đoạn giải thích về dữ liệu mẫu ở trên. -->
 
 Tiện ích thu âm thanh của tab cuộc gọi, nên dịch được lời của những người khác mà không bị lẫn với âm thanh phát ra.
 Trong cuộc gọi, khung dịch nổi trên trang (Hình 4.11) là nơi điều khiển chính. Người dùng kéo thanh tiêu đề để di chuyển
@@ -354,7 +358,7 @@ này hiện rỗng. Ngoài ra, các test kiểm tra ngưỡng tương phản c�
 chế độ sáng và tối.
 
 Giới hạn của cách làm này: môi trường test (happy-dom) không có mô hình hộp, nên căn lề, tràn khung và mọi thứ đo bằng pixel
-vẫn phải kiểm tra thủ công ở ba kích thước màn hình.
+vẫn phải kiểm tra ngoài test đơn vị. Mục 4.5.5 kiểm tra việc tràn ngang ở ba kích thước màn hình bằng trình duyệt thật.
 
 Ứng dụng di động có một bộ kiểm tra riêng (`style-gate.test.ts`) đọc toàn bộ mã nguồn của ứng dụng: cấm mã màu viết tay,
 cấm cách định kiểu cũ ngoài danh sách cho phép (danh sách này nay đã rỗng), và đếm tối đa một nút màu nhấn cho mỗi trạng
@@ -374,29 +378,86 @@ giới hạn, không phát sinh lỗi.
 **Hạn mức dịch máy.** Test đơn vị mô phỏng nhà cung cấp trả lỗi 429 và kiểm tra hệ thống chờ đúng thời gian yêu cầu, chuyển sang
 mô hình dự phòng, và vẫn giữ văn bản nguồn khi việc dịch thất bại.
 
-### 4.5.5 Đối chiếu tiêu chí thành công
+### 4.5.5 Kiểm thử trên production
 
-**Bảng 4.5. Đối chiếu với tiêu chí thành công đặt ra**
+Ngày 30/11/2026, nhóm chạy thêm ba đợt kiểm thử trên bản production để có số liệu cho các yêu cầu phi chức năng chưa
+được đo riêng. Các kịch bản dùng Playwright điều khiển Chromium và đăng nhập bằng một tài khoản thử của nhóm.
+Kịch bản và kết quả thô (mọi sự kiện WebSocket của lần đo 10 phút, kết quả từng lần tải trang) được lưu trong
+thư mục `bang-chung/kiem-thu-production-261130/` của báo cáo.
 
-| Tiêu chí                                           | Kết quả                                                                                                                                                                              | Đánh giá                                                 |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| Độ trễ đầu-cuối dưới 2 s                           | Phòng thí nghiệm: 907 ms p50, 1.582 ms p95. Production, giọng thật: 1,54 s p50 khi dùng lại bản dịch suy đoán, 2,16 s khi không                                                      | Đạt trong phòng thí nghiệm; đạt một phần trên production |
-| Hội thoại 10 phút không rớt                        | Rớt kết nối giữa chừng được tự nối lại, giữ 19/19 lượt trên production. Chưa có phép đo riêng cho hội thoại liên tục 10 phút                                                         | Đạt một phần                                             |
-| Ít nhất 70% lượt không có lỗi nghiêm trọng         | 77,8% lượt không có lỗi nghiêm trọng nào, kể cả lỗi nghe (162 lượt, 17 hội thoại). Bổ sung ngữ cảnh cho hậu biên tập giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3% | Đạt                                                      |
-| 120 credit miễn phí mỗi tháng, chặn khi hết        | Đã triển khai sổ cái credit, đo theo giây, không mở phiên khi dưới 1 credit                                                                                                          | Đạt                                                      |
-| Người dùng thử tự cài đặt và dùng không cần hỗ trợ | Chưa tổ chức thử nghiệm người dùng                                                                                                                                                   | Chưa đánh giá                                            |
+**Hội thoại liên tục 10 phút.** Trình duyệt mở trang dịch hai chiều Việt–Anh và dùng micro giả phát lặp lại một tệp âm
+thanh dài 53 giây, gồm 8 câu tiếng Anh, mỗi câu cách nhau 2,5 giây. Tệp được tạo bằng bộ tổng hợp giọng nói có sẵn của
+Windows, nên đây là giọng máy chứ không phải giọng người. Kịch bản ghi lại mọi kết nối WebSocket và thời điểm đến của
+từng sự kiện. Kết quả sau 601 giây:
+
+- Hội thoại không bị kết thúc và không có sự kiện `server.error` nào. Hội thoại được lưu vào lịch sử với 103 lượt và bản
+  ghi âm dài 10 phút 01 giây.
+- Kết nối WebSocket bị đóng hai lần, ở giây thứ 184 và 474 tính từ lúc bắt đầu. Lần thứ nhất, client thử nối lại hai lần
+  không thành rồi nối lại được sau 7,0 giây; lần thứ hai nối lại sau 0,6 giây. Sau mỗi lần nối lại, client gửi lại các
+  lượt chưa được trả lời (tổng cộng ba lượt), và cả ba đều có bản dịch, nên không lượt nói nào bị mất. Khoảng trống dài
+  nhất giữa hai văn bản cuối liên tiếp là 17,9 giây, rơi vào lần rớt thứ nhất. Phép đo này không xác định được nguyên
+  nhân của hai lần rớt.
+- Văn bản tạm được cập nhật với khoảng cách trung vị 332 ms giữa hai lần (p95 442 ms, 581 khoảng). Văn bản tạm đầu tiên
+  của một lượt đến sau trung vị 522 ms kể từ khi lượt được mở.
+- Từ lúc client gửi lệnh chốt lượt tới khung âm thanh dịch đầu tiên: trung vị 1.466 ms, p95 2.518 ms (102 lượt). Con số
+  này không gồm thời gian client chờ khoảng lặng trước khi chốt lượt, nên không so trực tiếp được với độ trễ đầu-cuối
+  ở Bảng 4.5.
+- Lịch sử ghi nhận hai người nói dù chỉ có một giọng: phần gán người nói đã tách nhầm ít nhất một lượt.
+
+Đây là một lần đo, với giọng máy và một kết nối mạng, nên nó cho thấy cơ chế tự nối lại hoạt động trong một hội thoại
+dài, chứ chưa đủ để ước lượng tần suất rớt kết nối.
+
+**Giao diện ở ba ngôn ngữ và ba độ rộng màn hình.** Kịch bản tải 5 trang công khai (`/`, `/pricing`, `/extension`,
+`/login`, `/register`) với cookie ngôn ngữ lần lượt là `vi`, `en`, `zh`, ở chế độ sáng và tối, tại 375×812, 768×1024 và
+1440×900, tổng cộng 90 lần tải. Mọi trang trả mã 200, thuộc tính `lang` của trang khớp ngôn ngữ đã chọn, tiêu đề đổi đúng
+ngôn ngữ, và không trang nào cuộn ngang. Sau khi đăng nhập, 5 màn hình ứng dụng (dịch một chiều, dịch hai chiều, lịch sử,
+bảng thuật ngữ, họp) được kiểm tra ở ba độ rộng và hai chế độ (30 lần tải), cũng không màn hình nào cuộn ngang.
+
+Độ tương phản được chấm bằng quy tắc `color-contrast` của axe-core 4.10.2, theo ngưỡng WCAG 2.1 mức AA. Trang công khai
+được chấm ở độ rộng 375 và 1440, màn hình ứng dụng ở cả ba độ rộng. Kết quả là 0 vi phạm trên 3.972 nút chữ (2.936 của
+trang công khai, 1.036 của màn hình ứng dụng). Có 206 nút axe không tự tính được độ tương phản; các nút này chưa được
+kiểm chứng tự động. Ứng dụng di động không nằm trong đợt kiểm tra này.
+
+**Test tự động cho bảo mật và giới hạn tải.** Nhóm chạy lại riêng 11 tệp test đơn vị của API: xác thực WebSocket khi bắt
+tay, lưu và xoay vòng refresh token (gồm phát hiện token bị dùng lại), đăng nhập tiện ích bằng mã dùng một lần, xác
+minh token Google, thu hồi phiên khi đổi mật khẩu, kiểm tra vai trò trong nhóm, trả 404 khi đọc hội thoại của người
+khác, và giới hạn lượt dịch đồng thời. Cả 119 test đều đạt.
+
+### 4.5.6 Đối chiếu tiêu chí thành công và yêu cầu phi chức năng
+
+Bảng 4.5 đối chiếu từng yêu cầu phi chức năng ở Bảng 2.3, cùng tiêu chí thử nghiệm người dùng ở phần Mở đầu, với bằng
+chứng hiện có. Một yêu cầu chỉ được đánh giá "Đạt" khi có phép đo hoặc test kiểm chứng trực tiếp.
+
+**Bảng 4.5. Đối chiếu kết quả với tiêu chí thành công và yêu cầu phi chức năng**
+
+| Yêu cầu                                         | Bằng chứng                                                                                                                                                                                                                                      | Đánh giá                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Độ trễ tới âm thanh dịch đầu tiên dưới 2 s      | Phòng thí nghiệm: 907 ms p50, 1.582 ms p95. Production, giọng thật: 1,54 s p50 khi dùng lại bản dịch suy đoán, 2,16 s khi không                                                                                                                  | Đạt trong phòng thí nghiệm; đạt một phần trên production |
+| Văn bản tạm cập nhật mỗi 300 ms                 | Production (mục 4.5.5): khoảng cách trung vị 332 ms, p95 442 ms                                                                                                                                                                                  | Đạt một phần (chậm hơn mục tiêu 32 ms)      |
+| Hội thoại 10 phút không bị rớt                  | Production, 601 s liên tục: hội thoại không bị kết thúc; 2 lần rớt kết nối tự nối lại sau 7,0 s và 0,6 s, 3 lượt được gửi lại và đều có bản dịch; lưu đủ 103 lượt. Phép đo cắt kết nối có chủ ý (mục 4.5.4): giữ 19/19 lượt                     | Đạt (một lần đo, giọng máy)                 |
+| Ít nhất 70% lượt không có lỗi nghiêm trọng      | 77,8% lượt không có lỗi nghiêm trọng nào, kể cả lỗi nghe (162 lượt, 17 hội thoại). Bổ sung ngữ cảnh cho hậu biên tập giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%                                                             | Đạt                                         |
+| Tối đa 6 lượt đồng thời, vượt mức thì từ chối   | Khi chưa giới hạn nhánh họp, hai người nói trong phòng làm `/translate` bị từ chối 112/112 lượt; sau khi giới hạn nhánh họp ở 4/6, `/translate` thông 4/4 lượt trong 5 lần chạy (mục 3.9.2). Test giới hạn lượt đồng thời đạt                   | Đạt; chưa đo theo số người dùng đồng thời   |
+| Nhận dạng và tổng hợp tiếng nói chạy cục bộ     | Nhận dạng, nhận diện ngôn ngữ và tổng hợp tiếng nói chạy trên CPU của máy chủ; chỉ dịch máy và tóm tắt gọi dịch vụ đám mây (Bảng 3.1)                                                                                                            | Đạt                                         |
+| Bảo mật                                         | 119/119 test bảo mật chạy lại ngày 30/11/2026 (mục 4.5.5), nằm trong 8.215 test của CI. Chưa có kiểm thử xâm nhập độc lập                                                                                                                        | Đạt ở mức test tự động                      |
+| Riêng tư                                        | Lịch sử và bản ghi âm chỉ đọc được qua API có xác thực, theo chủ sở hữu (test trả 404 với người khác đạt). Tệp ghi âm nằm trong bucket đọc công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit (mục 2.8)                                     | Đạt một phần                                |
+| Thêm ngôn ngữ chỉ cần một mục registry          | Mọi cặp ngôn ngữ được suy ra từ một danh sách (mục 2.4.2). Chưa thử thêm ngôn ngữ thứ tư                                                                                                                                                         | Chưa kiểm chứng                             |
+| Ba ngôn ngữ giao diện, ba độ rộng, tương phản AA | 90 lần tải trang công khai ở ba ngôn ngữ và 30 lần tải màn hình ứng dụng, ba độ rộng, hai chế độ: tiêu đề đổi đúng ngôn ngữ, không trang nào cuộn ngang; axe: 0 vi phạm tương phản trên 3.972 nút chữ, 206 nút chưa tự xác định được (mục 4.5.5). Ứng dụng di động chưa đo                          | Đạt trên web                                |
+| 120 credit miễn phí mỗi tháng, chặn khi hết     | Đã triển khai sổ cái credit, đo theo giây, không mở lượt mới khi dưới 1 credit                                                                                                                                                                  | Đạt                                         |
+| Người dùng thử tự cài đặt và dùng không cần hỗ trợ | Chưa tổ chức thử nghiệm người dùng                                                                                                                                                                                                           | Chưa kiểm chứng                             |
 
 ## 4.6 Kết luận
 
 Chương 4 đã trình bày môi trường triển khai tự quản với hai bộ dịch vụ tách biệt, quy trình CI gồm 13 job, quy trình triển
 khai có sao lưu trước migration và quy trình phát hành tiện ích, giao diện của các chức năng chính trên web, tiện ích Chrome và
 ứng dụng di động, và kết quả kiểm thử. Tại thời điểm viết báo cáo, hệ thống có 8.215 test tự động đều đạt, các quy tắc thiết
-kế được kiểm tra bằng test, và khả năng chịu rớt kết nối đã được kiểm chứng trên production. Trong năm tiêu chí thành công, hai tiêu chí đạt, hai tiêu chí đạt một phần, và một tiêu chí chưa được đánh giá
-do chưa tổ chức thử nghiệm với người dùng.
+kế được kiểm tra bằng test, và một hội thoại liên tục 10 phút trên production đã tự phục hồi sau hai lần rớt kết nối mà không
+mất lượt nào. Trong 12 yêu cầu ở Bảng 4.5, bảy yêu cầu đạt, ba yêu cầu đạt một phần (độ trễ trên production, nhịp cập
+nhật văn bản tạm, riêng tư của bản ghi âm), và hai yêu cầu chưa được kiểm chứng: khả năng thêm ngôn ngữ mới và thử nghiệm
+với người dùng.
 
 <!--
 Đã chụp (19/11/2026, bản local, 1440×900, chế độ sáng, tiếng Việt, tài khoản thử demo.baocao@example.com):
-4.1, 4.2, 4.3, 4.4, 4.7, 4.8, 4.9, 4.12, 4.13 — thư mục anh/. 4.5, 4.6, 4.10, 4.11 chụp ngày 28/11/2026 trên production (1440×881, riêng 4.6 ở 1440×900, tài khoản thử B22DCCN748, dữ liệu từ kịch bản đọc thật); mã cuộc họp trong 4.11 đã được làm mờ.
+4.1, 4.3, 4.7, 4.8, 4.9, 4.12, 4.13 — thư mục anh/. 4.2 chụp lại 29/11/2026 trên production. 4.4 chụp 30/11/2026 trên production trong lần đo 10 phút (giọng tổng hợp tiếng Anh). 4.11 thay ngày 30/11/2026 bằng ảnh của bộ test e2e tiện ích (bản 0.6.1, dữ liệu mẫu). 4.5, 4.6, 4.10, 4.11 chụp ngày 28/11/2026 trên production (1440×881, riêng 4.6 ở 1440×900, tài khoản thử B22DCCN748, dữ liệu từ kịch bản đọc thật); mã cuộc họp trong 4.11 đã được làm mờ.
 Danh sách ảnh ban đầu:
 4.1 /  ·  4.2 /login  ·  4.3 /translate/one-way khi đang dịch  ·  4.4 /translate/two-way khi đang dịch
 4.5 /history  ·  4.6 /history/[id]  ·  4.7 /glossary  ·  4.8 /conference sảnh  ·  4.9 phòng họp 2 người có phụ đề

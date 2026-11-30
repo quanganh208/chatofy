@@ -1,4 +1,6 @@
 erDiagram
+  User ||..o{ Conference : "ownerId"
+  User ||..o{ ConferenceParticipant : "userId"
   Conference ||--o{ ConferenceParticipant : "có"
   Conference ||--o{ ConferenceTurn : "gồm"
   Conference ||--o{ ConferenceMessage : "gồm"

@@ -1,5 +1,9 @@
 erDiagram
   User ||--o| UserPreferences : "có"
+  User ||..o{ Conversation : "ownerId"
+  User ||..o{ TranslationContext : "ownerId"
+  User ||..o{ Glossary : "ownerId"
+  User ||..o{ TeamMember : "userId"
   Conversation ||--o{ ConversationTurn : "gồm"
   Conversation ||--o| MeetingMinutes : "có"
   MeetingMinutes ||--o{ MinutesActionItem : "gồm"
