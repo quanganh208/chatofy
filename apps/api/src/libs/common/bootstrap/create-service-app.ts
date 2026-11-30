@@ -1,6 +1,10 @@
-import { Logger, type Type } from '@nestjs/common';
+import {
+  Logger,
+  type INestApplicationContext,
+  type Type,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NestFactory } from '@nestjs/core';
+import { ModulesContainer, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { WsAdapter } from '@nestjs/platform-ws';
 import type { Env } from '../config/env.schema';
@@ -111,12 +115,18 @@ export async function createServiceApp(
   return app;
 }
 
-/** Whether any module in the application provides `token`. */
-function binds(app: NestExpressApplication, token: symbol): boolean {
-  try {
-    app.get(token, { strict: false });
-    return true;
-  } catch {
-    return false;
+/**
+ * Whether any module in the application provides `token`.
+ *
+ * Read from the module registry, never by trying `app.get(token)` and catching
+ * the miss: NestFactory runs every call on the application inside its
+ * abort-on-error zone, so a lookup that misses ends the process before any
+ * catch sees it. The monolith binds every token and never missed one; a split
+ * service that sends no mail would die at boot.
+ */
+export function binds(app: INestApplicationContext, token: symbol): boolean {
+  for (const module of app.get(ModulesContainer).values()) {
+    if (module.providers.has(token)) return true;
   }
+  return false;
 }
