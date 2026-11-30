@@ -7,7 +7,7 @@ NestJS REST + WebSocket API for Chatofy: auth, the `/ws/translate` translation t
 Run from the monorepo root.
 
 ```bash
-# The ONE dev env file, at the repo root; src/config/env.schema.ts is the
+# The ONE dev env file, at the repo root; src/libs/common/config/env.schema.ts is the
 # authority for every api key (see docs/environment-variables.md)
 cp .env.example .env
 # Set AUTH_JWT_SECRET (the api refuses to start without it):

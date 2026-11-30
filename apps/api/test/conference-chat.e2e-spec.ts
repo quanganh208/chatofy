@@ -18,13 +18,13 @@ import request from 'supertest';
 import { ProviderRegistry } from '@chatofy/ai-providers';
 import { WS_SUBPROTOCOL } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
+import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { AiProvidersFactory } from '../src/modules/translate/providers/ai-providers.factory';
+import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
 import { InMemoryConferencePrisma } from './utils/in-memory-conference-prisma';
-import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */

@@ -14,7 +14,7 @@ import {
   piecesBetween,
   planSpeakerSplit,
   type Span,
-} from '../../../apps/api/src/modules/translate/session/speaker-change-split.ts';
+} from '../../../apps/api/src/services/realtime-translate/translate/session/speaker-change-split.ts';
 
 const ROOT = process.env.EDGE_REPLAY_ROOT ?? new URL('./data', import.meta.url).pathname;
 const SR = 16000;
@@ -23,9 +23,9 @@ if (!rid || ranges.length === 0) throw new Error('usage: trace-cases.mts <rid> <
 const windows = ranges.map((r) => r.split('-').map(Number) as [number, number]);
 
 type Word = { start: number; end: number; speaker_id: string; type: string; text: string };
-const words = (JSON.parse(readFileSync(`${ROOT}/scribe/${rid}.json`, 'utf8')).words as Word[]).filter(
-  (w) => w.type === 'word',
-);
+const words = (
+  JSON.parse(readFileSync(`${ROOT}/scribe/${rid}.json`, 'utf8')).words as Word[]
+).filter((w) => w.type === 'word');
 const raw = readFileSync(`${ROOT}/pcm/${rid}.pcm`);
 const all = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2);
 const turns = JSON.parse(readFileSync(`${ROOT}/turns/${rid}.json`, 'utf8')) as {
@@ -43,7 +43,9 @@ async function embed(pcm: Int16Array): Promise<number[]> {
 }
 const dot = (a: number[], b: number[]) => a.reduce((x, v, i) => x + v * b[i]!, 0);
 const speakersIn = (a: number, b: number) => {
-  const inside = words.filter((w) => ((w.start + w.end) / 2) * 1000 >= a && ((w.start + w.end) / 2) * 1000 < b);
+  const inside = words.filter(
+    (w) => ((w.start + w.end) / 2) * 1000 >= a && ((w.start + w.end) / 2) * 1000 < b,
+  );
   const by = new Map<string, string[]>();
   for (const w of inside) by.set(w.speaker_id, [...(by.get(w.speaker_id) ?? []), w.text]);
   return [...by.entries()].map(([s, t]) => `${s}:"${t.join(' ')}"`).join(' | ');
@@ -73,7 +75,9 @@ for (const t of turns) {
       );
     });
     const candidate = findSplitCandidate(buf, SR, { hasPreviousVoice: previous !== null });
-    const plan = candidate ? await planSpeakerSplit(candidate, (s) => embed(slice(s)), previous) : null;
+    const plan = candidate
+      ? await planSpeakerSplit(candidate, (s) => embed(slice(s)), previous)
+      : null;
     console.log(
       `  candidate=${candidate ? 'yes' : 'no'} plan=${
         plan

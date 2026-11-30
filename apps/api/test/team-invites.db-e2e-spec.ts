@@ -28,15 +28,15 @@ import {
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
   MailBudgetClass,
   MailPurpose,
   type MailDispatch,
   type MailSender,
-} from '../src/modules/mail/interfaces/mail-sender.interface';
-import { mintInviteToken } from '../src/modules/teams/invites/team-invite-token';
+} from '../src/libs/mail/interfaces/mail-sender.interface';
+import { mintInviteToken } from '../src/services/workspace/teams/invites/team-invite-token';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, successBody } from './utils/response-body';
 

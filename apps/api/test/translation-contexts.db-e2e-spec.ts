@@ -43,10 +43,10 @@ import {
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
-import { TranslationContextResponseDto } from '../src/modules/translation-contexts/dto/translation-contexts.dto';
+import { TranslationContextResponseDto } from '../src/services/workspace/translation-contexts/dto/translation-contexts.dto';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;

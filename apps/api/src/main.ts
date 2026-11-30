@@ -4,12 +4,15 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { WsAdapter } from '@nestjs/platform-ws';
 import { AppModule } from './app.module';
-import { DEFAULT_WEB_BASE_URL, type Env } from './config/env.schema';
-import { requestIdMiddleware } from './common/middleware/request-id.middleware';
-import { registerNarrowBodyLimits } from './common/middleware/narrow-body-limits';
-import { getSmtpConfig } from './modules/mail/mail.module';
-import { getR2Config } from './modules/storage/storage.module';
-import { setupSwagger } from './common/swagger/setup-swagger';
+import {
+  DEFAULT_WEB_BASE_URL,
+  type Env,
+} from './libs/common/config/env.schema';
+import { requestIdMiddleware } from './libs/common/middleware/request-id.middleware';
+import { registerNarrowBodyLimits } from './libs/common/middleware/narrow-body-limits';
+import { getSmtpConfig } from './libs/mail/mail.module';
+import { getR2Config } from './libs/storage/storage.module';
+import { setupSwagger } from './libs/common/swagger/setup-swagger';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {

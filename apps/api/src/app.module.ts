@@ -1,24 +1,20 @@
 import { Module } from '@nestjs/common';
-import { CommonModule } from './common/common.module';
-import { AppConfigModule } from './config/app-config.module';
-import { AuthModule } from './modules/auth/auth.module';
-import { CreditsModule } from './modules/credits/credits.module';
-import { ConversationsModule } from './modules/conversations/conversations.module';
-import { GlossariesModule } from './modules/glossaries/glossaries.module';
-import { TeamsModule } from './modules/teams/teams.module';
-import { TranslationContextsModule } from './modules/translation-contexts/translation-contexts.module';
-import { HealthModule } from './modules/health/health.module';
-import { MetaModule } from './modules/meta/meta.module';
-import { MinutesModule } from './modules/minutes/minutes.module';
-import { PreferencesModule } from './modules/preferences/preferences.module';
-import { StorageModule } from './modules/storage/storage.module';
-import { ConferenceModule } from './modules/conference/conference.module';
-import { TranslateModule } from './modules/translate/translate.module';
-import { UsersModule } from './modules/users/users.module';
+import { AuthGuardModule } from './libs/auth-guard/auth-guard.module';
+import { CommonModule } from './libs/common/common.module';
+import { AppConfigModule } from './libs/common/config/app-config.module';
+import { HealthModule } from './libs/health/health.module';
+import { MetaModule } from './libs/health/meta/meta.module';
+import { StorageModule } from './libs/storage/storage.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { BillingServiceModule } from './services/billing/billing-service.module';
+import { ConferenceServiceModule } from './services/conference/conference-service.module';
+import { IdentityServiceModule } from './services/identity/identity-service.module';
+import { AuthModule } from './services/identity/auth/auth.module';
+import { RealtimeTranslateServiceModule } from './services/realtime-translate/realtime-translate-service.module';
+import { WorkspaceServiceModule } from './services/workspace/workspace-service.module';
 
 /**
- * Root application module.
+ * The monolith: all five services composed in one process, talking in-process.
  * Imports only — no controllers or providers registered here.
  * AppConfigModule and PrismaModule are @Global so they need not be re-imported by feature modules.
  */
@@ -27,18 +23,15 @@ import { PrismaModule } from './prisma/prisma.module';
     AppConfigModule,
     PrismaModule,
     CommonModule,
-    AuthModule,
-    UsersModule,
-    PreferencesModule,
-    ConversationsModule,
-    TranslationContextsModule,
-    GlossariesModule,
-    TeamsModule,
+    // The global guard and the throttler root, verifying through identity's
+    // AUTH_ADAPTER binding. Once per composition root.
+    AuthGuardModule.forRoot({ adapter: AuthModule }),
+    IdentityServiceModule,
+    WorkspaceServiceModule,
     StorageModule,
-    TranslateModule,
-    ConferenceModule,
-    MinutesModule,
-    CreditsModule,
+    RealtimeTranslateServiceModule,
+    ConferenceServiceModule,
+    BillingServiceModule,
     HealthModule,
     MetaModule,
   ],

@@ -4,8 +4,8 @@ import * as argon2 from 'argon2';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { WS_SUBPROTOCOL, authSessionSchema } from '@chatofy/types';
-import { USER_REPOSITORY } from '../../src/modules/users/interfaces/user-repository.interface';
-import type { UserRepository } from '../../src/modules/users/interfaces/user-repository.interface';
+import { USER_REPOSITORY } from '../../src/services/identity/users/interfaces/user-repository.interface';
+import type { UserRepository } from '../../src/services/identity/users/interfaces/user-repository.interface';
 import { successBody } from './response-body';
 
 export interface Identity {

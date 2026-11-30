@@ -694,7 +694,7 @@ built file with `node` inside the API container. A command that writes asks you 
 the email or id back, so it needs `-it`:
 
 ```bash
-docker exec -it chatofy_prod_api node dist/cli/credits-grant.js <email> <credits> <reason> --prod
+docker exec -it chatofy_prod_api node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
 ```
 
 The other commands (`credits-void`, `credits-resolve-payment`, `credits-cost-report`)

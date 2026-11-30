@@ -1,6 +1,6 @@
 """Sweep `SPLIT_COSINE` against real saved turns from the five conversations.
 
-`apps/api/src/modules/translate/session/speaker-change-split.ts` decides,
+`apps/api/src/services/realtime-translate/translate/session/speaker-change-split.ts` decides,
 inside one captured turn's own audio, whether an internal pause of at least
 300ms separates two voices — and if so, cuts there. `SPLIT_COSINE` is the
 cosine below which the piece after a pause is judged a different voice from

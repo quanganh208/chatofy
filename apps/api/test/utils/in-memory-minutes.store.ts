@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import type { MeetingMinutes } from '@chatofy/types';
-import type { MinutesStore } from '../../src/modules/minutes/interfaces/minutes-store.interface';
+import type { MinutesStore } from '../../src/services/workspace/minutes/interfaces/minutes-store.interface';
 import type { InMemoryConversationStore } from './in-memory-conversation.store';
 
 /**

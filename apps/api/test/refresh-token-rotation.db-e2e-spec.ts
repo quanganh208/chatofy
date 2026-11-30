@@ -12,26 +12,26 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import {
   USER_REPOSITORY,
   type UserRepository,
-} from '../src/modules/users/interfaces/user-repository.interface';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+} from '../src/services/identity/users/interfaces/user-repository.interface';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
   type MailSender,
-} from '../src/modules/mail/interfaces/mail-sender.interface';
-import { AVATAR_STORAGE } from '../src/modules/storage/interfaces/avatar-storage.interface';
-import { DisabledAvatarStorage } from '../src/modules/storage/disabled-avatar-storage';
+} from '../src/libs/mail/interfaces/mail-sender.interface';
+import { AVATAR_STORAGE } from '../src/libs/storage/interfaces/avatar-storage.interface';
+import { DisabledAvatarStorage } from '../src/libs/storage/disabled-avatar-storage';
 import {
   REDIS_CLIENT,
   type RedisClient,
-} from '../src/modules/redis/redis-client.provider';
+} from '../src/services/identity/redis/redis-client.provider';
 import {
   ROTATION_GRACE_SECONDS,
   familyKey,
   hashRefreshToken,
   tokenKey,
-} from '../src/modules/auth/refresh/refresh-token-secret';
-import { SessionTerminator } from '../src/modules/auth/session-terminator';
-import { RefreshTokenStore } from '../src/modules/auth/refresh/refresh-token.store';
+} from '../src/services/identity/auth/refresh/refresh-token-secret';
+import { SessionTerminator } from '../src/services/identity/auth/session-terminator';
+import { RefreshTokenStore } from '../src/services/identity/auth/refresh/refresh-token.store';
 import { successBody } from './utils/response-body';
 
 /**

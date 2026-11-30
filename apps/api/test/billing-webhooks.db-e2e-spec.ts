@@ -19,9 +19,9 @@ import {
 } from '@chatofy/types';
 import { z } from 'zod';
 import { AppModule } from '../src/app.module';
-import { registerNarrowBodyLimits } from '../src/common/middleware/narrow-body-limits';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
-import { CreditOwnerTools } from '../src/modules/credits/credit-owner-tools.service';
+import { registerNarrowBodyLimits } from '../src/libs/common/middleware/narrow-body-limits';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
+import { CreditOwnerTools } from '../src/services/billing/credits/credit-owner-tools.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import {

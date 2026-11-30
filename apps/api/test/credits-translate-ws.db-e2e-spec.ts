@@ -13,15 +13,15 @@ import type { AddressInfo } from 'node:net';
 import { CREDIT_SECONDS_PER_CREDIT, type ServerEvent } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { AiProvidersFactory } from '../src/modules/translate/providers/ai-providers.factory';
-import { encodePcm16Wav } from '../src/modules/translate/audio/wav-codec';
-import { billingMonthKey } from '../src/modules/credits/billing-period';
+import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
+import { encodePcm16Wav } from '../src/services/realtime-translate/translate/audio/wav-codec';
+import { billingMonthKey } from '../src/services/billing/credits/billing-period';
 import {
   CREDIT_LEDGER,
   type CreditLedgerPort,
-} from '../src/modules/credits/credit-ledger.port';
-import { CreditLeaseReaper } from '../src/modules/credits/credit-lease-reaper';
-import { TranslateGateway } from '../src/modules/translate/translate.gateway';
+} from '../src/services/billing/credits/credit-ledger.port';
+import { CreditLeaseReaper } from '../src/services/billing/credits/credit-lease-reaper';
+import { TranslateGateway } from '../src/services/realtime-translate/translate/translate.gateway';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;

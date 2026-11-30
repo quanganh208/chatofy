@@ -294,7 +294,7 @@ travels with each call and the sidecar resolves the engine.
 a translation turn. `AI_TRANSLATION_PROVIDER` chooses the backend: `deepseek` by
 default (needs `OPENAI_COMPATIBLE_API_KEY`), `gemini`, or another of the
 OpenAI-compatible hosts named in
-`apps/api/src/modules/translate/providers/register-default-providers.ts`, which
+`apps/api/src/libs/ai-provider-registry/register-default-providers.ts`, which
 reach the same prompt through the same interface for the thesis comparison.
 
 **Why `deepseek` is the default.** The deployment was switched to it on

@@ -217,7 +217,7 @@ uv run --directory services/local-tts pytest
 Loads the real models; skip with `LOCAL_TTS_SKIP_MODEL_TESTS=1`.
 `test_clause_splitter.py` needs no models: it holds the Kokoro clause splitter to
 the fixture the API's TypeScript splitter is tested against
-(`apps/api/src/modules/translate/audio/clause-splitter.cases.json`). CI does not
+(`apps/api/src/services/realtime-translate/translate/audio/clause-splitter.cases.json`). CI does not
 run it, so run it after touching either splitter.
 
 [kokoro]: https://huggingface.co/hexgrad/Kokoro-82M

@@ -9,7 +9,7 @@ by the app, like `benchmarks/call-budget`.
 ## What it reads
 
 Every turn writes one `TurnMetricsRecorder` line
-(`apps/api/src/modules/translate/services/turn-metrics.recorder.ts`). Its tail
+(`apps/api/src/services/realtime-translate/translate/services/turn-metrics.recorder.ts`). Its tail
 carries the stage timings:
 
 ```

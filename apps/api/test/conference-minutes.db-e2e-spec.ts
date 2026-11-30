@@ -26,8 +26,8 @@ import {
 } from '@chatofy/ai-providers';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { PrismaConferenceMinutesStore } from '../src/modules/conference/stores/prisma-conference-minutes.store';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { PrismaConferenceMinutesStore } from '../src/services/conference/conference/stores/prisma-conference-minutes.store';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
 

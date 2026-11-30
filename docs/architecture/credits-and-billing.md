@@ -248,7 +248,7 @@ Routes are in `billing.controller.ts`, `payments/billing-checkout.controller.ts`
 
 ## Owner CLI
 
-The commands are in `apps/api/src/cli/` and are built to `dist/cli/*.js`. The
+The commands are in `apps/api/src/services/billing/cli/` and are built to `dist/services/billing/cli/*.js`. The
 production image has no pnpm, so production runs them with `node` inside the API
 container.
 
@@ -265,7 +265,7 @@ container.
 - In production:
 
   ```bash
-  docker exec -it chatofy_prod_api node dist/cli/credits-grant.js <email> <credits> <reason> --prod
+  docker exec -it chatofy_prod_api node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
   ```
 
 **The guard** is in `cli-prod-guard.ts` and runs before anything connects:
@@ -281,7 +281,7 @@ container.
 This was checked on 2026-11-09 against an API image built locally, connected to a
 throwaway Postgres reached over the Docker network:
 
-- `dist/cli/*.js` is present and pnpm is absent.
+- `dist/services/billing/cli/*.js` is present and pnpm is absent.
 - Without `--prod`, the command is refused.
 - With `--prod` but without `-it`, it is refused.
 - A wrong typed confirmation writes nothing.
@@ -400,7 +400,7 @@ Use the owner's allowlisted account on production. Open Settings › Billing
 5. **Cost report.**
 
    ```bash
-   docker exec chatofy_prod_api node dist/cli/credits-cost-report.js --from <YYYY-MM-DD> --prod
+   docker exec chatofy_prod_api node dist/services/billing/cli/credits-cost-report.js --from <YYYY-MM-DD> --prod
    ```
 
    It shows credits spent against tokens and USD for the demo's user and month.

@@ -12,7 +12,7 @@ from engines.clause_splitter import split_into_clauses
 
 FIXTURE = (
     Path(__file__).resolve().parents[2]
-    / "apps/api/src/modules/translate/audio/clause-splitter.cases.json"
+    / "apps/api/src/services/realtime-translate/translate/audio/clause-splitter.cases.json"
 )
 CASES = json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]
 

@@ -19,19 +19,19 @@ import {
   planListResponseSchema,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
-import { billingMonthKey } from '../src/modules/credits/billing-period';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
+import { billingMonthKey } from '../src/services/billing/credits/billing-period';
 import {
   CREDIT_LEDGER,
   LedgerUnavailableError,
   type CreditLedgerPort,
-} from '../src/modules/credits/credit-ledger.port';
-import { CreditLeaseReaper } from '../src/modules/credits/credit-lease-reaper';
-import { CreditOwnerTools } from '../src/modules/credits/credit-owner-tools.service';
+} from '../src/services/billing/credits/credit-ledger.port';
+import { CreditLeaseReaper } from '../src/services/billing/credits/credit-lease-reaper';
+import { CreditOwnerTools } from '../src/services/billing/credits/credit-owner-tools.service';
 import {
   CreditUsageReader,
   USAGE_PAGE_SIZE,
-} from '../src/modules/credits/credit-usage.reader';
+} from '../src/services/billing/credits/credit-usage.reader';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
