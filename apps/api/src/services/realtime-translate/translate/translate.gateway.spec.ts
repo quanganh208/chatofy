@@ -7,8 +7,14 @@ import {
 } from '@nestjs/common';
 import { WS_SUBPROTOCOL } from '@chatofy/types';
 import type { AuthAdapter } from '../../../libs/auth-guard/auth-adapter.interface';
-import { SessionTerminator } from '../../identity/auth/session-terminator';
-import { VERIFIED_USER_ID } from '../../../libs/auth-guard/ws-auth';
+import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
+import {
+  VERIFIED_ISSUED_AT,
+  VERIFIED_USER_ID,
+} from '../../../libs/auth-guard/ws-auth';
+
+/** A revoke stamped now: every test socket's token, minted earlier, predates it. */
+const REVOKED_AT = new Date(Math.ceil(Date.now() / 1000) * 1000 + 1000);
 import { TranslateGateway } from './translate.gateway';
 import { TranslationMeter } from '../metering/translation-meter';
 import { InMemoryCreditLedger } from '../../../../test/utils/in-memory-credit-ledger';
@@ -596,10 +602,11 @@ describe('TranslateGateway', () => {
    */
   describe('socket registry', () => {
     /** A socket plus the upgrade request `ws` hands alongside it. */
-    function connected(userId?: string) {
+    function connected(userId?: string, issuedAt?: number) {
       const client = { send: vi.fn(), close: vi.fn() };
       const req: Record<string | symbol, unknown> = { headers: {} };
       if (userId !== undefined) req[VERIFIED_USER_ID] = userId;
+      if (issuedAt !== undefined) req[VERIFIED_ISSUED_AT] = issuedAt;
       gateway.handleConnection(client, req);
       return client;
     }
@@ -636,16 +643,34 @@ describe('TranslateGateway', () => {
       });
     });
 
+    it('closes only the sockets whose token predates the revoke', () => {
+      // A revoke can arrive late, from another process: a socket opened
+      // after it, with a fresh token, must survive it.
+      const at = Math.floor(REVOKED_AT.getTime() / 1000);
+      const before = connected('user_1', at - 1);
+      const after = connected('user_1', at);
+      const unknown = connected('user_1');
+      expect(gateway.closeSessionsFor('user_1', REVOKED_AT)).toBe(2);
+      expect(before.close).toHaveBeenCalledWith(1008, 'Credentials changed');
+      expect(unknown.close).toHaveBeenCalled();
+      expect(after.close).not.toHaveBeenCalled();
+      // The survivor is still registered for the next revoke.
+      expect(
+        gateway.closeSessionsFor('user_1', new Date((at + 1) * 1000)),
+      ).toBe(1);
+      expect(after.close).toHaveBeenCalled();
+    });
+
     it("closes a user's open socket when their credentials change", () => {
       const client = connected('user_1');
-      expect(gateway.closeSessionsFor('user_1')).toBe(1);
+      expect(gateway.closeSessionsFor('user_1', REVOKED_AT)).toBe(1);
       expect(client.close).toHaveBeenCalledWith(1008, 'Credentials changed');
     });
 
     it('leaves other users connected', () => {
       const mine = connected('user_1');
       const theirs = connected('user_2');
-      gateway.closeSessionsFor('user_1');
+      gateway.closeSessionsFor('user_1', REVOKED_AT);
       expect(mine.close).toHaveBeenCalled();
       expect(theirs.close).not.toHaveBeenCalled();
     });
@@ -653,19 +678,19 @@ describe('TranslateGateway', () => {
     it('closes every socket one user holds', () => {
       const first = connected('user_1');
       const second = connected('user_1');
-      expect(gateway.closeSessionsFor('user_1')).toBe(2);
+      expect(gateway.closeSessionsFor('user_1', REVOKED_AT)).toBe(2);
       expect(first.close).toHaveBeenCalled();
       expect(second.close).toHaveBeenCalled();
     });
 
     it('has nothing to close for a user with no sockets', () => {
-      expect(gateway.closeSessionsFor('nobody')).toBe(0);
+      expect(gateway.closeSessionsFor('nobody', REVOKED_AT)).toBe(0);
     });
 
     it('forgets a socket once it disconnects', () => {
       const client = connected('user_1');
       gateway.handleDisconnect(client);
-      expect(gateway.closeSessionsFor('user_1')).toBe(0);
+      expect(gateway.closeSessionsFor('user_1', REVOKED_AT)).toBe(0);
       expect(client.close).not.toHaveBeenCalled();
     });
 
@@ -673,7 +698,7 @@ describe('TranslateGateway', () => {
       // Only reachable if an upgrade bypassed verification. Inventing an owner
       // for it would be worse than declining to close it later.
       const client = connected(undefined);
-      expect(gateway.closeSessionsFor('user_1')).toBe(0);
+      expect(gateway.closeSessionsFor('user_1', REVOKED_AT)).toBe(0);
       expect(client.close).not.toHaveBeenCalled();
     });
 
@@ -692,7 +717,7 @@ describe('TranslateGateway', () => {
         headers: {},
         [VERIFIED_USER_ID]: 'user_1',
       });
-      expect(terminator.terminate('user_1')).toBe(1);
+      expect(terminator.terminate('user_1', REVOKED_AT)).toBe(1);
       expect(client.close).toHaveBeenCalled();
     });
   });

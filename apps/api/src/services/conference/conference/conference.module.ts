@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../../identity/auth/auth.module';
+import { SessionRevocationModule } from '../../../libs/session-revocation/session-revocation.module';
 import { SummarizationModule } from '../../../libs/minutes-core/summarization.module';
 import { TextTranslationModule } from '../../../libs/text-translation/text-translation.module';
 import { ConferenceMinutesController } from './conference-minutes.controller';
@@ -28,7 +28,11 @@ import { ConferenceTranslationRouter } from './services/conference-translation-r
   // same resolved provider the conversation minutes do (one module instance
   // per process, so one cached provider). TextTranslationModule for the
   // chat's per-recipient translation.
-  imports: [AuthModule, TextTranslationModule, SummarizationModule],
+  imports: [
+    SessionRevocationModule,
+    TextTranslationModule,
+    SummarizationModule,
+  ],
   controllers: [ConferenceController, ConferenceMinutesController],
   providers: [
     PrismaConferenceMinutesStore,

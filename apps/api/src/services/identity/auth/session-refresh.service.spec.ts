@@ -10,7 +10,7 @@ import type {
   RefreshTokenStore,
   RotationResult,
 } from './refresh/refresh-token.store';
-import type { SessionTerminator } from './session-terminator';
+import type { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.service';
 import { SessionRefreshService } from './session-refresh.service';
 
@@ -303,7 +303,10 @@ describe('SessionRefreshService', () => {
       await expect(service.refresh('presented')).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
-      expect(terminator.terminate).toHaveBeenCalledWith('user_1');
+      expect(terminator.terminate).toHaveBeenCalledWith(
+        'user_1',
+        expect.any(Date),
+      );
     });
 
     it('stamps the sessions revoke on reuse BEFORE it closes the sockets', async () => {
@@ -336,7 +339,10 @@ describe('SessionRefreshService', () => {
       await expect(service.refresh('presented')).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
-      expect(terminator.terminate).toHaveBeenCalledWith('user_1');
+      // Up to the stamp it tried to write, so local sockets still close.
+      const [userId, at] = terminator.terminate.mock.calls[0]!;
+      expect(userId).toBe('user_1');
+      expect(at.getTime() % 1000).toBe(0);
     });
 
     it('writes no stamp for an orphaned token', async () => {

@@ -30,7 +30,7 @@ import {
   hashRefreshToken,
   tokenKey,
 } from '../src/services/identity/auth/refresh/refresh-token-secret';
-import { SessionTerminator } from '../src/services/identity/auth/session-terminator';
+import { SessionTerminator } from '../src/libs/session-revocation/session-terminator';
 import { RefreshTokenStore } from '../src/services/identity/auth/refresh/refresh-token.store';
 import { successBody } from './utils/response-body';
 

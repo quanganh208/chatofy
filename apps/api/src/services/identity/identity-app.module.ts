@@ -9,6 +9,7 @@ import { PrismaModule } from '../../prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { IdentityServiceModule } from './identity-service.module';
 import { IdentityInternalModule } from './internal/identity-internal.module';
+import { StreamRevokePublisherModule } from '../../libs/session-revocation/stream-revoke-publisher';
 
 /**
  * Identity as its own process: its public routes, and the internal API every
@@ -17,6 +18,9 @@ import { IdentityInternalModule } from './internal/identity-internal.module';
  */
 @Module({
   imports: [
+    // Identity holds no sockets: a revoke reaches the services that do as
+    // an event, after the database stamp that refuses the old tokens.
+    StreamRevokePublisherModule,
     AppConfigModule,
     PrismaModule,
     CommonModule,

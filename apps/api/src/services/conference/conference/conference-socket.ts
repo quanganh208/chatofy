@@ -18,6 +18,8 @@ export interface ConferenceSocket {
   readyState: number;
   /** Verified at the upgrade; never taken from a message. */
   _userId?: string;
+  /** The verified token's `iat`, so a revoke closes only what predates it. */
+  _issuedAt?: number;
   /** Minted by the gateway on connect; the identity peers see. */
   _socketId?: string;
   /** Set only once a join has fully succeeded; cleared on leave or eviction. */

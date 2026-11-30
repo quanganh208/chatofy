@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../../identity/auth/auth.module';
+import { SessionRevocationModule } from '../../../libs/session-revocation/session-revocation.module';
 import { TranslationMeter } from '../metering/translation-meter';
 import { TextTranslationModule } from '../../../libs/text-translation/text-translation.module';
 import { SpeechLanguageSupport } from './providers/speech-language-support';
@@ -28,7 +28,7 @@ import { TranslateGateway } from './translate.gateway';
  *   pipeline.
  */
 @Module({
-  imports: [AuthModule, TextTranslationModule],
+  imports: [SessionRevocationModule, TextTranslationModule],
   controllers: [TranslateController],
   providers: [
     TranslateGateway,

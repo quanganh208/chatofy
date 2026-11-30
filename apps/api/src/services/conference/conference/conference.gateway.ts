@@ -21,11 +21,12 @@ import {
 import {
   SessionTerminator,
   type TerminableTransport,
-} from '../../identity/auth/session-terminator';
+} from '../../../libs/session-revocation/session-terminator';
 import {
   createVerifyClient,
   handleProtocols,
   tokenFromUpgradeRequest,
+  verifiedIssuedAt,
   verifiedUserId,
   closeCodeForFailedRecheck,
 } from '../../../libs/auth-guard/ws-auth';
@@ -136,6 +137,7 @@ export class ConferenceGateway
       return;
     }
     ws._userId = userId;
+    ws._issuedAt = verifiedIssuedAt(req);
     ws._socketId = crypto.randomUUID();
     ws._isAlive = true;
     ws.on('pong', () => {
@@ -150,8 +152,8 @@ export class ConferenceGateway
     this.lifecycle.leave(ws);
   }
 
-  closeSessionsFor(userId: string): number {
-    return this.lifecycle.closeSessionsFor(userId);
+  closeSessionsFor(userId: string, revokedAt: Date): number {
+    return this.lifecycle.closeSessionsFor(userId, revokedAt);
   }
 
   @SubscribeMessage('conference.join')

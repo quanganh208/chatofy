@@ -18,13 +18,17 @@ import {
   AUTH_ADAPTER,
   type AuthAdapter,
 } from '../../../libs/auth-guard/auth-adapter.interface';
-import { SessionTerminator } from '../../identity/auth/session-terminator';
-import type { TerminableTransport } from '../../identity/auth/session-terminator';
+import {
+  SessionTerminator,
+  isRevokedBeforeStamp,
+  type TerminableTransport,
+} from '../../../libs/session-revocation/session-terminator';
 import { parseWsEvent } from './parse-ws-event';
 import {
   createVerifyClient,
   handleProtocols,
   tokenFromUpgradeRequest,
+  verifiedIssuedAt,
   verifiedUserId,
   closeCodeForFailedRecheck,
 } from '../../../libs/auth-guard/ws-auth';
@@ -119,6 +123,11 @@ export class TranslateGateway
    * upgrade already knew. Weak so a closed socket takes its entry with it.
    */
   private readonly userBySocket = new WeakMap<CloseableSocket, string>();
+  /** Each socket's token `iat`, so a revoke closes only what predates it. */
+  private readonly issuedAtBySocket = new WeakMap<
+    CloseableSocket,
+    number | undefined
+  >();
   /**
    * Each socket's starts, run one after another. Admission awaits the ledger,
    * and two starts must still open in the order they arrived: the server names
@@ -508,6 +517,7 @@ export class TranslateGateway
     if (held) held.add(client);
     else this.socketsByUser.set(userId, new Set([client]));
     this.userBySocket.set(client, userId);
+    this.issuedAtBySocket.set(client, verifiedIssuedAt(args[0]));
     if (client.on) {
       this.alive.set(client, true);
       client.on('pong', () => this.alive.set(client, true));
@@ -588,12 +598,18 @@ export class TranslateGateway
    * producing audio. Cleanup is left to `handleDisconnect`, which `ws` fires for
    * a server-initiated close exactly as it does for a client-initiated one.
    */
-  closeSessionsFor(userId: string): number {
+  closeSessionsFor(userId: string, revokedAt: Date): number {
     const held = this.socketsByUser.get(userId);
     if (!held) return 0;
 
     let closed = 0;
-    for (const socket of held) {
+    for (const socket of [...held]) {
+      // A socket opened after the revoke, with a fresh token, stays: the
+      // revoke may arrive late, from another process.
+      if (!isRevokedBeforeStamp(this.issuedAtBySocket.get(socket), revokedAt)) {
+        continue;
+      }
+      held.delete(socket);
       try {
         // `close` performs the closing handshake; `terminate` is the fallback
         // for a socket that does not offer one. Either way the connection ends.
@@ -611,7 +627,7 @@ export class TranslateGateway
     // Dropped here rather than left to `handleDisconnect`: a socket whose close
     // never produces a disconnect event would otherwise be closed again on the
     // next reset, and the entry would outlive the connection.
-    this.socketsByUser.delete(userId);
+    if (held.size === 0) this.socketsByUser.delete(userId);
     return closed;
   }
 

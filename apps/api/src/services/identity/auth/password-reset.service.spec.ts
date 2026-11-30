@@ -9,7 +9,7 @@ import {
 } from '../../../libs/mail/interfaces/mail-sender.interface';
 import { forgotPasswordRequestSchema } from '@chatofy/types';
 import { PasswordResetService } from './password-reset.service';
-import { SessionTerminator } from './session-terminator';
+import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 import type { PurposeTokenService } from './purpose-token';
 import type { AuthMailer } from '../../../libs/mail/auth-mailer';
 import type { PasswordHasher } from './password-hasher';

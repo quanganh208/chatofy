@@ -9,7 +9,7 @@ import {
 import type { AuthSession, ChangePasswordRequest } from '@chatofy/types';
 import { AuthService } from './auth.service';
 import { PasswordHasher } from './password-hasher';
-import { SessionTerminator } from './session-terminator';
+import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 import type { UserRepository } from '../users/interfaces/user-repository.interface';
 import { USER_REPOSITORY } from '../users/interfaces/user-repository.interface';
 
@@ -91,7 +91,7 @@ export class PasswordChangeService {
 
     // Including this device's own sockets: they authenticated with a token the
     // change just revoked, and they reconnect with the replacement below.
-    const closed = this.terminator.terminate(userId);
+    const closed = this.terminator.terminate(userId, changedAt);
     if (closed > 0) {
       this.logger.log(`closed ${closed} socket(s) after a password change`);
     }

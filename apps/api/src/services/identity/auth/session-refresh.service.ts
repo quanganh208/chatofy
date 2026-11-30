@@ -17,7 +17,7 @@ import {
   revocationStampNow,
 } from '../../../libs/auth-guard/password-change-revocation';
 import { RefreshTokenStore } from './refresh/refresh-token.store';
-import { SessionTerminator } from './session-terminator';
+import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 
 /** What a caller is told for every terminal verdict, whatever produced it. */
 const SESSION_ENDED = 'Invalid token';
@@ -89,8 +89,8 @@ export class SessionRefreshService {
         // closed below cannot redial with the token it already held. The other
         // way round, it would pass the upgrade in the gap. A failed write still
         // closes the sockets and refuses: the family is dead either way.
-        await this.revokeAllSessionsQuietly(rotation.userId);
-        const closed = this.terminator.terminate(rotation.userId);
+        const revokedAt = await this.revokeAllSessionsQuietly(rotation.userId);
+        const closed = this.terminator.terminate(rotation.userId, revokedAt);
         this.logger.warn(
           `refresh token reuse detected for ${rotation.userId}; family revoked, ${closed} socket(s) closed`,
         );
@@ -221,14 +221,21 @@ export class SessionRefreshService {
     }
   }
 
-  /** Reuse is refused whatever happens here; a failed write is logged, never a 5xx. */
-  private async revokeAllSessionsQuietly(userId: string): Promise<void> {
+  /**
+   * Reuse is refused whatever happens here; a failed write is logged, never a
+   * 5xx. Returns the stamp the sockets close up to: the one written, or, when the
+   * write failed, the one that would have been, so this process still closes
+   * every socket opened before the reuse.
+   */
+  private async revokeAllSessionsQuietly(userId: string): Promise<Date> {
+    const stamp = revocationStampNow();
     try {
-      await this.users.revokeAllSessions(userId, revocationStampNow());
+      return (await this.users.revokeAllSessions(userId, stamp)) ?? stamp;
     } catch (err) {
       this.logger.error(
         `could not record the sessions revoke for ${userId}; access tokens issued before it stay valid until they expire: ${errorText(err)}`,
       );
+      return stamp;
     }
   }
 
