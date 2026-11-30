@@ -1486,11 +1486,13 @@ export class TranslationSessionService implements OnModuleDestroy {
       record(false, 'error');
       this.reportTurnFailure(socket, session, err);
       this.close(socket, session, 'error');
-      // A turn Silero heard enough speech in but the declared recognizer
-      // decoded to nothing is the commonest shape of a wrong pair: an English
+      // An empty decode is the commonest shape of a wrong pair: an English
       // model handed Vietnamese answers empty far more often than it answers
-      // wrong. So it is checked too, after the client has been told, and the
-      // watch's own floor and caps decide whether it is identified at all. The
+      // wrong. It is usually a turn Silero cleared the gate on, but a sidecar
+      // that reports no `speechMs` throws it too, ungated; either way it is
+      // checked after the client has been told, and the watch's own floor and
+      // caps (the identify call's 2 s Silero floor answers a short or silent
+      // turn with no identification) decide whether it counts at all. The
       // gated `NoSpeechDetectedException` above is not: the sidecar measured it
       // under `STT_MIN_SPEECH_MS`, so it can never clear the watch's 2 s floor,
       // and checking it would only hold the watch's one slot for nothing.

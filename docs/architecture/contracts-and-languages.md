@@ -438,10 +438,13 @@ no turn ids — is the answer. `LanguageMismatchWatch`
   floor) counts for nothing.
 - **Turns that decoded to nothing count too.** On a wrong pair the declared
   recognizer mostly answers empty rather than wrong (a replay of Vietnamese
-  on en→vi: 6 of 7 turns), so a turn Silero heard speech in but that decoded
-  to nothing (`EmptyTranscriptException`, sent as `turn_failed` /
-  `no_speech`) is checked as well, after its failure is sent and on the same
-  floor, caps and streak as a decoded turn. The empty decode is no evidence by
+  on en→vi: 6 of 7 turns), so a turn that decoded to nothing
+  (`EmptyTranscriptException`, sent as `turn_failed` / `no_speech`) is checked
+  as well, after its failure is sent and on the same floor, caps and streak as
+  a decoded turn. That is usually a turn that cleared the speech gate, but a
+  sidecar that reports no `speechMs` throws it ungated too; there the identify
+  call's own 2 s Silero floor answers a short or silent turn with no
+  identification, which counts for nothing. The empty decode is no evidence by
   itself; the identification alone extends or breaks the run. A turn the
   speech gate refused (`NoSpeechDetectedException`, under
   `STT_MIN_SPEECH_MS`) is never checked: it cannot clear the 2 s floor.
