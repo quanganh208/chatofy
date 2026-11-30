@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ConfigService } from '@nestjs/config';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import { mintTeamScope } from '../../../libs/common/library-scope/library-scope';
+import type { IdentityClientPort } from '../../../libs/identity-client/identity-client.port';
 import type { TeamAccessService } from './team-access.service';
 import { TeamMembersService } from './team-members.service';
 
@@ -27,27 +28,37 @@ function makeService() {
         },
       ]),
     },
-    user: {
-      findMany: vi.fn(async () => [
-        {
-          id: 'user-self',
-          name: 'Me',
-          email: 'me@example.com',
-          avatarKey: 'avatars/user-self/a.png',
-        },
-        {
-          id: 'user-other',
-          name: 'Them',
-          email: 'them@example.com',
-          avatarKey: 'avatars/user-other/b.png',
-        },
-      ]),
-    },
   } as unknown as PrismaService;
   const config = {
     get: vi.fn(() => 'https://cdn.example.com/'),
   } as unknown as ConfigService<never, true>;
-  return new TeamMembersService(prisma, {} as TeamAccessService, config);
+  // The profiles come from identity, through the client port.
+  const identity: IdentityClientPort = {
+    authState: vi.fn(),
+    profileByEmail: vi.fn(),
+    profilesByIds: vi.fn(async () => [
+      {
+        id: 'user-self',
+        name: 'Me',
+        email: 'me@example.com',
+        locale: 'en',
+        avatarKey: 'avatars/user-self/a.png',
+      },
+      {
+        id: 'user-other',
+        name: 'Them',
+        email: 'them@example.com',
+        locale: 'en',
+        avatarKey: 'avatars/user-other/b.png',
+      },
+    ]),
+  };
+  return new TeamMembersService(
+    prisma,
+    {} as TeamAccessService,
+    config,
+    identity,
+  );
 }
 
 describe('TeamMembersService.list', () => {

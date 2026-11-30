@@ -1,4 +1,5 @@
 import {
+  Inject,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -14,6 +15,11 @@ import {
   type TeamInvite,
 } from '@chatofy/types';
 import { PrismaService } from '../../../../prisma/prisma.service';
+import {
+  IDENTITY_CLIENT,
+  profileById,
+  type IdentityClientPort,
+} from '../../../../libs/identity-client/identity-client.port';
 import { AuthMailer } from '../../../../libs/mail/auth-mailer';
 import { normalizeEmail } from '../../../../libs/auth-guard/normalize-email';
 import {
@@ -62,6 +68,7 @@ export class TeamInvitesService {
     private readonly prisma: PrismaService,
     private readonly access: TeamAccessService,
     private readonly mailer: AuthMailer,
+    @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClientPort,
   ) {}
 
   async create(
@@ -71,6 +78,11 @@ export class TeamInvitesService {
   ): Promise<TeamInvite> {
     await this.access.resolve(userId, teamId, 'admin');
     const email = normalizeEmail(body.email);
+    // Before the transaction: the account is identity's, and no lock may be
+    // held across a call to another service. Reading it early changes nothing
+    // the locks protect — they are on the inviter and the team, and the
+    // membership check below still runs under them.
+    const invitee = await this.identity.profileByEmail(email);
 
     const { row, token, inviteeLocale } = await this.prisma.$transaction(
       async (tx) => {
@@ -96,10 +108,6 @@ export class TeamInvitesService {
         }
 
         const now = new Date();
-        const invitee = await tx.user.findUnique({
-          where: { email },
-          select: { id: true, locale: true },
-        });
         if (invitee !== null) {
           const member = await tx.teamMember.findUnique({
             where: { teamId_userId: { teamId, userId: invitee.id } },
@@ -183,12 +191,9 @@ export class TeamInvitesService {
       },
     );
 
-    // After the commit: the inviter's locale is read on the shared client,
-    // which is safe only once no lock is held.
-    const inviter = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { locale: true },
-    });
+    // After the commit: the inviter's locale is read from identity, which is
+    // safe only once no lock is held.
+    const inviter = await profileById(this.identity, userId);
     this.mailer.dispatch({
       to: email,
       purpose: MailPurpose.TeamInvite,
