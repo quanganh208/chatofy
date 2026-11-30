@@ -18,7 +18,12 @@ function setup(stored: Partial<CaptureSettings> = {}) {
   const loadSettings = vi.fn((pair: CaptureSettings['languagePair']) =>
     Promise.resolve({ ...SETTINGS, ...stored, languagePair: pair }),
   );
-  return { reopen, loadSettings, startWindow: createCaptureStartWindow({ loadSettings, reopen }) };
+  // One pick on tab 1, at mark 5.
+  const pickedSince = vi.fn((tabId: number, since: number) =>
+    tabId === 1 && since < 5 ? ({ source: 'en', target: 'zh' } as const) : undefined,
+  );
+  const startWindow = createCaptureStartWindow({ loadSettings, reopen, pickedSince });
+  return { reopen, loadSettings, pickedSince, startWindow };
 }
 
 describe('reopenFieldsDiffer', () => {
@@ -37,18 +42,24 @@ describe('reopenFieldsDiffer', () => {
 });
 
 describe('createCaptureStartWindow', () => {
-  it('holds a pair only for the tab that is starting', () => {
-    const { startWindow } = setup();
-    expect(startWindow.holdPair(1, SETTINGS.languagePair)).toBe(false);
-    startWindow.handOver(1);
+  it('applies a pick made on the tab after the start was asked for', async () => {
+    const { startWindow, reopen } = setup();
+    startWindow.handOver(1, 4);
     expect(startWindow.startingTabId).toBe(1);
-    expect(startWindow.holdPair(2, SETTINGS.languagePair)).toBe(false);
-    expect(startWindow.holdPair(1, SETTINGS.languagePair)).toBe(true);
+    await startWindow.started(startWindow.begun(SETTINGS), true);
+    expect(reopen).toHaveBeenCalledWith(1, { source: 'en', target: 'zh' });
+  });
+
+  it('ignores a pick made before the start was asked for', async () => {
+    const { startWindow, reopen } = setup();
+    startWindow.handOver(1, 5);
+    await startWindow.started(startWindow.begun(SETTINGS), true);
+    expect(reopen).not.toHaveBeenCalled();
   });
 
   it("acts on this start's answer only, once", async () => {
     const { startWindow, reopen } = setup({ outbound: true });
-    startWindow.handOver(1);
+    startWindow.handOver(1, 5);
     const startId = startWindow.begun(SETTINGS);
     await startWindow.started(startId - 1, true);
     expect(reopen).not.toHaveBeenCalled();
@@ -63,9 +74,8 @@ describe('createCaptureStartWindow', () => {
 
   it('ends with nothing to apply when the start failed, keeping voices flowing', async () => {
     const { startWindow, loadSettings, reopen } = setup({ outbound: true });
-    startWindow.handOver(1);
+    startWindow.handOver(1, 5);
     const startId = startWindow.begun(SETTINGS);
-    expect(startWindow.holdPair(1, { source: 'en', target: 'zh' })).toBe(true);
     await startWindow.started(startId, false);
     expect(startWindow.startingTabId).toBeNull();
     expect(loadSettings).not.toHaveBeenCalled();
@@ -75,9 +85,9 @@ describe('createCaptureStartWindow', () => {
 
   it('names each start apart', () => {
     const { startWindow } = setup();
-    startWindow.handOver(1);
+    startWindow.handOver(1, 5);
     const first = startWindow.begun(SETTINGS);
-    startWindow.handOver(1);
+    startWindow.handOver(1, 5);
     expect(startWindow.begun(SETTINGS)).not.toBe(first);
   });
 
@@ -90,7 +100,7 @@ describe('createCaptureStartWindow', () => {
           release = () => resolve({ ...SETTINGS, outbound: true, languagePair: pair });
         }),
     );
-    startWindow.handOver(1);
+    startWindow.handOver(1, 5);
     const catchUp = startWindow.started(startWindow.begun(SETTINGS), true);
     startWindow.close();
     release();

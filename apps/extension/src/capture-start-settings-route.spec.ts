@@ -62,8 +62,9 @@ function worker() {
   const routes = createWorkerCaptureStartRoutes({
     loadSettings,
     reopen: async (tabId, pair) => {
+      const pickMark = routes.markStart();
       await stop();
-      await start(tabId, pair);
+      await start(tabId, pair, {}, pickMark);
     },
     remember: (_url, picked) => {
       roomPair = picked;
@@ -83,13 +84,17 @@ function worker() {
   const start = (
     tabId: number,
     pair: SessionLanguagePair | undefined,
-    hold: { recordTarget?: Promise<void> } = {},
-  ) =>
-    runCaptureStart(tabId, {
-      ensureOffscreen: () => Promise.resolve(),
+    hold: { ensureOffscreen?: Promise<void>; recordTarget?: Promise<void> } = {},
+    pickMark = routes.markStart(),
+  ) => {
+    // As `startCapture` does: the mark first, then the room's pair, read
+    // before anything `runCaptureStart` waits on.
+    const startPair = pair ?? roomPair;
+    return runCaptureStart(tabId, {
+      ensureOffscreen: () => hold.ensureOffscreen ?? Promise.resolve(),
       mintStreamId: () => Promise.resolve('stream-1'),
-      loadSettings: () => loadSettings(pair ?? roomPair),
-      handOver: (target) => startWindow.handOver(target),
+      loadSettings: () => loadSettings(startPair),
+      handOver: (target) => startWindow.handOver(target, pickMark),
       recordTarget: (target) => {
         activeTabId = target;
         return hold.recordTarget ?? Promise.resolve();
@@ -110,6 +115,7 @@ function worker() {
       resendVoice: () => Promise.resolve(),
       stop,
     });
+  };
 
   /** The panel's pair pick on `tabId`, through the worker's `callPair` route. */
   const pickPair = (pair: SessionLanguagePair, tabId = TAB) =>
@@ -276,5 +282,40 @@ describe('a pair or capture setting changed while a capture is starting', () => 
     // A pick on the tab now changes the room, and reopens nothing.
     await w.pickPair({ source: 'en', target: 'zh' });
     expect(w.begins).toHaveLength(1);
+  });
+
+  it('reopens on a pair picked before the start read its settings, while offscreen opened', async () => {
+    const w = worker();
+    const offscreen = deferred();
+
+    const starting = w.start(TAB, undefined, { ensureOffscreen: offscreen.promise });
+    await tick();
+    // Before the hand-over: nothing is starting on the tab yet, as far as any
+    // window can tell, and the start has already read the room's pair.
+    expect(w.startWindow.startingTabId).toBeNull();
+    await w.pickPair({ source: 'en', target: 'zh' });
+    offscreen.release();
+    await starting;
+    await w.settle();
+
+    expect(w.toFailures).toEqual([]);
+    expect(w.begins.map((b) => b.languagePair)).toEqual([
+      { source: 'en', target: 'vi' },
+      { source: 'en', target: 'zh' },
+    ]);
+    expect(w.h.sessions.inbound!.startOptions?.languagePair).toEqual({
+      source: 'en',
+      target: 'zh',
+    });
+  });
+
+  it('does not reopen for a pick made before the start was asked for', async () => {
+    const w = worker();
+    await w.pickPair({ source: 'en', target: 'zh' });
+    await w.start(TAB, undefined);
+    await w.settle();
+
+    // Read as the room's pair, and started on it once.
+    expect(w.begins.map((b) => b.languagePair)).toEqual([{ source: 'en', target: 'zh' }]);
   });
 });

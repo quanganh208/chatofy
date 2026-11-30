@@ -2,12 +2,13 @@ import type { SessionLanguagePair } from '@chatofy/types';
 import type { CaptureSettings } from './messages';
 
 /**
- * The worker's view of a capture that is starting: from the hand-over until
- * offscreen answers its `begin` with `capture.started`, which takes 1–2 s
- * (token, context hints, tab). Not until a `status` says `capturing: true`:
- * any live capture sends that whenever its mic is muted or a leg fails — the
- * capture a start replaces included — so it cannot say THIS start finished. `publisher.capturing` is false the whole time, so a change made in that
- * window would otherwise be saved and never reach the capture it was made for.
+ * The worker's view of a capture that is starting: from the moment a start is
+ * asked for until offscreen answers its `begin` with `capture.started`, which
+ * takes 1–2 s (token, context hints, tab). Not until a `status` says
+ * `capturing: true`: any live capture sends that whenever its mic is muted or a
+ * leg fails — the capture a start replaces included — so it cannot say THIS
+ * start finished. `publisher.capturing` is false the whole time, so a change
+ * made in it would otherwise be saved and never reach the capture it was for.
  *
  * Two kinds of change cross it, and both go through here:
  *
@@ -16,14 +17,17 @@ import type { CaptureSettings } from './messages';
  *   is true (`worker-voice-change.ts`).
  * - The pair, the outbound switch and mic processing are applied by reopening,
  *   which cannot happen until there is a running capture to reopen. So once
- *   offscreen answers that this start is running, the settings stored NOW are compared with the
- *   snapshot `begin` carried, and the capture is reopened on them only when one
- *   of those fields differs — an unchanged setting costs no reopen.
+ *   offscreen answers that this start is running, the settings stored NOW are
+ *   compared with the snapshot `begin` carried, and the capture is reopened on
+ *   them only when one of those fields differs — an unchanged setting costs no
+ *   reopen.
  *
  * The call's pair is not a stored setting: it is the room's, chosen for this
- * call (`call-language-pair.ts`), and a start carries it. A pair chosen for the
- * starting tab in the window is therefore held here, and is the pair the
- * comparison reads the stored settings for.
+ * call (`call-language-pair.ts`), and a start carries the one it read early on.
+ * So the comparison reads the stored settings for the pair last picked on the
+ * tab SINCE the start was asked for, when there is one: a pick that landed
+ * before the hand-over, while the start was still minting its stream or
+ * reading its settings, counts as much as one after it.
  */
 
 export interface CaptureStartWindowDeps {
@@ -31,11 +35,16 @@ export interface CaptureStartWindowDeps {
   loadSettings: (pair: SessionLanguagePair) => Promise<CaptureSettings>;
   /** Reopen the capture on `tabId` on this pair: stop, then start it again. */
   reopen: (tabId: number, pair: SessionLanguagePair) => Promise<void>;
+  /** The pair last picked on `tabId` after the mark `since`, or undefined. */
+  pickedSince: (tabId: number, since: number) => SessionLanguagePair | undefined;
 }
 
 export interface CaptureStartWindow {
-  /** A start is taking `tabId`. Forgets whatever an earlier start left. */
-  handOver: (tabId: number) => void;
+  /**
+   * A start is taking `tabId`. `since` is the pick mark taken when the start
+   * was asked for. Forgets whatever an earlier start left.
+   */
+  handOver: (tabId: number, since: number) => void;
   /**
    * `begin` is being sent with `settings`: from here a voice reaches the
    * capture. Answers the id `begin` carries and `capture.started` echoes.
@@ -47,14 +56,8 @@ export interface CaptureStartWindow {
    * next `begin` replaces.
    */
   readonly beginSent: boolean;
-  /** The tab a start is taking and has not yet reported running, or null. */
+  /** The tab a start is taking and has not yet been answered for, or null. */
   readonly startingTabId: number | null;
-  /**
-   * Keep `pair` for the capture starting on `tabId`, to be applied once it
-   * reports running. False when no start is waiting on that tab: the caller
-   * then applies the pair itself.
-   */
-  holdPair: (tabId: number, pair: SessionLanguagePair) => boolean;
   /** The capture stopped: nothing is starting any more. */
   close: () => void;
   /**
@@ -81,8 +84,8 @@ export function reopenFieldsDiffer(
 
 export function createCaptureStartWindow(deps: CaptureStartWindowDeps): CaptureStartWindow {
   let tabId: number | null = null;
+  let since = 0;
   let snapshot: CaptureSettings | null = null;
-  let heldPair: SessionLanguagePair | undefined;
   /** True from the hand-over until this start's answer, a stop, or the next start. */
   let awaitingReport = false;
   /**
@@ -97,14 +100,14 @@ export function createCaptureStartWindow(deps: CaptureStartWindowDeps): CaptureS
     tabId = null;
     snapshot = null;
     startId = null;
-    heldPair = undefined;
     awaitingReport = false;
   };
 
   return {
-    handOver: (target) => {
+    handOver: (target, mark) => {
       close();
       tabId = target;
+      since = mark;
       awaitingReport = true;
     },
     begun: (settings) => {
@@ -119,24 +122,18 @@ export function createCaptureStartWindow(deps: CaptureStartWindowDeps): CaptureS
     get startingTabId() {
       return awaitingReport ? tabId : null;
     },
-    holdPair: (target, pair) => {
-      if (!awaitingReport || target !== tabId) return false;
-      heldPair = pair;
-      return true;
-    },
     close,
     started: async (answered, ok) => {
       if (!awaitingReport || answered !== startId || snapshot === null || tabId === null) return;
       // Taken before the await: a stop or another start landing meanwhile owns
       // the window from then on, and this answer must not act for it.
       awaitingReport = false;
-      const pair = heldPair ?? snapshot.languagePair;
-      heldPair = undefined;
       // Failed: nothing runs to reopen. The snapshot stays, so a voice is still
       // recorded by offscreen for its next `begin` (see `beginSent`).
       if (!ok) return;
       const started = snapshot;
       const target = tabId;
+      const pair = deps.pickedSince(target, since) ?? started.languagePair;
       const latest = await deps.loadSettings(pair);
       if (tabId !== target || snapshot !== started) return;
       if (reopenFieldsDiffer(started, latest)) await deps.reopen(target, latest.languagePair);

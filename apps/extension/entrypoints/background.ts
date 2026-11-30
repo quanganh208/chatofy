@@ -398,9 +398,12 @@ async function applyRecordedChange(
  * stream id needs no new invocation.
  */
 async function reopenCapture(tabId: number, pair: SessionLanguagePair | undefined): Promise<void> {
+  // Marked before the stop: a pick landing while the capture is down is newer
+  // than `pair`, and the reopened start's answer applies it.
+  const pickMark = startRoutes.markStart();
   publisher.keepStartAcrossReopen();
   await stopCapture();
-  await startCapture(tabId, { reopening: true, languagePair: pair });
+  await startCapture(tabId, { reopening: true, languagePair: pair, pickMark });
 }
 
 async function refreshSettingsHint(): Promise<void> {
@@ -484,8 +487,14 @@ const voiceChange = createWorkerVoiceChange({
  */
 async function startCapture(
   tabId: number,
-  { reopening = false, languagePair }: { reopening?: boolean; languagePair?: unknown } = {},
+  {
+    reopening = false,
+    languagePair,
+    pickMark = startRoutes.markStart(),
+  }: { reopening?: boolean; languagePair?: unknown; pickMark?: number } = {},
 ): Promise<void> {
+  // `pickMark` is taken before the first await: a pair picked on this tab from
+  // here on is newer than any this start reads, and its answer applies it.
   await localeReady;
   // The gate that makes "off on this platform" mean something, and it is HERE
   // rather than only in `toggleCaptureFor` because this is the choke point every
@@ -546,7 +555,7 @@ async function startCapture(
       // B's popup too.
       publisher.reset({ reopening });
       relayFailures.resetRelay();
-      startWindow.handOver(target);
+      startWindow.handOver(target, pickMark);
       // Tell the tab we are leaving that it is no longer being captured, before
       // `activeTabId` moves. Otherwise its overlay keeps showing the recording
       // indicator for a capture that has moved elsewhere.
