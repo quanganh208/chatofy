@@ -231,6 +231,17 @@ jobs:
       - name: Run api e2e suites
         run: pnpm --filter api test:e2e
 
+      # Nothing compiles or lints apps/api/scripts, so this is the only check
+      # that the documented key command still runs under plain node. It writes
+      # a throwaway key to a temp file and proves it with --check.
+      - name: Smoke the JWT key generator
+        run: |
+          set -euo pipefail
+          out=$(mktemp)
+          node apps/api/scripts/generate-jwt-keypair.mts > "$out"
+          node apps/api/scripts/generate-jwt-keypair.mts --check "$out"
+          rm -f "$out"
+
   # The one suite that needs a real database. Split from the job above so the
   # fast suites are not held behind a service container, and because what this
   # proves cannot be proved without Postgres: the googleSub unique constraint
