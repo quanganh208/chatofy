@@ -1,16 +1,8 @@
 import { mergeHotwords } from '../session/conversation-context';
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   ProviderAbortedError,
-  ProviderBusyError,
-  ProviderConfigError,
   ProviderConnectionError,
-  ProviderNotImplementedError,
   ProviderResponseError,
   acceptHomophoneRepairs,
   acceptRecognizerFusion,
@@ -37,9 +29,14 @@ import {
 import { AiProvidersFactory } from '../../../../libs/ai-provider-registry/ai-providers.factory';
 import {
   retryAdoptedTranslations,
-  translateInTargetScript,
   type ScriptRetry,
-} from './foreign-script-retry';
+} from '../../../../libs/text-translation/foreign-script-retry';
+import { mapProviderError } from '../../../../libs/text-translation/provider-error-mapping';
+import {
+  TextTranslationService,
+  type TextTranslateAllRequest,
+  type TextTranslateRequest,
+} from '../../../../libs/text-translation/text-translation.service';
 import type {
   DeclaredTurnLanguagePlan,
   TurnLanguagePlan,
@@ -57,19 +54,7 @@ import type { TurnStage } from '../session/turn-timeline';
  */
 const VOICE_CACHE_TTL_MS = 60_000;
 
-/**
- * The speech engine was serving another turn for longer than this one could
- * wait for it.
- *
- * Still a 503 with the same message a REST caller has always had, so
- * that contract is unchanged; its own class so a live turn can tell "lost the
- * queue" from "the backend is broken" and end without audio instead of failing.
- */
-export class SpeechEngineBusyException extends ServiceUnavailableException {
-  constructor() {
-    super('Translation provider request failed');
-  }
-}
+export { SpeechEngineBusyException } from '../../../../libs/text-translation/provider-error-mapping';
 
 /**
  * The recognizer heard less speech than the caller's floor asked for.
@@ -571,7 +556,10 @@ export class PipelineTranslatorService {
     TtsVoiceCatalog & { expiresAt: number }
   >();
 
-  constructor(private readonly providers: AiProvidersFactory) {}
+  constructor(
+    private readonly providers: AiProvidersFactory,
+    private readonly text: TextTranslationService,
+  ) {}
 
   /**
    * One whole turn, synthesized in a single call.
@@ -1056,66 +1044,9 @@ export class PipelineTranslatorService {
     }
   }
 
-  /**
-   * Translate text that has already been transcribed.
-   *
-   * Split out for the live translation, which works from the running transcript
-   * rather than from audio, so re-transcribing to reach the translator would
-   * pay twice for a reading it already has.
-   */
-  async translate(req: {
-    text: string;
-    source: LanguageCode;
-    target: LanguageCode;
-    models?: string[];
-    hints?: TranslationHints;
-    /** Finished source utterances from earlier in this conversation, oldest first. */
-    context?: string[];
-    /** The turn picks up an utterance the client's length ceiling cut. */
-    continuesCut?: boolean;
-    /**
-     * Called with each piece of the translation as it is written.
-     *
-     * Passed straight through; a provider that cannot stream never calls it.
-     * `restart` marks the first piece of an attempt — a provider may abandon
-     * one key and retry on another, and a caller that appends blindly would
-     * splice two different translations together.
-     */
-    onChunk?: (delta: string, restart: boolean) => void;
-    /** One more call if the answer leaks a foreign script; see `ScriptRetry`. */
-    scriptRetry?: ScriptRetry;
-    /** Which lane asked; logged only. */
-    purpose?: LlmCallPurpose;
-  }): Promise<string> {
-    try {
-      const trio = this.providers.makeProviders();
-      // Every answer, streamed or final, is rendered in its target's script
-      // (Simplified for Chinese), and a final one may be retried once.
-      return await translateInTargetScript(
-        async (onChunk) => {
-          const start = Date.now();
-          const { text, model } = await trio.translation.translate({
-            text: req.text,
-            sourceLanguage: req.source,
-            targetLanguage: req.target,
-            models: req.models,
-            hints: req.hints,
-            context: req.context,
-            continuesCut: req.continuesCut,
-            onChunk,
-            purpose: req.purpose,
-          });
-          this.logger.log(
-            `translate(${model ?? trio.translation.name}) ${Date.now() - start}ms`,
-          );
-          return text;
-        },
-        req,
-        this.logger,
-      );
-    } catch (err) {
-      return this.handlePipelineError(err);
-    }
+  /** Translate already-transcribed text; see {@link TextTranslationService.translate}. */
+  translate(req: TextTranslateRequest): Promise<string> {
+    return this.text.translate(req);
   }
 
   /**
@@ -1150,79 +1081,9 @@ export class PipelineTranslatorService {
     );
   }
 
-  /**
-   * `translate`, fanned out over every target — the shape a turn's FINAL
-   * translation always takes, whether that turn has one target or several.
-   *
-   * `Promise.all`, not a sequential loop: each target is an independent
-   * request against (today) the same model ladder, and a turn with several
-   * targets must not wait on them one at a time. One target costs exactly what
-   * a single `translate` call always cost.
-   *
-   * The first target is the turn's primary (the plan's `spoken`) and its
-   * failure is the call's. Every later one is an extra (`alsoTranslateInto`, or
-   * a chat message's other room languages): one that fails is logged and left
-   * out of the map, so a room's zh listener losing a line never costs its en
-   * listener theirs.
-   */
-  async translateAll(req: {
-    text: string;
-    source: LanguageCode;
-    targets: readonly LanguageCode[];
-    models?: string[];
-    hints?: TranslationHints;
-    context?: string[];
-    continuesCut?: boolean;
-    scriptRetry?: ScriptRetry;
-    purpose?: LlmCallPurpose;
-    /**
-     * Told once, when the PRIMARY target's first piece of text arrives. A
-     * measurement hook: the extras are not timed, and no text is passed on.
-     */
-    onFirstToken?: () => void;
-  }): Promise<TranslationMap> {
-    // A transcript-only turn: nothing to translate into, so no provider call.
-    if (req.targets.length === 0) return {};
-    const onFirstToken = req.onFirstToken;
-    let firstTokenSeen = false;
-    const translating = req.targets.map((target, index) =>
-      this.translate({
-        text: req.text,
-        source: req.source,
-        target,
-        models: req.models,
-        hints: req.hints,
-        context: req.context,
-        continuesCut: req.continuesCut,
-        scriptRetry: req.scriptRetry,
-        purpose: req.purpose,
-        ...(index === 0 && onFirstToken
-          ? {
-              onChunk: () => {
-                if (firstTokenSeen) return;
-                firstTokenSeen = true;
-                onFirstToken();
-              },
-            }
-          : {}),
-      }),
-    );
-    // All settled together, so no rejection is ever left unhandled while
-    // another target is still awaited.
-    const [primary, ...extras] = await Promise.allSettled(translating);
-    if (primary!.status === 'rejected') throw primary!.reason;
-    const translations: TranslationMap = { [req.targets[0]!]: primary!.value };
-    extras.forEach((result, index) => {
-      const target = req.targets[index + 1]!;
-      if (result.status === 'fulfilled') {
-        translations[target] = result.value;
-        return;
-      }
-      this.logger.warn(
-        `translation into ${target} failed, left out: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
-      );
-    });
-    return translations;
+  /** `translate` over every target; see {@link TextTranslationService.translateAll}. */
+  translateAll(req: TextTranslateAllRequest): Promise<TranslationMap> {
+    return this.text.translateAll(req);
   }
 
   /**
@@ -1495,49 +1356,6 @@ export class PipelineTranslatorService {
   }
 
   private handlePipelineError(err: unknown): never {
-    if (err instanceof BadRequestException) throw err;
-    if (err instanceof ProviderConfigError) {
-      // Same reason the connection branch below logs its cause: "misconfigured"
-      // does not distinguish a missing key from one the API rejected, and the
-      // rejection body is the only thing that says which remedy applies.
-      this.logger.error(
-        `Provider misconfigured: ${err.message}`,
-        err.cause instanceof Error ? err.cause.stack : undefined,
-      );
-      throw new ServiceUnavailableException(
-        'Translation provider is not configured',
-      );
-    }
-    if (err instanceof ProviderNotImplementedError) {
-      this.logger.error(err.message);
-      throw new ServiceUnavailableException(
-        'Selected translation provider is not available',
-      );
-    }
-    if (err instanceof ProviderConnectionError) {
-      // Log the wrapped cause too: the provider message alone ("… request
-      // failed") cannot distinguish a down sidecar from a rejected API key,
-      // which makes a transport failure undiagnosable from the logs.
-      this.logger.error(
-        `Provider request failed: ${err.message}`,
-        err.cause instanceof Error ? err.cause.stack : String(err.cause),
-      );
-      throw new ServiceUnavailableException(
-        'Translation provider request failed',
-      );
-    }
-    if (err instanceof ProviderBusyError) {
-      this.logger.warn(`Speech engine busy: ${err.message}`);
-      throw new SpeechEngineBusyException();
-    }
-    if (err instanceof ProviderResponseError) {
-      this.logger.error(
-        `Provider returned an unusable response: ${err.message}`,
-      );
-      throw new ServiceUnavailableException(
-        'Translation provider request failed',
-      );
-    }
-    throw err;
+    return mapProviderError(err, this.logger);
   }
 }

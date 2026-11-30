@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { BOUNDARY_ALLOWLIST } from '../apps/api/eslint.config.mjs';
 
 const API = join(dirname(fileURLToPath(import.meta.url)), '..', 'apps', 'api');
-const MAX_ALLOWLISTED_FILES = 19;
+const MAX_ALLOWLISTED_FILES = 18;
 
 const files = BOUNDARY_ALLOWLIST.flatMap((entry) => entry.files);
 

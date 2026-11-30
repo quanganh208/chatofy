@@ -5,8 +5,8 @@ import {
   toTargetScript,
 } from '@chatofy/ai-providers';
 import type { LanguageCode } from '@chatofy/types';
-import type { TranslationMap } from '../session/turn-language-plan';
-import { languagePairLabel } from '../language-pair-label';
+import type { TranslationMap } from './translation-map';
+import { languagePairLabel } from './language-pair-label';
 
 /**
  * Permission for ONE more provider call when a final translation slipped into

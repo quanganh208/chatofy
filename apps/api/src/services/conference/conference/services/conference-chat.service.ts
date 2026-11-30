@@ -5,7 +5,7 @@ import {
   type ConferenceChatMessage,
   type LanguageCode,
 } from '@chatofy/types';
-import { PipelineTranslatorService } from '../../../realtime-translate/translate/services/pipeline-translator.service';
+import { TextTranslationService } from '../../../../libs/text-translation/text-translation.service';
 import { llmCallScope } from '../../../../libs/llm-usage/llm-call-scope';
 import { ConferencePeerLifecycle } from '../conference-peer-lifecycle.service';
 import { TokenBucket } from '../conference-token-bucket';
@@ -44,7 +44,7 @@ export class ConferenceChat {
   constructor(
     private readonly lifecycle: ConferencePeerLifecycle,
     private readonly sockets: ConferenceSocketRegistry,
-    private readonly translator: PipelineTranslatorService,
+    private readonly translator: TextTranslationService,
     private readonly persistence: ConferencePersistenceService,
   ) {}
 

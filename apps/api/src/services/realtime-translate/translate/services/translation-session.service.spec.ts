@@ -29,6 +29,7 @@ import {
 } from './pipeline-translator.service';
 import type { HeardLanguage } from '../session/turn-language-decision';
 import type { AiProvidersFactory } from '../../../../libs/ai-provider-registry/ai-providers.factory';
+import { TextTranslationService } from '../../../../libs/text-translation/text-translation.service';
 import type { ClientTurnMetrics } from '@chatofy/types';
 import type { TurnMetrics, TurnMetricsRecorder } from './turn-metrics.recorder';
 import { encodePcm16Wav } from '../audio/wav-codec';
@@ -5148,7 +5149,10 @@ describe('language fan-out (through the real pipeline)', () => {
     const providers = {
       makeProviders: () => trio,
     } as unknown as AiProvidersFactory;
-    const pipeline = new RealPipelineTranslatorService(providers);
+    const pipeline = new RealPipelineTranslatorService(
+      providers,
+      new TextTranslationService(providers),
+    );
     const metrics = {
       record: () => {},
       recordClient: () => {},

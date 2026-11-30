@@ -7,14 +7,8 @@ import {
 } from '@chatofy/types';
 import type { LanguageIdentifier } from './language-identifier';
 
-/**
- * A value per target language, for whatever the pipeline produced against
- * that target — a translation, a rendered clause, and so on. Any subset of
- * the conversation's languages may be present, mirroring the wire shape
- * `@chatofy/types` already defines for a stored segment
- * (`translationMapSchema`).
- */
-export type TranslationMap = Partial<Record<LanguageCode, string>>;
+/** Defined beside the text translator that produces one; re-exported for the turn code. */
+export type { TranslationMap } from '../../../../libs/text-translation/translation-map';
 
 /**
  * What one turn is decided to do, language-wise, before a single frame of its

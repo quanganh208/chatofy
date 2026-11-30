@@ -77,18 +77,15 @@ export const BOUNDARY_ALLOWLIST = [
     ],
     reach: ['identity'],
   },
-  // PipelineTranslatorService for meeting chat, plus SessionTerminator in the spec.
+  // SessionTerminator in the conference gateway spec.
   {
-    files: [
-      'src/services/conference/conference/services/conference-chat.service.ts',
-      'src/services/conference/conference/conference.gateway.spec.ts',
-    ],
-    reach: ['identity', 'realtime-translate'],
+    files: ['src/services/conference/conference/conference.gateway.spec.ts'],
+    reach: ['identity'],
   },
-  // The conference root: AUTH_ADAPTER, translation, minutes and the ledger.
+  // The conference root: AUTH_ADAPTER, minutes and the ledger.
   {
     files: ['src/services/conference/conference/conference.module.ts'],
-    reach: ['identity', 'realtime-translate', 'workspace', 'billing'],
+    reach: ['identity', 'workspace', 'billing'],
   },
 ];
 

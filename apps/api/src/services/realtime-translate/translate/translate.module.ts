@@ -2,9 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../../identity/auth/auth.module';
 import { CreditsModule } from '../../billing/credits/credits.module';
 import { TranslationMeter } from '../metering/translation-meter';
-import { ProviderRegistry } from '@chatofy/ai-providers';
-import { AiProvidersFactory } from '../../../libs/ai-provider-registry/ai-providers.factory';
-import { registerDefaultProviders } from '../../../libs/ai-provider-registry/register-default-providers';
+import { TextTranslationModule } from '../../../libs/text-translation/text-translation.module';
 import { SpeechLanguageSupport } from './providers/speech-language-support';
 import { PipelineTranslatorService } from './services/pipeline-translator.service';
 import { TranslationSessionService } from './services/translation-session.service';
@@ -23,22 +21,18 @@ import { TranslateGateway } from './translate.gateway';
  * REST path stays a faithful latency baseline for the streaming one:
  *
  * - REST: POST /translate → TranslateController → PipelineTranslatorService
- *   (providers resolved by name through the ProviderRegistry populated here —
- *   the composition root; see register-default-providers.ts).
+ *   (providers resolved by name through the ProviderRegistry that
+ *   TextTranslationModule populates — see register-default-providers.ts).
+ *   Text translation itself is TextTranslationService, shared with meetings.
  * - WS: /ws/translate → TranslateGateway (transport + validation) →
  *   TranslationSessionService (per-connection state machine) → the same
  *   pipeline.
  */
 @Module({
-  imports: [AuthModule, CreditsModule],
+  imports: [AuthModule, CreditsModule, TextTranslationModule],
   controllers: [TranslateController],
   providers: [
     TranslateGateway,
-    {
-      provide: ProviderRegistry,
-      useFactory: () => registerDefaultProviders(new ProviderRegistry()),
-    },
-    AiProvidersFactory,
     SpeechLanguageSupport,
     PipelineTranslatorService,
     TranslationSessionService,

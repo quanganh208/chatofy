@@ -55,7 +55,7 @@ import {
   TurnMetricsRecorder,
   type FinalSourceDiagnostics,
 } from './turn-metrics.recorder';
-import type { ScriptRetry } from './foreign-script-retry';
+import type { ScriptRetry } from '../../../../libs/text-translation/foreign-script-retry';
 import {
   adoptTranslatedCasing,
   restoreKeepsWords,
@@ -121,7 +121,7 @@ import {
   type DeclaredTurnLanguagePlan,
   type TurnLanguagePlan,
 } from '../session/turn-language-plan';
-import { languagePairLabel } from '../language-pair-label';
+import { languagePairLabel } from '../../../../libs/text-translation/language-pair-label';
 import {
   TranslationMeter,
   type CreditStopReason,
