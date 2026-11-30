@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { destroyTrackedOverlays, trackOverlay } from './overlay-test-support';
 import type { TtsVoiceCatalog } from '@chatofy/types';
 import { Overlay } from '../entrypoints/content/overlay';
 import { placeOver } from '../entrypoints/content/overlay-popover';
@@ -44,7 +45,7 @@ const VOICE: CaptureVoice = { speak: true, gender: 'female', speed: 1, volume: 1
 
 function mount(voice: CaptureVoice = VOICE, settings = true) {
   const spy = vi.spyOn(Element.prototype, 'attachShadow');
-  const overlay = new Overlay();
+  const overlay = trackOverlay(new Overlay());
   const root = spy.mock.results[0]?.value as ShadowRoot | undefined;
   spy.mockRestore();
   if (!root) throw new Error('the overlay attached no shadow root');
@@ -88,7 +89,10 @@ beforeEach(() => {
   stored.clear();
   voicesAnswer = CATALOG;
 });
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  destroyTrackedOverlays();
+  document.body.replaceChildren();
+});
 
 describe('the quick settings button', () => {
   it('replaces the gender menu, named in product vocabulary', () => {

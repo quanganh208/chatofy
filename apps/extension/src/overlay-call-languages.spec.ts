@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { destroyTrackedOverlays, trackOverlay } from './overlay-test-support';
 import { AUTO_DETECT } from '@chatofy/types';
 import { Overlay } from '../entrypoints/content/overlay';
 import type { OverlayState, TranscriptLine } from './messages';
@@ -37,7 +38,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function mount(): { overlay: Overlay; root: ShadowRoot } {
   const spy = vi.spyOn(Element.prototype, 'attachShadow');
-  const overlay = new Overlay();
+  const overlay = trackOverlay(new Overlay());
   const root = spy.mock.results[0]?.value as ShadowRoot | undefined;
   spy.mockRestore();
   if (!root) throw new Error('the overlay attached no shadow root');
@@ -77,6 +78,7 @@ beforeEach(() => sendMessage.mockClear());
 afterEach(() => {
   stored.clear();
   listeners.clear();
+  destroyTrackedOverlays();
   document.body.replaceChildren();
 });
 

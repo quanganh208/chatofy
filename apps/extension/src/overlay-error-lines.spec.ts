@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { destroyTrackedOverlays, trackOverlay } from './overlay-test-support';
 import { Overlay } from '../entrypoints/content/overlay';
 import { t } from './i18n';
 import type { OverlayState } from './messages';
@@ -17,7 +18,7 @@ vi.stubGlobal('chrome', { runtime: { sendMessage: vi.fn(() => Promise.resolve())
 function mount(): { overlay: Overlay; root: ShadowRoot } {
   // The root is closed; spying on the call that creates it is the one way in.
   const spy = vi.spyOn(Element.prototype, 'attachShadow');
-  const overlay = new Overlay();
+  const overlay = trackOverlay(new Overlay());
   const root = spy.mock.results[0]?.value as ShadowRoot | undefined;
   spy.mockRestore();
   if (!root) throw new Error('the overlay attached no shadow root');
@@ -36,6 +37,7 @@ const errorLines = (root: ShadowRoot) =>
   [...root.querySelectorAll('.strip .notice.error .notice-text')].map((line) => line.textContent);
 
 afterEach(() => {
+  destroyTrackedOverlays();
   document.body.replaceChildren();
 });
 
