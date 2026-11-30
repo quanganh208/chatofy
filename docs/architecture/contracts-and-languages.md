@@ -421,10 +421,13 @@ no turn ids — is the answer. `LanguageMismatchWatch`
   and two-way sessions already identify every turn; a zh pair cannot be told
   apart reliably. Web and mobile never ask, so they never receive the event.
 - **Off the turn's path.** After a turn's line is out, the service hands its
-  audio to the watch and does not wait. The watch runs its own recognition
-  (`pipeline.transcribe` with both languages as `candidates` and a Silero
-  floor), whose text is thrown away; the turn's declared decode, translation
-  and speech are unchanged.
+  audio to the watch and does not wait. The watch asks the sidecar's
+  identify-only route (`pipeline.identifyLanguage`, `POST /identify` with both
+  languages as `candidates` and a Silero floor): the language model alone, no
+  decode. A sidecar without the route (404/405) is asked through
+  `pipeline.transcribe` with the same candidates instead, whose text is thrown
+  away; identification off (409) is no evidence on either route. The turn's
+  declared decode, translation and speech are unchanged.
 - **What counts.** Turns with at least `MISMATCH_MIN_SPEECH_MS` (2 s) of audio
   and of the identifier's own `lidSpeechMs`. Under 1.5 s Vietnamese is
   identified right ~62% of the time, at or over it ~98%
@@ -493,7 +496,7 @@ parses: `sessionOptions.twoWay`, `sessionOptions.voices`,
 turn has locked), `server.error.detail`, and the opt-in pair
 `sessionOptions.languageMismatchHint` / `server.language.mismatch`. The sidecar side (`candidates`,
 `languageConfidence`, `lidSpeechMs`, the `400`/`409` rules, `lidLanguages` on
-`/healthz`) is documented in
+`/healthz`, the identify-only `POST /identify`) is documented in
 [`services/local-stt/README.md`](../../services/local-stt/README.md#candidates).
 
 **One switch.** The sidecar's `LOCAL_STT_LID` defaults on, in development and

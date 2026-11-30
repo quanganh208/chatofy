@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ProviderResponseError } from '../../errors/provider-errors.js';
 import { LocalSpeechSttProvider } from './local-speech-stt-provider.js';
 
 /** The sidecar's pauses are passed on only when they are one sane number per word. */
@@ -234,4 +235,72 @@ describe('LocalSpeechSttProvider identifiable languages', () => {
     answering({ languages: ['vi'], lidLanguages: ['vi', 'en', 'xx', 'vi'] });
     await expect(served()).resolves.toMatchObject({ identifiable: ['vi'] });
   });
+});
+
+describe('LocalSpeechSttProvider identify', () => {
+  const call = () => vi.mocked(globalThis.fetch).mock.calls[0]! as [string, RequestInit];
+
+  const identify = (minSpeechMs?: number) =>
+    new LocalSpeechSttProvider({ baseUrl: 'http://localhost:8012/' }).identify(
+      new Uint8Array([1, 2, 3]),
+      'audio/wav',
+      ['en', 'vi', 'en'],
+      minSpeechMs === undefined ? undefined : { minSpeechMs },
+    );
+
+  const refusing = (status: number) => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status, text: async () => 'nope' });
+  };
+
+  it('posts the clip and each candidate once to /identify, with no language to decode', async () => {
+    answering({ language: 'vi', languageConfidence: 0.97, lidSpeechMs: 3100 });
+    await identify();
+    const [url, init] = call();
+    expect(url).toBe('http://localhost:8012/identify');
+    const form = init.body as FormData;
+    expect(form.getAll('candidates')).toEqual(['en', 'vi']);
+    expect(form.has('language')).toBe(false);
+    expect(form.has('min_speech_ms')).toBe(false);
+    expect(form.get('file')).toBeInstanceOf(Blob);
+  });
+
+  it('sends the speech floor only when there is one', async () => {
+    answering({ language: 'vi', languageConfidence: 0.97 });
+    await identify(2000);
+    expect((call()[1].body as FormData).get('min_speech_ms')).toBe('2000');
+  });
+
+  it('returns the decision with its confidence and both speech measures', async () => {
+    answering({ language: 'vi', languageConfidence: 0.97, lidSpeechMs: 3100, speechMs: 2900 });
+    await expect(identify(2000)).resolves.toEqual({
+      language: 'vi',
+      languageConfidence: 0.97,
+      lidSpeechMs: 3100,
+      speechMs: 2900,
+    });
+  });
+
+  it('reads a null language as a clip the gate held under the floor', async () => {
+    answering({ language: null, speechMs: 800 });
+    await expect(identify(2000)).resolves.toEqual({ language: null, speechMs: 800 });
+  });
+
+  it.each([
+    ['a language it was not offered', { language: 'zh', languageConfidence: 0.9 }],
+    ['no confidence', { language: 'vi' }],
+    ['a confidence that is not a number', { language: 'vi', languageConfidence: 'high' }],
+    ['no body at all', null],
+  ])('rejects an answer with %s', async (_, body) => {
+    answering(body);
+    await expect(identify()).rejects.toBeInstanceOf(ProviderResponseError);
+  });
+
+  it.each([404, 405, 409, 503])(
+    'rejects a %i with its status, and never retries',
+    async (status) => {
+      refusing(status);
+      await expect(identify()).rejects.toMatchObject({ status });
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    },
+  );
 });

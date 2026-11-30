@@ -1001,6 +1001,62 @@ export class PipelineTranslatorService {
   }
 
   /**
+   * Which of `candidates` a clip is in, asked of the recognizer's identifier
+   * alone: no transcript, so none of a decode's cost.
+   *
+   * `served: false` means the backend cannot answer this way — it has no
+   * identify-only call, or the sidecar predates the route (404/405) — and the
+   * caller wanting the language must ask {@link transcribe} with candidates.
+   * Identification switched off (409) is answered here instead, as no
+   * evidence: `transcribe` would be refused the same candidates and decode the
+   * declared language unsure, which identifies nothing either. The caller is
+   * told through `onIdentifyUnavailable`, as `transcribe` tells it.
+   */
+  async identifyLanguage(input: {
+    audio: Buffer;
+    mimeType: string;
+    candidates: readonly LanguageCode[];
+    minSpeechMs?: number;
+    onIdentifyUnavailable?: () => void;
+  }): Promise<
+    { served: true; heard: HeardLanguage | null } | { served: false }
+  > {
+    try {
+      const { stt } = this.providers.makeProviders();
+      if (!stt.identify) return { served: false };
+      const start = Date.now();
+      const result = await stt.identify(
+        input.audio,
+        input.mimeType,
+        input.candidates,
+        { minSpeechMs: input.minSpeechMs },
+      );
+      this.logger.log(`stt-identify(${stt.name}) ${Date.now() - start}ms`);
+      if (result.language === null || result.languageConfidence === undefined)
+        return { served: true, heard: null };
+      return {
+        served: true,
+        heard: {
+          language: result.language,
+          confidence: result.languageConfidence,
+          ...(result.lidSpeechMs === undefined
+            ? {}
+            : { speechMs: result.lidSpeechMs }),
+        },
+      };
+    } catch (err) {
+      if (err instanceof ProviderResponseError) {
+        if (err.status === 404 || err.status === 405) return { served: false };
+        if (err.status === 409) {
+          input.onIdentifyUnavailable?.();
+          return { served: true, heard: null };
+        }
+      }
+      return this.handlePipelineError(err);
+    }
+  }
+
+  /**
    * Translate text that has already been transcribed.
    *
    * Split out for the live translation, which works from the running transcript

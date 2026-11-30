@@ -12,8 +12,8 @@ import { LID_CONFIDENT_AT } from './turn-tuning';
 /**
  * Speech a turn needs before its identification counts towards the hint, in
  * the identifier's own units (`lidSpeechMs`), and the Silero floor the check
- * asks the sidecar for so a shorter turn is answered without identifying or
- * decoding at all.
+ * asks the sidecar for so a shorter turn is answered without identifying at
+ * all.
  *
  * Short turns are where identification is weak: on the bake-off
  * (`benchmarks/lid/results/conv-r4-v5`, real turns) Vietnamese under 1.5 s of
@@ -34,14 +34,15 @@ export const MISMATCH_STREAK = 3;
  * Identified turns per connection and pair after which the watch gives up
  * without a hint. A wrong pair is a mistake made at the start, and it shows on
  * the first few long turns; a pair that went this many without three
- * mismatches in a row is the right one, and every further check would be a
- * decode the sidecar runs for nothing.
+ * mismatches in a row is the right one, and every further check would be an
+ * identification the sidecar runs for nothing.
  */
 export const MISMATCH_MAX_CHECKS = 20;
 
 /**
- * Checks running at once in this process. Each is one extra recognition on the
- * speech sidecar, which refuses rather than queues once its lanes are full, so
+ * Checks running at once in this process. Each is one extra identification on
+ * the speech sidecar (a whole recognition on a sidecar that predates
+ * identify-only), which refuses rather than queues once its lanes are full, so
  * the hint may hold at most one lane and never compete with turns for more.
  * A turn that finds the slot taken is simply not checked.
  */
@@ -121,7 +122,7 @@ export class MismatchStreak {
 export interface LanguageMismatchWatchDeps<Socket> {
   /**
    * Identify a finished turn among the pair's two languages. Its own
-   * recognition, never the turn's: the turn's declared decode stays exactly as
+   * identification, never the turn's: the turn's declared decode stays exactly as
    * it was. Rejections are caught by the watch.
    */
   identify(audio: Buffer, pair: LanguagePair): Promise<HeardLanguage | null>;
@@ -146,7 +147,7 @@ interface WatchState {
  *
  * Off the turn's critical path by construction: `check` is called after the
  * turn's line is out, returns at once, and the identification it starts is a
- * separate recognition the turn never waits on. Bounded three ways: only turns
+ * separate identification the turn never waits on. Bounded three ways: only turns
  * with at least {@link MISMATCH_MIN_SPEECH_MS} of audio, one check per
  * connection at a time and {@link MISMATCH_MAX_IN_FLIGHT} in the process, and
  * none once the hint was sent or {@link MISMATCH_MAX_CHECKS} were spent.
