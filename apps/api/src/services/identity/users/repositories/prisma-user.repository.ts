@@ -184,22 +184,26 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async revokeAllSessions(id: string, at: Date): Promise<Date | null> {
-    // A conditional write, not read-then-write: the stamp may only move
-    // forward, and the WHERE makes that one atomic statement, so two reuses
-    // racing cannot let the earlier one win. Through the client rather than raw
-    // SQL so the Date is bound exactly as every other DateTime column is.
-    await this.prisma.user.updateMany({
-      where: {
-        id,
-        OR: [{ sessionsRevokedAt: null }, { sessionsRevokedAt: { lt: at } }],
-      },
-      data: { sessionsRevokedAt: at },
+    return this.prisma.$transaction(async (tx) => {
+      // Locked, as updatePasswordHash does, so two reuses of one user are
+      // serialised and the second reads the first's stamp. Each stamp lands
+      // strictly after the previous one: a renewal between two reuses in the
+      // same second is clamped up to the first stamp, and an equal second
+      // stamp would spare it.
+      const [locked] = await tx.$queryRaw<
+        { sessionsRevokedAt: Date | null }[]
+      >`SELECT "sessionsRevokedAt" FROM "User" WHERE "id" = ${id} FOR UPDATE`;
+      if (!locked) return null;
+      const floor = locked.sessionsRevokedAt
+        ? locked.sessionsRevokedAt.getTime() + 1000
+        : 0;
+      const stamp = new Date(Math.max(at.getTime(), floor));
+      await tx.user.update({
+        where: { id },
+        data: { sessionsRevokedAt: stamp },
+      });
+      return stamp;
     });
-    const row = await this.prisma.user.findUnique({
-      where: { id },
-      select: { sessionsRevokedAt: true },
-    });
-    return row?.sessionsRevokedAt ?? null;
   }
 
   async findCredentialsById(id: string): Promise<UserCredentials | null> {

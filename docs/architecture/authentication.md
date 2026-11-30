@@ -22,7 +22,7 @@ have to reimplement Auth.js key derivation.
 | HTTP enforcement      | `JwtAuthGuard` as `APP_GUARD`, registered in `AuthModule`                                                                  |
 | WebSocket enforcement | `verifyClient` on the `ws` server, installed in the gateway's `afterInit`                                                  |
 | Token revocation      | `JwtAuthAdapter.verifyToken` — one indexed read per request and per upgrade                                                |
-| Socket termination    | `SessionTerminator`; `TranslateGateway` registers itself and closes the sockets                                            |
+| Socket termination    | `SessionTerminator` (libs/session-revocation); both socket gateways register and close sockets issued before a revoke      |
 | Refresh rotation      | `RefreshTokenStore` — the only class that talks to Redis; one Lua script rotates, detects reuse, and re-issues atomically  |
 | Session renewal       | `SessionRefreshService` — `POST /auth/refresh`, and the gate that stops a refresh token resurrecting a reset session       |
 | Purpose tokens        | `PurposeTokenService` — verification and reset links, keyed off `AUTH_JWT_SECRET`                                          |
@@ -118,7 +118,7 @@ zero.
 
 **A reuse also ends every access token issued before it.** The `reuse` branch
 writes `User.sessionsRevokedAt` before it closes the sockets. The stamp is ceiled
-to the next whole second and only ever moves forward. Every access-token check
+to the next whole second, and each one lands at least a second after the last, so it never moves backwards. Every access-token check
 (REST, socket upgrade, socket re-check, extension-code redeem) then refuses a
 token whose `iat` predates it, by the same rule as `passwordChangedAt`. So a
 thief's already-minted access token dies with the family, and a closed socket
@@ -133,6 +133,14 @@ dead on arrival. If the write fails, the reuse is still refused and the sockets
 still close; the failure is logged as an error. A fresh sign-in inside that same second is not
 clamped and is refused on first use: web recovers through its one retry,
 mobile waits out that token.
+
+**Across services.** `SessionTerminator` (`apps/api/src/libs/session-revocation/`) takes the stamp a revoke wrote and closes only sockets whose token `iat` predates it, by the access-token rule. The upgrade check records each socket's `iat` for this.
+
+- **In the monolith** every socket is local and nothing is published.
+- **Split identity** holds no sockets. It binds `StreamRevokePublisherModule`, so `terminate()` also publishes `user.sessions.revoke` with the stamp. It retries for about 4 s, and never fails the request.
+- **Each split socket service** consumes the event as its own group (`SessionRevokeConsumerModule.forGroup(...)`) and closes locally.
+- A late or repeated delivery cannot close a socket opened after the revoke.
+- If the publish is lost, those sockets stay open until they disconnect, but the database stamp refuses their token on every other check and on reconnect.
 
 **Stated because it is a real cost:** `SessionTerminator.terminate()` closes every
 connection that user holds on **all** devices, not just the compromised family —

@@ -12,7 +12,9 @@ import { WS_SUBPROTOCOL, tokenFromSubprotocols } from '@chatofy/types';
  * token streaming the victim's audio and transcripts for the rest of its seven
  * days, across the very reset performed to stop it.
  */
-export type TokenVerifier = (token: string) => Promise<{ sub: string }>;
+export type TokenVerifier = (
+  token: string,
+) => Promise<{ sub: string; iat?: unknown }>;
 
 /** The subset of `ws`'s verifyClient callback argument this code reads. */
 export interface UpgradeInfo {
@@ -56,6 +58,19 @@ export function tokenFromUpgradeRequest(req: unknown): string | null {
   return tokenFromSubprotocols(
     Array.isArray(header) ? header.join(',') : (header as string | undefined),
   );
+}
+
+/**
+ * The verified token's `iat`, stamped beside the subject, so a revoke can tell
+ * a socket opened before it from one opened after.
+ */
+export const VERIFIED_ISSUED_AT = Symbol('verifiedIssuedAt');
+
+/** Reads back what {@link VERIFIED_ISSUED_AT} stamped, or undefined. */
+export function verifiedIssuedAt(req: unknown): number | undefined {
+  if (typeof req !== 'object' || req === null) return undefined;
+  const value = (req as Record<symbol, unknown>)[VERIFIED_ISSUED_AT];
+  return typeof value === 'number' ? value : undefined;
 }
 
 /** Reads back what {@link VERIFIED_USER_ID} stamped, or undefined. */
@@ -121,6 +136,7 @@ export function createVerifyClient(verify: TokenVerifier, logger?: Logger) {
         // so by the time the gateway sees the socket, the subject is already on
         // the object it is handed.
         (info.req as Record<symbol, unknown>)[VERIFIED_USER_ID] = claims.sub;
+        (info.req as Record<symbol, unknown>)[VERIFIED_ISSUED_AT] = claims.iat;
         cb(true);
       },
       (err: unknown) => {

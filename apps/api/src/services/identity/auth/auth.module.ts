@@ -22,7 +22,7 @@ import { PasswordResetService } from './password-reset.service';
 import { SessionRefreshService } from './session-refresh.service';
 import { GoogleTokenVerifier } from './google-token-verifier';
 import { PurposeTokenService } from './purpose-token';
-import { SessionTerminator } from './session-terminator';
+import { SessionRevocationModule } from '../../../libs/session-revocation/session-revocation.module';
 import { RefreshTokenStore } from './refresh/refresh-token.store';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.service';
 import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
@@ -39,6 +39,9 @@ import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
  */
 @Module({
   imports: [
+    // The SessionTerminator the reset, change and refresh flows end sessions
+    // through; the socket gateways register with the same instance.
+    SessionRevocationModule,
     UsersModule,
     // For REDIS_CLIENT, the only thing RedisModule exports. Imported HERE and
     // nowhere else: refresh-token families and extension sign-in codes are the
@@ -100,10 +103,6 @@ import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
     PasswordHasher,
     GoogleTokenVerifier,
     PurposeTokenService,
-    // Exported so a transport can register with it. AuthService injects it to
-    // end a user's live connections when their password changes; the transport
-    // that actually holds sockets registers itself from the other side.
-    SessionTerminator,
     // The only class that talks to Redis about refresh tokens. Not exported: a caller reaching past
     // the flow services to rotate a token directly would bypass the
     // password-change gate that makes rotation safe.
@@ -113,6 +112,6 @@ import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
     // the composition root with this module as its adapter.
     { provide: AUTH_ADAPTER, useClass: JwtAuthAdapter },
   ],
-  exports: [AUTH_ADAPTER, AuthService, SessionTerminator],
+  exports: [AUTH_ADAPTER, AuthService, SessionRevocationModule],
 })
 export class AuthModule {}

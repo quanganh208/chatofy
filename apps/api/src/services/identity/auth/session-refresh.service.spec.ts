@@ -10,7 +10,7 @@ import type {
   RefreshTokenStore,
   RotationResult,
 } from './refresh/refresh-token.store';
-import type { SessionTerminator } from './session-terminator';
+import type { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.service';
 import { SessionRefreshService } from './session-refresh.service';
 
@@ -303,7 +303,10 @@ describe('SessionRefreshService', () => {
       await expect(service.refresh('presented')).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
-      expect(terminator.terminate).toHaveBeenCalledWith('user_1');
+      expect(terminator.terminate).toHaveBeenCalledWith(
+        'user_1',
+        expect.any(Date),
+      );
     });
 
     it('stamps the sessions revoke on reuse BEFORE it closes the sockets', async () => {
@@ -329,6 +332,18 @@ describe('SessionRefreshService', () => {
       expect(at.getTime()).toBeGreaterThanOrEqual(Date.now() - 1000);
     });
 
+    it('closes the sockets up to the stamp actually stored, not the one it asked for', async () => {
+      // A second reuse inside the same second is stored one second later.
+      store.rotate.mockResolvedValue({ outcome: 'reuse', userId: 'user_1' });
+      const stored = new Date(Math.ceil(Date.now() / 1000) * 1000 + 5000);
+      users.revokeAllSessions.mockResolvedValue(stored);
+
+      await expect(service.refresh('presented')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(terminator.terminate).toHaveBeenCalledWith('user_1', stored);
+    });
+
     it('still closes the sockets and refuses when the stamp cannot be written', async () => {
       store.rotate.mockResolvedValue({ outcome: 'reuse', userId: 'user_1' });
       users.revokeAllSessions.mockRejectedValue(new Error('db down'));
@@ -336,7 +351,10 @@ describe('SessionRefreshService', () => {
       await expect(service.refresh('presented')).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
-      expect(terminator.terminate).toHaveBeenCalledWith('user_1');
+      // Up to the stamp it tried to write, so local sockets still close.
+      const [userId, at] = terminator.terminate.mock.calls[0]!;
+      expect(userId).toBe('user_1');
+      expect(at.getTime() % 1000).toBe(0);
     });
 
     it('writes no stamp for an orphaned token', async () => {

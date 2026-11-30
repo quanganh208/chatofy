@@ -94,10 +94,11 @@ export class InMemoryUserRepository implements UserRepository {
   async revokeAllSessions(id: string, at: Date): Promise<Date | null> {
     const row = this.rows.get(id);
     if (!row) return null;
-    // Only ever forward, as the Prisma implementation's conditional update.
-    if (!row.sessionsRevokedAt || row.sessionsRevokedAt < at) {
-      row.sessionsRevokedAt = at;
-    }
+    // Strictly after the previous stamp, as the Prisma implementation.
+    const floor = row.sessionsRevokedAt
+      ? row.sessionsRevokedAt.getTime() + 1000
+      : 0;
+    row.sessionsRevokedAt = new Date(Math.max(at.getTime(), floor));
     return row.sessionsRevokedAt;
   }
 

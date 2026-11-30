@@ -30,7 +30,7 @@ import {
   hashRefreshToken,
   tokenKey,
 } from '../src/services/identity/auth/refresh/refresh-token-secret';
-import { SessionTerminator } from '../src/services/identity/auth/session-terminator';
+import { SessionTerminator } from '../src/libs/session-revocation/session-terminator';
 import { RefreshTokenStore } from '../src/services/identity/auth/refresh/refresh-token.store';
 import { successBody } from './utils/response-body';
 
@@ -448,11 +448,13 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
         ?.sessionsRevokedAt;
       expect(stamp).toBeInstanceOf(Date);
       expect(stamp!.getTime() % 1000).toBe(0);
-      // Only ever forward.
-      await users.revokeAllSessions(session.userId, new Date(0));
+      // Never backwards, and each revoke strictly after the last: a stamp in
+      // the past lands one second after the stored one.
+      const next = await users.revokeAllSessions(session.userId, new Date(0));
+      expect(next).toEqual(new Date(stamp!.getTime() + 1000));
       expect(
         (await users.findAuthStateById(session.userId))?.sessionsRevokedAt,
-      ).toEqual(stamp);
+      ).toEqual(next);
     });
 
     it('does NOT close sockets for an orphaned token', async () => {

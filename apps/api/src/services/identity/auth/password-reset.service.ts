@@ -18,7 +18,7 @@ import { AuthMailer } from '../../../libs/mail/auth-mailer';
 import { normalizeEmail } from '../../../libs/auth-guard/normalize-email';
 import { PasswordHasher } from './password-hasher';
 import { PurposeTokenService } from './purpose-token';
-import { SessionTerminator } from './session-terminator';
+import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 import type { UserRepository } from '../users/interfaces/user-repository.interface';
 import { USER_REPOSITORY } from '../users/interfaces/user-repository.interface';
 
@@ -192,7 +192,8 @@ export class PasswordResetService {
     // and no frame re-authenticates — so without this a stolen token keeps
     // streaming the victim's audio and transcripts straight through the reset
     // performed to stop it.
-    const closed = this.terminator.terminate(userId);
+    // Up to the stored stamp, the same one every access-token check reads.
+    const closed = this.terminator.terminate(userId, written.changedAt);
     if (closed > 0) {
       this.logger.log(`closed ${closed} socket(s) after a password reset`);
     }

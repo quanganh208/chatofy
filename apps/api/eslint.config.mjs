@@ -25,22 +25,7 @@ const SERVICES = [
  * reach, and the edge. Delete an entry when its edge is gone; the list is meant
  * to end empty. Specs follow the file they test.
  */
-export const BOUNDARY_ALLOWLIST = [
-  // SessionTerminator: identity closes a user's live sockets when their
-  // sessions end. Becomes an event on the stream.
-  {
-    files: [
-      'src/services/realtime-translate/translate/translate.gateway.ts',
-      'src/services/realtime-translate/translate/translate.gateway.spec.ts',
-      'src/services/realtime-translate/translate/translate.module.ts',
-      'src/services/conference/conference/conference.gateway.ts',
-      'src/services/conference/conference/conference.gateway.spec.ts',
-      'src/services/conference/conference/conference.module.ts',
-    ],
-    reach: ['identity'],
-  },
-];
-
+export const BOUNDARY_ALLOWLIST = [];
 
 /** The pattern that refuses a relative import reaching any of `services`. */
 const reaching = (services) => ({

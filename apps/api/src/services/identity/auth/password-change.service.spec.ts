@@ -12,7 +12,7 @@ import { JwtAuthAdapter } from './adapters/jwt-auth.adapter';
 import { AccessTokenKeyring } from './access-token-keyring';
 import { isRevokedByPasswordChange } from '../../../libs/auth-guard/password-change-revocation';
 import { PasswordChangeService } from './password-change.service';
-import { SessionTerminator } from './session-terminator';
+import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 import type { PasswordHasher } from './password-hasher';
 import type { RefreshTokenStore } from './refresh/refresh-token.store';
 import type { UsersService } from '../users/users.service';
@@ -177,7 +177,7 @@ describe('PasswordChangeService', () => {
 
   it('closes the sockets that user holds open', async () => {
     const closeSessionsFor = vi
-      .fn<(userId: string) => number>()
+      .fn<(userId: string, revokedAt: Date) => number>()
       .mockReturnValue(1);
     terminator.register({ closeSessionsFor });
 
@@ -185,7 +185,8 @@ describe('PasswordChangeService', () => {
       currentPassword: CURRENT,
       newPassword: NEXT,
     });
-    expect(closeSessionsFor).toHaveBeenCalledWith('user_1');
+    // Up to the stamp written, the one every access-token check reads.
+    expect(closeSessionsFor).toHaveBeenCalledWith('user_1', passwordChangedAt);
   });
 
   it('stamps AFTER hashing, not before', async () => {
@@ -220,7 +221,8 @@ describe('PasswordChangeService', () => {
     // The conditional write lost: the password the caller typed is no longer
     // the current one, so nothing is minted and nobody is signed out.
     users.updatePasswordHash.mockResolvedValue(null);
-    const closeSessionsFor = vi.fn<(userId: string) => number>();
+    const closeSessionsFor =
+      vi.fn<(userId: string, revokedAt: Date) => number>();
     terminator.register({ closeSessionsFor });
 
     await expect(
@@ -261,7 +263,8 @@ describe('PasswordChangeService', () => {
   });
 
   it('answers a wrong current password with 403, never 401, and changes nothing', async () => {
-    const closeSessionsFor = vi.fn<(userId: string) => number>();
+    const closeSessionsFor =
+      vi.fn<(userId: string, revokedAt: Date) => number>();
     terminator.register({ closeSessionsFor });
 
     const attempt = service.changePassword('user_1', {

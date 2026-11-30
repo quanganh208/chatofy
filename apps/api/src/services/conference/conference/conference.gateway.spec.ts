@@ -11,9 +11,12 @@ import {
 } from '@nestjs/common';
 import { WS_SUBPROTOCOL } from '@chatofy/types';
 import type { AuthAdapter } from '../../../libs/auth-guard/auth-adapter.interface';
-import { SessionTerminator } from '../../identity/auth/session-terminator';
+import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 import type { TextTranslationService } from '../../../libs/text-translation/text-translation.service';
-import { VERIFIED_USER_ID } from '../../../libs/auth-guard/ws-auth';
+import {
+  VERIFIED_ISSUED_AT,
+  VERIFIED_USER_ID,
+} from '../../../libs/auth-guard/ws-auth';
 import type { CloudflareRealtimeClient } from './cloudflare-realtime.client';
 import { ConferenceGateway } from './conference.gateway';
 import { ConferenceParticipantState } from './conference-participant-state.service';
@@ -149,9 +152,13 @@ function buildHarness() {
     terminator,
   );
 
-  const connect = (userId: string): FakeSocket => {
+  const connect = (userId: string, issuedAt?: number): FakeSocket => {
     const ws = new FakeSocket();
-    gateway.handleConnection(ws, { headers: {}, [VERIFIED_USER_ID]: userId });
+    gateway.handleConnection(ws, {
+      headers: {},
+      [VERIFIED_USER_ID]: userId,
+      [VERIFIED_ISSUED_AT]: issuedAt,
+    });
     return ws;
   };
 
@@ -973,11 +980,24 @@ describe('ConferenceGateway', () => {
       });
     });
 
+    it('keeps a conference socket opened after the revoke it receives late', async () => {
+      const revokedAt = new Date('2026-11-30T10:00:01.000Z');
+      const old = h.connect('bob', 1796032800);
+      const fresh = h.connect('bob', 1796032801);
+      await h.join(fresh, roomId, 'Bob', 'en');
+
+      expect(h.terminator.terminate('bob', revokedAt)).toBe(1);
+      expect(old.closedWith?.code).toBe(1008);
+      expect(fresh.closedWith).toBeNull();
+    });
+
     it('closes a revoked user’s conference sockets through SessionTerminator', async () => {
       const ws = h.connect('bob');
       await h.join(ws, roomId, 'Bob', 'en');
 
-      expect(h.terminator.terminate('bob')).toBe(1);
+      expect(h.terminator.terminate('bob', new Date(Date.now() + 1000))).toBe(
+        1,
+      );
       expect(ws.closedWith?.code).toBe(1008);
     });
   });

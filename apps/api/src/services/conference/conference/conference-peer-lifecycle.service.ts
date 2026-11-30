@@ -22,6 +22,7 @@ import {
 } from './conference-socket';
 import { ConferenceService } from './conference.service';
 import { ConferencePersistenceService } from './services/conference-persistence.service';
+import { isRevokedBeforeStamp } from '../../../libs/session-revocation/session-terminator';
 
 /** The caller's seat: its room, its peer session, and its socket id. */
 export interface Seat {
@@ -186,10 +187,14 @@ export class ConferencePeerLifecycle {
     );
   }
 
-  /** Close every socket `userId` holds; the transport half of revocation. */
-  closeSessionsFor(userId: string): number {
+  /**
+   * Close every socket `userId` opened before `revokedAt`; the transport half
+   * of revocation. A socket opened after it, with a fresh token, stays.
+   */
+  closeSessionsFor(userId: string, revokedAt: Date): number {
     let closed = 0;
     for (const socket of this.sockets.ofUser(userId)) {
+      if (!isRevokedBeforeStamp(socket._issuedAt, revokedAt)) continue;
       try {
         socket.close(1008, 'Credentials changed');
         closed += 1;

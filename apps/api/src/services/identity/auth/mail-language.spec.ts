@@ -11,7 +11,7 @@ import {
   MailPurpose,
 } from '../../../libs/mail/interfaces/mail-sender.interface';
 import { PasswordResetService } from './password-reset.service';
-import { SessionTerminator } from './session-terminator';
+import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
 import type { AuthMailer } from '../../../libs/mail/auth-mailer';
 import type { PasswordHasher } from './password-hasher';
 import type { PurposeTokenService } from './purpose-token';
