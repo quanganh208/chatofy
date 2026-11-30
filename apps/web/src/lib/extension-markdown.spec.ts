@@ -52,10 +52,12 @@ describe('extensionMarkdown', () => {
     }
     expect(md).toContain(`“${en['extension.settings.outbound']}”`);
     expect(md).toContain(`“${en['extension.options.translation']}”`);
+    expect(md).toContain(`“${en['extension.popup.allowMicrophone']}”`);
+    expect(md).toContain(`“${en['extension.popup.start']}”`);
     expect(md).toContain(`“${en['extension.update.reload']}”`);
     expect(md).toContain(t('web.extensionPage.updateSameFolder', popupLabels(t)));
     expect(md).not.toMatch(
-      /\{(setting|action|settingsPage|translation|sites|about|restart|start)\}/,
+      /\{(setting|action|settingsPage|popupAllow|translation|sites|about|restart|start)\}/,
     );
   });
 

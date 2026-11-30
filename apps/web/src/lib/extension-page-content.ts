@@ -61,13 +61,15 @@ export const EXTENSION_TROUBLE = [
 export function popupLabels(t: Translate) {
   return {
     setting: t('extension.settings.outbound'),
+    // The settings page's own button; the popup's reads `popupAllow`.
     action: t('extension.settings.allowMicrophone'),
+    popupAllow: t('extension.popup.allowMicrophone'),
     settingsPage: t('extension.popup.settings'),
     translation: t('extension.options.translation'),
     sites: t('extension.options.sites'),
     about: t('extension.options.about'),
     restart: t('extension.update.reload'),
-    start: t('extension.capture.start'),
+    start: t('extension.popup.start'),
   };
 }
 
