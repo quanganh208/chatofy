@@ -149,6 +149,49 @@ export function percentile(values, p) {
   return sorted[Math.max(0, index)];
 }
 
+/**
+ * The client-side first audio of every row that has one: from the moment the
+ * replay sent the turn's end to the moment its first audio frame arrived, so
+ * the edge and every hop behind it are inside (`replay-latency.mts`).
+ */
+export function clientFirstAudio(rows) {
+  return rows.map((row) => row.clientFirstAudioMs).filter((v) => Number.isFinite(v));
+}
+
+/** Rows of one run, read from `results/<tag>/rows.jsonl`; no API log needed. */
+function readRows(dir, tag) {
+  const path = join(dir, tag, 'rows.jsonl');
+  if (!existsSync(path)) throw new Error(`${path} is missing; see benchmarks/latency/README.md`);
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line));
+}
+
+/** The p50 rise a split stack may add over the monolith before cutover is blocked. */
+export const COMPARE_MAX_P50_RISE_MS = 100;
+
+/**
+ * Client-side first audio of run B against run A: p50 and p95 of each, and
+ * the p50 delta. PASS when B's p50 is at most `maxRise` ms above A's,
+ * INSUFFICIENT when either run has fewer than MIN_CELL measured turns.
+ */
+export function compareClientFirstAudio(rowsA, rowsB, maxRise = COMPARE_MAX_P50_RISE_MS) {
+  const a = clientFirstAudio(rowsA);
+  const b = clientFirstAudio(rowsB);
+  const lines = [
+    `A: n=${a.length} p50=${percentile(a, 50)} p95=${percentile(a, 95)}`,
+    `B: n=${b.length} p50=${percentile(b, 50)} p95=${percentile(b, 95)}`,
+  ];
+  if (a.length < MIN_CELL || b.length < MIN_CELL) {
+    lines.push(`fewer than ${MIN_CELL} measured turns in a run`);
+    return { verdict: 'INSUFFICIENT', lines };
+  }
+  const delta = percentile(b, 50) - percentile(a, 50);
+  lines.push(`p50 delta B−A = ${delta >= 0 ? '+' : ''}${delta} ms (allowed ≤ +${maxRise} ms)`);
+  return { verdict: delta <= maxRise ? 'PASS' : 'FAIL', lines };
+}
+
 /** p50 of `name` over `turns`, with how many turns carried it. */
 function p50(turns, name) {
   const values = turns.map((turn) => metric(turn, name)).filter((v) => v !== undefined);
@@ -439,6 +482,17 @@ export function report(joined) {
     `turns left out of gate cells (no mtDone): ${turns.length - gateable(turns).length}`,
     '',
   );
+  const client = clientFirstAudio(joined.rows);
+  out.push(
+    '## Client-side first audio (ms)',
+    '',
+    'From the replay sending the end to the first audio frame arriving; read from the rows.',
+    '',
+    '| metric | n | p50 | p95 |',
+    '|---|---|---|---|',
+    `| clientFirstAudio | ${client.length} | ${percentile(client, 50) ?? '-'} | ${percentile(client, 95) ?? '-'} |`,
+    '',
+  );
 
   const cells = new Map();
   for (const turn of gateable(turns)) {
@@ -491,6 +545,9 @@ const HELP = `Usage: node benchmarks/latency/analyze-latency.mjs [flags]
   --gate <name>            evaluate a gate: ${Object.keys(GATES).join(', ')}
   --baseline <tag>         the baseline run a gate reads
   --run <tag>              with --gate phaseN: the run compared to the baseline
+  --compare <tagA> <tagB>  client-side first audio of B against A from the rows only:
+                           p50/p95 of each and the p50 delta; PASS when it is
+                           ≤ +${COMPARE_MAX_P50_RISE_MS} ms (--max-rise <ms> to change)
   --log <file>             read the API log from <file> instead of results/<tag>/api.log
                            (table mode only)
   --results-dir <dir>      where the run folders are (default benchmarks/latency/results)
@@ -517,6 +574,8 @@ function parseArgs(argv) {
     else if (flag === '--log') args.log = next();
     else if (flag === '--results-dir') args.resultsDir = next();
     else if (flag === '--phase2-shipped') args.phase2Shipped = true;
+    else if (flag === '--compare') args.compare = [next(), next()];
+    else if (flag === '--max-rise') args.maxRise = Number(next());
     else throw new Error(`unknown flag ${flag}; --help lists them`);
   }
   return args;
@@ -640,7 +699,17 @@ function selfTest() {
     lostFusion.lines.join('\n'),
   );
   assert.equal(lostFusion.verdict, 'FAIL');
-  console.log('self-test: ok (PASS, FAIL, INSUFFICIENT, cand, fused and share cases)');
+  // Client-side first audio compares rows only; nulls are not measurements.
+  const clientRows = (count, ms) =>
+    Array.from({ length: count }, (_, i) => ({ clientFirstAudioMs: i === 0 ? null : ms }));
+  assert.equal(clientFirstAudio(clientRows(3, 900)).length, 2);
+  assert.equal(compareClientFirstAudio(clientRows(20, 900), clientRows(20, 1000)).verdict, 'PASS');
+  assert.equal(compareClientFirstAudio(clientRows(20, 900), clientRows(20, 1001)).verdict, 'FAIL');
+  assert.equal(
+    compareClientFirstAudio(clientRows(20, 900), clientRows(10, 900)).verdict,
+    'INSUFFICIENT',
+  );
+  console.log('self-test: ok (PASS, FAIL, INSUFFICIENT, cand, fused, share and compare cases)');
 }
 
 function main() {
@@ -652,6 +721,17 @@ function main() {
   if (args.selfTest) {
     selfTest();
     return 0;
+  }
+  if (args.compare) {
+    const [tagA, tagB] = args.compare;
+    const { verdict, lines } = compareClientFirstAudio(
+      readRows(args.resultsDir, tagA),
+      readRows(args.resultsDir, tagB),
+      args.maxRise ?? COMPARE_MAX_P50_RISE_MS,
+    );
+    console.log(`compare ${tagA} → ${tagB}: ${verdict}`);
+    for (const line of lines) console.log(`  ${line}`);
+    return EXIT[verdict];
   }
   if (args.gate) {
     if (!args.baseline) throw new Error('--gate needs --baseline <tag>');
