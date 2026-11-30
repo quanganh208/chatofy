@@ -4,8 +4,7 @@ import {
   micProcessingSchema,
   type SessionLanguagePair,
 } from '@chatofy/types';
-import { changeCallPair, parseCallPair, startPairOf } from '../src/call-language-pair';
-import { createCaptureStartWindow } from '../src/capture-start-window';
+import { parseCallPair, startPairOf } from '../src/call-language-pair';
 import { OPTIONS_PAGE, openExtensionPage } from '../src/extension-page-tab';
 import { forContext, type OverlayState } from '../src/messages';
 import { MicrophonePatchRegistry, type PatchScript } from '../src/microphone-patch-registry';
@@ -42,6 +41,7 @@ import { followLocale, loadLocale } from '../src/stored-locale';
 import { applyLocale, locale, t } from '../src/i18n';
 import { isSettingsSection } from '../src/pages/settings-sections';
 import { listVoiceCatalog } from '../src/voice-catalog';
+import { createWorkerCaptureStartRoutes } from '../src/worker-capture-start-routes';
 import { createWorkerVoiceChange } from '../src/worker-voice-change';
 import { loadSetupProgress, missingRequiredStep, openWelcome } from '../src/setup-progress';
 import { noticeAdmitsStart, unreadNoticeMessage } from '../src/recording-notice-refusal';
@@ -434,21 +434,25 @@ async function refreshSettingsHint(): Promise<void> {
 }
 
 /**
- * The capture that is starting, from the hand-over until offscreen reports it
- * running (`src/capture-start-window.ts`). `publisher.capturing` is false in
+ * The capture that is starting, from the hand-over until offscreen answers its
+ * `begin` (`src/capture-start-window.ts`). `publisher.capturing` is false in
  * that window, and a change made in it must still reach the capture: a voice
  * as soon as `begin` is sent, and the pair, the outbound switch and mic
- * processing by a reopen once it reports running.
+ * processing by a reopen once the start answers.
  */
-const startWindow = createCaptureStartWindow({
+const startRoutes = createWorkerCaptureStartRoutes({
   loadSettings: (pair) => loadSettings(pair),
-  reopen: async (tabId, pair) => {
-    // A pair held for the start came from the panel, whose hint was about
-    // the pair being left.
-    publisher.clearMismatch();
-    await reopenCapture(tabId, pair);
+  reopen: reopenCapture,
+  remember: rememberRoomPair,
+  recordAccountPair: async (pair) => {
+    const recorded = await recordSyncedFields({ languagePair: pair });
+    const { apiBaseUrl } = await loadSettings();
+    await applyRecordedChange(recorded, apiBaseUrl, { reopen: false });
   },
+  runningTabId: () => (publisher.capturing ? activeTabId : null),
+  clearMismatch: () => publisher.clearMismatch(),
 });
+const { startWindow } = startRoutes;
 
 /**
  * A voice change from any surface: kept when asked, and handed to a running
@@ -562,7 +566,7 @@ async function startCapture(
     begin: async (streamId, target, settings) => {
       // Before the send, so a change forwarded in the same moment is not lost:
       // landing ahead of `begin` it is overwritten, and `resendVoice` repairs it.
-      startWindow.begun(settings);
+      const startId = startWindow.begun(settings);
       // Past every refusal: from here this IS the call's pair, for its reopens,
       // its voice changes and what its panel shows.
       setCapturePair(settings.languagePair);
@@ -579,6 +583,7 @@ async function startCapture(
         settings,
         patched: patch.has(target),
         locale,
+        startId,
       });
     },
     resendVoice: voiceChange.sendCurrent,
@@ -1003,24 +1008,9 @@ export default defineBackground(() => {
         // top frame, which the page cannot forge.
         if (!isOverlaySender(sender, chrome.runtime.id)) return undefined;
         const tab = { id: sender.tab?.id, url: sender.url };
-        void changeCallPair(tab, forWorker.languagePair, {
-          remember: rememberRoomPair,
-          recordAccountPair: async (pair) => {
-            const recorded = await recordSyncedFields({ languagePair: pair });
-            const { apiBaseUrl } = await loadSettings();
-            await applyRecordedChange(recorded, apiBaseUrl, { reopen: false });
-          },
-          // A tab still starting counts: its pair is held and applied once it
-          // reports running, rather than lost to the start's earlier read.
-          capturedTabId: () =>
-            startWindow.startingTabId ?? (publisher.capturing ? activeTabId : null),
-          reopen: async (tabId, pair) => {
-            if (startWindow.holdPair(tabId, pair)) return;
-            // The hint was about the pair being left.
-            publisher.clearMismatch();
-            await reopenCapture(tabId, pair);
-          },
-        }).catch((err: unknown) => reportToggleFailure(err, sender.tab?.id));
+        void startRoutes
+          .callPair(tab, forWorker.languagePair)
+          .catch((err: unknown) => reportToggleFailure(err, sender.tab?.id));
         return undefined;
       }
 
@@ -1201,10 +1191,19 @@ export default defineBackground(() => {
         // Publishes only when the slot's text changes.
         if (!forWorker.status.capturing) relayFailures.resetRelay();
         relayFailures.refresh();
-        // A start that has just reported running takes any pair or capture
-        // setting changed while it was starting.
-        startWindow
-          .reported(forWorker.status.capturing)
+        return undefined;
+
+      case 'capture.started':
+        // Only from the offscreen document, which answers each `begin` once. A
+        // start that is running takes any pair or capture setting changed while
+        // it was starting.
+        if (
+          !isExtensionPageSender(sender, chrome.runtime.id, chrome.runtime.getURL(OFFSCREEN_PATH))
+        ) {
+          return undefined;
+        }
+        startRoutes
+          .started(forWorker)
           .catch((err: unknown) => reportToggleFailure(err, activeTabId ?? undefined));
         return undefined;
 

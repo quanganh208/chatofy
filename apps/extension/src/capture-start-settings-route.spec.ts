@@ -1,11 +1,11 @@
 import { DEFAULT_MIC_PROCESSING, type SessionLanguagePair } from '@chatofy/types';
-import { describe, expect, it } from 'vitest';
-import { changeCallPair } from './call-language-pair';
+import { describe, expect, it, vi } from 'vitest';
 import { runCaptureStart } from './capture-start-sequence';
-import { createCaptureStartWindow } from './capture-start-window';
 import { harness } from './fake-meeting-audio';
 import { MeetingCapture } from './meeting-capture';
 import type { CaptureSettings } from './messages';
+import { beginCapture } from './offscreen-begin';
+import { createWorkerCaptureStartRoutes } from './worker-capture-start-routes';
 
 /**
  * A pair or capture-settings change made while a capture is starting, along the
@@ -40,6 +40,8 @@ function deferred(): { promise: Promise<void>; release: () => void } {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const ROOM_URL = 'https://meet.google.com/abc-defg-hij';
+
 function worker() {
   const h = harness();
   const capture = new MeetingCapture(h.deps);
@@ -52,25 +54,26 @@ function worker() {
 
   let started: Promise<void> = Promise.resolve();
   let catchUp: Promise<void> = Promise.resolve();
+  let activeTabId: number | null = null;
   const begins: CaptureSettings[] = [];
   const toFailures: unknown[] = [];
 
-  const startWindow = createCaptureStartWindow({
+  // The worker's routes, wired the way `entrypoints/background.ts` wires them.
+  const routes = createWorkerCaptureStartRoutes({
     loadSettings,
     reopen: async (tabId, pair) => {
       await stop();
       await start(tabId, pair);
     },
+    remember: (_url, picked) => {
+      roomPair = picked;
+      return Promise.resolve(true);
+    },
+    recordAccountPair: () => Promise.resolve(),
+    runningTabId: () => (h.statuses.at(-1)?.capturing === true ? activeTabId : null),
+    clearMismatch: () => {},
   });
-
-  // Offscreen's status reports, delivered to the worker's `status` route.
-  const report = h.deps.onStatus;
-  h.deps.onStatus = (status) => {
-    report(status);
-    catchUp = startWindow.reported(status.capturing).catch((error: unknown) => {
-      toFailures.push(error);
-    });
-  };
+  const { startWindow } = routes;
 
   const stop = async () => {
     startWindow.close();
@@ -87,43 +90,37 @@ function worker() {
       mintStreamId: () => Promise.resolve('stream-1'),
       loadSettings: () => loadSettings(pair ?? roomPair),
       handOver: (target) => startWindow.handOver(target),
-      recordTarget: () => hold.recordTarget ?? Promise.resolve(),
+      recordTarget: (target) => {
+        activeTabId = target;
+        return hold.recordTarget ?? Promise.resolve();
+      },
       refreshPatched: () => Promise.resolve(),
       begin: (streamId, _tabId, settings) => {
-        startWindow.begun(settings);
+        const startId = startWindow.begun(settings);
         begins.push(settings);
-        // Offscreen answers `begin` at once and runs the start behind it.
-        // A start a stop overtook rejects; offscreen reports that as a status.
-        started = capture.begin(streamId, settings).catch(() => undefined);
+        // Offscreen answers `begin` at once and runs the start behind it; its
+        // `capture.started` goes to the worker's route.
+        started = beginCapture(capture, { streamId, settings, patched: false, startId }, (m) => {
+          catchUp = routes.started(m).catch((error: unknown) => {
+            toFailures.push(error);
+          });
+        });
         return Promise.resolve();
       },
       resendVoice: () => Promise.resolve(),
       stop,
     });
 
-  /** The panel's pair pick, as the worker's `callPair` route handles it. */
-  const pickPair = (pair: SessionLanguagePair) =>
-    changeCallPair({ id: TAB, url: 'https://meet.google.com/abc-defg-hij' }, pair, {
-      remember: (_url, picked) => {
-        roomPair = picked;
-        return Promise.resolve(true);
-      },
-      recordAccountPair: () => Promise.resolve(),
-      capturedTabId: () =>
-        startWindow.startingTabId ?? (h.statuses.at(-1)?.capturing === true ? TAB : null),
-      reopen: async (tabId, picked) => {
-        if (startWindow.holdPair(tabId, picked)) return;
-        await stop();
-        await start(tabId, picked);
-      },
-    });
+  /** The panel's pair pick on `tabId`, through the worker's `callPair` route. */
+  const pickPair = (pair: SessionLanguagePair, tabId = TAB) =>
+    routes.callPair({ id: tabId, url: ROOM_URL }, pair);
 
-  /** A `settings` message: saved, and not applied, because nothing reports running yet. */
+  /** A `settings` message: saved, and not applied, because nothing is running yet. */
   const saveSettings = (change: Partial<CaptureSettings>) => {
     stored = { ...stored, ...change };
   };
 
-  /** Until every start and catch-up the reports set off has finished. */
+  /** Until every start and catch-up the answers set off has finished. */
   const settle = async () => {
     for (let i = 0; i < 5; i += 1) {
       await started;
@@ -132,7 +129,18 @@ function worker() {
     }
   };
 
-  return { h, start, stop, pickPair, saveSettings, settle, begins, toFailures };
+  return {
+    h,
+    capture,
+    startWindow,
+    start,
+    stop,
+    pickPair,
+    saveSettings,
+    settle,
+    begins,
+    toFailures,
+  };
 }
 
 describe('a pair or capture setting changed while a capture is starting', () => {
@@ -226,5 +234,47 @@ describe('a pair or capture setting changed while a capture is starting', () => 
 
     expect(w.begins).toHaveLength(1);
     expect(w.h.statuses.at(-1)?.capturing).not.toBe(true);
+  });
+
+  it('is not ended early by a status from the capture the start replaces', async () => {
+    const w = worker();
+    await w.start(2, undefined);
+    await w.settle();
+    expect(w.h.statuses.at(-1)?.capturing).toBe(true);
+
+    // Moving to TAB: the capture on tab 2 stays live through this start's wait.
+    const hints = deferred();
+    w.h.deps.loadContextHints = () => hints.promise.then(() => undefined);
+    await w.start(TAB, undefined);
+    // Its microphone toggled: a `capturing: true` status that says nothing about TAB.
+    w.capture.setTransmitting(true);
+    w.capture.setTransmitting(false);
+    expect(w.h.statuses.at(-1)?.capturing).toBe(true);
+    expect(w.startWindow.startingTabId).toBe(TAB);
+
+    await w.pickPair({ source: 'en', target: 'zh' });
+    hints.release();
+    await w.settle();
+
+    expect(w.toFailures).toEqual([]);
+    expect(w.begins.at(-1)?.languagePair).toEqual({ source: 'en', target: 'zh' });
+    expect(w.h.sessions.inbound!.startOptions?.languagePair).toEqual({
+      source: 'en',
+      target: 'zh',
+    });
+  });
+
+  it('ends the window when the start fails', async () => {
+    const w = worker();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    w.h.deps.loadAccessToken = () => Promise.resolve(null);
+
+    await w.start(TAB, undefined);
+    await w.settle();
+
+    expect(w.startWindow.startingTabId).toBeNull();
+    // A pick on the tab now changes the room, and reopens nothing.
+    await w.pickPair({ source: 'en', target: 'zh' });
+    expect(w.begins).toHaveLength(1);
   });
 });

@@ -3,8 +3,10 @@ import type { CaptureSettings } from './messages';
 
 /**
  * The worker's view of a capture that is starting: from the hand-over until
- * offscreen first reports it running, which takes 1–2 s (token, context hints,
- * tab). `publisher.capturing` is false the whole time, so a change made in that
+ * offscreen answers its `begin` with `capture.started`, which takes 1–2 s
+ * (token, context hints, tab). Not until a `status` says `capturing: true`:
+ * any live capture sends that whenever its mic is muted or a leg fails — the
+ * capture a start replaces included — so it cannot say THIS start finished. `publisher.capturing` is false the whole time, so a change made in that
  * window would otherwise be saved and never reach the capture it was made for.
  *
  * Two kinds of change cross it, and both go through here:
@@ -14,7 +16,7 @@ import type { CaptureSettings } from './messages';
  *   is true (`worker-voice-change.ts`).
  * - The pair, the outbound switch and mic processing are applied by reopening,
  *   which cannot happen until there is a running capture to reopen. So once
- *   offscreen reports it running, the settings stored NOW are compared with the
+ *   offscreen answers that this start is running, the settings stored NOW are compared with the
  *   snapshot `begin` carried, and the capture is reopened on them only when one
  *   of those fields differs — an unchanged setting costs no reopen.
  *
@@ -34,8 +36,11 @@ export interface CaptureStartWindowDeps {
 export interface CaptureStartWindow {
   /** A start is taking `tabId`. Forgets whatever an earlier start left. */
   handOver: (tabId: number) => void;
-  /** `begin` is being sent with `settings`: from here a voice reaches the capture. */
-  begun: (settings: CaptureSettings) => void;
+  /**
+   * `begin` is being sent with `settings`: from here a voice reaches the
+   * capture. Answers the id `begin` carries and `capture.started` echoes.
+   */
+  begun: (settings: CaptureSettings) => number;
   /**
    * True once `begin` was sent, until a stop or the next hand-over. Left set
    * after a start that failed: offscreen then only records a voice, which its
@@ -53,12 +58,12 @@ export interface CaptureStartWindow {
   /** The capture stopped: nothing is starting any more. */
   close: () => void;
   /**
-   * Offscreen reported `capturing`. The first `true` after `begin` ends the
-   * window and reopens the capture when the stored settings moved since the
-   * snapshot. A `false` is a start still on its way or one that failed; either
-   * way there is nothing to reopen yet.
+   * Offscreen answered the start `startId`. A running answer to the current
+   * start ends the window and reopens the capture when the stored settings
+   * moved since the snapshot; a failed one ends it with nothing to apply. An
+   * answer to any other start is ignored.
    */
-  reported: (capturing: boolean) => Promise<void>;
+  started: (startId: number, ok: boolean) => Promise<void>;
 }
 
 /** Whether `a` and `b` differ in a field a running capture only takes by reopening. */
@@ -78,12 +83,20 @@ export function createCaptureStartWindow(deps: CaptureStartWindowDeps): CaptureS
   let tabId: number | null = null;
   let snapshot: CaptureSettings | null = null;
   let heldPair: SessionLanguagePair | undefined;
-  /** True from the hand-over until the first running report, a stop, or the next start. */
+  /** True from the hand-over until this start's answer, a stop, or the next start. */
   let awaitingReport = false;
+  /**
+   * Counts every `begin`, so an answer names the start it is about. Seeded from
+   * the clock: a worker that restarted must not reuse an id a start from before
+   * it is still answering with.
+   */
+  let lastStartId = Date.now();
+  let startId: number | null = null;
 
   const close = (): void => {
     tabId = null;
     snapshot = null;
+    startId = null;
     heldPair = undefined;
     awaitingReport = false;
   };
@@ -96,6 +109,9 @@ export function createCaptureStartWindow(deps: CaptureStartWindowDeps): CaptureS
     },
     begun: (settings) => {
       snapshot = settings;
+      lastStartId += 1;
+      startId = lastStartId;
+      return startId;
     },
     get beginSent() {
       return snapshot !== null;
@@ -109,15 +125,18 @@ export function createCaptureStartWindow(deps: CaptureStartWindowDeps): CaptureS
       return true;
     },
     close,
-    reported: async (capturing) => {
-      if (!capturing || !awaitingReport || snapshot === null || tabId === null) return;
+    started: async (answered, ok) => {
+      if (!awaitingReport || answered !== startId || snapshot === null || tabId === null) return;
       // Taken before the await: a stop or another start landing meanwhile owns
-      // the window from then on, and this report must not act for it.
+      // the window from then on, and this answer must not act for it.
       awaitingReport = false;
+      const pair = heldPair ?? snapshot.languagePair;
+      heldPair = undefined;
+      // Failed: nothing runs to reopen. The snapshot stays, so a voice is still
+      // recorded by offscreen for its next `begin` (see `beginSent`).
+      if (!ok) return;
       const started = snapshot;
       const target = tabId;
-      const pair = heldPair ?? started.languagePair;
-      heldPair = undefined;
       const latest = await deps.loadSettings(pair);
       if (tabId !== target || snapshot !== started) return;
       if (reopenFieldsDiffer(started, latest)) await deps.reopen(target, latest.languagePair);

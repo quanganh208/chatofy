@@ -46,14 +46,14 @@ describe('createCaptureStartWindow', () => {
     expect(startWindow.holdPair(1, SETTINGS.languagePair)).toBe(true);
   });
 
-  it('acts on the first running report only', async () => {
+  it("acts on this start's answer only, once", async () => {
     const { startWindow, reopen } = setup({ outbound: true });
     startWindow.handOver(1);
-    startWindow.begun(SETTINGS);
-    await startWindow.reported(false);
+    const startId = startWindow.begun(SETTINGS);
+    await startWindow.started(startId - 1, true);
     expect(reopen).not.toHaveBeenCalled();
-    await startWindow.reported(true);
-    await startWindow.reported(true);
+    await startWindow.started(startId, true);
+    await startWindow.started(startId, true);
     expect(reopen).toHaveBeenCalledTimes(1);
     expect(reopen).toHaveBeenCalledWith(1, SETTINGS.languagePair);
     expect(startWindow.startingTabId).toBeNull();
@@ -61,12 +61,24 @@ describe('createCaptureStartWindow', () => {
     expect(startWindow.beginSent).toBe(true);
   });
 
-  it('does nothing for a report that arrives before begin', async () => {
-    const { startWindow, loadSettings } = setup({ outbound: true });
+  it('ends with nothing to apply when the start failed, keeping voices flowing', async () => {
+    const { startWindow, loadSettings, reopen } = setup({ outbound: true });
     startWindow.handOver(1);
-    await startWindow.reported(true);
+    const startId = startWindow.begun(SETTINGS);
+    expect(startWindow.holdPair(1, { source: 'en', target: 'zh' })).toBe(true);
+    await startWindow.started(startId, false);
+    expect(startWindow.startingTabId).toBeNull();
     expect(loadSettings).not.toHaveBeenCalled();
-    expect(startWindow.beginSent).toBe(false);
+    expect(reopen).not.toHaveBeenCalled();
+    expect(startWindow.beginSent).toBe(true);
+  });
+
+  it('names each start apart', () => {
+    const { startWindow } = setup();
+    startWindow.handOver(1);
+    const first = startWindow.begun(SETTINGS);
+    startWindow.handOver(1);
+    expect(startWindow.begun(SETTINGS)).not.toBe(first);
   });
 
   it('drops the catch-up when a stop lands while the stored settings are read', async () => {
@@ -79,8 +91,7 @@ describe('createCaptureStartWindow', () => {
         }),
     );
     startWindow.handOver(1);
-    startWindow.begun(SETTINGS);
-    const catchUp = startWindow.reported(true);
+    const catchUp = startWindow.started(startWindow.begun(SETTINGS), true);
     startWindow.close();
     release();
     await catchUp;
