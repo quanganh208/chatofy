@@ -10,6 +10,13 @@
 # docker-compose.prod.yml. That is not an optimisation — `prisma` is a
 # devDependency, so it does not survive into the runtime tree and
 # `migrate deploy` can only run from a stage that still has the dev deps.
+#
+# `--build-arg SERVICE=<svc>` builds one split service instead (identity,
+# workspace, billing, conference, realtime-translate): its own code, libs and
+# node modules, run from dist/services/<svc>/main.js. Without the arg this is
+# the monolith image, unchanged. .github/workflows/images.yml builds the
+# services for amd64 and arm64.
+ARG SERVICE=monolith
 
 # ── Stage 1: builder ──────────────────────────────────────────────────────────
 # Source is copied BEFORE install, not after, and that ordering is forced rather
@@ -88,14 +95,46 @@ RUN pnpm --filter api deploy --prod --legacy /prod/api && \
     test -n "$PRISMA_GEN" && \
     cp -r "$PRISMA_GEN" "/prod/api/$(dirname "$PRISMA_GEN")/"
 
-# ── Stage 2: runner ───────────────────────────────────────────────────────────
-FROM node:26-alpine AS runner
+# ── Stage 2: one service's tree ──────────────────────────────────────────────
+# Built only when SERVICE names a split service; the monolith never reaches it.
+# A service image carries its own compiled directory, the shared libs, the
+# deployed node modules and package.json (libs/common/app-info.ts reads it from
+# /app). It carries no other service's code, no monolith root module, no legacy
+# src/prisma and no monolith `.prisma` client:
+# src/services/service-image-import-closure.spec.ts proves nothing a service
+# loads lives outside `services/<svc>` and `libs`, and
+# scripts/check-image-contents.sh boots the built image's entrypoint.
+#
+# A schema-owning service's Prisma client is compiled into
+# dist/services/<svc>/generated/prisma, so copying the service's directory
+# brings its own client and no other. realtime-translate owns no schema.
+#
+# The owner credits CLI (services/billing/cli) binds the monolith's database
+# mode and PrismaService, so it is removed here and runs from the monolith
+# image; the closure spec lists the same directory as monolith-only.
+FROM builder AS service-tree
+ARG SERVICE
+RUN set -eu; \
+    test -f "apps/api/dist/services/$SERVICE/main.js" || \
+      { echo "SERVICE=$SERVICE: no apps/api/dist/services/$SERVICE/main.js" >&2; exit 1; }; \
+    mkdir -p /svc/dist/services; \
+    cp -a /prod/api/package.json /prod/api/node_modules /svc/; \
+    cp -a apps/api/dist/libs /svc/dist/libs; \
+    cp -a "apps/api/dist/services/$SERVICE" "/svc/dist/services/$SERVICE"; \
+    rm -rf /svc/dist/services/billing/cli; \
+    find /svc/node_modules/.pnpm -maxdepth 4 -type d -name .prisma -prune -exec rm -rf {} +
+
+# ── Stage 3: runtime base, shared by every image ──────────────────────────────
+FROM node:26-alpine AS runner-base
 WORKDIR /app
 
 ENV NODE_ENV=production
 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 --ingroup nodejs nestjs
+
+# ── Stage 4a: the monolith, as deploy.yml and docker-compose.prod.yml run it ──
+FROM runner-base AS runner-monolith
 
 COPY --from=builder --chown=nestjs:nodejs /prod/api ./
 
@@ -115,3 +154,35 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 
 CMD ["node", "dist/main"]
+
+# ── Stage 4b: one split service ───────────────────────────────────────────────
+FROM runner-base AS runner-service
+ARG SERVICE
+
+COPY --from=service-tree --chown=nestjs:nodejs /svc ./
+
+# The entrypoint this image runs; check-image-contents.sh reads it too. `exec`
+# replaces the shell, so node is PID 1 and receives SIGTERM directly.
+ENV SERVICE_MAIN=dist/services/${SERVICE}/main.js
+
+USER nestjs
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+CMD ["sh", "-c", "exec node \"$SERVICE_MAIN\""]
+
+# One name per split service, so the final stage can pick one by SERVICE.
+FROM runner-service AS runner-identity
+FROM runner-service AS runner-workspace
+FROM runner-service AS runner-billing
+FROM runner-service AS runner-conference
+FROM runner-service AS runner-realtime-translate
+
+# ── Final: the image SERVICE names ────────────────────────────────────────────
+# A plain `docker build` (deploy.yml, docker-compose.prod.yml, CI's API image)
+# passes no SERVICE and gets the monolith, layer for layer as before. BuildKit
+# builds only the stages the chosen one depends on.
+FROM runner-${SERVICE}

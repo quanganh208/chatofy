@@ -17,7 +17,7 @@ import {
   isRetryableConflict,
   pause,
   retryDelayMs,
-} from '../../../../prisma/serialization-retry';
+} from '../../../../libs/common/prisma/serialization-retry';
 import type {
   ConversationPage,
   ConversationStore,

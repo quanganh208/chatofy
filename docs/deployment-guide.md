@@ -113,6 +113,11 @@ checkout(head_sha) → check prod.env → build → seed weights → pg_dump →
 - **migrate as its own step** — a failed migration aborts before any running container is replaced, so the old stack keeps serving. It runs from the image's `builder` target, because `prisma` is a devDependency and is not in the runtime image.
 - **tunnel smoke asserts the CSP** names the production API origin. A 200 on the page is not sufficient evidence: a stale web image serves a healthy-looking page whose policy names the wrong origin, and the browser then blocks every request.
 
+The API build passes no `SERVICE` build argument, so it gets the monolith image.
+Per-service images (`--build-arg SERVICE=<svc>`) are built and published to GHCR
+by `.github/workflows/images.yml` on every push to `main`; nothing deploys them
+yet. See [Per-service images](./architecture/modules-extension-ci.md#cicd).
+
 Runs are serialized (`concurrency: deploy-prod`, never cancelling in progress —
 a run can be sitting between backup and migrate) and bounded by
 `timeout-minutes: 30`.
