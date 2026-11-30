@@ -410,8 +410,31 @@ the split deployment will migrate:
 1. In a second database, `deploy/db-split/01-roles-and-schemas.sql` makes the roles and schemas.
 2. Each service's chain applies as its own role, and is diffed against its schema.
 3. `scripts/check-service-schemas-match-monolith.mts` proves the four still describe exactly the monolith. It compares the model blocks, then the two databases' columns, indexes, constraints and extensions; column order is ignored.
+4. In a third database built by the monolith chain and seeded with a row, it rehearses the cutover's data move (below):
+   - a split that fails must leave the database untouched;
+   - a second split must refuse;
+   - the monolith chain must refuse to deploy over the result;
+   - each service marks its baseline applied as its own role, then `migrate status` must be clean and the drift check must pass again.
 
 Until the cutover the monolith chain stays authoritative.
+
+**Moving the data at cutover.** `deploy/db-split/split-database.sh <admin-url>` (the four `<SVC>_SVC_PASSWORD` variables set, the application stopped) runs `01-roles-and-schemas.sql` through `04-verify.sql` in one transaction. A failed check therefore undoes the whole split.
+
+- **02** records each table's row count and destination in the admin-only `db_split` schema, then moves the 27 tables with `ALTER TABLE ... SET SCHEMA`, a catalog change that copies no data. It stops in these cases:
+  - `public` holds an object no service owns: a table, view, sequence, type or function;
+  - a table is missing;
+  - the database is not at the head of the monolith chain this checkout ships;
+  - the database was already split;
+  - it was run outside the script's transaction.
+- **03** makes each service role the owner of its tables, because one role both migrates and runs. It moves the monolith's `_prisma_migrations` into `db_split` and leaves in `public` a history holding one unfinished migration. Prisma refuses to deploy over that (P3009), so a deploy or rollback that still runs the monolith chain fails, instead of building 27 empty tables in `public`.
+- **04** only reads, so it can be rerun alone until the services start writing. It checks:
+  - every table is in its schema, owned by its role, and holds the counted rows, read as that role;
+  - `public` holds no table except that blocking history;
+  - no foreign key crosses schemas;
+  - each schema is owned by its role and granted to nobody else;
+  - all 12 cross-role reads are refused.
+
+Each service then runs `prisma migrate resolve --applied 0_init_<svc>` with its own config. A dump taken after the split restores only after `01-roles-and-schemas.sql` has run, because the tables are owned by the service roles. Rehearsed on a copy of the production dump on 2026-11-30, the split took about 0.1 s, and `04` and `migrate status` passed for all four services. The drift check differed only in three extensions production has always carried and nothing uses (`pgcrypto`, `unaccent`, `uuid-ossp`; see the note in the init migration).
 
 **Prisma clients at runtime.** Services move off the shared `PrismaService` one at a time; all four have moved. The shared client now serves only the credits CLI's `User` lookup and the Postgres e2e suites' setup; `AppModule` still imports it, and dropping it there is the next step.
 
