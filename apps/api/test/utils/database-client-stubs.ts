@@ -14,7 +14,10 @@ export const DATABASE_CLIENTS = [
   ConferencePrismaService,
 ] as const;
 
-/** Answers the health check's `SELECT 1`; nothing else in these suites queries. */
+/**
+ * Nothing in these suites reaches a database; the stub only has to stand in for
+ * a client. `$queryRaw` answers a `SELECT 1` should anything probe it.
+ */
 export function databaseStub() {
   return { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
 }
