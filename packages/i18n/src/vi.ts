@@ -1443,7 +1443,7 @@ export const vi: Messages = {
   'extension.consent.title': 'Trước khi bắt đầu',
   'extension.consent.recordsAudio': 'Chatofy sẽ ghi âm cuộc gọi.',
   'extension.consent.whereAudioGoes':
-    'Chatofy gửi mọi lời nói trong thẻ này tới máy chủ Chatofy để chuyển thành chữ rồi dịch. Nếu bạn bật “Dịch cả lời tôi nói”, Chatofy gửi cả tiếng từ micro của bạn. Ứng dụng của những người khác không báo cho họ biết là Chatofy đang ghi âm, nên bạn hãy báo cho họ.',
+    'Chatofy gửi mọi lời nói trong thẻ này tới máy chủ Chatofy để chuyển thành chữ rồi dịch. Nếu bạn bật “Dịch lời bạn vào cuộc gọi”, Chatofy gửi cả tiếng từ micro của bạn. Ứng dụng của những người khác không báo cho họ biết là Chatofy đang ghi âm, nên bạn hãy báo cho họ.',
   'extension.consent.loudspeaker':
     'Nếu bản dịch phát ra loa ngoài, micro của bạn sẽ thu lại và cả cuộc gọi đều nghe thấy.',
   'extension.consent.acknowledge': 'Tôi đã hiểu',
@@ -1475,16 +1475,24 @@ export const vi: Messages = {
   'web.extensionConnect.failed': 'Chưa kết nối được tiện ích. Bạn thử lại nhé.',
 
   'extension.languagePair.label': 'Ngôn ngữ',
-  'extension.languagePair.source': 'Tiếng gốc',
-  'extension.languagePair.translation': 'Dịch sang',
-  'extension.languagePair.swap': 'Đảo ngôn ngữ: dịch {from} sang {to}',
+  'extension.languagePair.me': 'Bạn nói',
+  'extension.languagePair.other': 'Người kia nói',
+  'extension.languagePair.swapSpeakers': 'Đổi lại: bạn nói {me}, người kia nói {other}',
+  'extension.languagePair.swapUnavailable':
+    'Đổi lại: không dùng được khi người kia là Tự nhận diện',
+  'extension.languagePair.summary': 'Bạn nói {me}, người kia nói {other}',
+  'extension.languagePair.directions': 'Chiều dịch',
+  'extension.languagePair.inbound': 'Họ nói {from} → bạn đọc {to}',
+  'extension.languagePair.outboundOn': 'Bạn nói {from} → họ nghe {to}',
+  'extension.languagePair.outboundOff': 'Bạn nói {from} → không dịch (đang tắt)',
+  'extension.languagePair.either': '{first} hoặc {second}',
 
   'extension.settings.context': 'Ngữ cảnh AI',
   'extension.settings.noContext': 'Không dùng ngữ cảnh',
   'extension.settings.voice': 'Giọng đọc',
   'extension.settings.voiceFemale': 'Nữ',
   'extension.settings.voiceMale': 'Nam',
-  'extension.settings.outbound': 'Dịch cả lời tôi nói',
+  'extension.settings.outbound': 'Dịch lời bạn vào cuộc gọi',
   'extension.settings.microphoneNeeded':
     'Chrome chưa cho Chatofy dùng micro. Khi chưa có micro, Chatofy không dịch được lời bạn nói.',
   'extension.settings.allowMicrophone': 'Cho dùng micro',
@@ -1513,32 +1521,47 @@ export const vi: Messages = {
   'extension.update.install': 'Cập nhật',
   'extension.update.pageTitle': 'Cập nhật Chatofy',
   'extension.update.pageIntro':
-    'Chatofy có thể tự chép bản mới vào thư mục của mình rồi khởi động lại. Bạn không phải đăng nhập lại, cài đặt cũng giữ nguyên.',
+    'Chatofy tự chép bản mới vào thư mục của mình rồi khởi động lại. Bạn vẫn đăng nhập, cài đặt cũng giữ nguyên.',
   'extension.update.installedVersion': 'Bạn đang dùng bản {version}.',
-  'extension.update.folderHint':
-    'Lần đầu, bạn chọn thư mục đã thêm vào chrome://extensions. Sau đó Chrome sẽ hỏi bạn có cho Chatofy sửa thư mục này không.',
+  'extension.update.firstRunTitle': 'Lần đầu, bạn chọn thư mục của Chatofy',
+  'extension.update.firstRunWhich':
+    'Đó là thư mục bạn đã thêm ở chrome://extensions bằng nút “Tải tiện ích đã giải nén”. Thư mục thường tên là chatofy-extension, ngay bên trong có tệp manifest.json.',
+  'extension.update.firstRunFind':
+    'Không nhớ thư mục ở đâu? Ở trang Tiện ích, bạn bấm “Chi tiết” trên Chatofy rồi xem đường dẫn ở mục “Nguồn”.',
+  'extension.update.firstRunWhy':
+    'Chatofy không tự tìm được thư mục này nên cần bạn chỉ một lần. Lần sau, bạn chỉ cần bấm “Cập nhật ngay”.',
+  'extension.update.firstRunPrompt':
+    'Sau đó Chrome sẽ hỏi có cho Chatofy sửa tệp trong thư mục này không. Bạn cứ cho phép: Chatofy chỉ chép bản mới vào đúng thư mục đó, chọn nhầm thì cũng không tệp nào bị đổi.',
+  'extension.update.openExtensions': 'Mở trang Tiện ích',
   'extension.update.chooseFolder': 'Chọn thư mục',
   'extension.update.savedFolder': 'Chatofy sẽ cập nhật thư mục “{folder}”.',
+  'extension.update.savedFolderAsk':
+    'Chrome sẽ hỏi lại quyền sửa thư mục này. Nếu có lựa chọn “Cho phép mỗi lần truy cập”, bạn chọn nó để lần sau khỏi phải hỏi.',
   'extension.update.installNow': 'Cập nhật ngay',
   'extension.update.chooseOtherFolder': 'Chọn thư mục khác',
+  'extension.update.progressLabel': 'Tiến độ cập nhật',
+  'extension.update.progressStep': 'Bước {step}/{total}',
   'extension.update.choosing': 'Chọn thư mục trong cửa sổ vừa mở…',
+  'extension.update.checking': 'Đang kiểm tra thư mục…',
   'extension.update.downloading': 'Đang tải bản mới…',
   'extension.update.installing': 'Đang cài bản {version}…',
   'extension.update.restarting': 'Đã cập nhật lên bản {version}. Chatofy đang khởi động lại…',
-  'extension.update.errorUnsupported':
-    'Trình duyệt này không cho Chatofy sửa thư mục. Bạn cập nhật thủ công nhé.',
-  'extension.update.errorPermission':
-    'Chrome chưa cho Chatofy sửa thư mục đó. Bạn thử lại và bấm cho phép nhé.',
+  'extension.update.notesTitle': 'Có gì mới ở bản {version}',
+  'extension.update.errorUnsupported': 'Trình duyệt này không cho Chatofy sửa thư mục của mình.',
+  'extension.update.errorPermission': 'Chrome chưa cho Chatofy sửa thư mục đó.',
   'extension.update.errorWrongFolder':
-    'Đây không phải thư mục Chatofy. Bạn chọn đúng thư mục đã thêm vào chrome://extensions nhé.',
+    'Đây không phải thư mục Chrome đang chạy Chatofy, nên chưa có gì thay đổi.',
   'extension.update.errorOtherCopy':
-    'Thư mục này chứa bản {folderVersion}, còn Chrome đang chạy bản {version}. Bạn chọn đúng thư mục đã thêm vào chrome://extensions nhé.',
-  'extension.update.errorNoRelease': 'Chưa có bản mới hơn để cài. Thư mục vẫn giữ nguyên.',
-  'extension.update.errorDownload': 'Chưa tải được bản mới. Bạn kiểm tra kết nối rồi thử lại nhé.',
+    'Thư mục này chứa bản {folderVersion}, không phải bản {version} mà Chrome đang chạy.',
+  'extension.update.errorNoPackage':
+    'Chưa tìm thấy gói cài của bản mới, bạn cập nhật thủ công nhé.',
+  'extension.update.upToDate': 'Bạn đang dùng bản mới nhất.',
+  'extension.update.errorDownload': 'Chưa tải được bản mới, thư mục vẫn giữ nguyên.',
   'extension.update.errorBadPackage':
-    'Tệp vừa tải không phải bản cập nhật mà Chatofy cài được. Thư mục vẫn giữ nguyên. Bạn cập nhật thủ công nhé.',
-  'extension.update.errorWrite':
-    'Đã thử hai lần mà vẫn chưa ghi được hết tệp mới. Thư mục Chatofy đang lẫn tệp cũ và mới nên có thể chạy không ổn. Bạn thử lại ngay, hoặc cập nhật thủ công nhé.',
+    'Tệp vừa tải không phải bản cập nhật Chatofy cài được, thư mục vẫn giữ nguyên.',
+  'extension.update.errorWrite': 'Chưa ghi được hết tệp mới, nên thư mục đang lẫn tệp cũ và mới.',
+  'extension.update.actionChooseAgain': 'Chọn lại thư mục',
+  'extension.update.actionManual': 'Cập nhật thủ công',
   'extension.page.welcome': 'Chào mừng',
   'extension.page.settings': 'Cài đặt',
   'extension.page.update': 'Cập nhật',
@@ -1547,14 +1570,6 @@ export const vi: Messages = {
   'extension.page.updateNew': 'Có bản mới',
   'extension.page.updateCurrent': 'Bản đang dùng',
   'extension.page.updateFromTo': 'Từ bản {from} lên bản {to}',
-  'extension.page.updateStepDownload': 'Tải bản mới',
-  'extension.page.updateStepCopy': 'Chép vào thư mục',
-  'extension.page.updateStepRestart': 'Khởi động lại Chatofy',
-  'extension.page.stepWaiting': 'Đang chờ',
-  'extension.page.stepActive': 'Đang chạy',
-  'extension.page.stepNotStarted': 'Chưa bắt đầu',
-  'extension.page.stepDone': 'Xong',
-  'extension.page.stepFailed': 'Chưa xong',
   'extension.page.tryAgain': 'Thử lại',
   'extension.welcome.pageTitle': 'Chào mừng bạn đến với Chatofy',
   'extension.welcome.stepCount': 'Bước {step}/{total}',
@@ -1572,6 +1587,8 @@ export const vi: Messages = {
   'extension.welcome.microphoneAllowed': 'Đã cho phép dùng micro. Chatofy dịch được lời bạn nói.',
   'extension.welcome.microphoneLater': 'Bạn có thể cho phép sau trong Cài đặt.',
   'extension.welcome.defaultsTitle': 'Chọn ngôn ngữ bạn hay dùng',
+  'extension.welcome.meQuestion': 'Bạn nói tiếng gì?',
+  'extension.welcome.otherQuestion': 'Người bạn hay gọi nói tiếng gì?',
   'extension.welcome.defaultsBody':
     'Cuộc gọi nào cũng bắt đầu với lựa chọn này. Bạn đổi được ngay trong cuộc gọi hoặc trong Cài đặt.',
   'extension.welcome.finish': 'Hoàn tất',
@@ -1625,8 +1642,10 @@ export const vi: Messages = {
   'extension.popup.settings': 'Cài đặt',
   'extension.popup.zoomDesktop':
     'Trang này mở ứng dụng Zoom trên máy tính, mà Chatofy không nghe được ứng dụng đó. Bạn chọn “Join from your browser”.',
-  'extension.popup.microphoneNeeded':
-    'Chrome chưa cho Chatofy dùng micro, nên lời bạn nói chưa được dịch.',
+  'extension.popup.roomPairRestored': 'Dùng lại ngôn ngữ đã chọn cho cuộc gọi này.',
+  'extension.popup.roomPairRemembered': 'Đã nhớ cho cuộc gọi này, chỉ trên máy này.',
+  'extension.popup.allowMicrophone': 'Cho phép',
+  'extension.popup.microphoneNeeded': 'Chrome chưa cho dùng micro.',
 
   'extension.support.noTab': 'Bạn mở thẻ cuộc gọi trước nhé.',
   'extension.support.notMeeting': 'Thẻ này không phải trang cuộc gọi.',
@@ -1675,8 +1694,6 @@ export const vi: Messages = {
   'extension.overlay.capturingIndicator': 'Chatofy đang ghi âm cuộc gọi này',
   'extension.overlay.collapse': 'Thu gọn',
   'extension.overlay.collapseLabel': 'Thu gọn Chatofy',
-  'extension.overlay.languagePair': 'Dịch',
-  'extension.overlay.pairOption': '{source} sang {target}',
   'extension.overlay.voice': 'Giọng đọc',
   'extension.overlay.voiceFemale': 'Giọng nữ',
   'extension.overlay.voiceMale': 'Giọng nam',
@@ -1702,6 +1719,15 @@ export const vi: Messages = {
   'extension.overlay.capturing': 'Đang ghi âm',
   'extension.overlay.capturingFor': 'Đang ghi âm · {elapsed}',
   'extension.overlay.them': 'Họ',
+  'extension.overlay.directionThem': 'Họ: {from} → {to}',
+  'extension.overlay.directionMe': 'Bạn: {from} → {to}',
+  'extension.overlay.directionMeOff': 'Bạn: không dịch',
+  'extension.overlay.speakerIn': '{who} · {language}',
+  'extension.overlay.mismatch': 'Hình như người kia đang nói {language}.',
+  'extension.overlay.mismatchDetect':
+    'Hình như người kia cũng đang nói {language}. Chuyển họ sang Tự nhận diện?',
+  'extension.overlay.mismatchSwitch': 'Đổi',
+  'extension.overlay.mismatchDismiss': 'Bỏ qua',
   'extension.overlay.pillOpen': 'Mở',
   'extension.overlay.move': 'Di chuyển khung Chatofy. Dùng các phím mũi tên.',
   'extension.overlay.resize': 'Đổi kích thước khung Chatofy. Dùng các phím mũi tên.',
@@ -1712,8 +1738,6 @@ export const vi: Messages = {
     'Đang theo ngôn ngữ của trình duyệt. Đăng nhập để tự chọn.',
   'extension.settings.interfaceLanguageFailed': 'Chưa đổi được ngôn ngữ. Bạn thử lại nhé.',
   'extension.languagePair.autoDetect': 'Tự nhận diện',
-  'extension.overlay.pairOptionDetect': 'Tự nhận diện, dịch sang {target}',
-  'extension.overlay.detectShort': 'Tự nhận diện',
   'extension.settings.voiceFor': 'Giọng đọc {language}',
   'extension.settings.voiceForNote': 'Giọng bạn nghe trong cuộc gọi.',
   'extension.settings.speak': 'Đọc bản dịch',
@@ -1732,6 +1756,8 @@ export const vi: Messages = {
   'extension.settings.voicePreviewFailed': 'Chưa phát được đoạn nghe thử. Bạn thử lại nhé.',
   'extension.settings.voicePreviewWait': 'Bạn nghe thử nhiều quá. Đợi một phút rồi thử lại nhé.',
   'extension.settings.outboundVoice': 'Giọng đọc người khác nghe',
+  'extension.settings.outboundVoiceOff':
+    'Bật “Dịch lời bạn vào cuộc gọi” ở mục Dịch để chọn giọng này.',
   'extension.settings.outboundVoiceNote':
     'Người khác nghe lời bạn bằng {language} qua giọng đọc này. Chatofy luôn đọc bản dịch này, không tắt được.',
   'extension.options.display': 'Hiển thị',

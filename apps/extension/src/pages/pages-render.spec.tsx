@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTranslator, en } from '@chatofy/i18n';
+import { createTranslator, en, vi as viMessages } from '@chatofy/i18n';
 import {
   filledControls,
   grantMicrophone,
@@ -49,11 +49,8 @@ const activeSection = () =>
 
 describe('the settings page', () => {
   it.each([
-    ['#translation', ['context']],
-    [
-      '#audio',
-      ['outbound', 'mic-echo-cancellation', 'mic-noise-suppression', 'mic-auto-gain-control'],
-    ],
+    ['#translation', ['context', 'outbound', 'swap-speakers']],
+    ['#audio', ['mic-echo-cancellation', 'mic-noise-suppression', 'mic-auto-gain-control']],
     ['#sites', ['run-enabled', 'run-meet.google.com', 'run-zoom.us', 'run-facebook.com']],
     ['#account', ['credits', 'sign-out']],
     ['#about', ['update-how-to', 'update-reload']],
@@ -99,7 +96,8 @@ describe('the settings page', () => {
   it('offers the language pair and the voice', async () => {
     installChrome({ local: SIGNED_IN });
     await renderPage(settingsPage, '#translation');
-    expect(document.body.textContent).toContain(t('extension.languagePair.source'));
+    expect(document.body.textContent).toContain(t('extension.languagePair.me'));
+    expect(document.body.textContent).toContain(t('extension.languagePair.other'));
     await unmountPage();
     await renderPage(settingsPage, '#audio');
     // The voice the meeting is read in: its read-aloud switch and its sample.
@@ -143,7 +141,7 @@ describe('the settings page', () => {
       'chatofy.settings': { outbound: true, reportMetrics: true },
     };
     installChrome({ local: outboundOn, permission: 'prompt' });
-    await renderPage(settingsPage, '#audio');
+    await renderPage(settingsPage, '#translation');
     await until(() => document.getElementById('mic-allow') !== null);
 
     act(() => grantMicrophone('granted'));
@@ -164,7 +162,7 @@ describe('the settings page', () => {
       'chatofy.settings': { outbound: true, reportMetrics: true },
     };
     installChrome({ local: outboundOn, permission: 'prompt' });
-    await renderPage(settingsPage, '#audio');
+    await renderPage(settingsPage, '#translation');
     await until(() => document.getElementById('mic-allow') !== null);
 
     act(() => {
@@ -179,14 +177,43 @@ describe('the settings page', () => {
   it('sends a language pair change to the worker rather than writing it', async () => {
     installChrome({ local: SIGNED_IN });
     await renderPage(settingsPage, '#translation');
-    const swapPrefix = t('extension.languagePair.swap').split('{')[0]!;
-    const swap = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label]')].find(
-      (button) => button.getAttribute('aria-label')!.startsWith(swapPrefix),
-    );
-    act(() => swap!.click());
+    act(() => document.getElementById('swap-speakers')!.click());
     expect(harness.sent.filter((m) => m.type === 'settings')[0]).toMatchObject({
       languagePair: { source: 'vi', target: 'en' },
     });
+  });
+
+  it('asks who speaks what, spells out both directions, and puts the user’s leg right under', async () => {
+    installChrome({ local: SIGNED_IN, permission: 'prompt' });
+    await renderPage(settingsPage, '#translation');
+    const rows = [...document.querySelectorAll('[role=combobox]')]
+      .slice(0, 2)
+      .map((el) => el.getAttribute('aria-label'));
+    expect(rows).toEqual([t('extension.languagePair.me'), t('extension.languagePair.other')]);
+    const inbound = document.getElementById('direction-inbound');
+    const outboundLine = document.getElementById('direction-outbound');
+    expect(inbound?.textContent).toBe('They speak English → you read Vietnamese');
+    expect(outboundLine?.textContent).toBe('You speak Vietnamese → not translated (off)');
+
+    const outbound = document.getElementById('outbound')!;
+    // The switch follows the lines, and the AI Context follows the switch.
+    expect(
+      outboundLine!.compareDocumentPosition(outbound) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    act(() => outbound.click());
+    expect(harness.sent.filter((m) => m.type === 'settings')[0]).toMatchObject({ outbound: true });
+    expect(outboundLine?.textContent).toBe('You speak Vietnamese → they hear English');
+    expect(document.getElementById('mic-allow')).not.toBeNull();
+    expect(filledControls()).toHaveLength(0);
+  });
+
+  it('keeps the voice the others hear under Audio, offered once the user’s leg is on', async () => {
+    installChrome({ local: SIGNED_IN });
+    await renderPage(settingsPage, '#audio');
+    expect(document.getElementById('outbound')).toBeNull();
+    expect(document.getElementById('outbound-voice-off')?.textContent).toBe(
+      t('extension.settings.outboundVoiceOff'),
+    );
   });
 
   it('writes a platform switch to its own store, not to the worker', async () => {
@@ -245,6 +272,31 @@ describe('the welcome page', () => {
     await act(() => chrome.storage.local.set({ 'chatofy.accessToken': 'a.fresh.token' }));
     await until(() => document.getElementById('mic-allow') !== null);
     expect(location.hash).toBe('#microphone');
+  });
+
+  it('asks the two language questions on the defaults step, with both directions', async () => {
+    installChrome({
+      local: { ...SIGNED_IN, 'chatofy.setupOptionalSteps': ['microphone'] },
+      languages: ['vi-VN'],
+    });
+    await renderPage(welcomePage, '#defaults');
+    await until(() => document.getElementById('welcome-finish') !== null);
+    const tvi = createTranslator(viMessages);
+    const rows = [...document.querySelectorAll('[role=combobox]')].map((el) =>
+      el.getAttribute('aria-label'),
+    );
+    expect(rows).toEqual([
+      tvi('extension.welcome.meQuestion'),
+      tvi('extension.welcome.otherQuestion'),
+    ]);
+    expect(document.querySelectorAll('[role=combobox]')[0]?.textContent).toBe('Tiếng Việt');
+    expect(document.getElementById('direction-inbound')?.textContent).toBe(
+      'Họ nói tiếng Anh → bạn đọc tiếng Việt',
+    );
+    expect(document.getElementById('direction-outbound')?.textContent).toBe(
+      tvi('extension.languagePair.outboundOff', { from: 'tiếng Việt' }),
+    );
+    expect(filledControls()).toHaveLength(1);
   });
 
   it('clears a named voice when the defaults step changes the gender', async () => {

@@ -1,13 +1,15 @@
 import {
   languageCodeSchema,
+  languagePairSchema,
   micProcessingSchema,
-  representablePair,
-  sessionLanguagePairSchema,
+  type SessionLanguagePair,
 } from '@chatofy/types';
+import { changeCallPair, parseCallPair, startPairOf } from '../src/call-language-pair';
 import { OPTIONS_PAGE, openExtensionPage } from '../src/extension-page-tab';
 import { forContext, type OverlayState } from '../src/messages';
 import { MicrophonePatchRegistry, type PatchScript } from '../src/microphone-patch-registry';
-import { OffscreenHost } from '../src/offscreen-host';
+import { OFFSCREEN_PATH, OffscreenHost } from '../src/offscreen-host';
+import { isExtensionPageSender } from '../src/extension-page-sender';
 import { answerOffscreenRequest } from '../src/offscreen-request-handler';
 import { OverlayPublisher } from '../src/overlay-publisher';
 import { recordSyncedFields, sendPendingPreferences } from '../src/preferences-store';
@@ -46,6 +48,12 @@ import { startFailureTarget } from '../src/start-failure-target';
 import { runCaptureStart } from '../src/capture-start-sequence';
 import { readerMessage } from '../src/reader-facing-error';
 import { RelayFailureReporter } from '../src/relay-failure-reporter';
+import { readRoomPair, rememberRoomPair } from '../src/room-language-memory';
+import {
+  microphonePermission,
+  openMicrophonePermissionPage,
+  watchMicrophonePermission,
+} from '../src/microphone-permission';
 
 /**
  * The service worker: mints the capture stream id, owns the offscreen document, and
@@ -116,6 +124,16 @@ const PATCHED_TABS_KEY = 'chatofy.patchedTabs';
 const ACTIVE_TAB_KEY = 'chatofy.activeTabId';
 
 /**
+ * The pair the running capture was started on, remembered the same way.
+ *
+ * A call runs on its room's pair, not necessarily the account's
+ * (`src/call-language-pair.ts`), and every reopen — the outbound switch, a mic
+ * processing change — has to come back on that pair. A worker that restarted
+ * mid-call and forgot it would reopen the call on the account's default.
+ */
+const CAPTURE_PAIR_KEY = 'chatofy.capturePair';
+
+/**
  * How long a `query` waits for the offscreen document to say what it is doing.
  *
  * Only ever spent right after a worker restart. Long enough for one runtime
@@ -125,6 +143,20 @@ const ACTIVE_TAB_KEY = 'chatofy.activeTabId';
 const QUERY_ANSWER_TIMEOUT_MS = 2000;
 
 let activeTabId: number | null = null;
+
+/** Set when a capture is handed its settings, cleared when it stops. */
+let capturePair: SessionLanguagePair | undefined;
+
+function setCapturePair(pair: SessionLanguagePair | undefined): void {
+  capturePair = pair;
+  const write =
+    pair === undefined
+      ? chrome.storage.session.remove(CAPTURE_PAIR_KEY)
+      : chrome.storage.session.set({ [CAPTURE_PAIR_KEY]: pair });
+  void write.catch((error: unknown) =>
+    console.warn('[chatofy] could not record the pair this call runs on', error),
+  );
+}
 
 /**
  * Which platforms Chatofy is allowed to act on.
@@ -271,6 +303,26 @@ function setSignedIn(signedIn: boolean): void {
 }
 
 /**
+ * Whether Chrome has granted this extension the microphone, as last read here.
+ * The overlay shows it beside the reader's own leg; it cannot ask, because a
+ * content script's `navigator.permissions` answers for the meeting's origin.
+ */
+let microphoneHint: PermissionState | undefined;
+
+function setMicrophone(state: PermissionState | undefined): void {
+  if (state === microphoneHint) return;
+  microphoneHint = state;
+  publisher.setMicrophone(state);
+  void rebroadcastOverlays({
+    meetingTabIds,
+    capturedTabId: activeTabId,
+    republish: () => publisher.republish(),
+    render: renderTo,
+    idleState: idleOverlayState,
+  }).catch(() => undefined);
+}
+
+/**
  * Settles once the first read of `signedInHint` has, so a `query` waits on it and
  * its answer is not a guess. Assigned when the worker starts: nothing that calls
  * Chrome may run at module scope, which WXT also evaluates at build time.
@@ -293,6 +345,7 @@ function idleOverlayState(): OverlayState {
     shortcut: shortcutHint,
     settings: settingsHint,
     signedIn: signedInHint,
+    ...(microphoneHint === undefined ? {} : { microphone: microphoneHint }),
   };
 }
 
@@ -309,7 +362,11 @@ async function meetingTabIds(): Promise<number[]> {
  * Recorded first so the capture below reopens on the new values at once; the
  * account save runs alongside and is awaited only after the reopen.
  */
-async function applyRecordedChange(recorded: boolean, apiBaseUrl: string): Promise<void> {
+async function applyRecordedChange(
+  recorded: boolean,
+  apiBaseUrl: string,
+  { reopen = true }: { reopen?: boolean } = {},
+): Promise<void> {
   const accountSave = recorded
     ? sendPendingPreferences(apiBaseUrl).catch((error: unknown) => {
         console.warn('Could not save preferences to your account.', error);
@@ -325,11 +382,8 @@ async function applyRecordedChange(recorded: boolean, apiBaseUrl: string): Promi
   // at the stop: `startCapture` refuses, and the overlay offers sign-in
   // in place of the capture. No error line goes with it: the capture
   // could not have restarted anyway, and the prompt says why.
-  if (publisher.capturing && activeTabId !== null) {
-    const tabId = activeTabId;
-    publisher.keepStartAcrossReopen();
-    await stopCapture();
-    await startCapture(tabId, { reopening: true });
+  if (reopen && publisher.capturing && activeTabId !== null) {
+    await reopenCapture(activeTabId, capturePair);
   } else {
     publisher.republish();
   }
@@ -337,13 +391,33 @@ async function applyRecordedChange(recorded: boolean, apiBaseUrl: string): Promi
   await accountSave;
 }
 
+/**
+ * Reopen the running capture on `pair`, keeping its start: stop, then start the
+ * same tab again. The `activeTab` grant survives a stop, so re-minting the
+ * stream id needs no new invocation.
+ */
+async function reopenCapture(tabId: number, pair: SessionLanguagePair | undefined): Promise<void> {
+  publisher.keepStartAcrossReopen();
+  await stopCapture();
+  await startCapture(tabId, { reopening: true, languagePair: pair });
+}
+
 async function refreshSettingsHint(): Promise<void> {
   // Taken first: runs overlap and settle out of order, and the reporter applies
   // only the newest run's outcome.
   const run = relayFailures.beginSettingsRun();
-  const { languagePair, voice, outbound } = await loadSettings();
+  const account = await loadSettings();
+  const { languagePair, voice, outbound } = account;
+  // Idle overlays show the account's default, which their own room memory
+  // overrides on the page; the captured tab shows the pair its call runs on,
+  // with that pair's voices.
   settingsHint = { languagePair, voice, outbound };
-  publisher.setSettings(settingsHint);
+  const call = capturePair ? await loadSettings(capturePair) : account;
+  publisher.setSettings({
+    languagePair: call.languagePair,
+    voice: call.voice,
+    outbound: call.outbound,
+  });
   try {
     await patch.sync(outbound);
     relayFailures.settingsSettled(run, outbound, true);
@@ -374,7 +448,8 @@ async function refreshSettingsHint(): Promise<void> {
 let beginSent = false;
 
 const voiceChange = createWorkerVoiceChange({
-  loadSettings,
+  // The running call's own pair and voices; the account's when nothing runs.
+  loadSettings: () => loadSettings(capturePair),
   record: recordSyncedFields,
   sendPending: sendPendingPreferences,
   afterRecorded: async () => {
@@ -395,7 +470,10 @@ const voiceChange = createWorkerVoiceChange({
  * the reopened capture keeps the original start, so the indicator's timer does
  * not restart mid-call.
  */
-async function startCapture(tabId: number, { reopening = false } = {}): Promise<void> {
+async function startCapture(
+  tabId: number,
+  { reopening = false, languagePair }: { reopening?: boolean; languagePair?: unknown } = {},
+): Promise<void> {
   await localeReady;
   // The gate that makes "off on this platform" mean something, and it is HERE
   // rather than only in `toggleCaptureFor` because this is the choke point every
@@ -435,13 +513,20 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
     return;
   }
 
+  // The pair this call runs on: the one the popup sent (a pick, or the room's
+  // memory it already read), a reopen's own, or the room's remembered one — and
+  // the account's default when there is none. Neither the account nor the room
+  // is written by a start (`call-language-pair.ts`).
+  const tabUrl = (await chrome.tabs.get(tabId).catch(() => undefined))?.url;
+  const startPair = await startPairOf(languagePair, () => readRoomPair(tabUrl));
+
   // Everything that can refuse runs before anything the reader sees changes, and
   // a failure after the hand-over stops the capture rather than leaving the old
   // tab recorded behind a blank overlay (`src/capture-start-sequence.ts`).
   await runCaptureStart(tabId, {
     ensureOffscreen: () => offscreen.ensure(),
     mintStreamId: (target) => chrome.tabCapture.getMediaStreamId({ targetTabId: target }),
-    loadSettings,
+    loadSettings: () => loadSettings(startPair),
     handOver: (target) => {
       // The previous meeting's transcript must not appear in this one's overlay.
       // Without this, capturing meeting A, stopping, and capturing meeting B in
@@ -470,6 +555,14 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
       // Before the send, so a change forwarded in the same moment is not lost:
       // landing ahead of `begin` it is overwritten, and `resendVoice` repairs it.
       beginSent = true;
+      // Past every refusal: from here this IS the call's pair, for its reopens,
+      // its voice changes and what its panel shows.
+      setCapturePair(settings.languagePair);
+      void refreshSettingsHint().catch(() => undefined);
+      // Nothing is remembered for the room here. A room keeps only a pair
+      // someone picked on it (popup, panel, the mismatch hint's Switch), so a
+      // room started on the account's default follows that default when
+      // Settings changes it later.
       await chrome.runtime.sendMessage({
         to: 'offscreen',
         type: 'begin',
@@ -487,6 +580,7 @@ async function startCapture(tabId: number, { reopening = false } = {}): Promise<
 
 async function stopCapture(): Promise<void> {
   beginSent = false;
+  setCapturePair(undefined);
   await offscreen.endCapture();
   // A stop this worker performed is authoritative — there is nothing left to ask
   // and nothing left to wait for. Without this, a status that never arrived would
@@ -656,6 +750,10 @@ export default defineBackground(() => {
     void refreshMenuTitle().catch(() => undefined);
   });
 
+  // Read on every worker start and followed while it lives: the grant page is
+  // answered in a tab, and the overlay's notice has to follow it there.
+  watchMicrophonePermission(setMicrophone);
+
   signedInKnown = loadAccessToken()
     .then((token) => setSignedIn(token !== null))
     // Unread stays unknown, which the overlay shows as signed in.
@@ -675,8 +773,9 @@ export default defineBackground(() => {
   // the patched tabs are back would tell whoever is mid-meeting to reload.
   void (async () => {
     await patch.restore();
-    const stored = await chrome.storage.session.get([ACTIVE_TAB_KEY]);
+    const stored = await chrome.storage.session.get([ACTIVE_TAB_KEY, CAPTURE_PAIR_KEY]);
     if (typeof stored[ACTIVE_TAB_KEY] === 'number') setActiveTab(stored[ACTIVE_TAB_KEY]);
+    capturePair = parseCallPair(stored[CAPTURE_PAIR_KEY]);
     await refreshSettingsHint();
   })().catch(() => undefined);
 
@@ -850,8 +949,8 @@ export default defineBackground(() => {
         // than rejected at the caller: the popup may already be closed by the time
         // capture fails, and a rejected promise nobody is holding is a silent
         // failure.
-        startCapture(forWorker.tabId).catch((err: unknown) =>
-          reportToggleFailure(err, forWorker.tabId),
+        startCapture(forWorker.tabId, { languagePair: forWorker.languagePair }).catch(
+          (err: unknown) => reportToggleFailure(err, forWorker.tabId),
         );
         return undefined;
 
@@ -866,23 +965,106 @@ export default defineBackground(() => {
           // message `sendMessage` types as `any`. A pair that fails the registry
           // keeps the stored one rather than writing a start the server refuses,
           // and a detect pair this build cannot offer is turned into one it can.
-          const languagePair = sessionLanguagePairSchema.safeParse(forWorker.languagePair);
           const micProcessing = micProcessingSchema.safeParse(forWorker.micProcessing);
-          await saveSettings({
+          const next = {
             ...current,
-            outbound: forWorker.outbound,
+            outbound: forWorker.outbound === true,
             // Kept when absent or unreadable: the overlay sends this message too,
             // and it has no control for the mic processing switches.
             micProcessing: micProcessing.success ? micProcessing.data : current.micProcessing,
-          });
-          // The pair is the account's, so it goes to its store (and its cache,
-          // which `refreshSettingsHint` and the next capture read) rather than to
-          // this machine's settings.
+          };
+          await saveSettings(next);
+          // The pair is the account's default, so it goes to its store (and its
+          // cache, which `refreshSettingsHint` and the next capture read) rather
+          // than to this machine's settings. Absent from the popup and the
+          // overlay: theirs is the call's pair (`callPair`).
           const recorded = await recordSyncedFields({
-            languagePair: languagePair.success ? representablePair(languagePair.data) : undefined,
+            languagePair: parseCallPair(forWorker.languagePair),
           });
-          await applyRecordedChange(recorded, current.apiBaseUrl);
+          // A running call keeps its own pair, so only this machine's fields
+          // are worth reopening it for.
+          const reopen =
+            next.outbound !== current.outbound ||
+            JSON.stringify(next.micProcessing) !== JSON.stringify(current.micProcessing);
+          await applyRecordedChange(recorded, current.apiBaseUrl, { reopen });
         })().catch(reportToggleFailure);
+        return undefined;
+
+      case 'callPair': {
+        // Only from the overlay on a meeting page: the room is the sender's own
+        // top frame, which the page cannot forge.
+        if (!isOverlaySender(sender, chrome.runtime.id)) return undefined;
+        const tab = { id: sender.tab?.id, url: sender.url };
+        void changeCallPair(tab, forWorker.languagePair, {
+          remember: rememberRoomPair,
+          recordAccountPair: async (pair) => {
+            const recorded = await recordSyncedFields({ languagePair: pair });
+            const { apiBaseUrl } = await loadSettings();
+            await applyRecordedChange(recorded, apiBaseUrl, { reopen: false });
+          },
+          capturedTabId: () => (publisher.capturing ? activeTabId : null),
+          reopen: async (tabId, pair) => {
+            // The hint was about the pair being left.
+            publisher.clearMismatch();
+            await reopenCapture(tabId, pair);
+          },
+        }).catch((err: unknown) => reportToggleFailure(err, sender.tab?.id));
+        return undefined;
+      }
+
+      case 'roomPair': {
+        // Only from the popup: the one page that picks a pair for a room
+        // without being on it, and it names the room by its tab's URL.
+        if (
+          !isExtensionPageSender(sender, chrome.runtime.id, chrome.runtime.getURL('popup.html'))
+        ) {
+          return undefined;
+        }
+        const pair = parseCallPair(forWorker.languagePair);
+        const url = typeof forWorker.url === 'string' ? forWorker.url : undefined;
+        if (!pair || url === undefined) {
+          sendResponse({ remembered: false });
+          return undefined;
+        }
+        rememberRoomPair(url, pair).then(
+          (remembered) => sendResponse({ remembered }),
+          (error: unknown) => {
+            console.warn('[chatofy] could not remember the languages for this call', error);
+            sendResponse(null);
+          },
+        );
+        // `true` keeps the message channel open for the response above.
+        return true;
+      }
+
+      case 'languageMismatch': {
+        // Only from the offscreen document: the popup and the other extension
+        // pages share its id and its lack of a tab, so the URL is what says it.
+        if (
+          !isExtensionPageSender(sender, chrome.runtime.id, chrome.runtime.getURL(OFFSCREEN_PATH))
+        ) {
+          return undefined;
+        }
+        const hint = forWorker.hint as { detected?: unknown; languagePair?: unknown } | undefined;
+        const detected = languageCodeSchema.safeParse(hint?.detected);
+        const pair = languagePairSchema.safeParse(hint?.languagePair);
+        if (!detected.success || !pair.success) return undefined;
+        publisher.offerMismatch({ detected: detected.data, languagePair: pair.data }, capturePair);
+        return undefined;
+      }
+
+      case 'languageMismatch.dismiss':
+        if (!isOverlaySender(sender, chrome.runtime.id) || sender.tab?.id !== activeTabId) {
+          return undefined;
+        }
+        publisher.dismissMismatch();
+        return undefined;
+
+      case 'allowMicrophone':
+        if (!isOverlaySender(sender, chrome.runtime.id)) return undefined;
+        void openMicrophonePermissionPage().catch((err: unknown) => {
+          console.warn('[chatofy] could not open the microphone page', err);
+        });
         return undefined;
 
       case 'voice':
@@ -961,7 +1143,14 @@ export default defineBackground(() => {
         // renders nothing at all. On timeout it falls through to what is held,
         // which is the old behaviour rather than a new failure.
         void Promise.race([
-          Promise.all([publisher.whenCaptureKnown(), signedInKnown, localeReady]),
+          Promise.all([
+            publisher.whenCaptureKnown(),
+            signedInKnown,
+            localeReady,
+            // Re-read per ask as well as followed: a grant given while this
+            // worker slept fires no change event it could have heard.
+            microphonePermission().then(setMicrophone),
+          ]),
           new Promise((resolve) => setTimeout(resolve, QUERY_ANSWER_TIMEOUT_MS)),
         ]).then(() => {
           // Only the captured tab gets the captured tab's state. The publisher

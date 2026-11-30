@@ -200,4 +200,44 @@ describe('MeetingTranscript', () => {
     expect(line?.targetText).toBe('');
     expect(line?.inTarget).toBeUndefined();
   });
+  it('says which language each side spoke in, from the declared pair', () => {
+    const transcript = meeting();
+    said(transcript, 'inbound', 'they-1');
+    finished(transcript, 'outbound', 'me-1', 'xin chào', { en: 'hello' });
+
+    const languages = Object.fromEntries(
+      transcript.lines().map((line) => [line.sessionId, line.language]),
+    );
+    expect(languages).toEqual({ 'they-1': 'en', 'me-1': 'vi' });
+  });
+
+  it('says what a detected turn was said in once the server decides, and nothing before', () => {
+    const transcript = new MeetingTranscript();
+    transcript.clear({ source: 'detect', target: 'vi' });
+    transcript.apply('inbound', {
+      type: 'server.transcript.partial',
+      sessionId: 'they-1',
+      text: 'hello',
+      speaker: 'speaker_a',
+      languagePair: { source: 'detect', target: 'vi' },
+    });
+    expect(transcript.lines()[0]?.language).toBeUndefined();
+
+    transcript.apply('inbound', {
+      type: 'server.transcript.partial',
+      sessionId: 'they-1',
+      text: 'hello there',
+      speaker: 'speaker_a',
+      languagePair: { source: 'detect', target: 'vi' },
+      language: 'en',
+    });
+    expect(transcript.lines()[0]?.language).toBe('en');
+
+    finished(transcript, 'inbound', 'they-2', 'chào', {}, ['vi']);
+    finished(transcript, 'inbound', 'they-3', 'hello chào', { vi: 'chào' }, ['en', 'vi']);
+    const byId = Object.fromEntries(transcript.lines().map((line) => [line.sessionId, line]));
+    expect(byId['they-2']?.language).toBe('vi');
+    // A mixed turn is labelled with neither half.
+    expect(byId['they-3']?.language).toBeUndefined();
+  });
 });

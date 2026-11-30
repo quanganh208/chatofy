@@ -17,6 +17,7 @@ import { parseVoicePatch, withVoicePatch, type SyncedChange } from './preference
 export type OffscreenVoiceMessage = Extract<ExtensionMessage, { to: 'offscreen'; type: 'voice' }>;
 
 export interface WorkerVoiceChangeDeps {
+  /** The running call's settings: its own pair, and that pair's voices. */
   loadSettings: () => Promise<CaptureSettings>;
   /** Into the cache and the pending slot, no network. True when anything changed. */
   record: (change: SyncedChange) => Promise<boolean>;
@@ -77,7 +78,10 @@ export function createWorkerVoiceChange(deps: WorkerVoiceChangeDeps): WorkerVoic
       const language = parsedLanguage.success ? parsedLanguage.data : undefined;
 
       if (message.persist === true) {
-        const recorded = await deps.record({ voice: patch, voiceLanguage: language });
+        // "The meeting's voice" is the voice of the language the running call is
+        // read in, which a room's own pair can make different from the account's.
+        const voiceLanguage = language ?? (await deps.loadSettings()).languagePair.target;
+        const recorded = await deps.record({ voice: patch, voiceLanguage });
         if (recorded) {
           const settings = await deps.loadSettings();
           accountSave = deps.sendPending(settings.apiBaseUrl).catch((error: unknown) => {

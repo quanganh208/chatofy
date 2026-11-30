@@ -559,3 +559,46 @@ describe('server.error code catalogue', () => {
     expect(parsed.success).toBe(true);
   });
 });
+
+describe('server.language.mismatch', () => {
+  const mismatch = (over: Record<string, unknown> = {}) => ({
+    type: 'server.language.mismatch',
+    detected: 'vi',
+    languagePair: { source: 'en', target: 'vi' },
+    ...over,
+  });
+
+  it('parses the detected language beside the declared pair', () => {
+    expect(serverEventSchema.parse(mismatch())).toEqual(mismatch());
+  });
+
+  it('refuses a language outside the registry', () => {
+    expect(serverEventSchema.safeParse(mismatch({ detected: 'fr' })).success).toBe(false);
+  });
+
+  it('refuses an undeclared pair: the hint only exists for a declared one', () => {
+    expect(
+      serverEventSchema.safeParse(mismatch({ languagePair: { source: 'detect', target: 'vi' } }))
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('sessionOptionsSchema languageMismatchHint', () => {
+  const start = (extra: Record<string, unknown>) =>
+    sessionOptionsSchema.safeParse({ languagePair: { source: 'en', target: 'vi' }, ...extra });
+
+  it('is absent unless asked for', () => {
+    const parsed = start({});
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.languageMismatchHint).toBeUndefined();
+  });
+
+  it('carries the opt-in through', () => {
+    expect(start({ languageMismatchHint: true }).data?.languageMismatchHint).toBe(true);
+  });
+
+  it('refuses a non-boolean', () => {
+    expect(start({ languageMismatchHint: 'yes' }).success).toBe(false);
+  });
+});

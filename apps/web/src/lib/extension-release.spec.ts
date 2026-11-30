@@ -2,22 +2,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   EXTENSION_REPO,
   RELEASE_FAILURE_BACKOFF_MS,
+  RELEASE_NOTES_MAX_CHARS,
   RELEASE_REVALIDATE_SECONDS,
   lookupLatestExtensionRelease,
   pickLatestExtensionRelease,
+  releaseNotesText,
   resetExtensionReleaseMemo,
 } from './extension-release';
 
 const download = (name: string, tag: string) =>
   `https://github.com/${EXTENSION_REPO}/releases/download/${tag}/${name}`;
 
-/** A release as GitHub lists it, trimmed to the fields the module reads plus one it ignores. */
+/** A release as GitHub lists it, trimmed to the fields the module reads. */
 function release(
   tag: string,
   overrides: Partial<{
     draft: boolean;
     prerelease: boolean;
     published_at: string | null;
+    body: string | null | undefined;
     assets: { name: string; size: number; browser_download_url: string }[];
   }> = {},
 ) {
@@ -27,7 +30,7 @@ function release(
     prerelease: false,
     html_url: `https://github.com/${EXTENSION_REPO}/releases/tag/${tag}`,
     published_at: '2026-11-28T12:00:00Z',
-    body: 'notes',
+    body: '<!-- whats-new -->\nnotes\n<!-- /whats-new -->',
     assets: [
       {
         name: 'chatofy-extension.zip',
@@ -60,6 +63,7 @@ describe('pickLatestExtensionRelease', () => {
       releaseUrl: `https://github.com/${EXTENSION_REPO}/releases/tag/extension-v0.10.0`,
       assetUrl: download('chatofy-extension.zip', 'extension-v0.10.0'),
       size: 1_234_567,
+      notes: 'notes',
     });
   });
 
@@ -143,6 +147,58 @@ describe('pickLatestExtensionRelease', () => {
 
   it('returns null for an empty list', () => {
     expect(pickLatestExtensionRelease([])).toBeNull();
+  });
+});
+
+describe('release notes', () => {
+  const whatsNew = (text: string) =>
+    `Install steps\n<!-- whats-new -->\n${text}\n<!-- /whats-new -->\nMore`;
+
+  it("carries the what's-new section as notes, and leaves them out when it is empty or missing", () => {
+    expect(
+      pickLatestExtensionRelease([release('extension-v0.2.0', { body: whatsNew('- Faster') })]),
+    ).toMatchObject({ notes: '- Faster' });
+    for (const body of [null, '', '  \n\n ', undefined, whatsNew('  \n '), 'Install steps only']) {
+      const picked = pickLatestExtensionRelease([release('extension-v0.2.0', { body })]);
+      expect(picked).not.toBeNull();
+      expect(picked).not.toHaveProperty('notes');
+    }
+  });
+
+  it('reads a body that is not a string as no notes, without dropping the release', async () => {
+    for (const body of [42, { text: 'x' }, ['a']]) {
+      const lookup = await lookupLatestExtensionRelease(
+        answering([{ ...release('extension-v0.2.0'), body }]),
+      );
+      expect(lookup.status).toBe('found');
+      expect(lookup.status === 'found' && 'notes' in lookup.release).toBe(false);
+      resetExtensionReleaseMemo();
+    }
+  });
+
+  it('unifies line endings, drops HTML comments and collapses blank runs', () => {
+    expect(
+      releaseNotesText(whatsNew('<!-- hint -->\r\n## New  \r\n\r\n\r\n\r\n- One\r- Two  ')),
+    ).toBe('## New\n\n- One\n- Two');
+  });
+
+  it('keeps markup as text: nothing is stripped but comments', () => {
+    expect(releaseNotesText(whatsNew('<img src=x onerror=alert(1)> **bold**'))).toBe(
+      '<img src=x onerror=alert(1)> **bold**',
+    );
+  });
+
+  it('cuts an oversized body at a word boundary inside the cap, with an ellipsis', () => {
+    const notes = releaseNotesText(whatsNew('word '.repeat(1_000)))!;
+    expect([...notes].length).toBeLessThanOrEqual(RELEASE_NOTES_MAX_CHARS);
+    expect(notes.endsWith('word…')).toBe(true);
+  });
+
+  it('never splits a surrogate pair when it cuts', () => {
+    const notes = releaseNotesText(whatsNew('😀'.repeat(RELEASE_NOTES_MAX_CHARS + 10)))!;
+    expect([...notes]).toHaveLength(RELEASE_NOTES_MAX_CHARS);
+    expect(notes.at(-2)).toBe('😀'.at(-1));
+    expect(notes.endsWith('…')).toBe(true);
   });
 });
 

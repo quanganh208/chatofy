@@ -86,6 +86,7 @@ const capture = new MeetingCapture({
   workletUrl: chrome.runtime.getURL(WORKLET_PATH),
   onStatus: (status) => send({ to: 'worker', type: 'status', status }),
   onTranscript: (lines) => send({ to: 'worker', type: 'transcript', lines }),
+  onLanguageMismatch: (hint) => send({ to: 'worker', type: 'languageMismatch', hint }),
 });
 
 chrome.runtime.onMessage.addListener((message) => {

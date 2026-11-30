@@ -1,5 +1,11 @@
 import type { Locale } from '@chatofy/i18n';
-import type { LanguageCode, MicProcessing, SessionLanguagePair, VoiceGender } from '@chatofy/types';
+import type {
+  LanguageCode,
+  LanguagePair,
+  MicProcessing,
+  SessionLanguagePair,
+  VoiceGender,
+} from '@chatofy/types';
 import type { OutboundCommand } from './outbound-channel';
 
 /**
@@ -111,8 +117,15 @@ export interface CaptureSettings {
 export type OutboundState = 'off' | 'monitor' | 'sending' | 'muted';
 
 export type ExtensionMessage =
-  /** Popup → worker: begin translating this tab. */
-  | { to: 'worker'; type: 'start'; tabId: number }
+  /**
+   * Popup → worker: begin translating this tab.
+   *
+   * `languagePair` is the pair the popup shows for this call — the room's own
+   * when it remembers one — and the capture runs on it without the account's
+   * pair being touched. Absent, the worker looks the room up itself, and falls
+   * back to the account's pair for a room it does not know.
+   */
+  | { to: 'worker'; type: 'start'; tabId: number; languagePair?: SessionLanguagePair }
   /** Popup → worker: stop. */
   | { to: 'worker'; type: 'stop' }
   /**
@@ -143,7 +156,12 @@ export type ExtensionMessage =
   | {
       to: 'worker';
       type: 'settings';
-      languagePair: SessionLanguagePair;
+      /**
+       * The account's default pair, from the surfaces that edit it (Settings,
+       * Welcome). Absent from the popup and the overlay, whose pair is the
+       * call's (`callPair`), not the account's.
+       */
+      languagePair?: SessionLanguagePair;
       outbound: boolean;
       /**
        * Absent from the overlay, which offers no control for it: the worker keeps
@@ -151,6 +169,37 @@ export type ExtensionMessage =
        */
       micProcessing?: MicProcessing;
     }
+  /**
+   * Overlay → worker: this call runs on this pair.
+   *
+   * Remembered for the room the sending tab is in, and applied to its capture
+   * when that tab is the one being captured — never written to the account,
+   * whose pair stays the default for rooms with no memory. A page that names no
+   * room has nowhere else to keep it, so there it does go to the account. The
+   * tab is the sender's, which the page cannot forge.
+   */
+  | { to: 'worker'; type: 'callPair'; languagePair: SessionLanguagePair }
+  /**
+   * Popup → worker: the reader picked this pair for the call at `url`; remember
+   * it for that room. Answered with `{ remembered: boolean }` — false for a URL
+   * that names no room — or `null` when storage refused the write.
+   *
+   * The popup does not write the memory itself: every write goes through the
+   * worker's one queue, so two rooms picked at once both stay remembered
+   * (`rememberRoomPair`). Nothing is reopened: the popup offers no pick while
+   * its tab is being captured.
+   */
+  | { to: 'worker'; type: 'roomPair'; url: string; languagePair: SessionLanguagePair }
+  /**
+   * Overlay → worker: the reader dismissed the language-mismatch hint. It is
+   * not shown again for the same pair while this capture lasts.
+   */
+  | { to: 'worker'; type: 'languageMismatch.dismiss' }
+  /**
+   * Overlay → worker: open the page that asks Chrome for the microphone. A
+   * content script cannot open an extension page itself.
+   */
+  | { to: 'worker'; type: 'allowMicrophone' }
   /**
    * Any surface → worker: change how one language's translation is spoken.
    *
@@ -257,6 +306,12 @@ export type ExtensionMessage =
   | { to: 'worker'; type: 'capture.token' }
   /** Offscreen → worker: the saved AI Context's hints, as `TranslationHints | null`. */
   | { to: 'worker'; type: 'capture.hints'; contextId?: string }
+  /**
+   * Offscreen → worker: the server thinks the meeting is speaking the other
+   * language of its declared pair (`server.language.mismatch`, asked for on the
+   * meeting's leg only). Forwarded to the overlay as a hint; never acted on.
+   */
+  | { to: 'worker'; type: 'languageMismatch'; hint: LanguageMismatchHint }
   /** Offscreen → worker: how it is going, forwarded to popup and overlay. */
   | { to: 'worker'; type: 'status'; status: CaptureStatus }
   /**
@@ -331,6 +386,16 @@ export interface CaptureStatus {
   echoEvents: number;
 }
 
+/**
+ * The server's hint that the meeting seems to be in its pair's other language:
+ * `detected` is what the recent turns were identified as, `languagePair` the
+ * pair the capture declared and is still translating.
+ */
+export interface LanguageMismatchHint {
+  detected: LanguageCode;
+  languagePair: LanguagePair;
+}
+
 /** One turn on screen. `final` lines stay; the rest are replaced as they grow. */
 export interface TranscriptLine {
   sessionId: string;
@@ -350,6 +415,13 @@ export interface TranscriptLine {
    * holds the words as spoken. The overlay prints them once rather than twice.
    */
   inTarget?: true;
+  /**
+   * The language the turn was said in, when it is known: the pair's source on a
+   * declared pair, what the server identified on an auto-detected one, and
+   * absent while a detected turn is still undecided. The overlay labels the
+   * line with it.
+   */
+  language?: LanguageCode;
   /**
    * When this turn was first seen, in epoch ms. Fixed for the line's life, so a
    * timestamp shown beside it does not move as the line grows or re-renders.
@@ -392,9 +464,24 @@ export interface OverlayState {
    *
    * Sent from the worker because the overlay must not read storage itself: the two
    * surfaces that can change these — this one and the popup — would otherwise drift
-   * apart until the page reloaded.
+   * apart until the page reloaded. To the captured tab, the pair (and its voices)
+   * is the one the running call is on, which may be its room's rather than the
+   * account's; to any other tab, the account's default, which the panel shows
+   * beneath the room's own remembered pair when there is one.
    */
   settings?: Pick<CaptureSettings, 'languagePair' | 'voice' | 'outbound'>;
+  /**
+   * The server's language-mismatch hint for the running capture, until the
+   * reader switches or dismisses it. Only ever present while capturing.
+   */
+  languageMismatch?: LanguageMismatchHint;
+  /**
+   * Whether Chrome has granted this extension the microphone, as the worker
+   * last read it. The overlay cannot ask — its `navigator.permissions` answers
+   * for the meeting's origin — and needs it to say why the reader's own leg
+   * would be silent. Absent when it could not be read.
+   */
+  microphone?: PermissionState;
   /**
    * Whether this browser holds a session, so the overlay offers Start or Sign in.
    *

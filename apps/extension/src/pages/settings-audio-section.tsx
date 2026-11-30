@@ -1,8 +1,7 @@
 import { languageNameForSentence } from '@chatofy/i18n';
-import { Alert, AlertDescription, Button, Switch } from '@chatofy/ui/react';
+import { Switch } from '@chatofy/ui/react';
 import { DEFAULT_MIC_PROCESSING, type LanguageCode, type MicProcessing } from '@chatofy/types';
 import { locale, t } from '../i18n';
-import { openMicrophonePermissionPage } from '../microphone-permission';
 import { outboundPairOf } from '../outbound-language-pair';
 import { SettingsGroup, SettingsRow } from './settings-group';
 import { PageLead } from './page-frame';
@@ -44,10 +43,8 @@ function micProcessingOptions(): ReadonlyArray<{
 
 /**
  * Two groups, one per direction: the voice the meeting is read to you in, then
- * "Also translate what I say" with the voice the others hear while it is on.
- * The switch heads the group it controls rather than a group of its own, so the
- * page reads as two directions and not three unrelated settings. Then how both
- * microphones are processed.
+ * the voice the others hear you in while "Translate what you say into the call"
+ * is on (switched under Translation). Then how both microphones are processed.
  *
  * That the voices are kept with the account is said once, under the page title,
  * because it is true of both groups.
@@ -84,6 +81,9 @@ export function AudioSection({ account }: { account: AccountSettings }) {
         </SettingsGroup>
       ) : null}
 
+      {/* The voice the other people hear the user in. The switch that turns the
+          user's leg on lives under Translation, beside the languages it adds a
+          direction to; until it is on there is no voice here to choose. */}
       <SettingsGroup
         title={t('extension.settings.outboundVoice')}
         note={
@@ -92,35 +92,6 @@ export function AudioSection({ account }: { account: AccountSettings }) {
             : undefined
         }
       >
-        {/* A separate choice from translating the meeting: this one opens the
-            microphone and translates the user's own speech. */}
-        <SettingsRow label={t('extension.settings.outbound')} htmlFor="outbound">
-          <Switch
-            id="outbound"
-            checked={settings?.outbound ?? false}
-            disabled={!settings}
-            onCheckedChange={(outbound) => account.change({ outbound })}
-          />
-        </SettingsRow>
-        {account.microphoneNeeded ? (
-          <div className="py-3.5">
-            <Alert variant="warning">
-              <AlertDescription className="flex flex-col items-start gap-2">
-                {t('extension.settings.microphoneNeeded')}
-                <Button
-                  id="mic-allow"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void openMicrophonePermissionPage()}
-                >
-                  {t('extension.settings.allowMicrophone')}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          </div>
-        ) : null}
-        {/* Only while the user's own speech is translated: the language the
-            other people hear has a voice of its own. */}
         {settings?.outbound && outboundLanguage ? (
           <VoiceRows
             account={account}
@@ -129,7 +100,11 @@ export function AudioSection({ account }: { account: AccountSettings }) {
             voice={settings.outboundVoice}
             preview={preview}
           />
-        ) : null}
+        ) : (
+          <p id="outbound-voice-off" className="text-muted-foreground text-hint m-0 py-3.5">
+            {t('extension.settings.outboundVoiceOff')}
+          </p>
+        )}
       </SettingsGroup>
 
       {/* Both microphones a capture opens use these: the one that translates what

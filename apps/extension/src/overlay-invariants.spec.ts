@@ -225,7 +225,7 @@ describe('overlay.ts and its modules', () => {
    */
   it('names the settings in product vocabulary', () => {
     const controls = stripTs(read('overlay-controls.ts'));
-    expect(controls).toContain("label: t('extension.overlay.languagePair')");
+    expect(controls).toContain("label: t('extension.languagePair.label')");
     const quick = stripTs(read('overlay-quick-settings.ts'));
     expect(quick).toContain("label: t('extension.overlay.voice')");
     expect(quick).toContain("label: t('extension.overlay.speed')");

@@ -58,6 +58,20 @@ describe('/extension/latest.json', () => {
     expect(response.headers.get('cache-control')).toBe('public, max-age=600');
   });
 
+  it('adds the release notes as text when the release has them', async () => {
+    githubAnswers([
+      {
+        ...RELEASE,
+        body: 'Install steps\n<!-- whats-new -->\n## What’s new\r\n- Faster start\n<!-- /whats-new -->',
+      },
+    ]);
+    const response = await latest.GET();
+    expect(await response.json()).toMatchObject({
+      version: '0.2.0',
+      notes: '## What’s new\n- Faster start',
+    });
+  });
+
   it('answers 404 with a null version before the first build', async () => {
     githubAnswers([]);
     const response = await latest.GET();

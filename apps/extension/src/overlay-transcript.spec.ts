@@ -309,7 +309,9 @@ describe('the display settings', () => {
 
   it('stops following once taken off the page', () => {
     const { overlay } = mount();
-    expect(listeners.size).toBe(1);
+    // The display, and the room's memory — followed on any page, since the
+    // page can move into a room without a reload.
+    expect(listeners.size).toBe(2);
     overlay.destroy();
     expect(listeners.size).toBe(0);
   });

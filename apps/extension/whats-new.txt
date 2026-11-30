@@ -1,0 +1,7 @@
+0.7.0
+- Chọn ngôn ngữ theo người nói: "Bạn nói" và "Người kia nói", kèm hai dòng ghi rõ ai nghe gì.
+- Lần đầu, Chatofy tự đoán ngôn ngữ của bạn theo ngôn ngữ giao diện.
+- Mỗi cuộc gọi nhớ ngôn ngữ riêng trên máy này. Mở lại phòng họp cũ là đúng ngôn ngữ đã chọn.
+- Bật hoặc tắt "Dịch lời bạn vào cuộc gọi" ngay trên popup và khung dịch.
+- Khung dịch ghi người nói và ngôn ngữ ở từng dòng, và gợi ý khi người kia có vẻ nói thứ tiếng khác.
+- Cập nhật nhanh hơn: lần đầu có hướng dẫn chọn thư mục, các lần sau chỉ một nút, kèm phần "Có gì mới".

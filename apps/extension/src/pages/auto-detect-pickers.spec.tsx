@@ -15,9 +15,10 @@ import {
 } from './page-test-harness';
 
 /**
- * The language pair pickers offer "Auto-detect" as a source, on web's rule: only
- * when the target is one the server can identify (Vietnamese, English), and a
- * pick it cannot honour is stored as a declared pair instead.
+ * The pickers offer "Auto-detect" for what the other people speak, on web's
+ * rule: only when the user's own language (the pair's target) is one the server
+ * can identify (Vietnamese, English), and a pick it cannot honour is stored as a
+ * declared pair instead. The user's own row never offers it.
  */
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -45,10 +46,10 @@ const withPair = (extension: { source: LanguageCode | 'detect'; target: Language
   },
 });
 
-/** Opens the picker's first select (the spoken side) and lists what it offers. */
-async function openSourceOptions(): Promise<string[]> {
+/** Opens one of the picker's selects — the other people's by default — and lists what it offers. */
+async function openSourceOptions(row: 'me' | 'other' = 'other'): Promise<string[]> {
   await until(() => document.querySelectorAll('[role=combobox]').length >= 2);
-  const trigger = document.querySelectorAll('[role=combobox]')[0];
+  const trigger = document.querySelectorAll('[role=combobox]')[row === 'me' ? 0 : 1];
   act(() => {
     mouse('pointerdown', trigger);
   });
@@ -61,6 +62,12 @@ describe('auto-detect in the settings picker', () => {
     installChrome(withPair({ source: target === 'vi' ? 'en' : 'vi', target }));
     await renderPage(settingsPage, '#translation');
     expect(await openSourceOptions()).toContain(t('extension.languagePair.autoDetect'));
+  });
+
+  it('is never offered for the user’s own language', async () => {
+    installChrome(withPair({ source: 'en', target: 'vi' }));
+    await renderPage(settingsPage, '#translation');
+    expect(await openSourceOptions('me')).not.toContain(t('extension.languagePair.autoDetect'));
   });
 
   it('is not offered when the target is Chinese', async () => {
@@ -93,7 +100,7 @@ describe('auto-detect in the popup picker', () => {
     document.body.replaceChildren();
   });
 
-  it('names a chosen detect source by its short face, which fits a 320 px field', async () => {
+  it('names a chosen detect source in the other people’s row', async () => {
     installChrome({
       ...withPair({ source: 'detect', target: 'vi' }),
       tabs: [{ id: 1, url: 'https://meet.google.com/abc-defg-hij' }],
@@ -105,8 +112,8 @@ describe('auto-detect in the popup picker', () => {
     });
     await until(() => document.querySelectorAll('[role=combobox]').length >= 2);
     await settle();
-    const source = document.querySelectorAll('[role=combobox]')[0];
-    expect(source?.textContent).toBe(t('extension.overlay.detectShort'));
+    const source = document.querySelectorAll('[role=combobox]')[1];
+    expect(source?.textContent).toBe(t('extension.languagePair.autoDetect'));
     expect(await openSourceOptions()).toContain(t('extension.languagePair.autoDetect'));
   });
 });

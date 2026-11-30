@@ -711,8 +711,13 @@ and macOS refuses to install a self-hosted CRX, so nothing updates on its own an
 the popup's "new version" notice is the update path.
 
 1. Bump `version` in `apps/extension/package.json` (the manifest takes it from there).
-2. Merge to `main`.
-3. Once CI passes, `.github/workflows/extension-release.yml` builds the extension
+2. Write what changed for people who already have it in `apps/extension/whats-new.txt`:
+   the first line is the new version exactly, the rest is the notes. The workflow puts
+   them between `<!-- whats-new -->` and `<!-- /whats-new -->` at the top of the
+   release body; a file naming another version, or none, gives the release no
+   what's-new section, and the update page then shows no notes.
+3. Merge to `main`.
+4. Once CI passes, `.github/workflows/extension-release.yml` builds the extension
    against the production API and web URLs, zips it, runs `verify:build`, and
    creates the release with `chatofy-extension.zip` attached: one top-level
    `chatofy-extension/` folder with `manifest.json` inside, under the same name
@@ -723,8 +728,12 @@ the popup's "new version" notice is the update path.
 The web app reads the newest `extension-v*` release to serve
 `/extension/latest.json` and the download page. The popup fetches that JSON at
 most once a day and shows the notice when the installed version is older, with
-Update, How to update, and Reload. Update opens the extension's own update page:
-the reader picks the extension's folder once (File System Access; the folder is
+Update and How to update (restarting after a by-hand unzip is in Settings › About).
+`latest.json` also carries `notes`: only the release body's what's-new section
+(`releaseNotesText` in `apps/web/src/lib/extension-release.ts`), shown on the update
+page as plain text. Update opens the extension's own update page at `#start`, which
+starts at once when a folder is saved and Chrome still grants it; otherwise the
+reader picks the extension's folder once (File System Access; the folder is
 accepted only when its `manifest.json` carries the same `key` and the running
 version), the page fetches `/extension/latest.zip` (the web streams the release
 asset with CORS `*`, so no host permission is needed, and holds the bytes per

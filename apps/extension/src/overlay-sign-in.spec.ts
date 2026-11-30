@@ -61,9 +61,10 @@ describe('overlay, signed out', () => {
       'Sign in to translate this call',
     );
     expect(notice(root)?.querySelector('.notice-action')?.textContent).toBe('Sign in on the web');
-    // The footer — Start, both menus, the outbound switch, the hint — is for a
-    // capture that cannot start yet.
+    // The footer — Start, quick settings, the outbound switch, the hint — and
+    // the directions row are for a capture that cannot start yet.
     expect(shown(root, '.controls')).toBe(false);
+    expect(shown(root, '.directions')).toBe(false);
   });
 
   it('asks the worker to open the web sign-in rather than to toggle', () => {
@@ -85,7 +86,7 @@ describe('overlay, signed out', () => {
     expect(root.querySelector('.toggle')?.textContent).toBe(t('extension.capture.start'));
     expect(shown(root, '.strip')).toBe(false);
     expect(shown(root, '.controls')).toBe(true);
-    expect(root.querySelectorAll('.controls .menu-button')).toHaveLength(2);
+    expect(root.querySelectorAll('.controls .menu-button')).toHaveLength(1);
     expect(shown(root, '.hint')).toBe(true);
     root.querySelector<HTMLButtonElement>('.toggle')?.click();
     expect(sendMessage).toHaveBeenCalledWith({ to: 'worker', type: 'toggle' });

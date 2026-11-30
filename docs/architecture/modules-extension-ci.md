@@ -148,6 +148,23 @@ already is, rather than becoming a second one to keep in step. The row links to 
   before mounting, the worker at start — and the offscreen document, which has no storage,
   is handed it in `begin`. A change reloads open pages and remounts the overlay once it is
   not capturing; the update page never reloads mid-run.
+- _Language pair_ is two things. The account's `pairs.extension` is the default — edited
+  in Settings › Translation and the welcome page, and on a first run the pair
+  `defaultUserPreferences(locale)` gives the interface language (`src/speaker-languages.ts:111`).
+  Each call room's own pair is per device, in `chrome.storage.local['chatofy.roomLanguages']`
+  (`src/room-language-memory.ts`: keyed by meeting code or call id, never sent to the server,
+  entries dropped after 90 days and past 200 rooms). The room's pair wins in that room only:
+  a pick in the popup (`roomPair`), the panel or the mismatch hint's Switch (`callPair`) is
+  remembered for the room and the panel's reopens a running capture on it, and the account is
+  written only when the page names no room. Only a pick is remembered, never a start: a room
+  nobody picked for keeps following the account's pair, so a Settings change reaches it. Every
+  write goes through the worker's one queue (`rememberRoomPair`), so two rooms picked at once
+  both survive. A capture carries its pair with the start (`src/call-language-pair.ts`,
+  `startPairOf`); the popup sends one only when it is a pick or the room's memory it has read,
+  and otherwise leaves the worker to read the room. The panel reads its room off the page's
+  current URL, not the one it mounted on (`followRoomPair`). Only the meeting leg asks for the
+  server's `server.language.mismatch` hint (`languageMismatchHint`, `src/meeting-capture.ts:434`);
+  the panel offers it as Switch or Dismiss and never acts on it alone.
 - _Voice per language_ is `voices[language]` in the account's preferences, edited in
   Settings › Audio (speak, named voice from `GET /translate/voices`, speed, volume, and a
   sample from `POST /translate/voices/preview`) and in the overlay's quick settings panel.

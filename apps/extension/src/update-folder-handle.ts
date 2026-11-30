@@ -133,6 +133,21 @@ export async function pickFolder(): Promise<FileSystemDirectoryHandle | null> {
   }
 }
 
+/**
+ * Whether Chrome still lets this page write `handle`, without asking: `granted`
+ * means an update can start with no prompt. Null when the question itself fails —
+ * a handle whose folder was moved or deleted — which the page treats as "ask".
+ */
+export async function writeAccess(
+  handle: FileSystemDirectoryHandle,
+): Promise<PermissionState | null> {
+  try {
+    return await handle.queryPermission(READWRITE);
+  } catch {
+    return null;
+  }
+}
+
 /** Asks for write access to a remembered folder; inside a click, like the picker. */
 export async function allowWriting(handle: FileSystemDirectoryHandle): Promise<void> {
   let state = await handle.queryPermission(READWRITE);

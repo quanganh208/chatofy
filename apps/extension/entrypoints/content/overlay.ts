@@ -8,14 +8,19 @@ import {
   type OverlayDisplay,
 } from '../../src/overlay-display';
 import { formatElapsed } from '../../src/overlay-elapsed';
+import { followRoomPair, type RoomPairFollower } from '../../src/room-language-memory';
 import { visibleOverlayPart } from '../../src/site-enablement';
 import { OverlayControls } from './overlay-controls';
 import { lotusMark } from './overlay-lotus-mark';
 import { OverlayNotices } from './overlay-notices';
 import { PanelFrame, chromeFrameStorage } from './overlay-panel-frame';
 import { OverlayPill } from './overlay-pill';
+import { toWorker } from './overlay-popover';
 import { OVERLAY_STYLE, panelBackground } from './overlay-styles';
 import { OverlayTranscript } from './overlay-transcript';
+
+/** How often the panel looks at the page's URL for a room change no event announced. */
+const ROOM_URL_POLL_MS = 1000;
 
 /**
  * The in-meeting control centre: a floating panel the reader can drag, resize
@@ -96,6 +101,8 @@ export class Overlay {
   private readonly frame: PanelFrame;
   private ticker: ReturnType<typeof setInterval> | undefined;
   private readonly stopFollowingDisplay: () => void;
+  private readonly room: RoomPairFollower;
+  private readonly stopFollowingNavigation: () => void;
 
   /**
    * Collapsed until asked otherwise.
@@ -182,8 +189,11 @@ export class Overlay {
     collapse.addEventListener('click', () => this.setExpanded(false));
     this.header.append(grip, brand, this.indicator, spacer, collapse);
 
-    this.notices = new OverlayNotices(() => {
-      void chrome.runtime.sendMessage({ to: 'worker', type: 'signIn' }).catch(() => undefined);
+    this.notices = new OverlayNotices({
+      signIn: () => void toWorker({ type: 'signIn' }),
+      callPair: (languagePair) => void toWorker({ type: 'callPair', languagePair }),
+      dismissMismatch: () => void toWorker({ type: 'languageMismatch.dismiss' }),
+      allowMicrophone: () => void toWorker({ type: 'allowMicrophone' }),
     });
     this.transcript = new OverlayTranscript();
     this.list = this.transcript.element;
@@ -195,10 +205,18 @@ export class Overlay {
     resize.setAttribute('aria-label', t('extension.overlay.resize'));
     resize.title = t('extension.overlay.resize');
 
-    // Title bar (with the indicator), strip, transcript, footer: the recording
-    // indicator sits above the thing someone is reading, and cannot be scrolled
-    // away from.
-    this.panel.append(this.header, this.notices.element, this.list, this.controls.element, resize);
+    // Title bar (with the indicator), the call's two directions, strip,
+    // transcript, footer: the recording indicator sits above the thing someone is
+    // reading, and cannot be scrolled away from. The directions sit right under
+    // it, so the strip's language hint is read beside the line it would change.
+    this.panel.append(
+      this.header,
+      this.controls.directions,
+      this.notices.element,
+      this.list,
+      this.controls.element,
+      resize,
+    );
     this.container.append(this.pill.element, this.panel);
     this.root.append(style, this.container);
     document.body.append(host);
@@ -230,8 +248,35 @@ export class Overlay {
         (display) => this.applyDisplay(display),
         () => undefined,
       );
+      // The pair this room's next capture would run on, which the panel shows
+      // while nothing is captured here (`OverlayControls.shownPair`). The room
+      // is the page's URL NOW, looked at again on every render, on opening the
+      // panel and on every in-page navigation: Meet goes from its landing page
+      // into a call without reloading, and this script was mounted on the first.
+      this.room = followRoomPair(
+        () => window.location.href,
+        (pair) => this.controls.setRoomPair(pair),
+      );
+      const refresh = () => this.room.refresh();
+      // Ahead of the menu opening, so the pick is offered over this room's pair.
+      this.controls.directions.addEventListener('click', refresh, { capture: true });
+      window.addEventListener('popstate', refresh);
+      // Meet enters a call with `history.pushState`, which fires no `popstate`;
+      // the Navigation API's `currententrychange` does. A one-second look at the
+      // URL backs both up where that API is missing: `refresh` only compares a
+      // string unless the room really changed.
+      const navigation = (window as { navigation?: EventTarget }).navigation;
+      navigation?.addEventListener('currententrychange', refresh);
+      const poll = window.setInterval(refresh, ROOM_URL_POLL_MS);
+      this.stopFollowingNavigation = () => {
+        window.removeEventListener('popstate', refresh);
+        navigation?.removeEventListener('currententrychange', refresh);
+        window.clearInterval(poll);
+      };
     } else {
       this.stopFollowingDisplay = () => undefined;
+      this.room = { refresh: () => undefined, stop: () => undefined };
+      this.stopFollowingNavigation = () => undefined;
     }
 
     this.render(this.state);
@@ -264,6 +309,8 @@ export class Overlay {
   destroy(): void {
     this.stopTicker();
     this.stopFollowingDisplay();
+    this.room.stop();
+    this.stopFollowingNavigation();
     this.frame.destroy();
     this.controls.destroy();
     this.host.remove();
@@ -276,6 +323,8 @@ export class Overlay {
 
   private setExpanded(expanded: boolean): void {
     this.expanded = expanded;
+    // Opened is when the pair is read: it must be this page's room's.
+    if (expanded) this.room.refresh();
     if (!expanded) this.controls.closeMenus();
     this.applyVisibility();
   }
@@ -301,6 +350,9 @@ export class Overlay {
     // so the sign-in it is asking for is on screen rather than behind the pill.
     if (state.expand) this.expanded = true;
     this.state = state;
+    // Before the controls paint, so a page that moved rooms since the last
+    // render does not show the room it left (`followRoomPair`).
+    this.room.refresh();
 
     this.indicator.hidden = !state.capturing;
     this.notices.render(state);

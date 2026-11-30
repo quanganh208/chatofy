@@ -1,8 +1,7 @@
-import { Alert, AlertDescription, Button, LanguagePairPicker } from '@chatofy/ui/react';
-import { representablePair, type SessionLanguagePair } from '@chatofy/types';
-import { t } from '../../src/i18n';
-import { detectOption, languageName, pairLabels } from '../../src/pages/capture-choice-labels';
-import { DEFAULT_CAPTURE_PAIR } from '../../src/settings';
+import { Alert, AlertDescription, Button, Label, Switch } from '@chatofy/ui/react';
+import { locale, t } from '../../src/i18n';
+import { SpeakerLanguagePicker } from '../../src/pages/speaker-language-picker';
+import { firstRunPair } from '../../src/speaker-languages';
 import { meetingSiteName, meetingSiteOf, type MeetingSite } from '../../src/supported-meeting-url';
 import { capturingDetail } from './popup-status';
 import { showTranslationPanel } from './show-translation-panel';
@@ -45,26 +44,42 @@ function CallLine({ url, site }: { url: string; site: MeetingSite | undefined })
 
 export function ReadyState({ popup, site }: { popup: PopupModel; site: MeetingSite | undefined }) {
   const { settings, actions } = popup;
-  const pair = settings?.languagePair ?? DEFAULT_CAPTURE_PAIR;
-  const detect = detectOption(pair.target);
+  const outbound = settings?.outbound ?? false;
   return (
     <>
       <CallLine url={popup.url} site={site} />
 
-      {/* The shared picker's words, which default to English without these. */}
-      <LanguagePairPicker<SessionLanguagePair>
-        value={pair}
+      <SpeakerLanguagePicker
+        pair={popup.pair ?? firstRunPair(locale)}
+        outbound={outbound}
         disabled={!settings}
-        labels={pairLabels()}
-        nameLanguage={languageName}
-        // The closed field shows the term itself ("Auto-detect", "Tự nhận diện",
-        // "自动检测"), never a second name for it; no split of the popup's 288 px
-        // row fits it beside a target name, so the two sides stack.
-        detectOption={detect && { ...detect, short: t('extension.overlay.detectShort') }}
-        stacked
-        // A pick the server cannot honour becomes a declared pair, as on web.
-        onChange={(pair) => actions.changePair(representablePair(pair))}
+        size="sm"
+        onChange={actions.changePair}
+        note={
+          popup.roomHint ? (
+            <p id="room-hint" className="m-0">
+              {popup.roomHint === 'restored'
+                ? t('extension.popup.roomPairRestored')
+                : t('extension.popup.roomPairRemembered')}
+            </p>
+          ) : undefined
+        }
       />
+
+      {/* The user's own leg, beside the line it turns on. A switch is a
+          readout of a state, not the screen's action, so Start stays the one
+          filled control. */}
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor="outbound" className="text-body font-medium">
+          {t('extension.settings.outbound')}
+        </Label>
+        <Switch
+          id="outbound"
+          checked={outbound}
+          disabled={!settings}
+          onCheckedChange={actions.setOutbound}
+        />
+      </div>
 
       <MicrophoneNotice popup={popup} />
 
@@ -124,18 +139,26 @@ export function CapturingState({ popup, elsewhere }: { popup: PopupModel; elsewh
 }
 
 /**
- * The outbound leg is switched on (in Settings) but Chrome has not granted the
- * microphone: until it does, nothing the reader says is translated, which is
- * worth saying before Start rather than after a silent call.
+ * The outbound leg is switched on but Chrome has not granted the microphone:
+ * until it does, nothing the reader says is translated, which is worth saying
+ * before Start rather than after a silent call. One row, the words beside the
+ * way out, because the popup has no height to spare and never scrolls.
  */
 function MicrophoneNotice({ popup }: { popup: PopupModel }) {
   if (!popup.microphoneNeeded) return null;
   return (
-    <Alert variant="warning" className="py-2.5">
-      <AlertDescription className="flex flex-col items-start gap-2">
-        {t('extension.popup.microphoneNeeded')}
-        <Button id="mic-allow" size="sm" variant="outline" onClick={popup.actions.allowMicrophone}>
-          {t('extension.settings.allowMicrophone')}
+    <Alert variant="warning" className="px-3 py-2">
+      <AlertDescription className="text-hint flex items-center gap-3">
+        <span className="min-w-0 flex-1">{t('extension.popup.microphoneNeeded')}</span>
+        <Button
+          id="mic-allow"
+          size="sm"
+          variant="outline"
+          className="flex-none"
+          onClick={popup.actions.allowMicrophone}
+          // The verb alone: the sentence beside it already names the microphone.
+        >
+          {t('extension.popup.allowMicrophone')}
         </Button>
       </AlertDescription>
     </Alert>

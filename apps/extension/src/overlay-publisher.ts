@@ -1,7 +1,10 @@
-import type { CaptureStatus, OverlayState, TranscriptLine } from './messages';
+import type { SessionLanguagePair } from '@chatofy/types';
+import type { CaptureStatus, LanguageMismatchHint, OverlayState, TranscriptLine } from './messages';
 
 /** The error slots the worker writes; the others belong to the offscreen document. */
 export type WorkerErrorSlot = 'capture' | 'relay';
+
+const pairKey = (pair: SessionLanguagePair) => `${pair.source}:${pair.target}`;
 
 /** Newest lines last, bounded — the overlay is a window, not a transcript archive. */
 export const MAX_OVERLAY_LINES = 40;
@@ -43,6 +46,14 @@ export class OverlayPublisher {
   private shortcut: string | undefined;
   private settings: OverlayState['settings'];
   private signedIn: boolean | undefined;
+  private microphone: PermissionState | undefined;
+  /** The language-mismatch hint on screen, while its capture runs. */
+  private mismatch: LanguageMismatchHint | undefined;
+  /**
+   * Pairs whose hint the reader dismissed in this capture. Kept across a
+   * reopen, which is the same call to the reader; a new capture starts clean.
+   */
+  private readonly dismissedMismatch = new Set<string>();
   private target: number | null = null;
   /** See `markCaptureUnknown`. False in the normal case: this worker started the capture. */
   private captureUnknown = false;
@@ -80,7 +91,17 @@ export class OverlayPublisher {
       shortcut: this.shortcut,
       settings: this.settings,
       signedIn: this.signedIn,
+      ...this.decorations(),
     };
+  }
+
+  /** The decorations that are absent rather than undefined when there is nothing to say. */
+  private decorations(): Pick<OverlayState, 'languageMismatch' | 'microphone'> {
+    const extra: Pick<OverlayState, 'languageMismatch' | 'microphone'> = {};
+    if (this.microphone !== undefined) extra.microphone = this.microphone;
+    // A hint is about the capture that heard it, and goes when that capture stops.
+    if (this.mismatch && this.state.capturing) extra.languageMismatch = this.mismatch;
+    return extra;
   }
 
   get capturing(): boolean {
@@ -111,6 +132,40 @@ export class OverlayPublisher {
 
   setSignedIn(signedIn: boolean | undefined): void {
     this.signedIn = signedIn;
+  }
+
+  setMicrophone(state: PermissionState | undefined): void {
+    this.microphone = state;
+  }
+
+  /**
+   * The server's hint that the meeting seems to be in its pair's other
+   * language. Shown, and published, only when it is about the pair the capture
+   * runs on now and the reader has not already seen it: the server says it at
+   * most once per connection, and a reopen or reconnect is a new connection,
+   * so a repeat for a pair on screen or dismissed is ignored here. Never acted
+   * on — switching is the reader's call.
+   */
+  offerMismatch(hint: LanguageMismatchHint, capturePair: SessionLanguagePair | undefined): void {
+    if (!this.state.capturing || !capturePair) return;
+    const key = pairKey(hint.languagePair);
+    if (key !== pairKey(capturePair) || this.dismissedMismatch.has(key)) return;
+    if (this.mismatch && pairKey(this.mismatch.languagePair) === key) return;
+    this.mismatch = hint;
+    this.republish();
+  }
+
+  /** The reader said no: gone, and not shown again for this pair in this capture. */
+  dismissMismatch(): void {
+    if (!this.mismatch) return;
+    this.dismissedMismatch.add(pairKey(this.mismatch.languagePair));
+    this.mismatch = undefined;
+    this.republish();
+  }
+
+  /** The capture is moving to another pair, which the hint was not about. Publishes nothing. */
+  clearMismatch(): void {
+    this.mismatch = undefined;
   }
 
   /**
@@ -185,6 +240,9 @@ export class OverlayPublisher {
       signedIn: this.signedIn,
       patched: this.deps.patchedFor(this.target),
     };
+    delete this.state.languageMismatch;
+    delete this.state.microphone;
+    Object.assign(this.state, this.decorations());
     // Before the early return: a state change renames the menu item even when
     // there is no tab to push a render to.
     this.deps.refreshMenuTitle();
@@ -280,7 +338,11 @@ export class OverlayPublisher {
   reset({ reopening = false }: { reopening?: boolean } = {}): void {
     this.state = { capturing: false, lines: [], outbound: 'off', errors: {} };
     this.startedAt = undefined;
-    if (!reopening) this.carriedStart = null;
+    if (!reopening) {
+      this.carriedStart = null;
+      this.mismatch = undefined;
+      this.dismissedMismatch.clear();
+    }
   }
 
   /** A blank slate for a tab that is being handed off. */

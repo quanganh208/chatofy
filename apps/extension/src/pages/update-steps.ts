@@ -1,44 +1,75 @@
+import type { MessageKey } from '@chatofy/i18n';
+
 /**
- * The update page's three steps — download, copy into the folder, restart — and
- * the state each is in, read off where the install is.
+ * Where the update page starts, and how far a run has got.
  *
- * Choosing the folder is not a step of its own: it is the click that starts the
- * rest, and a folder refused at that point (wrong folder, no permission, another
- * copy) is reported before anything is downloaded, so every step still reads as
- * not started. Only a failure inside a stage marks that stage.
+ * The page has two ways in. The first run has no folder yet, so it opens on a
+ * guide: which folder, why, and what Chrome's prompt will ask. Every run after it
+ * has the folder saved, so it is one button. And when the popup's notice opened
+ * the page (`#start`) with a folder Chrome still lets this page write, the click
+ * in the popup already said "update", so the page starts on its own; asking again
+ * would be a second click for the same decision. Chrome's permission is re-asked
+ * only when Chrome no longer holds it, and that needs a click on this page,
+ * because `requestPermission` refuses to prompt without one.
  *
- * "Waiting" is for a step queued behind one that is running. Before the run, and
- * after it stopped, a step it never reached is "not started": three "waiting"
- * steps on a page where nothing runs read as work in progress.
+ * A run is three steps — check the folder, download, copy — then the restart,
+ * which ends this page. The progress shows the step in words, not a percentage it
+ * cannot measure: the bar only marks how far along the three steps it is.
  */
 
-export type UpdateStepName = 'download' | 'copy' | 'restart';
-export type UpdateStepState = 'notStarted' | 'waiting' | 'active' | 'done' | 'failed';
+/** The hash the popup's notice opens the page at, to update on arrival. */
+export const START_HASH = '#start';
 
-export const UPDATE_STEPS: readonly UpdateStepName[] = ['download', 'copy', 'restart'];
+export type UpdateEntry = 'unsupported' | 'first-run' | 'saved' | 'auto-start';
 
-/** Where the install is: the page state's kind, and for a failure the stage it stopped in. */
-export type UpdateProgress =
-  | { kind: 'idle' | 'choosing' | 'downloading' | 'installing' | 'done' }
-  | { kind: 'error'; failedAt: 'download' | 'copy' | null };
+export function updateEntry({
+  canEdit,
+  hasSavedFolder,
+  access,
+  startRequested,
+}: {
+  /** The browser lets a page edit a folder, and this build carries its id key. */
+  canEdit: boolean;
+  hasSavedFolder: boolean;
+  /** Chrome's write permission for the saved folder, as `queryPermission` reports it. */
+  access: PermissionState | null;
+  /** The page was opened at `START_HASH`. */
+  startRequested: boolean;
+}): UpdateEntry {
+  if (!canEdit) return 'unsupported';
+  if (!hasSavedFolder) return 'first-run';
+  return startRequested && access === 'granted' ? 'auto-start' : 'saved';
+}
 
-export function updateStepStates(
-  progress: UpdateProgress,
-): Record<UpdateStepName, UpdateStepState> {
-  switch (progress.kind) {
+export type UpdateRunKind = 'choosing' | 'checking' | 'downloading' | 'installing' | 'done';
+
+export const UPDATE_STEP_COUNT = 3;
+
+export interface UpdateProgressView {
+  /** 1-based; the step under way, or the last one once done. */
+  step: number;
+  /** The bar's fill, 0–100. */
+  percent: number;
+  /** What the step is doing, in words. */
+  label: MessageKey;
+}
+
+/**
+ * The progress for a run in `kind`. Choosing is step 1 at nothing done: the
+ * picker is open and nothing is checked yet. Done fills the bar: every file is in
+ * place and the restart is a frame away.
+ */
+export function updateProgress(kind: UpdateRunKind): UpdateProgressView {
+  switch (kind) {
+    case 'choosing':
+      return { step: 1, percent: 0, label: 'extension.update.choosing' };
+    case 'checking':
+      return { step: 1, percent: 10, label: 'extension.update.checking' };
     case 'downloading':
-      return { download: 'active', copy: 'waiting', restart: 'waiting' };
+      return { step: 2, percent: 40, label: 'extension.update.downloading' };
     case 'installing':
-      return { download: 'done', copy: 'active', restart: 'waiting' };
+      return { step: 3, percent: 75, label: 'extension.update.installing' };
     case 'done':
-      return { download: 'done', copy: 'done', restart: 'active' };
-    case 'error':
-      if (progress.failedAt === 'download')
-        return { download: 'failed', copy: 'notStarted', restart: 'notStarted' };
-      if (progress.failedAt === 'copy')
-        return { download: 'done', copy: 'failed', restart: 'notStarted' };
-      return { download: 'notStarted', copy: 'notStarted', restart: 'notStarted' };
-    default:
-      return { download: 'notStarted', copy: 'notStarted', restart: 'notStarted' };
+      return { step: 3, percent: 100, label: 'extension.update.restarting' };
   }
 }

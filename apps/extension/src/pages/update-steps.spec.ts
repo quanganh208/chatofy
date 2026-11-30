@@ -1,53 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import { updateStepStates } from './update-steps';
+import { UPDATE_STEP_COUNT, updateEntry, updateProgress, type UpdateRunKind } from './update-steps';
 
-describe('the update page’s steps', () => {
-  it('are not started before anything starts and while the folder is being chosen', () => {
-    for (const kind of ['idle', 'choosing'] as const) {
-      expect(updateStepStates({ kind })).toEqual({
-        download: 'notStarted',
-        copy: 'notStarted',
-        restart: 'notStarted',
-      });
+describe('where the update page starts', () => {
+  const base = {
+    canEdit: true,
+    hasSavedFolder: true,
+    access: 'granted',
+    startRequested: true,
+  } as const;
+
+  it('says the browser cannot before anything else', () => {
+    expect(updateEntry({ ...base, canEdit: false })).toBe('unsupported');
+  });
+
+  it('opens on the guide when no folder is saved, even when asked to start', () => {
+    expect(updateEntry({ ...base, hasSavedFolder: false, access: null })).toBe('first-run');
+  });
+
+  it('starts on arrival only from the popup, with a saved folder Chrome still lets it write', () => {
+    expect(updateEntry(base)).toBe('auto-start');
+  });
+
+  it('waits for one click when Chrome would have to ask again', () => {
+    for (const access of ['prompt', 'denied', null] as const) {
+      expect(updateEntry({ ...base, access })).toBe('saved');
     }
   });
 
-  it('move through download, copy and restart in order', () => {
-    expect(updateStepStates({ kind: 'downloading' })).toEqual({
-      download: 'active',
-      copy: 'waiting',
-      restart: 'waiting',
-    });
-    expect(updateStepStates({ kind: 'installing' })).toEqual({
-      download: 'done',
-      copy: 'active',
-      restart: 'waiting',
-    });
-    expect(updateStepStates({ kind: 'done' })).toEqual({
-      download: 'done',
-      copy: 'done',
-      restart: 'active',
-    });
+  it('waits for one click when opened from anywhere but the popup’s notice', () => {
+    expect(updateEntry({ ...base, startRequested: false })).toBe('saved');
   });
+});
 
-  it('mark only the stage a failure stopped in, and the rest not started', () => {
-    expect(updateStepStates({ kind: 'error', failedAt: 'download' })).toEqual({
-      download: 'failed',
-      copy: 'notStarted',
-      restart: 'notStarted',
-    });
-    expect(updateStepStates({ kind: 'error', failedAt: 'copy' })).toEqual({
-      download: 'done',
-      copy: 'failed',
-      restart: 'notStarted',
-    });
-  });
-
-  it('leave every step not started for a folder refused before the download', () => {
-    expect(updateStepStates({ kind: 'error', failedAt: null })).toEqual({
-      download: 'notStarted',
-      copy: 'notStarted',
-      restart: 'notStarted',
-    });
+describe('the update’s progress', () => {
+  it('names each step in words and only moves forward', () => {
+    const kinds: UpdateRunKind[] = ['choosing', 'checking', 'downloading', 'installing', 'done'];
+    const views = kinds.map(updateProgress);
+    expect(views.map((view) => view.step)).toEqual([1, 1, 2, 3, 3]);
+    expect(views.map((view) => view.label)).toEqual([
+      'extension.update.choosing',
+      'extension.update.checking',
+      'extension.update.downloading',
+      'extension.update.installing',
+      'extension.update.restarting',
+    ]);
+    for (let at = 1; at < views.length; at += 1) {
+      expect(views[at]!.percent).toBeGreaterThan(views[at - 1]!.percent);
+    }
+    expect(views.at(-1)!.percent).toBe(100);
+    expect(Math.max(...views.map((view) => view.step))).toBe(UPDATE_STEP_COUNT);
   });
 });

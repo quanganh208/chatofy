@@ -1740,7 +1740,7 @@ export const en = {
   'extension.consent.title': 'Before you start',
   'extension.consent.recordsAudio': 'Chatofy records the call’s audio.',
   'extension.consent.whereAudioGoes':
-    'Everything said in this tab is sent to the Chatofy server, turned into text and translated. With “Also translate what I say” on, so is what your microphone hears. The other people’s apps don’t tell them Chatofy is recording, so let them know yourself.',
+    'Everything said in this tab is sent to the Chatofy server, turned into text and translated. With “Translate what you say into the call” on, so is what your microphone hears. The other people’s apps don’t tell them Chatofy is recording, so let them know yourself.',
   'extension.consent.loudspeaker':
     'If the translation plays through a loudspeaker, your microphone picks it up and everyone on the call hears it too.',
   'extension.consent.acknowledge': 'I understand',
@@ -1776,16 +1776,23 @@ export const en = {
 
   // The language pair picker's words; the language names are `common.languageName.*`.
   'extension.languagePair.label': 'Languages',
-  'extension.languagePair.source': 'Source',
-  'extension.languagePair.translation': 'Translation',
-  'extension.languagePair.swap': 'Swap languages: translate {from} into {to}',
+  'extension.languagePair.me': 'You speak',
+  'extension.languagePair.other': 'They speak',
+  'extension.languagePair.swapSpeakers': 'Swap: you speak {me}, they speak {other}',
+  'extension.languagePair.swapUnavailable': 'Swap: not available while theirs is Auto-detect',
+  'extension.languagePair.summary': 'You speak {me}, they speak {other}',
+  'extension.languagePair.directions': 'How the call is translated',
+  'extension.languagePair.inbound': 'They speak {from} → you read {to}',
+  'extension.languagePair.outboundOn': 'You speak {from} → they hear {to}',
+  'extension.languagePair.outboundOff': 'You speak {from} → not translated (off)',
+  'extension.languagePair.either': '{first} or {second}',
 
   'extension.settings.context': 'AI Context',
   'extension.settings.noContext': 'No context',
   'extension.settings.voice': 'Voice',
   'extension.settings.voiceFemale': 'Female',
   'extension.settings.voiceMale': 'Male',
-  'extension.settings.outbound': 'Also translate what I say',
+  'extension.settings.outbound': 'Translate what you say into the call',
   'extension.settings.microphoneNeeded':
     'Chrome hasn’t given Chatofy your microphone yet. Until it does, nothing you say gets translated.',
   'extension.settings.allowMicrophone': 'Allow microphone',
@@ -1829,39 +1836,62 @@ export const en = {
   // so they survive. "chrome://extensions" stays as written: it is an address.
   'extension.update.pageTitle': 'Update Chatofy',
   'extension.update.pageIntro':
-    'Chatofy can put the new version into its own folder and restart. You stay signed in, and your settings are kept.',
+    'Chatofy puts the new version into its own folder and restarts. You stay signed in, and your settings are kept.',
   'extension.update.installedVersion': 'You have version {version}.',
-  'extension.update.folderHint':
-    'The first time, choose the folder you loaded on chrome://extensions. Chrome then asks to let Chatofy edit it.',
+  // The first run's guide: which folder, why, and what Chrome's prompt means.
+  // “Load unpacked”, “Details” and “Source” are Chrome's own labels, quoted as Chrome
+  // shows them in this language.
+  'extension.update.firstRunTitle': 'First time: choose Chatofy’s folder',
+  'extension.update.firstRunWhich':
+    'Choose the folder you added on chrome://extensions with “Load unpacked”. It’s usually called chatofy-extension and has a manifest.json file right inside.',
+  'extension.update.firstRunFind':
+    'Not sure where it is? On the Extensions page, click “Details” on Chatofy and look under “Source”.',
+  'extension.update.firstRunWhy':
+    'Chatofy can’t find that folder on its own, so you point to it once. Next time it’s just “Update now”.',
+  'extension.update.firstRunPrompt':
+    'Chrome then asks whether Chatofy may edit files in that folder. It’s safe to allow: Chatofy writes only the new version into it, and nothing changes if you picked the wrong one.',
+  // Opens chrome://extensions on Chatofy's own details, where the folder's path is.
+  'extension.update.openExtensions': 'Open Extensions page',
   'extension.update.chooseFolder': 'Choose folder',
   // {folder} is the folder's own name, as the person's file manager shows it.
   'extension.update.savedFolder': 'Chatofy will update the folder “{folder}”.',
+  // Shown when Chrome no longer holds the permission and will ask on the next click.
+  // “Allow on every visit” is Chrome's own option, where Chrome offers it.
+  'extension.update.savedFolderAsk':
+    'Chrome will ask again to let Chatofy edit this folder. If it offers “Allow on every visit”, pick it so it won’t ask next time.',
   'extension.update.installNow': 'Update now',
   'extension.update.chooseOtherFolder': 'Choose another folder',
+  // The progress line: "Step 2 of 3", then what that step is doing now.
+  'extension.update.progressLabel': 'Update progress',
+  'extension.update.progressStep': 'Step {step} of {total}',
   'extension.update.choosing': 'Choose the folder in the window that opened…',
+  'extension.update.checking': 'Checking the folder…',
   'extension.update.downloading': 'Downloading the new version…',
   'extension.update.installing': 'Installing version {version}…',
   'extension.update.restarting': 'Updated to {version}. Restarting Chatofy…',
-  // Every failure below except the last leaves the folder untouched.
-  'extension.update.errorUnsupported':
-    'This browser doesn’t let Chatofy edit its folder. Update by hand instead.',
-  'extension.update.errorPermission':
-    'Chrome didn’t let Chatofy edit that folder. Try again and allow it.',
+  // The release's own notes follow this heading, in the language they were written in.
+  'extension.update.notesTitle': 'What’s new in {version}',
+  // Each failure is one sentence saying what happened; the page adds one button for
+  // the next step (try again, choose the folder again, or update by hand).
+  'extension.update.errorUnsupported': 'This browser doesn’t let Chatofy edit its own folder.',
+  'extension.update.errorPermission': 'Chrome didn’t let Chatofy edit that folder.',
   'extension.update.errorWrongFolder':
-    'That isn’t Chatofy’s folder. Choose the folder you loaded on chrome://extensions.',
+    'That isn’t the folder Chrome runs Chatofy from, so nothing was changed.',
   // Same extension, but not the copy Chrome runs: an older or newer unzip beside it.
   'extension.update.errorOtherCopy':
-    'That folder has version {folderVersion}, but Chrome is running {version}. Choose the folder you loaded on chrome://extensions.',
-  'extension.update.errorNoRelease': 'There’s no newer version to install. Nothing changed.',
-  'extension.update.errorDownload':
-    'Couldn’t download the new version. Check your connection and try again.',
+    'That folder has version {folderVersion}, not the {version} Chrome is running.',
+  'extension.update.errorNoPackage':
+    'The new version’s package isn’t available yet, so update Chatofy by hand.',
+  'extension.update.upToDate': 'You’re on the latest version.',
+  'extension.update.errorDownload': 'Couldn’t download the new version, so nothing changed.',
   'extension.update.errorBadPackage':
-    'The download isn’t an update Chatofy can install. Nothing changed. Update by hand instead.',
+    'The download isn’t an update Chatofy can install, so nothing changed.',
   // Shown after the page's automatic second try also failed. Chrome reads the folder's
-  // files as it needs them, so the mix of old and new already affects the running
-  // extension: hence "try again now".
+  // files as it needs them, so the mix already affects the running extension.
   'extension.update.errorWrite':
-    'Couldn’t write all the new files, even after a second try. Chatofy’s folder now has a mix of old and new files, so it may not work properly. Try again now, or update by hand.',
+    'Couldn’t write all the new files, so the folder now has a mix of old and new ones.',
+  'extension.update.actionChooseAgain': 'Choose folder again',
+  'extension.update.actionManual': 'Update by hand',
   // The frame every extension tab page shares: its header names the page.
   'extension.page.welcome': 'Welcome',
   'extension.page.settings': 'Settings',
@@ -1869,20 +1899,11 @@ export const en = {
   'extension.page.microphone': 'Microphone',
   // {version} is the extension's own number, e.g. 0.5.0.
   'extension.page.version': 'Version {version}',
-  // The update page's three steps and the state beside each.
+  // The update page's eyebrow over the version heading.
   'extension.page.updateNew': 'New version',
   'extension.page.updateCurrent': 'Installed version',
   // Read out for the heading that shows the two numbers side by side.
   'extension.page.updateFromTo': 'From version {from} to {to}',
-  'extension.page.updateStepDownload': 'Download the new version',
-  'extension.page.updateStepCopy': 'Copy it into the folder',
-  'extension.page.updateStepRestart': 'Restart Chatofy',
-  'extension.page.stepWaiting': 'Waiting',
-  'extension.page.stepActive': 'In progress',
-  // A step the run has not reached, before it starts or after it stopped.
-  'extension.page.stepNotStarted': 'Not started',
-  'extension.page.stepDone': 'Done',
-  'extension.page.stepFailed': 'Didn’t finish',
   'extension.page.tryAgain': 'Try again',
   // The welcome page: first-run setup in four steps. Opened once, on install.
   'extension.welcome.pageTitle': 'Welcome to Chatofy',
@@ -1902,6 +1923,8 @@ export const en = {
   'extension.welcome.microphoneAllowed': 'Microphone allowed. Chatofy can translate what you say.',
   'extension.welcome.microphoneLater': 'You can allow it later in Settings.',
   'extension.welcome.defaultsTitle': 'Choose your usual languages',
+  'extension.welcome.meQuestion': 'What language do you speak?',
+  'extension.welcome.otherQuestion': 'What language do the people you call speak?',
   'extension.welcome.defaultsBody':
     'Every call starts with these. You can change them during a call or in Settings.',
   'extension.welcome.finish': 'Finish',
@@ -1964,8 +1987,10 @@ export const en = {
   'extension.popup.settings': 'Settings',
   'extension.popup.zoomDesktop':
     'This page opens Zoom’s desktop app, which Chatofy can’t hear. Choose “Join from your browser” instead.',
-  'extension.popup.microphoneNeeded':
-    'Chrome hasn’t given Chatofy your microphone, so what you say isn’t translated.',
+  'extension.popup.roomPairRestored': 'Using the languages you chose for this call.',
+  'extension.popup.roomPairRemembered': 'Remembered for this call on this computer.',
+  'extension.popup.allowMicrophone': 'Allow',
+  'extension.popup.microphoneNeeded': 'Chrome hasn’t allowed the microphone.',
 
   // Why the tab under the popup cannot be captured.
   'extension.support.noTab': 'Open a call tab first.',
@@ -2020,9 +2045,6 @@ export const en = {
   'extension.overlay.capturingIndicator': 'Chatofy is recording this call’s audio',
   'extension.overlay.collapse': 'Collapse',
   'extension.overlay.collapseLabel': 'Collapse Chatofy',
-  'extension.overlay.languagePair': 'Translate',
-  // {source} and {target} are `common.languageName.*`.
-  'extension.overlay.pairOption': '{source} into {target}',
   'extension.overlay.voice': 'Voice',
   'extension.overlay.voiceFemale': 'Female voice',
   'extension.overlay.voiceMale': 'Male voice',
@@ -2053,6 +2075,22 @@ export const en = {
   'extension.overlay.capturingFor': 'Recording · {elapsed}',
   // Marks the other participants' lines in the transcript.
   'extension.overlay.them': 'Them',
+  // The panel's two directions on one line, under the title bar. {from} and {to}
+  // are `web.languageShort.*`; `directionMeOff` replaces `directionMe` while the
+  // reader's own leg is off.
+  'extension.overlay.directionThem': 'Them: {from} → {to}',
+  'extension.overlay.directionMe': 'You: {from} → {to}',
+  'extension.overlay.directionMeOff': 'You: not translated',
+  // A transcript line's label: {who} is `overlay.you` or `overlay.them`, {language}
+  // the `web.languageShort.*` of the language the turn was said in.
+  'extension.overlay.speakerIn': '{who} · {language}',
+  // The hint that the other side seems to speak the reader's language instead.
+  // {language} is the mid-sentence language name. Never switches by itself.
+  'extension.overlay.mismatch': 'They seem to be speaking {language}.',
+  'extension.overlay.mismatchDetect':
+    'They seem to be speaking {language} too. Switch them to auto-detect?',
+  'extension.overlay.mismatchSwitch': 'Switch',
+  'extension.overlay.mismatchDismiss': 'Dismiss',
   // The action on the collapsed pill while capturing.
   'extension.overlay.pillOpen': 'Open',
   // Accessible names of the panel's move grip and resize corner.
@@ -2067,11 +2105,8 @@ export const en = {
   'extension.settings.interfaceLanguageBrowser': 'Follows your browser. Sign in to choose.',
   'extension.settings.interfaceLanguageFailed': 'Couldn’t change the language. Try again.',
   // ---- extension: auto-detect the call's language ----
-  // The source option in every pair picker. `pairOptionDetect` is the overlay menu's
-  // option and `detectShort` its compact face beside the target code.
+  // The source option in every pair picker.
   'extension.languagePair.autoDetect': 'Auto-detect',
-  'extension.overlay.pairOptionDetect': 'Auto-detect into {target}',
-  'extension.overlay.detectShort': 'Auto-detect',
   // ---- extension: the reading voice, per language, shared with the account ----
   // `voiceFor` titles the group; {language} is the mid-sentence language name.
   // `voiceDefaultGender` names the default voice of one gender in a voice list;
@@ -2104,6 +2139,8 @@ export const en = {
   // the call hear your words in. It always speaks, so it has no read-aloud switch.
   // {language} is the mid-sentence name of the language they hear.
   'extension.settings.outboundVoice': 'Voice others hear',
+  'extension.settings.outboundVoiceOff':
+    'Turn on “Translate what you say into the call” under Translation to choose this voice.',
   'extension.settings.outboundVoiceNote':
     'Others hear what you say in {language}, in this voice. This one is always read aloud.',
   // ---- extension: how the panel shows the transcript, stored in this browser ----

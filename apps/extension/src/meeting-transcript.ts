@@ -4,7 +4,13 @@ import {
   type TurnKeyedAction,
   type TurnKeyedTranscript,
 } from '@chatofy/realtime-client';
-import { DEFAULT_LANGUAGE_PAIR, reversePair, type SessionLanguagePair } from '@chatofy/types';
+import {
+  AUTO_DETECT,
+  DEFAULT_LANGUAGE_PAIR,
+  reversePair,
+  type LanguageCode,
+  type SessionLanguagePair,
+} from '@chatofy/types';
 import type { TranscriptLine } from './messages';
 import { outboundPairOf } from './outbound-language-pair';
 
@@ -105,6 +111,10 @@ export class MeetingTranscript {
     for (const leg of ['inbound', 'outbound'] as const) {
       const transcript = this.state[leg];
       const origin = ORIGIN[leg];
+      // What a turn on this side is said in when the server does not say: the
+      // declared source. A detected side has no such answer until it decides.
+      const { source } = this.pairs[leg];
+      const declared: LanguageCode | undefined = source === AUTO_DETECT ? undefined : source;
       // Trimmed per leg rather than after the merge: a single cut across
       // both would drop whichever side had been quiet longest, so a talkative
       // user would slowly erase the meeting.
@@ -128,16 +138,23 @@ export class MeetingTranscript {
           origin,
         };
         if (translation === undefined && inTarget) line.inTarget = true;
+        // One language, or none: a mixed turn is not labelled with either half.
+        const language =
+          spoken.length === 1 ? spoken[0] : spoken.length === 0 ? declared : undefined;
+        if (language !== undefined) line.language = language;
         lines.push(line);
       }
       for (const [sessionId, turn] of Object.entries(transcript.live)) {
-        lines.push({
+        const line: Omit<TranscriptLine, 'at'> = {
           sessionId,
           sourceText: turn.text,
           targetText: turn.translation,
           final: false,
           origin,
-        });
+        };
+        const language = turn.language ?? declared;
+        if (language !== undefined) line.language = language;
+        lines.push(line);
       }
     }
 
