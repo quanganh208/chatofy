@@ -2916,22 +2916,29 @@ async function show(screen: ScreenState): Promise<void> {
   }
 
   if (!screen.shows) return;
-  // Polled rather than read once: a menu item such as Rename acts in the menu's
-  // `onCloseAutoFocus`, which fires when its close animation ends — after the fixed
-  // 20ms a step waits on a loaded CI runner. The demand is unchanged: the element
-  // must mount, within a second.
+  // Polled rather than read once: a menu item such as Rename or Delete opens its
+  // dialog from the menu's `onCloseAutoFocus`, which Radix fires from a timer
+  // after the menu unmounts — on a loaded runner, after the fixed 20ms a step
+  // waits has already settled its act.
+  //
+  // Each poll is its OWN short act, never one act around the whole wait. Inside
+  // an act scope React queues every update and commits it only when the scope
+  // settles, so a dialog opened during a single wrapping act stayed uncommitted
+  // until the wait had timed out, however long the timeout. A settled act turn
+  // has committed whatever that timer queued, so the query after it reads the
+  // DOM the reader would see. The demand is unchanged: the element must mount,
+  // within a second.
   const shows = screen.shows;
-  await act(async () => {
-    await vi.waitFor(
-      () => {
-        expect(
-          document.querySelector(shows),
-          `${screen.name}: nothing matches ${shows}, so the row is not mounting what it is named for`,
-        ).not.toBeNull();
-      },
-      { timeout: 1000, interval: 20 },
-    );
-  });
+  const deadline = Date.now() + 1000;
+  while (!document.querySelector(shows) && Date.now() < deadline) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+  expect(
+    document.querySelector(shows),
+    `${screen.name}: nothing matches ${shows}, so the row is not mounting what it is named for`,
+  ).not.toBeNull();
 }
 
 describe('the accent counter', () => {
