@@ -1433,7 +1433,6 @@ export const zh: Messages = {
   'extension.settings.noiseSuppressionDetail': '过滤麦克风里持续的背景噪音。',
   'extension.settings.autoGainControlDetail': '说话时让麦克风音量保持平稳。',
   'extension.settings.appearance': '外观',
-  'extension.settings.runsOn': '运行于',
   'extension.settings.enableOnMeetings': '在通话页面启用 Chatofy',
   'extension.settings.zoomDetail': '仅限网页版，不支持桌面应用',
   'extension.settings.facebookDetail': 'Messenger 和群组通话',

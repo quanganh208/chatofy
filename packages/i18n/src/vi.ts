@@ -1501,7 +1501,6 @@ export const vi: Messages = {
   'extension.settings.noiseSuppressionDetail': 'Lọc bớt tiếng ồn nền đều đều khỏi micro.',
   'extension.settings.autoGainControlDetail': 'Giữ âm lượng micro đều khi bạn nói.',
   'extension.settings.appearance': 'Giao diện',
-  'extension.settings.runsOn': 'Chạy trên',
   'extension.settings.enableOnMeetings': 'Bật Chatofy trên trang cuộc gọi',
   'extension.settings.zoomDetail': 'Chỉ bản web, không phải ứng dụng máy tính',
   'extension.settings.facebookDetail': 'Messenger và cuộc gọi nhóm',

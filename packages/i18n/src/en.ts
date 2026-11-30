@@ -1263,9 +1263,9 @@ export const en = {
   // the computer to `src/token-storage.ts`, the recording notice to the popup's consent
   // step, and the reload-then-restart step to the README's "Translating what you say".
   // {setting}, {action} and {start} are the popup's own labels (`extension.settings.*`);
-  // {settingsPage} and {sites} are the popup's Settings link and the settings page's Sites
-  // section (`extension.popup.settings`, `extension.options.sites`), all
-  // passed in so the page quotes the button exactly as the reader will see it.
+  // {settingsPage} and {sites} are the popup's Settings button and the settings page's
+  // Sites section (`extension.popup.settings`, `extension.options.sites`). All of them
+  // are passed in so the page quotes each label exactly as the reader will see it.
   // Chrome's own button names (Developer mode, Load unpacked) are quoted as Chrome
   // shows them in each language.
   'web.extensionPage.title': 'Translation inside your calls',
@@ -1804,7 +1804,6 @@ export const en = {
     'Filters steady background noise from your microphone.',
   'extension.settings.autoGainControlDetail': 'Evens out your microphone volume as you speak.',
   'extension.settings.appearance': 'Appearance',
-  'extension.settings.runsOn': 'Runs on',
   'extension.settings.enableOnMeetings': 'Enable Chatofy on call pages',
   'extension.settings.zoomDetail': 'Web client only, not the desktop app',
   'extension.settings.facebookDetail': 'Messenger and group calls',
