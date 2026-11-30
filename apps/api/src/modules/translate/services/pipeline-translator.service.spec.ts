@@ -1594,6 +1594,91 @@ describe('PipelineTranslatorService', () => {
     });
   });
 
+  describe('identifyLanguage', () => {
+    const ask = (
+      identify: PipelineProviders['stt']['identify'],
+      onIdentifyUnavailable = vi.fn(),
+    ) => {
+      const transcribe = vi.fn();
+      const trio = fakeTrio();
+      const service = serviceWith({
+        ...trio,
+        stt: { ...trio.stt, transcribe, identify },
+      });
+      return {
+        transcribe,
+        onIdentifyUnavailable,
+        result: service.identifyLanguage({
+          audio: Buffer.from([1, 2]),
+          mimeType: 'audio/wav',
+          candidates: ['en', 'vi'],
+          minSpeechMs: 2000,
+          onIdentifyUnavailable,
+        }),
+      };
+    };
+
+    it('asks the identifier alone and returns what it heard', async () => {
+      const identify = vi.fn().mockResolvedValue({
+        language: 'vi',
+        languageConfidence: 0.97,
+        lidSpeechMs: 3100,
+        speechMs: 2900,
+      });
+      const { transcribe, result } = ask(identify);
+      await expect(result).resolves.toEqual({
+        served: true,
+        heard: { language: 'vi', confidence: 0.97, speechMs: 3100 },
+      });
+      expect(identify).toHaveBeenCalledWith(
+        Buffer.from([1, 2]),
+        'audio/wav',
+        ['en', 'vi'],
+        { minSpeechMs: 2000 },
+      );
+      expect(transcribe).not.toHaveBeenCalled();
+    });
+
+    it('reads a clip under the floor as no evidence', async () => {
+      const { result } = ask(
+        vi.fn().mockResolvedValue({ language: null, speechMs: 800 }),
+      );
+      await expect(result).resolves.toEqual({ served: true, heard: null });
+    });
+
+    it('is not served by a backend without identify-only', async () => {
+      const { result } = ask(undefined);
+      await expect(result).resolves.toEqual({ served: false });
+    });
+
+    it.each([404, 405])(
+      'is not served by a sidecar that answers %i, the route predating it',
+      async (status) => {
+        const { result } = ask(
+          vi
+            .fn()
+            .mockRejectedValue(new ProviderResponseError('no route', status)),
+        );
+        await expect(result).resolves.toEqual({ served: false });
+      },
+    );
+
+    it('answers no evidence while identification is off, and says so', async () => {
+      const { result, onIdentifyUnavailable } = ask(
+        vi.fn().mockRejectedValue(new ProviderResponseError('off', 409)),
+      );
+      await expect(result).resolves.toEqual({ served: true, heard: null });
+      expect(onIdentifyUnavailable).toHaveBeenCalledOnce();
+    });
+
+    it('fails like any other provider call on anything else', async () => {
+      const { result } = ask(
+        vi.fn().mockRejectedValue(new ProviderBusyError('saturated')),
+      );
+      await expect(result).rejects.toBeInstanceOf(SpeechEngineBusyException);
+    });
+  });
+
   describe('listVoices', () => {
     it('never leaks the cache entry expiresAt, cold or warm', async () => {
       const catalog = {

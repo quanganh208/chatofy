@@ -137,6 +137,27 @@ export interface SttTranscribeOptions {
   onIdentifyUnavailable?: () => void;
 }
 
+/** Per-clip knobs for {@link SttProvider.identify}. */
+export interface SttIdentifyOptions {
+  /**
+   * Speech floor, in ms, below which the backend answers `language: null`
+   * without identifying. `0` or absent means no floor.
+   */
+  minSpeechMs?: number;
+}
+
+/** Which of the candidates a clip is in, decided from the audio with no transcript. */
+export interface SttIdentifyResult {
+  /** The most probable candidate; `null` when the clip was under `minSpeechMs`. */
+  language: LanguageCode | null;
+  /** That candidate's probability among the candidates, in [0, 1]; set with `language`. */
+  languageConfidence?: number;
+  /** Speech the decision heard, ms, in the units of {@link SttTranscriptResult.lidSpeechMs}. */
+  lidSpeechMs?: number;
+  /** The speech gate's own count, ms; set only when `minSpeechMs` was sent. */
+  speechMs?: number;
+}
+
 /**
  * What a backend reports serving, split by whether the registry names it.
  *
@@ -178,6 +199,22 @@ export interface SttProvider {
    * restriction known" rather than as "serves nothing".
    */
   supportedLanguages?(): Promise<ServedLanguages>;
+  /**
+   * Which of `candidates` (two or more) a clip is in, without transcribing it.
+   *
+   * OPTIONAL: a backend without it answers the same question through
+   * `transcribe` with `candidates`, at the cost of a decode. An implementing
+   * backend may still reject with a `ProviderResponseError` whose status says it
+   * cannot answer right now — 404 or 405 from a deployment that predates the
+   * method, 409 while identification is switched off — and a caller wanting
+   * the language anyway reads those as "ask another way", not as a failure.
+   */
+  identify?(
+    audio: Uint8Array,
+    mimeType: string,
+    candidates: readonly LanguageCode[],
+    options?: SttIdentifyOptions,
+  ): Promise<SttIdentifyResult>;
   /** Optional streaming variant — partials delivered via callback. */
   startStream?(
     language: LanguageCode,

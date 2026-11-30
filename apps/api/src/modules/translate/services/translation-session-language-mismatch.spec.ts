@@ -68,11 +68,15 @@ const ttsWav = (): Uint8Array =>
   );
 
 type TranscribeInput = TranslateTurnInput & { language: LanguageCode };
+type IdentifyInput = Parameters<
+  PipelineTranslatorService['identifyLanguage']
+>[0];
 
 function makeService({
   identified = { language: 'vi', confidence: 0.97, speechMs: 3_000 },
   identifiable = ['vi', 'en'],
   identifyGate,
+  identifyServed = true,
 }: {
   /** What every mismatch recognition hears, or what the n-th one does. */
   identified?:
@@ -80,10 +84,26 @@ function makeService({
   identifiable?: readonly LanguageCode[] | null;
   /** Held until this settles, to model a slow sidecar. */
   identifyGate?: Promise<void>;
+  /** False models a sidecar from before identify-only. */
+  identifyServed?: boolean;
 } = {}) {
   const finals: TranslateTurnInput[] = [];
-  const lidCalls: TranscribeInput[] = [];
+  /** Every mismatch identification, by whichever route it took. */
+  const lidCalls: (IdentifyInput | TranscribeInput)[] = [];
+  /** The identify-only calls, answered or not. */
+  const identifyCalls: IdentifyInput[] = [];
+  /** The whole recognitions the hint fell back to. */
+  const fallbackCalls: TranscribeInput[] = [];
+  const heardOn = (call: number) =>
+    typeof identified === 'function' ? identified(call) : identified;
   const pipeline = {
+    identifyLanguage: vi.fn(async (input: IdentifyInput) => {
+      identifyCalls.push(input);
+      if (!identifyServed) return { served: false };
+      const call = lidCalls.push(input) - 1;
+      await identifyGate;
+      return { served: true, heard: heardOn(call) ?? null };
+    }),
     transcribeAndTranslate: vi.fn((input: TranslateTurnInput) => {
       finals.push(input);
       return Promise.resolve({
@@ -100,12 +120,10 @@ function makeService({
       ) {
         return { text: '' };
       }
+      fallbackCalls.push(input);
       const call = lidCalls.push(input) - 1;
       await identifyGate;
-      return {
-        text: 'xin chào',
-        heard: typeof identified === 'function' ? identified(call) : identified,
-      };
+      return { text: 'xin chào', heard: heardOn(call) };
     }),
     translate: vi.fn().mockResolvedValue(''),
     translateAll: vi.fn().mockResolvedValue({ vi: 'xin chào' }),
@@ -145,6 +163,8 @@ function makeService({
     ),
     finals,
     lidCalls,
+    identifyCalls,
+    fallbackCalls,
   };
 }
 
@@ -182,7 +202,7 @@ async function runTurns(
 
 describe('the language mismatch hint', () => {
   it('sends one hint after three long turns confidently in the target', async () => {
-    const { service, lidCalls } = makeService();
+    const { service, lidCalls, fallbackCalls } = makeService();
     const socket = new FakeSocket();
     await runTurns(service, socket, 2);
     expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
@@ -197,11 +217,47 @@ describe('the language mismatch hint', () => {
     ]);
     // Nothing more is identified once the hint is out.
     expect(lidCalls).toHaveLength(3);
+    // Identify-only: no recognition of the turn's words is asked for.
     expect(lidCalls[0]).toMatchObject({
+      mimeType: 'audio/wav',
+      candidates: ['en', 'vi'],
+      minSpeechMs: MISMATCH_MIN_SPEECH_MS,
+    });
+    expect(fallbackCalls).toHaveLength(0);
+  });
+
+  it('falls back to a whole recognition on a sidecar without identify-only', async () => {
+    const { service, identifyCalls, fallbackCalls } = makeService({
+      identifyServed: false,
+    });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 4);
+
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(1);
+    expect(identifyCalls).toHaveLength(3);
+    expect(fallbackCalls).toHaveLength(3);
+    expect(fallbackCalls[0]).toMatchObject({
       language: 'en',
       candidates: ['en', 'vi'],
       minSpeechMs: MISMATCH_MIN_SPEECH_MS,
     });
+  });
+
+  it('counts a clip identify-only held under the floor as no evidence', async () => {
+    const { service, lidCalls, fallbackCalls } = makeService({
+      identified: (call) =>
+        call === 1
+          ? undefined
+          : { language: 'vi', confidence: 0.97, speechMs: 3_000 },
+    });
+    const socket = new FakeSocket();
+    await runTurns(service, socket, 3);
+    // The unanswered turn neither extended nor broke the run.
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(0);
+    await runTurn(service, socket);
+    expect(socket.ofType('server.language.mismatch')).toHaveLength(1);
+    expect(lidCalls).toHaveLength(4);
+    expect(fallbackCalls).toHaveLength(0);
   });
 
   it('a turn heard in the source in between resets the run', async () => {

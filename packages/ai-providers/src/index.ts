@@ -21,6 +21,8 @@ export type {
   SttProviderConfig,
   SttTranscriptResult,
   SttTranscriptEvent,
+  SttIdentifyOptions,
+  SttIdentifyResult,
   SttProvider,
   ServedLanguages,
   SummarizationProviderConfig,

@@ -1023,16 +1023,32 @@ export class TranslationSessionService implements OnModuleDestroy {
     audio: Buffer,
     pair: LanguagePair,
   ): Promise<HeardLanguage | null> {
-    const { heard } = await this.pipeline.transcribe({
+    const candidates = [pair.source, pair.target];
+    // Identify-only first: the language model alone, no decode. A sidecar that
+    // predates that call still answers through a whole recognition with
+    // candidates, whose text is discarded, so an older deployment keeps the hint.
+    const identified = await this.pipeline.identifyLanguage({
       audio,
       mimeType: 'audio/wav',
-      language: pair.source,
-      candidates: [pair.source, pair.target],
+      candidates,
       minSpeechMs: MISMATCH_MIN_SPEECH_MS,
       onIdentifyUnavailable: this.identifyUnavailable,
     });
+    const heard = identified.served
+      ? identified.heard
+      : (
+          await this.pipeline.transcribe({
+            audio,
+            mimeType: 'audio/wav',
+            language: pair.source,
+            candidates,
+            minSpeechMs: MISMATCH_MIN_SPEECH_MS,
+            onIdentifyUnavailable: this.identifyUnavailable,
+          })
+        ).heard;
     this.logger.log(
-      `lid mismatch check pair=${languagePairLabel(pair)} heard=${heard?.language ?? 'n/a'} ` +
+      `lid mismatch check pair=${languagePairLabel(pair)} via=${identified.served ? 'identify' : 'transcribe'} ` +
+        `heard=${heard?.language ?? 'n/a'} ` +
         `conf=${heard?.confidence?.toFixed(3) ?? 'n/a'} speechMs=${heard?.speechMs ?? 'n/a'}`,
     );
     return heard ?? null;
