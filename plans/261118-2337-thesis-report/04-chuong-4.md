@@ -17,7 +17,8 @@ của các chức năng chính, và kết quả kiểm thử hệ thống.
 
 Mã nguồn được quản lý trên GitHub dưới dạng một monorepo. Mọi thành phần không phải ứng dụng Node (PostgreSQL,
 Redis, hai sidecar tiếng nói) chạy trong Docker, nên máy phát triển không cần cài Python hay PostgreSQL. Toàn bộ
-cấu hình nằm trong một tệp `.env` ở thư mục gốc, được đọc bởi Docker Compose, API, web, Prisma và các bộ đo.
+cấu hình nằm trong một tệp `.env` ở thư mục gốc, được đọc bởi Docker Compose, API, web, Prisma và các bộ đo. Bảng 4.1 liệt kê các thành
+phần của môi trường phát triển.
 
 **Bảng 4.1. Môi trường phát triển**
 
@@ -49,7 +50,7 @@ ngoài.
 | local-tts                | 127.0.0.1:8003         | 127.0.0.1:8013             |
 | Số luồng cho mỗi sidecar | 8                      | 4                          |
 
-Sidecar STT production được cấp giới hạn bộ nhớ 5 GiB, vì khi bật nhận diện ngôn ngữ và tải đủ mô hình ba ngôn ngữ,
+Trong các dịch vụ ở Bảng 4.2, sidecar STT production được cấp giới hạn bộ nhớ 5 GiB, vì khi bật nhận diện ngôn ngữ và tải đủ mô hình ba ngôn ngữ,
 mức dùng đỉnh đo được là 4,4 GiB. Trọng số mô hình nằm trên ổ đĩa máy chủ và được gắn vào container ở chế độ chỉ
 đọc.
 
@@ -80,7 +81,7 @@ thay đổi mã JavaScript được nạp lại qua Metro.
 ### 4.3.1 Quy trình tích hợp liên tục
 
 Mỗi lần đẩy mã hoặc tạo pull request, GitHub Actions chạy workflow CI. Workflow phát hiện phần nào thay đổi để chỉ
-chạy các job liên quan.
+chạy các job liên quan. Bảng 4.3 liệt kê các job.
 
 **Bảng 4.3. Các job của workflow CI**
 
@@ -144,14 +145,14 @@ trong thư mục `bang-chung/doi-chieu-giao-dien-261130/` của báo cáo. Sản
 
 ![Hình 4.1. Trang giới thiệu](anh/anh-4-1-trang-gioi-thieu.png)
 
-Trang giới thiệu trình bày sản phẩm, ba tình huống sử dụng và bảng giá (`/pricing`). Trang có dữ liệu có cấu trúc
+Trang giới thiệu (Hình 4.1) trình bày sản phẩm, ba tình huống sử dụng và bảng giá (`/pricing`). Trang có dữ liệu có cấu trúc
 (JSON-LD), sitemap và tệp `llms.txt` để công cụ tìm kiếm và trợ lý AI đọc được.
 
 ### 4.4.2 Đăng ký và đăng nhập
 
 ![Hình 4.2. Trang đăng nhập](anh/anh-4-2-dang-nhap.png)
 
-Người dùng đăng nhập bằng email và mật khẩu hoặc bằng tài khoản Google. Liên kết "Tạo tài khoản" dẫn tới trang đăng
+Trên trang đăng nhập (Hình 4.2), người dùng đăng nhập bằng email và mật khẩu hoặc bằng tài khoản Google. Liên kết "Tạo tài khoản" dẫn tới trang đăng
 ký; tài khoản chỉ được tạo khi người dùng bấm liên kết xác thực gửi qua email.
 
 Trên màn hình rộng, các trang đăng nhập, đăng ký, quên mật khẩu, đặt lại mật khẩu và nhận lời mời nhóm chia đôi: bên
@@ -166,7 +167,7 @@ phản hồi.
 
 ![Hình 4.4. Trang dịch hai chiều trong lúc dịch](anh/anh-4-4-dich-hai-chieu.png)
 
-Hình 4.4 được chụp trên production ở phút thứ hai của lần đo hội thoại 10 phút (mục 4.5.5). Đầu vào là giọng tổng hợp
+Hình 4.3 là trang dịch một chiều khi chưa bắt đầu. Hình 4.4 được chụp trên production ở phút thứ hai của lần đo hội thoại 10 phút (mục 4.5.5). Đầu vào là giọng tổng hợp
 tiếng Anh phát qua micro giả, nên mọi lượt đều nằm bên tiếng Anh; văn bản, bản dịch và nhãn ngôn ngữ trên ảnh là đầu ra
 thật của hệ thống.
 
@@ -195,7 +196,7 @@ và việc cần làm kèm người phụ trách và hạn. Thanh phía trên ch
 
 ![Hình 4.7. Trang bảng thuật ngữ](anh/anh-4-7-thuat-ngu.png)
 
-Mỗi bảng thuật ngữ có ngôn ngữ nguồn, công tắc "Dùng khi dịch" và danh sách mục thuật ngữ kèm ghi chú. Khi bảng được
+Mỗi bảng thuật ngữ (Hình 4.7) có ngôn ngữ nguồn, công tắc "Dùng khi dịch" và danh sách mục thuật ngữ kèm ghi chú. Khi bảng được
 bật, các mục thuật ngữ được đưa vào lời nhắc dịch để tên riêng và thuật ngữ chuyên ngành được dịch nhất quán.
 
 ### 4.4.6 Họp video
@@ -209,8 +210,8 @@ bật, các mục thuật ngữ được đưa vào lời nhắc dịch để t�
 
 ![Hình 4.10. Màn hình kết thúc cuộc họp kèm biên bản](anh/anh-4-10-ket-thuc-hop.png)
 
-Sảnh chờ cho xem trước camera, chọn tên hiển thị, ngôn ngữ nói, micro, camera và giọng đọc bản dịch. Trong phòng họp,
-danh sách người tham gia ghi rõ ngôn ngữ của từng người; khung trò chuyện dịch tin nhắn theo ngôn ngữ của người đọc.
+Sảnh chờ (Hình 4.8) cho xem trước camera, chọn tên hiển thị, ngôn ngữ nói, micro, camera và giọng đọc bản dịch. Trong phòng họp
+(Hình 4.9), danh sách người tham gia ghi rõ ngôn ngữ của từng người; khung trò chuyện dịch tin nhắn theo ngôn ngữ của người đọc.
 Thanh trên cùng có mã cuộc họp, mã QR và nút sao chép liên kết mời.
 
 Trong phòng họp, mỗi người thấy phụ đề bằng ngôn ngữ của mình. Menu phụ đề và âm thanh cho phép tắt giọng đọc bản dịch
@@ -254,22 +255,24 @@ bản hiện tại là 0.6.1.
 
 ![Hình 4.13. Hộp thoại cài đặt, mục Điểm và gói](anh/anh-4-13-credit.png)
 
-Cài đặt là một hộp thoại mở trên trang hiện tại, chia thành ba nhóm: cá nhân (chung, dịch), không gian làm việc (nhóm,
-ngữ cảnh AI) và tài khoản (tài khoản, điểm và gói). Giao diện tiếng Việt gọi credit là "điểm". Mục Điểm và gói hiển thị
+Cài đặt là một hộp thoại mở trên trang hiện tại (Hình 4.12), chia thành ba nhóm: cá nhân (chung, dịch), không gian làm việc (nhóm,
+ngữ cảnh AI) và tài khoản (tài khoản, điểm và gói). Giao diện tiếng Việt gọi credit là "điểm". Mục Điểm và gói (Hình 4.13) hiển thị
 số điểm còn lại, phân bổ giữa điểm của gói (làm mới mỗi tháng) và điểm nạp thêm (không hết hạn), cùng hai gói: Miễn phí
 với 120 điểm mỗi tháng, và Pro với 600 điểm mỗi chu kỳ, giá 9,99 US$ mỗi tháng qua thẻ hoặc 249.000 đ cho 30 ngày qua
 VietQR.
 
 ### 4.4.9 Ứng dụng di động
 
-<!-- TODO nhóm: chụp 4 ảnh trên iPhone (chế độ sáng, tiếng Việt), lưu vào anh/ với tên dưới đây, rồi chèn các dòng ảnh
-ngay dưới tiêu đề mục này, đúng thứ tự, mỗi dòng cách nhau một dòng trống:
 ![Hình 4.14. Trang chủ của ứng dụng di động](anh/anh-4-14-di-dong-trang-chu.png)
+
 ![Hình 4.15. Dịch hai chiều trên ứng dụng di động](anh/anh-4-15-di-dong-dich.png)
+
 ![Hình 4.16. Thư viện: lịch sử hội thoại theo ngày](anh/anh-4-16-di-dong-thu-vien.png)
+
 ![Hình 4.17. Phòng họp trên ứng dụng di động](anh/anh-4-17-di-dong-phong-hop.png)
-Bộ chuyển đổi tự thu nhỏ ảnh dọc cho vừa chiều cao tối đa 20 cm. Khi chèn ảnh, thêm "(Hình 4.14–4.17)" vào câu "Ứng dụng
-có năm thẻ" bên dưới. -->
+
+Hình 4.14–4.17 được chụp trên iPhone bằng bản build phát triển ngày 30/11 và 01/12/2026, ở chế độ sáng, tiếng Việt;
+thanh trạng thái của điện thoại đã được cắt bỏ và mã cuộc họp trong Hình 4.17 đã được làm mờ.
 
 Ứng dụng di động được viết bằng Expo (React Native) và dùng lại các package chung với web: hợp đồng dữ liệu
 `@chatofy/types`, client API, client thời gian thực `@chatofy/realtime-client` (thu âm, phân lượt, phát âm thanh theo thứ
@@ -277,10 +280,10 @@ tự và hiệu ứng chữ hiện dần), chuỗi giao diện `@chatofy/i18n` v
 WebSocket `/ws/translate` và `/ws/conference` với web, nên dịch và họp trên điện thoại đi qua đúng luồng xử lý đã mô tả ở
 Chương 3.
 
-Ứng dụng có năm thẻ:
+Ứng dụng có năm thẻ (Hình 4.14–4.17):
 
-- **Trang chủ:** lời chào theo họ tên, số credit còn lại, ba lối vào (dịch một chiều, dịch hai chiều, cuộc họp) và ba
-  hội thoại gần nhất.
+- **Trang chủ:** lời chào theo họ tên, số credit còn lại, bốn lối vào (dịch một chiều, dịch hai chiều, cuộc họp,
+  thư viện) và ba hội thoại gần nhất.
 - **Dịch:** hai trang dịch một chiều và hai chiều của web được gộp thành một màn với bộ chuyển chế độ. Nút micro lớn trong
   tầm ngón cái là nút màu nhấn duy nhất; khi đang dịch, nút này đổi thành Kết thúc, kèm Tạm dừng và Tiếp tục. Màn dịch có
   chip chọn ngữ cảnh AI và chế độ phụ đề toàn màn hình có thể xoay ngang. Khi đang dịch, thanh thẻ được ẩn và màn hình
@@ -343,7 +346,7 @@ Hệ thống được kiểm thử ở năm mức:
 | Sidecar TTS (pytest)       | 100         | 0      | 0     |
 | **Tổng**                   | **8.215**   | **28** | **0** |
 
-Cả 13 job của workflow CI đều thành công. Lint và kiểm tra kiểu chạy sạch trên mọi workspace. So với lần chạy ngày
+Bảng 4.4 tổng hợp số test của từng bộ. Cả 13 job của workflow CI đều thành công. Lint và kiểm tra kiểu chạy sạch trên mọi workspace. So với lần chạy ngày
 16/11/2026 (7.159 test), số test tăng thêm 1.056, phần lớn ở tiện ích (từ 271 lên 912 test đơn vị, từ 78 lên 138 test
 e2e) sau khi tiện ích được làm lại giao diện và chuyển sang đăng nhập qua web.
 

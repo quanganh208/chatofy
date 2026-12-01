@@ -270,8 +270,8 @@ const hopVideo = {
   },
   ucs: {
     tao: { x: 410, y: 90, label: 'Tạo phòng họp' },
-    ketthuc: { x: 410, y: 175, label: 'Kết thúc họp' },
-    xoa: { x: 410, y: 260, label: 'Xoá phòng họp' },
+    // Không có chức năng xoá phòng: DELETE /conference/:id kết thúc phòng (status = ended).
+    ketthuc: { x: 410, y: 210, label: 'Kết thúc họp' },
     chiase: { x: 750, y: 90, label: 'Chia sẻ đường dẫn\n/ mã QR' },
     thamgia: { x: 410, y: 365, label: 'Tham gia phòng họp' },
     chonnn: { x: 750, y: 365, label: 'Chọn ngôn ngữ nói' },
@@ -283,7 +283,6 @@ const hopVideo = {
   edges: [
     ['assoc', 'chu', 'tao'],
     ['assoc', 'chu', 'ketthuc'],
-    ['assoc', 'chu', 'xoa'],
     ['gen', 'chu', 'tv'],
     ...['thamgia', 'mic', 'phude', 'chat', 'bienban'].map((u) => ['assoc', 'tv', u]),
     ['include', 'tao', 'chiase'],

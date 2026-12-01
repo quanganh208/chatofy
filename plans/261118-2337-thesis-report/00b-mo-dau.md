@@ -53,8 +53,8 @@ production). Kho mã có khoảng 25 bộ đo trong thư mục `benchmarks/`, m�
 2. Cơ chế nhận diện ngôn ngữ theo từng lượt cho hội thoại hai chiều Việt–Anh, được chọn qua một bộ đo so sánh năm phương án
    và đưa vào production.
 3. Họp video dịch theo từng người nghe trên SFU, dùng chung luồng dịch với hội thoại trực tiếp.
-4. Lớp hiển thị tiếng Việt bằng chuẩn hoá văn bản ngược tất định, đưa tỷ lệ chữ số đúng từ 0 lên 100% với chi phí dưới
-   1 ms mỗi lượt.
+4. Lớp hiển thị tiếng Việt bằng chuẩn hoá văn bản ngược tất định, đưa tỷ lệ chữ số đúng từ 0 lên 100% (42/42 chữ số trên
+   tập 22 câu) với chi phí dưới 1 ms mỗi lượt.
 5. Phương pháp đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn đã hiệu chuẩn, chỉ ra và khắc phục nguồn lỗi chính:
    bổ sung ngữ cảnh hội thoại giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%.
 
@@ -66,9 +66,9 @@ Ngoài phần Mở đầu, Kết luận và Tài liệu tham khảo, báo cáo g
 
 - **Chương 1. Tổng quan và cơ sở lý thuyết:** bài toán dịch thoại thời gian thực, khảo sát sản phẩm hiện có, cơ sở lý
   thuyết về xử lý tiếng nói, dịch máy và truyền thông thời gian thực, các công nghệ sử dụng.
-- **Chương 2. Phân tích và thiết kế hệ thống:** yêu cầu, biểu đồ use case, kịch bản, kiến trúc, biểu đồ tuần tự, cơ sở
-  dữ liệu, giao diện lập trình và bảo mật.
+- **Chương 2. Phân tích và thiết kế hệ thống:** yêu cầu, biểu đồ use case, kịch bản, kiến trúc, biểu đồ tuần tự và trạng
+  thái, cơ sở dữ liệu, giao diện lập trình, bảo mật và ma trận truy vết yêu cầu.
 - **Chương 3. Kỹ thuật dịch thoại thời gian thực và thực nghiệm:** lựa chọn mô hình, các kỹ thuật giảm độ trễ, nhận diện
   ngôn ngữ và người nói, đánh giá chất lượng dịch, dịch trong họp video.
-- **Chương 4. Cài đặt, giao diện và kiểm thử:** môi trường triển khai, quy trình CI/CD, giao diện, kết quả kiểm thử và
-  đối chiếu tiêu chí thành công.
+- **Chương 4. Cài đặt, giao diện và kiểm thử:** môi trường triển khai, quy trình CI/CD, giao diện web, tiện ích và ứng
+  dụng di động, kết quả kiểm thử tự động và kiểm thử trên production, và đối chiếu từng yêu cầu phi chức năng.

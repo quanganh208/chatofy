@@ -39,14 +39,14 @@ với web.
 | ------------------------ | --------------------------------------------------------------------------------------------------- |
 | Khách                    | Người chưa đăng nhập. Xem trang giới thiệu, bảng giá, đăng ký và đăng nhập.                         |
 | Người dùng               | Người đã đăng nhập. Dùng chức năng dịch, xem lịch sử, quản lý ngữ cảnh dịch và bảng thuật ngữ.      |
-| Chủ phòng họp            | Người dùng tạo phòng họp. Có thêm quyền kết thúc và xoá phòng.                                      |
+| Chủ phòng họp            | Người dùng tạo phòng họp. Có thêm quyền kết thúc phòng.                                           |
 | Người tham gia họp       | Người dùng có đường dẫn phòng họp và đã vào phòng.                                                  |
 | Chủ nhóm / Quản trị nhóm | Người dùng sở hữu hoặc quản trị một nhóm. Mời thành viên, đổi vai trò, quản lý thư viện dùng chung. |
 | Thành viên nhóm          | Người dùng thuộc một nhóm. Dùng ngữ cảnh dịch và bảng thuật ngữ của nhóm trong phiên của mình.      |
 | Dịch vụ AI đám mây       | Tác nhân hệ thống: mô hình ngôn ngữ lớn bên ngoài, dùng để dịch máy, hậu biên tập và tóm tắt biên bản. |
 | Cổng thanh toán          | Tác nhân hệ thống: Polar và SePay, gửi thông báo thanh toán qua webhook.                            |
 
-Nhận dạng và tổng hợp tiếng nói không phải tác nhân. Hai sidecar `local-stt` và `local-tts` chạy trên chính máy
+Bảng 2.1 không tính nhận dạng và tổng hợp tiếng nói là tác nhân. Hai sidecar `local-stt` và `local-tts` chạy trên chính máy
 chủ của hệ thống (mục 2.4.1), nên chúng nằm trong ranh giới hệ thống. Chỉ những dịch vụ do bên thứ ba vận hành
 mới được mô hình hoá thành tác nhân.
 
@@ -121,7 +121,7 @@ máy hoặc tóm tắt; Cổng thanh toán tham gia vào việc mua credit.
 
 ![Hình 2.2. Biểu đồ use case dịch hội thoại](hinh/hinh-2-2-use-case-dich-hoi-thoai.png)
 
-"Dịch một chiều" và "Dịch hai chiều Việt–Anh" là hai dạng cụ thể của use case trừu tượng "Dịch hội thoại"
+Trong Hình 2.2, "Dịch một chiều" và "Dịch hai chiều Việt–Anh" là hai dạng cụ thể của use case trừu tượng "Dịch hội thoại"
 (quan hệ tổng quát hoá). "Dịch hội thoại" luôn bao gồm (_include_) "Nhận dạng tiếng nói", "Dịch văn bản" và
 "Lưu hội thoại", và được mở rộng (_extend_) bởi "Đọc bản dịch", "Áp dụng ngữ cảnh dịch" và "Tự nhận diện ngôn
 ngữ" khi người dùng bật các tuỳ chọn tương ứng. Riêng "Dịch hai chiều Việt–Anh" luôn bao gồm nhận diện ngôn ngữ
@@ -134,8 +134,8 @@ dịch" do hai sidecar của hệ thống thực hiện nên không có tác nh�
 
 ![Hình 2.3. Biểu đồ use case họp video](hinh/hinh-2-3-use-case-hop-video.png)
 
-Chủ phòng họp là một trường hợp riêng của Người tham gia họp: ngoài mọi chức năng của người tham gia, chủ phòng
-được tạo, kết thúc và xoá phòng. Tạo phòng bao gồm việc sinh đường dẫn và mã QR để chia sẻ; tham gia phòng bao gồm
+Trong Hình 2.3, Chủ phòng họp là một trường hợp riêng của Người tham gia họp: ngoài mọi chức năng của người tham gia, chủ phòng
+được tạo và kết thúc phòng. Tạo phòng bao gồm việc sinh đường dẫn và mã QR để chia sẻ; tham gia phòng bao gồm
 bước chọn ngôn ngữ nói ở sảnh chờ, vì ngôn ngữ này quyết định bản dịch mà những người khác nhận được. Trong phòng,
 người tham gia bật/tắt micro và camera, nhận phụ đề và giọng đọc bản dịch bằng ngôn ngữ của mình, chat với tin nhắn
 được dịch cho từng người nhận, và xem biên bản sau khi họp kết thúc. Ba use case cuối dùng Dịch vụ AI đám mây để
@@ -145,7 +145,7 @@ dịch và tóm tắt.
 
 ![Hình 2.4. Biểu đồ use case quản lý nhóm](hinh/hinh-2-4-use-case-quan-ly-nhom.png)
 
-Nhóm có ba vai trò: chủ nhóm (_owner_), quản trị (_admin_) và thành viên (_member_). Quản trị được mời thành
+Nhóm có ba vai trò (Hình 2.4): chủ nhóm (_owner_), quản trị (_admin_) và thành viên (_member_). Quản trị được mời thành
 viên thường, thu hồi lời mời, xoá thành viên thường và quản lý thư viện dùng chung. Chủ nhóm làm được mọi việc của
 quản trị, và chỉ chủ nhóm được mời quản trị, đổi vai trò, đổi tên hoặc xoá nhóm. Thành viên dùng được thư viện của
 nhóm và chỉ sửa được các mục do mình tạo. Bảng 2.18 ở mục 2.8 liệt kê đủ quyền của từng vai trò. Lịch sử, phòng
@@ -230,7 +230,8 @@ kịch bản chính nơi nó xảy ra.
 
 ![Hình 2.5. Kiến trúc tổng thể của hệ thống Chatofy](hinh/hinh-2-5-kien-truc-tong-the.png)
 
-Hệ thống tổ chức dạng monorepo (Turborepo + pnpm) với ba nhóm thư mục:
+Hình 2.5 thể hiện các thành phần của hệ thống và kết nối giữa chúng. Hệ thống tổ chức dạng monorepo (Turborepo +
+pnpm) với ba nhóm thư mục:
 
 - **`apps/`** gồm bốn ứng dụng: `api` (NestJS, REST và WebSocket), `web` (Next.js), `extension` (tiện ích
   Chrome Manifest V3) và `mobile` (React Native với Expo).
@@ -278,7 +279,7 @@ timestamp } }`, dùng mã trạng thái HTTP thật (không trả 200 kèm `succ
 | `preferences`                        | Tuỳ chọn tài khoản dùng chung mọi client                                                  | `auth`                                                 |
 | `storage`, `redis`, `health`, `meta` | Hạ tầng: R2, Redis, kiểm tra sức khoẻ                                                     | —                                                      |
 
-Cột cuối lấy từ danh sách `imports` của từng module NestJS. Các phụ thuộc chỉ đi một chiều, từ chức năng xuống
+Bảng 2.10 liệt kê các module của API. Cột cuối lấy từ danh sách `imports` của từng module NestJS. Các phụ thuộc chỉ đi một chiều, từ chức năng xuống
 hạ tầng, và không có vòng: `conference` dùng `translate` và `minutes`, nhưng không module nào dùng ngược lại
 `conference`. Có một chỗ thiếu phụ thuộc là cố ý: `translate` không phụ thuộc vào `translation-contexts` hay
 `glossaries`. Client đọc ngữ cảnh dịch và thuật ngữ qua REST rồi gửi các gợi ý cần dùng kèm `client.session.start`,
@@ -317,7 +318,7 @@ có thể thay thế lặng lẽ còn một phỏng đoán đã đọc ra thì k
 
 ![Hình 2.6. Luồng media và dịch trong họp video](hinh/hinh-2-6-luong-hop-video.png)
 
-API giữ khoá bí mật của Cloudflare và điều khiển SFU qua HTTPS: mỗi người tham gia có hai phiên SFU, một để
+Như Hình 2.6, API giữ khoá bí mật của Cloudflare và điều khiển SFU qua HTTPS: mỗi người tham gia có hai phiên SFU, một để
 phát và một để nhận. Client (trình duyệt hoặc ứng dụng di động) chỉ nói chuyện với API qua `/ws/conference` và
 với SFU qua WebRTC. Việc dịch không đi qua SFU: client của người nói mở thêm một "nhánh dịch" dùng chính luồng
 `/ws/translate`, rồi gửi kết quả qua `conference.translation.broadcast`; API chuyển tới từng người nghe đúng ngôn
@@ -404,6 +405,8 @@ Hai quyết định thiết kế cần giải thích trước khi đọc lược
 
 ![Hình 2.12. Lược đồ dữ liệu: họp video](hinh/hinh-2-12-erd-hop-video.png)
 
+Bảng 2.11–2.14 mô tả chi tiết các bảng nghiệp vụ chính; Bảng 2.15 tóm tắt các bảng còn lại.
+
 **Bảng 2.11. Bảng `User` (người dùng)**
 
 | Trường               | Kiểu              | Mô tả                                               |
@@ -484,20 +487,20 @@ không cộng credit cho ai.
 
 **Bảng 2.16. Các nhóm endpoint REST chính**
 
-| Nhóm                | Endpoint                                                                                                                                      | Mô tả                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Xác thực            | `POST /auth/register`, `/verify-email`, `/login`, `/google`, `/refresh`, `/revoke`, `/forgot-password`, `/reset-password`, `/change-password` | Vòng đời tài khoản và phiên                                         |
-| Đăng nhập tiện ích  | `POST /auth/extension/code`, `POST /auth/extension/token`                                                                                     | Cấp mã dùng một lần và đổi mã lấy phiên cho tiện ích                |
-| Hồ sơ               | `GET/PATCH /auth/me`, `PUT/DELETE /auth/me/avatar`, `GET/PATCH/DELETE /me/preferences`                                                        | Hồ sơ, ảnh đại diện, tuỳ chọn                                       |
-| Dịch                | `POST /translate`, `GET /translate/voices`, `POST /translate/voices/preview`                                                                  | Dịch một lượt qua REST (dùng làm đối chứng đo đạc); danh sách giọng; nghe thử giọng |
-| Hội thoại           | `GET /conversations`, `GET/PUT/PATCH/DELETE /conversations/:id`, `PUT/GET /conversations/:id/audio`                                           | Lịch sử, tìm kiếm, bản ghi âm                                       |
-| Biên bản            | `POST/GET /conversations/:id/minutes`, `POST/GET /conference/:id/minutes`                                                                     | Sinh và đọc biên bản                                                |
-| Ngữ cảnh, thuật ngữ | `/translation-contexts`, `/glossaries`, `/teams/:teamId/translation-contexts`, `/teams/:teamId/glossaries`                                    | Thư viện cá nhân và của nhóm                                        |
-| Họp                 | `POST/GET /conference`, `GET/DELETE /conference/:id`                                                                                          | Tạo, xem, xoá phòng họp                                             |
-| Nhóm                | `/teams`, `/teams/:teamId/members`, `/teams/:teamId/invites`, `POST /team-invites/preview`, `/accept`                                         | Nhóm, thành viên, lời mời                                           |
-| Credit              | `GET /billing/plans`, `/me`, `/usage`, `POST /billing/checkout`, `POST /billing/webhooks/polar`, `/sepay`                                     | Số dư, mua gói, webhook                                             |
+| Nhóm                | Endpoint                                                                                                                                      | Mô tả                                                               | Quyền truy cập |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------- |
+| Xác thực            | `POST /auth/register`, `/verify-email`, `/login`, `/google`, `/refresh`, `/revoke`, `/forgot-password`, `/reset-password`, `/change-password` | Vòng đời tài khoản và phiên                                         | Công khai; đổi mật khẩu cần token |
+| Đăng nhập tiện ích  | `POST /auth/extension/code`, `POST /auth/extension/token`                                                                                     | Cấp mã dùng một lần và đổi mã lấy phiên cho tiện ích                | `/code` cần token của web; `/token` công khai |
+| Hồ sơ               | `GET/PATCH /auth/me`, `PUT/DELETE /auth/me/avatar`, `GET/PATCH/DELETE /me/preferences`                                                        | Hồ sơ, ảnh đại diện, tuỳ chọn                                       | Cần token |
+| Dịch                | `POST /translate`, `GET /translate/voices`, `POST /translate/voices/preview`                                                                  | Dịch một lượt qua REST (dùng làm đối chứng đo đạc); danh sách giọng; nghe thử giọng | Cần token |
+| Hội thoại           | `GET /conversations`, `GET/PUT/PATCH/DELETE /conversations/:id`, `PUT/GET /conversations/:id/audio`                                           | Lịch sử, tìm kiếm, bản ghi âm                                       | Cần token, chỉ chủ sở hữu |
+| Biên bản            | `POST/GET /conversations/:id/minutes`, `POST/GET /conference/:id/minutes`                                                                     | Sinh và đọc biên bản                                                | Cần token, chỉ chủ sở hữu |
+| Ngữ cảnh, thuật ngữ | `/translation-contexts`, `/glossaries`, `/teams/:teamId/translation-contexts`, `/teams/:teamId/glossaries`                                    | Thư viện cá nhân và của nhóm                                        | Cần token; tài nguyên nhóm theo vai trò |
+| Họp                 | `POST/GET /conference`, `GET/DELETE /conference/:id`                                                                                          | Tạo, xem, kết thúc phòng họp                                             | Cần token; kết thúc chỉ chủ phòng |
+| Nhóm                | `/teams`, `/teams/:teamId/members`, `/teams/:teamId/invites`, `POST /team-invites/preview`, `/accept`                                         | Nhóm, thành viên, lời mời                                           | Cần token, theo vai trò |
+| Credit              | `GET /billing/plans`, `/me`, `/usage`, `POST /billing/checkout`, `POST /billing/webhooks/polar`, `/sepay`                                     | Số dư, mua gói, webhook                                             | `/plans` công khai; webhook kiểm chữ ký; còn lại cần token |
 
-Xác thực được bật mặc định: bộ bảo vệ JWT đăng ký toàn cục cho mọi route, và một route chỉ mở cho người chưa đăng
+Bảng 2.16 liệt kê các nhóm endpoint chính. Xác thực được bật mặc định: bộ bảo vệ JWT đăng ký toàn cục cho mọi route, và một route chỉ mở cho người chưa đăng
 nhập khi được đánh dấu công khai một cách tường minh. Các route công khai gồm nhóm đăng ký, xác thực email, đăng
 nhập, làm mới và thu hồi token, quên và đặt lại mật khẩu, đổi mã của tiện ích lấy phiên, danh sách gói credit,
 hai webhook thanh toán (được bảo vệ bằng chữ ký thay cho token) và kiểm tra sức khoẻ. Mọi route khác yêu cầu
@@ -534,7 +537,7 @@ Khi không chạy ở môi trường production, API tự sinh tài liệu OpenA
 |                  |                 | `conference.translation.audio`                             | Giọng dịch, chỉ gửi cho người nghe đúng ngôn ngữ       |
 |                  |                 | `conference.ended`                                         | Chủ phòng kết thúc cuộc họp                            |
 
-Một yêu cầu gửi vào `/ws/conference` chỉ được tin ở nội dung, không được tin ở danh tính. Trước khi chuyển tiếp hoặc
+Bảng 2.17 liệt kê các sự kiện chính của hai kênh. Một yêu cầu gửi vào `/ws/conference` chỉ được tin ở nội dung, không được tin ở danh tính. Trước khi chuyển tiếp hoặc
 lưu, API ghi đè mọi trường định danh người nói bằng giá trị của chính socket đã gửi, nên một client không thể mạo
 danh người khác trong phòng.
 

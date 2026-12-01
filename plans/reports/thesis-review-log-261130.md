@@ -174,3 +174,26 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - B2: đối chiếu mục 4.4.1–4.4.8 với production (23 ảnh, lưu ở bang-chung/doi-chieu-giao-dien-261130/, bỏ ảnh có email): sửa thanh bên (thêm Tiện ích trình duyệt), thanh dưới (trạng thái, ô ngữ cảnh AI), mục Cài đặt (thẻ Điểm và gói, giá gói); thay Hình 4.3, 4.7, 4.13. Sảnh chờ, phòng họp, kết thúc họp (4.8–4.10) chưa đối chiếu vì phải tạo phòng.
 - B6/C: build 113 trang, 26/26 ảnh, PDF xuất được; trong docx không còn 'TODO', không bảng nào rộng quá vùng chữ, không ảnh phóng to, không tiêu đề treo cuối trang.
 - Còn lại cho nhóm: ảnh di động 4.14–4.17, bảng phân công, số liệu bối cảnh (tuỳ chọn), lời cảm ơn và ngày, trang bìa, đổi mật khẩu tài khoản test.
+
+## Vòng 18 (01/12/2026): ảnh di động và số liệu bối cảnh
+
+- Chèn Hình 4.14–4.17 (ảnh iPhone của nhóm: trang chủ, dịch hai chiều, thư viện, phòng họp); cắt thanh trạng thái, làm mờ mã cuộc họp; sửa 'ba lối vào' thành bốn theo ảnh (trang chủ có thêm Thư viện; ba hội thoại gần đây khớp RECENT = 3 trong apps/mobile/app/(app)/home.tsx).
+- Mục 1.2.7: thêm số liệu bối cảnh có nguồn chính thức, đọc trực tiếp trên nguồn: 21,2 triệu lượt khách quốc tế năm 2025, tăng trên 20% (Bộ VHTTDL 08/01/2026, dẫn Cục Thống kê) [6]; EF EPI 2026: Việt Nam hạng 62, 489 điểm, nhóm thấp, nghe 440 điểm nhóm rất thấp [7]. Ghi rõ giới hạn mẫu của EF EPI. Tài liệu cũ [6]–[49] đánh lại thành [8]–[51]. Lưu tờ số liệu EF vào bang-chung/so-lieu-boi-canh/.
+- Build: 119 trang, 30/30 ảnh; docx không còn TODO, không bảng tràn, không tiêu đề treo.
+- Còn lại cho nhóm: bảng phân công (00b), lời cảm ơn và ngày, trang bìa; Hình 4.11 trên Meet thật là tuỳ chọn.
+
+## Vòng 19 (01/12/2026, 00:30): rà soát tổng thể lần cuối
+
+- Số liệu: chạy lại number-audit và cooccur-audit; các số chưa khớp tự động đều là số đã kiểm tay trước đó. Trích dẫn 51/51, thứ tự đúng.
+- Nhất quán giữa chương: 8.215 test, 27 bảng, 13 job, 0.6.1, 6 lượt đồng thời đều thống nhất; không còn tên tác nhân cũ.
+- Đối chiếu code: 27 tên sự kiện, 46 endpoint và 4 tên tệp được nhắc đều có trong code (3 đường dẫn còn lại là trang web hoặc Swagger).
+- Sửa: 39/73 hình và bảng chưa được dẫn trong văn bản; thêm câu dẫn cho cả 39, giờ 73/73.
+- Build: 119 trang, 30/30 ảnh; docx không TODO, không bảng tràn, không tiêu đề treo.
+
+## Vòng 20 (01/12/2026, 00:36–01:30): vòng lặp rà soát toàn báo cáo tới 9/10
+
+- Đọc toàn văn Mở đầu, chương 1, chương 3; đối chiếu lại chương 2 với route thật.
+- Sửa sai sự thật: Zoom đã có dịch giọng nói (Voice Translator, blog Zoom 22/07/2026, chưa có tiếng Việt) - sửa mục 1.2.4 và Bảng 1.1, thêm tài liệu [6], đánh lại [6]–[51] thành [7]–[52]. Không có chức năng xoá phòng họp (DELETE /conference/:id kết thúc phòng) - sửa Bảng 2.1, mục 2.2.3, Bảng 2.16, vẽ lại Hình 2.3.
+- Sửa khẳng định quá mức: 'tăng quyền riêng tư' ở 1.2.6 thành 'giọng nói không gửi tới nhà cung cấp AI bên ngoài'; dòng 'Nhận dạng chạy cục bộ' của Bảng 1.1 thành 'Tự triển khai trên máy chủ riêng'; Bảng 1.1 ghi mốc tháng 11/2026; đóng góp 4 ghi rõ 42/42.
+- Nhất quán: Bố cục ở Mở đầu khớp nội dung mới; '3.11 Kết chương' thành 'Kết luận'; 3.5.4 dẫn chéo số đo 332 ms; Bảng 1.3 thêm node:test, pytest; Bảng 2.16 thêm cột quyền truy cập.
+- Điểm: vòng 1 8,98; vòng 2 khoảng 9,1. Build 119 trang, 30/30 ảnh, 52/52 trích dẫn, 73/73 hình và bảng được dẫn.

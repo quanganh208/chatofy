@@ -73,9 +73,13 @@ Google công bố dịch giọng nói hỗ trợ 63 ngôn ngữ trên web, Andro
 bản trước chỉ hỗ trợ tiếng Anh với năm ngôn ngữ châu Âu [4]. Các tính năng này gắn với
 gói Google Workspace trả phí và chỉ dùng được bên trong Google Meet.
 
-### 1.2.4 Zoom – phụ đề dịch
+### 1.2.4 Zoom – phụ đề dịch và dịch giọng nói
 
-Zoom cung cấp phụ đề dịch dưới dạng tiện ích trả phí, hỗ trợ khoảng 35–36 ngôn ngữ, trong đó có tiếng Việt [5]. Tính năng chỉ cung cấp phụ đề, không đọc bản dịch thành tiếng.
+Zoom cung cấp phụ đề dịch dưới dạng tiện ích trả phí, hỗ trợ khoảng 35–36 ngôn ngữ, trong đó có tiếng Việt [5]. Tháng
+7/2026, Zoom ra mắt Voice Translator, dịch bằng giọng nói ngay trong cuộc họp: mỗi người nói tiếng của mình và nghe bản
+dịch bằng tiếng mình chọn. Tính năng dành cho tài khoản Pro, Business và Enterprise qua ứng dụng máy tính, đi kèm
+ZoomMate hoặc gói bổ sung Live Translation, và hiện hỗ trợ tiếng Anh, tiếng Trung, tiếng Tây Ban Nha, tiếng Pháp, tiếng
+Nhật, chưa có tiếng Việt [6].
 
 ### 1.2.5 Thiết bị phiên dịch cầm tay
 
@@ -84,23 +88,25 @@ riêng. Chúng tiện cho du lịch nhưng tốn chi phí thiết bị và khôn
 
 ### 1.2.6 So sánh và định hướng
 
-**Bảng 1.1. So sánh tính năng các sản phẩm**
+**Bảng 1.1. So sánh tính năng các sản phẩm (theo thông tin công bố đến tháng 11/2026)**
 
-| Tiêu chí                              | Google Translate | Google Meet           | Zoom                  | Chatofy                   |
-| ------------------------------------- | ---------------- | --------------------- | --------------------- | ------------------------- |
-| Hội thoại mặt đối mặt                 | Có               | Không                 | Không                 | Có                        |
-| Họp video có dịch                     | Không            | Có (gói trả phí)      | Phụ đề (gói trả phí)  | Có                        |
-| Dịch trong cuộc gọi của nền tảng khác | Không            | Không                 | Không                 | Có (tiện ích Chrome)      |
-| Đọc bản dịch thành tiếng              | Có               | Có                    | Không                 | Có                        |
-| Lưu và tìm kiếm lịch sử hội thoại     | Hạn chế          | Theo bản ghi cuộc họp | Theo bản ghi cuộc họp | Có                        |
-| Bảng thuật ngữ, ngữ cảnh dịch riêng   | Không            | Không                 | Không                 | Có, dùng chung trong nhóm |
-| Biên bản tự động                      | Không            | Có (gói trả phí)      | Có (gói trả phí)      | Có                        |
-| Nhận dạng tiếng nói chạy cục bộ       | Không            | Không                 | Không                 | Có                        |
+| Tiêu chí                              | Google Translate | Google Meet           | Zoom                   | Chatofy                   |
+| ------------------------------------- | ---------------- | --------------------- | ---------------------- | ------------------------- |
+| Hội thoại mặt đối mặt                 | Có               | Không                 | Không                  | Có                        |
+| Họp video có dịch                     | Không            | Có (gói trả phí)      | Có (gói trả phí)       | Có                        |
+| Dịch trong cuộc gọi của nền tảng khác | Không            | Không                 | Không                  | Có (tiện ích Chrome)      |
+| Đọc bản dịch thành tiếng              | Có               | Có                    | Có, chưa có tiếng Việt | Có                        |
+| Lưu và tìm kiếm lịch sử hội thoại     | Hạn chế          | Theo bản ghi cuộc họp | Theo bản ghi cuộc họp  | Có                        |
+| Bảng thuật ngữ, ngữ cảnh dịch riêng   | Không            | Không                 | Không                  | Có, dùng chung trong nhóm |
+| Biên bản tự động                      | Không            | Có (gói trả phí)      | Có (gói trả phí)       | Có                        |
+| Tự triển khai trên máy chủ riêng      | Không            | Không                 | Không                  | Có                        |
 
 Bảng 1.1 cho thấy các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục vụ cuộc họp trên chính
-nền tảng của mình, và đều dựa hoàn toàn vào đám mây. Chatofy hướng tới việc dùng chung một luồng dịch cho cả ba
-tình huống (mặt đối mặt, họp video, cuộc gọi trên nền tảng khác), hỗ trợ thuật ngữ riêng của người dùng và của
-nhóm, và chạy phần xử lý tiếng nói cục bộ để giảm chi phí và tăng quyền riêng tư.
+nền tảng của mình, và đều là dịch vụ đám mây của nhà cung cấp. Chatofy hướng tới việc dùng chung một luồng dịch cho
+cả ba tình huống (mặt đối mặt, họp video, cuộc gọi trên nền tảng khác), hỗ trợ thuật ngữ riêng của người dùng và của
+nhóm, và chạy phần xử lý tiếng nói trên chính máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ). Nhờ vậy, phần
+tiếng nói không tốn phí theo lượt gọi, và giọng nói của người dùng không phải gửi tới nhà cung cấp AI bên ngoài; chỉ
+văn bản cần dịch được gửi đi.
 
 ### 1.2.7 Đối tượng người dùng
 
@@ -113,8 +119,12 @@ thiết kế để định hướng chức năng, chưa được kiểm chứng 
 - **Khách du lịch và người Việt ra nước ngoài** (nhóm phụ): cần hội thoại ngắn mặt đối mặt.
 - **Doanh nghiệp nhỏ có thuật ngữ chuyên ngành** (nhóm phụ): cần một bảng thuật ngữ dùng chung cho cả nhóm.
 
-<!-- TODO nhóm: bổ sung 1–2 số liệu bối cảnh có nguồn chính thức (lượng khách quốc tế đến Việt Nam,
-xếp hạng EF EPI của Việt Nam, số doanh nghiệp FDI). Không dùng số tự ước tính. -->
+Hai số liệu chính thức cho thấy bối cảnh của các giả định trên. Năm 2025, Việt Nam đón khoảng 21,2 triệu lượt khách
+quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt và Hàn Quốc với
+khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [7]. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
+EF EPI công bố năm 2026 xếp Việt Nam thứ 62 với 489 điểm, thuộc nhóm thấp, và kỹ năng nghe chỉ đạt 440 điểm, thuộc nhóm
+rất thấp [8]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
+thấy nghe hiểu, đúng là kỹ năng mà một cuộc trò chuyện trực tiếp cần nhất, đang là điểm yếu.
 
 ## 1.3 Cơ sở lý thuyết xử lý tiếng nói
 
@@ -124,23 +134,23 @@ Nhận dạng tiếng nói tự động (_Automatic Speech Recognition_, ASR) ch
 từ. Âm thanh thường được biến đổi thành đặc trưng phổ Mel (_log-Mel filterbank_), mỗi khung khoảng 10 ms, rồi đưa
 qua một bộ mã hoá (_encoder_) mạng nơ-ron. Có ba họ kiến trúc giải mã phổ biến:
 
-**Mô hình transducer (RNN-T).** Đề xuất bởi Graves [6], gồm bộ mã hoá âm thanh, mạng dự đoán (_prediction
+**Mô hình transducer (RNN-T).** Đề xuất bởi Graves [9], gồm bộ mã hoá âm thanh, mạng dự đoán (_prediction
 network_) mô hình hoá chuỗi token đã sinh, và mạng nối (_joint network_) kết hợp hai nguồn để dự đoán token tiếp
-theo hoặc ký hiệu rỗng. Transducer phù hợp với nhận dạng streaming và có độ trễ thấp. Zipformer [7] là
+theo hoặc ký hiệu rỗng. Transducer phù hợp với nhận dạng streaming và có độ trễ thấp. Zipformer [10] là
 một bộ mã hoá cho transducer, xử lý chuỗi ở nhiều tốc độ khung khác nhau theo cấu trúc giống U-Net để giảm chi phí
 tính toán. Chatofy dùng mô hình Zipformer 30 triệu tham số cho tiếng Việt.
 
 **Token-and-Duration Transducer (TDT).** Mở rộng của transducer: ngoài token, mô hình dự đoán thêm số khung cần bỏ
 qua, giúp giải mã nhanh hơn. Parakeet-TDT-0.6B-v2, mô hình Chatofy dùng cho tiếng Anh, kết hợp bộ mã hoá
-FastConformer [8] với bộ giải mã TDT [9], và tự sinh dấu câu, chữ hoa.
+FastConformer [11] với bộ giải mã TDT [12], và tự sinh dấu câu, chữ hoa.
 
-**Mô hình mã hoá–giải mã (encoder–decoder).** Whisper [10] là mô hình Transformer mã hoá–giải mã được
+**Mô hình mã hoá–giải mã (encoder–decoder).** Whisper [13] là mô hình Transformer mã hoá–giải mã được
 huấn luyện trên khoảng 680.000 giờ dữ liệu đa ngôn ngữ có giám sát yếu, đồng thời thực hiện nhiều tác vụ: nhận dạng,
 dịch sang tiếng Anh và nhận diện ngôn ngữ. Giải mã tự hồi quy của Whisper chậm trên CPU, nên Chatofy chỉ dùng phần
-xác suất ngôn ngữ của Whisper base để nhận diện ngôn ngữ. PhoWhisper [11] là Whisper được tinh chỉnh
+xác suất ngôn ngữ của Whisper base để nhận diện ngôn ngữ. PhoWhisper [14] là Whisper được tinh chỉnh
 cho tiếng Việt.
 
-**Mô hình không tự hồi quy.** Paraformer [12] dự đoán số token và sinh toàn bộ chuỗi trong một bước,
+**Mô hình không tự hồi quy.** Paraformer [15] dự đoán số token và sinh toàn bộ chuỗi trong một bước,
 nhanh hơn giải mã tự hồi quy. Chatofy dùng Paraformer cho tiếng Trung.
 
 **Giải mã và danh sách từ ưu tiên.** Giải mã tham lam (_greedy search_) chọn token có xác suất cao nhất ở mỗi bước;
@@ -158,7 +168,7 @@ $\text{RTF} = t_{\text{xử lý}} / t_{\text{âm thanh}}$.
 ### 1.3.2 Phát hiện giọng nói và phân lượt
 
 Bộ phát hiện giọng nói (_Voice Activity Detection_, VAD) phân loại mỗi khung âm thanh là có tiếng nói hay không.
-Cách đơn giản nhất so năng lượng (RMS) với một ngưỡng; các mô hình học sâu như Silero VAD [13] phân biệt
+Cách đơn giản nhất so năng lượng (RMS) với một ngưỡng; các mô hình học sâu như Silero VAD [16] phân biệt
 tốt hơn tiếng nói với nhạc và tiếng ồn.
 
 Từ đầu ra VAD, hệ thống xác định điểm kết thúc lượt: một lượt kết thúc khi im lặng kéo dài quá một khoảng chờ
@@ -169,7 +179,7 @@ dừng.
 ### 1.3.3 Nhận diện ngôn ngữ và nhận diện người nói
 
 **Nhận diện ngôn ngữ** (_Language Identification_, LID) xác định ngôn ngữ của một đoạn âm thanh. Có thể dùng mô hình
-chuyên dụng (như MMS-LID [14], AmberNet [15]), dùng xác suất ngôn ngữ của một mô hình ASR đa ngôn ngữ (như Whisper),
+chuyên dụng (như MMS-LID [17], AmberNet [18]), dùng xác suất ngôn ngữ của một mô hình ASR đa ngôn ngữ (như Whisper),
 hoặc cho nhiều bộ nhận dạng cùng chạy rồi so sánh độ tin cậy. Độ chính xác giảm mạnh với đoạn âm thanh ngắn, nên
 hệ thống thời gian thực phải cân bằng giữa hiển thị nhãn sớm và hiển thị nhãn đúng.
 
@@ -179,7 +189,7 @@ $a$ và $b$ được đo bằng cosine:
 
 $$\cos(a, b) = \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}$$
 
-Chatofy dùng CAM++ [16], một mạng xác minh người nói dựa trên TDNN với cơ chế che theo ngữ cảnh, sinh vector
+Chatofy dùng CAM++ [19], một mạng xác minh người nói dựa trên TDNN với cơ chế che theo ngữ cảnh, sinh vector
 192 chiều.
 
 ### 1.3.4 Tổng hợp tiếng nói
@@ -187,12 +197,12 @@ Chatofy dùng CAM++ [16], một mạng xác minh người nói dựa trên TDNN 
 Tổng hợp tiếng nói (_Text-to-Speech_, TTS) hiện đại gồm hai phần: mô hình âm học sinh biểu diễn trung gian (như phổ
 Mel) từ văn bản, và bộ tạo sóng âm (_vocoder_) chuyển biểu diễn đó thành tín hiệu. Nhiều mô hình mới gộp hai phần
 thành một. Kokoro-82M là mô hình 82 triệu tham số, giấy phép Apache-2.0, được Chatofy dùng cho tiếng Anh và tiếng
-Trung. VieNeu [17] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng.
+Trung. VieNeu [20] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng.
 
 Ba chỉ số chính để đánh giá TTS:
 
 - **MOS** (_Mean Opinion Score_): người nghe chấm điểm từ 1 đến 5, lấy trung bình, theo khuyến nghị ITU-T P.800
-  [18].
+  [21].
 - **Độ dễ hiểu**: đưa âm thanh tổng hợp qua một mô hình ASR rồi đo WER so với văn bản gốc (_round-trip WER_).
 - **TTFA** (_time to first audio_): thời gian tới mẫu âm thanh đầu tiên. Với dạng luồng, cần xét thêm việc âm thanh
   có bị ngắt quãng không (_underrun_), tức tốc độ sinh có theo kịp tốc độ phát không.
@@ -205,25 +215,25 @@ cải thiện bằng lời nhắc (_prompt_) chứa ngữ cảnh hội thoại t
 chèn lệnh** (_prompt injection_): vì văn bản cần dịch là lời người dùng, nó có thể chứa câu lệnh khiến mô hình làm
 theo thay vì dịch.
 
-**Đánh giá chất lượng dịch.** Các thước đo tự động truyền thống so bản dịch với bản tham chiếu: BLEU [19] dựa
-trên n-gram từ, chrF [20] dựa trên n-gram ký tự. COMET [21] dùng mô hình nơ-ron học từ điểm do người
-chấm; biến thể CometKiwi [22] không cần bản tham chiếu. Khung MQM (_Multidimensional Quality Metrics_)
-[23] phân loại từng lỗi theo loại và mức độ nghiêm trọng. Gần đây, nhiều nghiên cứu dùng chính LLM làm giám khảo
-(_LLM-as-a-judge_) [24]; cách này cần được hiệu chuẩn trên các lỗi biết trước để đảm bảo đáng tin.
+**Đánh giá chất lượng dịch.** Các thước đo tự động truyền thống so bản dịch với bản tham chiếu: BLEU [22] dựa
+trên n-gram từ, chrF [23] dựa trên n-gram ký tự. COMET [24] dùng mô hình nơ-ron học từ điểm do người
+chấm; biến thể CometKiwi [25] không cần bản tham chiếu. Khung MQM (_Multidimensional Quality Metrics_)
+[26] phân loại từng lỗi theo loại và mức độ nghiêm trọng. Gần đây, nhiều nghiên cứu dùng chính LLM làm giám khảo
+(_LLM-as-a-judge_) [27]; cách này cần được hiệu chuẩn trên các lỗi biết trước để đảm bảo đáng tin.
 
 ## 1.4 Truyền thông thời gian thực
 
 ### 1.4.1 WebSocket
 
-WebSocket [25] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
+WebSocket [28] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
 bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSocket để gửi khung âm thanh từ trang web, tiện ích hoặc
 ứng dụng di động lên máy chủ và nhận văn bản, bản dịch, âm thanh về.
 
 ### 1.4.2 WebRTC
 
-WebRTC [26] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp
+WebRTC [29] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp
 qua UDP. Hai bên trao đổi mô tả phiên (SDP) theo mô hình offer/answer qua một kênh báo hiệu riêng. Giao thức ICE
-[27] tìm đường kết nối qua NAT: thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN cho biết, và cuối
+[30] tìm đường kết nối qua NAT: thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN cho biết, và cuối
 cùng là chuyển tiếp qua máy chủ TURN.
 
 ### 1.4.3 Mô hình kết nối cho cuộc họp nhiều người
@@ -236,13 +246,13 @@ cùng là chuyển tiếp qua máy chủ TURN.
 | MCU           | Máy chủ giải mã, trộn tất cả thành một luồng rồi gửi lại | Mỗi người chỉ nhận một luồng              | Máy chủ tốn CPU; tăng độ trễ                                 |
 | SFU           | Máy chủ chuyển tiếp chọn lọc các luồng, không giải mã    | Nhẹ cho máy chủ, độ trễ thấp, mở rộng tốt | Mỗi người nhận nhiều luồng                                   |
 
-Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt và ứng
+Trong ba mô hình ở Bảng 1.2, Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt và ứng
 dụng di động chỉ trao đổi media với SFU qua WebRTC.
 
 ## 1.5 Công nghệ phát triển
 
 Bảng 1.3 tóm tắt các công nghệ được dùng và lý do lựa chọn; chi tiết kỹ thuật tham khảo từ tài liệu chính thức
-của từng công nghệ [28]–[36].
+của từng công nghệ [31]–[39].
 
 **Bảng 1.3. Các công nghệ sử dụng**
 
@@ -263,7 +273,7 @@ của từng công nghệ [28]–[36].
 | Dịch máy, hậu biên tập, biên bản | DeepSeek và các LLM qua giao thức tương thích OpenAI | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp                              |
 | Thanh toán                       | Polar, SePay                                         | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)                 |
 | Triển khai                       | Docker Compose, GitHub Actions                       | Tự triển khai trên một máy chủ; CI kiểm tra mọi thay đổi                       |
-| Kiểm thử                         | Vitest, Playwright                                   | Kiểm thử đơn vị, tích hợp, e2e và trình duyệt thật                             |
+| Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Kiểm thử đơn vị, tích hợp, e2e và trình duyệt thật; ứng dụng di động và sidecar |
 
 ## 1.6 Kết luận
 
