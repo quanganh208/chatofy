@@ -38,7 +38,11 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
   bucket-scoped token; the newest 14 are kept. The decrypting key exists only
   on the operator's desktop (`deploy/k3s/restore-drill.sh`).
 - **Secrets by reference.** The chart renders no Secret but the mail sink's
-  generated TLS pair (below).
+  generated TLS pair (below). Helm stores rendered manifests in its release
+  record, and in `chatofy` that record is a ConfigMap (`HELM_DRIVER=configmap`),
+  so the sink's leaf key is also readable by anyone who can read ConfigMaps,
+  the deployer included. It is a staging sink key usable only in-cluster; never
+  render a real secret from this chart.
   [`chatofy-infra/secrets.example.yaml`](chatofy-infra/secrets.example.yaml)
   lists the four it reads, keys only.
 - **Mail sink (staging).** `mailSink.enabled` (off by default, on in

@@ -102,6 +102,9 @@ spec:
             # Implicit TLS only, matching the API's transport.
             - name: MP_SMTP_REQUIRE_TLS
               value: "true"
+            # No outbound calls: the sink never phones home for releases.
+            - name: MP_DISABLE_VERSION_CHECK
+              value: "true"
             # The services authenticate with whatever SMTP_USER/SMTP_PASS
             # their Secret holds; the sink checks none of it.
             - name: MP_SMTP_AUTH_ACCEPT_ANY
