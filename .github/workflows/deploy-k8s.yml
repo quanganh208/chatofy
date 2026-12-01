@@ -1,0 +1,401 @@
+name: Deploy k8s
+
+# Rolls the split services out to the k3s cluster, one Helm release per
+# service, and only the releases whose inputs changed since what the cluster
+# runs. Per release: an encrypted in-cluster backup of its schema (the four
+# schema owners), `helm upgrade --install` with rollback on failure (the
+# migrate hook runs inside it), then a smoke test through the public route.
+#
+# OFF until the repository secret K8S_DEPLOYER_KUBECONFIG exists: without it
+# every run stops in the guard job with a notice, on a GitHub-hosted runner,
+# and nothing reaches the self-hosted one. deploy.yml stays the prod path.
+#
+# Trigger. A commit deploys only when BOTH CI and Images concluded success for
+# it on a push to main. Images runs on every main push, unfiltered, so a run of
+# Images alone says nothing about the tests. This workflow fires when either
+# of the two completes and asks the API about the other: the first to finish
+# finds the other not yet green and stops; the second proceeds. Should both
+# land together, the second run finds nothing left to roll out.
+#
+# Change detection diffs each release's DEPLOYED tag (read from its Helm
+# release) against the target commit, never HEAD^1: CI on main cancels
+# superseded runs, and this workflow's concurrency drops superseded pending
+# runs, so the commit that finally deploys must carry every change since what
+# actually runs. deploy/k8s/service-changed.sh holds the path map.
+#
+# Trust. As in deploy.yml, `pull_request` is absent on purpose, and the guard
+# job's `if:` refuses any workflow_run that did not come from a push to this
+# repository's main (a fork can name its branch main). `workflow_dispatch`
+# needs write access; its `ref` must still be on main with CI and Images
+# green, checked in the guard job before any runner with cluster credentials
+# is allocated.
+#
+# NOTE: `workflows:` matches by the workflows' `name:` fields (CI, Images).
+on:
+  workflow_run:
+    workflows: [CI, Images]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Release to deploy; auto deploys what changed since the cluster's tags"
+        type: choice
+        default: auto
+        options:
+          - auto
+          - identity
+          - workspace
+          - billing
+          - conference
+          - realtime-translate
+          - web
+          - local-stt
+          - local-tts
+      ref:
+        description: 'Commit or branch on main to deploy (an earlier main SHA rolls one service back)'
+        required: false
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Guard and images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Copied from deploy.yml, plus the event test: only a push to this
+    # repository's main, or a maintainer dispatching by hand. A job skipped
+    # here never allocates a runner.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event == 'push'
+      )
+    permissions:
+      contents: read
+      # Reads the CI and Images runs of the target commit.
+      actions: read
+      # Reads the published image manifests from GHCR.
+      packages: read
+    outputs:
+      enabled: ${{ steps.enabled.outputs.enabled == 'true' && steps.images.outcome == 'success' }}
+      target: ${{ steps.enabled.outputs.target }}
+      api_base: ${{ steps.enabled.outputs.api_base }}
+      web_base: ${{ steps.enabled.outputs.web_base }}
+      sha: ${{ steps.sha.outputs.sha }}
+      web_image: ${{ steps.images.outputs.web }}
+      local_stt_image: ${{ steps.images.outputs.local-stt }}
+      local_tts_image: ${{ steps.images.outputs.local-tts }}
+    steps:
+      # The switch. The secret's value is only compared with empty here; it is
+      # read again, and written to disk, only on the deploy runner.
+      - name: Enabled
+        id: enabled
+        env:
+          HAS_KUBECONFIG: ${{ secrets.K8S_DEPLOYER_KUBECONFIG != '' }}
+          TARGET: ${{ vars.DEPLOY_TARGET }}
+          STAGING_API: ${{ vars.STAGING_API_BASE_URL }}
+          STAGING_WEB: ${{ vars.STAGING_WEB_BASE_URL }}
+          PROD_API: ${{ vars.PROD_API_BASE_URL || 'https://chatofy-api.quanganh208.dev' }}
+          PROD_WEB: ${{ vars.PROD_WEB_BASE_URL || 'https://chatofy.quanganh208.dev' }}
+        run: |
+          set -euo pipefail
+          if [[ $HAS_KUBECONFIG != true ]]; then
+            echo "::notice::deploy-k8s is off: the repository secret K8S_DEPLOYER_KUBECONFIG is not set (deploy/k8s/make-deployer-kubeconfig.sh makes it). Nothing was deployed."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case $TARGET in
+            staging) api=$STAGING_API web=$STAGING_WEB ;;
+            prod) api=$PROD_API web=$PROD_WEB ;;
+            *) echo "::error::repository variable DEPLOY_TARGET must be staging or prod, got '$TARGET' (gh variable set DEPLOY_TARGET --body staging)"; exit 1 ;;
+          esac
+          origin='^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
+          [[ $api =~ $origin ]] || { echo "::error::$TARGET API origin must look like https://host[:port], got '$api' (repository variable ${TARGET^^}_API_BASE_URL)"; exit 1; }
+          [[ $web =~ $origin ]] || { echo "::error::$TARGET web origin must look like https://host[:port], got '$web' (repository variable ${TARGET^^}_WEB_BASE_URL)"; exit 1; }
+          { echo "enabled=true"; echo "target=$TARGET"; echo "api_base=$api"; echo "web_base=$web"; } >> "$GITHUB_OUTPUT"
+
+      # History only, no file contents: enough to resolve and place the commit.
+      - uses: actions/checkout@v7
+        if: steps.enabled.outputs.enabled == 'true'
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      # The commit to deploy, as a full SHA that is on main. For a dispatch,
+      # `ref` is a branch on origin or a commit; anything else is refused.
+      - name: Resolve the commit
+        id: sha
+        if: steps.enabled.outputs.enabled == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ $EVENT == workflow_dispatch ]]; then
+            [[ $REF =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || { echo "::error::ref '$REF' is not a branch name or commit"; exit 1; }
+            if git rev-parse --verify --quiet "refs/remotes/origin/$REF" > /dev/null; then
+              sha=$(git rev-parse "refs/remotes/origin/$REF^{commit}")
+            else
+              sha=$(git rev-parse --verify --quiet --end-of-options "$REF^{commit}") ||
+                { echo "::error::ref '$REF' does not resolve to a commit"; exit 1; }
+            fi
+          else
+            sha=$RUN_SHA
+          fi
+          [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::'$sha' is not a commit SHA"; exit 1; }
+          git merge-base --is-ancestor "$sha" refs/remotes/origin/main ||
+            { echo "::error::$sha is not on main; only main commits deploy"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Target commit $sha"
+
+      # Both workflows green for this exact commit, on a push to main. When
+      # this run was triggered by one of them, the other may still be running:
+      # that is a clean stop, since its own completion triggers the run that
+      # deploys.
+      - name: CI and Images succeeded
+        id: green
+        if: steps.enabled.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.sha.outputs.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          green=true
+          for wf in ci.yml images.yml; do
+            n=$(gh api -X GET "repos/$REPO/actions/workflows/$wf/runs" \
+              -f head_sha="$SHA" -f branch=main -f event=push -f status=success -f per_page=1 \
+              --jq '.total_count')
+            if [[ $n -lt 1 ]]; then
+              green=false
+              echo "$wf has no successful push run for $SHA yet"
+            fi
+          done
+          if [[ $green != true ]]; then
+            if [[ $EVENT == workflow_dispatch ]]; then
+              echo "::error::$SHA needs a successful CI and Images run on main before it can deploy"
+              exit 1
+            fi
+            echo "::notice::not deploying $SHA yet: the run that completes last deploys it"
+          fi
+          echo "green=$green" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+        if: steps.green.outputs.green == 'true'
+
+      - uses: docker/login-action@v4
+        if: steps.green.outputs.green == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # images.yml publishes the five services and migrate as one set, but one
+      # manifest leg can still fail after others pushed, so all six must exist,
+      # on both platforms, before anything rolls out. Web (per environment)
+      # and the speech sidecars are recorded here and required by the deploy
+      # job only for a release it rolls out.
+      - name: Images exist
+        id: images
+        if: steps.green.outputs.green == 'true'
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ steps.sha.outputs.sha }}
+          TARGET: ${{ steps.enabled.outputs.target }}
+        run: |
+          set -euo pipefail
+          registry="ghcr.io/${OWNER,,}"
+          # has <ref> <platform>...: the manifest list exists and lists each platform.
+          has() {
+            local ref=$1 out p; shift
+            out=$(timeout 60 docker buildx imagetools inspect "$ref" 2>&1) || return 1
+            for p in "$@"; do grep -q "Platform: *$p\$" <<<"$out" || return 1; done
+          }
+          missing=0
+          for image in identity workspace billing conference realtime-translate migrate; do
+            if has "$registry/chatofy-$image:$SHA" linux/amd64 linux/arm64; then
+              echo "ok: chatofy-$image:$SHA"
+            else
+              echo "::error::chatofy-$image:$SHA is missing or lacks a platform"
+              missing=1
+            fi
+          done
+          [[ $missing -eq 0 ]] || exit 1
+          if has "$registry/chatofy-web:$TARGET-$SHA" linux/amd64 linux/arm64; then web=true; else web=false; fi
+          if has "$registry/chatofy-local-stt:$SHA" linux/amd64; then stt=true; else stt=false; fi
+          if has "$registry/chatofy-local-tts:$SHA" linux/amd64; then tts=true; else tts=false; fi
+          echo "web $TARGET-$SHA: $web, local-stt: $stt, local-tts: $tts"
+          { echo "web=$web"; echo "local-stt=$stt"; echo "local-tts=$tts"; } >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Roll out to ${{ needs.guard.outputs.target }}
+    needs: guard
+    if: needs.guard.outputs.enabled == 'true'
+    # The runner deploy.yml uses: the custom label keeps every other workflow
+    # off this machine, and it reaches the cluster API over Tailscale.
+    runs-on: [self-hosted, linux, chatofy]
+    # Bounded: a hung run would hold the group below and the runner prod's
+    # deploy.yml shares. Each step inside is bounded too (backup 15 min, Helm
+    # 10 min, smoke 2 min per release).
+    timeout-minutes: 90
+    # One rollout at a time per environment, and never cancelled midway: a run
+    # can sit between a schema backup and its migration. A newer pending run
+    # replaces an older pending one, which loses nothing, because each run
+    # diffs against what the cluster actually runs.
+    concurrency:
+      group: deploy-k8s-${{ needs.guard.outputs.target }}
+      cancel-in-progress: false
+    env:
+      NAMESPACE: chatofy
+      # Release records live in ConfigMaps, so the deployer's Role needs no
+      # access to Secrets (deploy/k8s/deployer-rbac.yaml). Every helm command
+      # against this namespace, by hand too, must use the same driver.
+      HELM_DRIVER: configmap
+      SHA: ${{ needs.guard.outputs.sha }}
+      TARGET: ${{ needs.guard.outputs.target }}
+    steps:
+      - name: Checkout the validated commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.guard.outputs.sha }}
+          # Each release's deployed commit can be any earlier main commit.
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Tools
+        run: |
+          set -euo pipefail
+          for cmd in kubectl helm jq curl git; do
+            command -v "$cmd" > /dev/null || { echo "::error::$cmd is not installed on this runner"; exit 1; }
+          done
+          [[ $(helm version --template '{{.Version}}') == v4.* ]] ||
+            { echo "::error::helm 4 is required (the flags below are Helm 4's); found $(helm version --short)"; exit 1; }
+
+      # Written 0600 under the job's temp dir and removed by the last step.
+      # Refused if it is anything but the namespace-scoped deployer: a pasted
+      # admin kubeconfig would make every rollout cluster-admin.
+      - name: Kubeconfig
+        env:
+          KUBECONFIG_CONTENT: ${{ secrets.K8S_DEPLOYER_KUBECONFIG }}
+        run: |
+          set -euo pipefail
+          umask 077
+          file="$RUNNER_TEMP/deployer-kubeconfig"
+          printf '%s\n' "$KUBECONFIG_CONTENT" > "$file"
+          chmod 0600 "$file"
+          echo "KUBECONFIG=$file" >> "$GITHUB_ENV"
+          export KUBECONFIG="$file"
+          can() { kubectl --request-timeout=20s auth can-i "$@" 2> /dev/null || true; }
+          [[ $(can create deployments -n "$NAMESPACE") == yes ]] ||
+            { echo "::error::the deployer kubeconfig cannot create deployments in $NAMESPACE (expired token, or RBAC not applied?)"; exit 1; }
+          for check in "create clusterrolebindings" "get secrets -n $NAMESPACE" "list pods -n kube-system"; do
+            # shellcheck disable=SC2086 # word-split on purpose: one can-i question
+            if [[ $(can $check) != no ]]; then
+              echo "::error::the kubeconfig may '$check': it must be the namespace-scoped deployer (deploy/k8s/make-deployer-kubeconfig.sh), never the admin one"
+              exit 1
+            fi
+          done
+
+      # Which releases to roll out. A release not installed yet is left for
+      # the operator's first install, unless dispatched by name.
+      - name: Select releases
+        id: select
+        env:
+          SERVICE: ${{ github.event_name == 'workflow_dispatch' && inputs.service || 'auto' }}
+          WEB_IMAGE: ${{ needs.guard.outputs.web_image }}
+          LOCAL_STT_IMAGE: ${{ needs.guard.outputs.local_stt_image }}
+          LOCAL_TTS_IMAGE: ${{ needs.guard.outputs.local_tts_image }}
+        run: |
+          set -euo pipefail
+          # The release order in deploy/helm/README.md.
+          order=(billing identity workspace conference web local-stt local-tts realtime-translate)
+          if [[ $SERVICE == auto ]]; then candidates=("${order[@]}"); else candidates=("$SERVICE"); fi
+          installed=$(timeout 60 helm list -n "$NAMESPACE" -a -o json | jq -r '.[].name')
+          selected=()
+          for svc in "${candidates[@]}"; do
+            case $svc in
+              web) image=$WEB_IMAGE ;;
+              local-stt) image=$LOCAL_STT_IMAGE ;;
+              local-tts) image=$LOCAL_TTS_IMAGE ;;
+              *) image=true ;;
+            esac
+            if ! grep -qxF "$svc" <<<"$installed"; then
+              if [[ $SERVICE == auto ]]; then
+                echo "::notice::$svc is not installed; install it by hand first (docs/deployment-guide.md), then later commits deploy it"
+                continue
+              fi
+              deployed=''
+            else
+              deployed=$(timeout 60 helm get values "$svc" -n "$NAMESPACE" -o json | jq -r '.image.tag // ""')
+            fi
+            # Web is tagged <env>-<sha>; any other prefix is not a commit here.
+            if [[ $svc == web ]]; then
+              if [[ $deployed == "$TARGET-"* ]]; then deployed=${deployed#"$TARGET-"}; else deployed=''; fi
+            fi
+            decision=$(deploy/k8s/service-changed.sh "$svc" "$deployed" "$SHA")
+            echo "$svc: deployed ${deployed:-none}, $decision"
+            if [[ $SERVICE == auto && $decision != changed ]]; then continue; fi
+            if [[ $image != true ]]; then
+              tag=$SHA
+              [[ $svc == web ]] && tag="$TARGET-$SHA"
+              msg="chatofy-$svc:$tag is not published"
+              if [[ $SERVICE == auto ]]; then echo "::warning::$msg; not deployed"; continue; fi
+              echo "::error::$msg"; exit 1
+            fi
+            selected+=("$svc")
+          done
+          echo "services=${selected[*]}" >> "$GITHUB_OUTPUT"
+          if [[ ${#selected[@]} -eq 0 ]]; then
+            echo "::notice::nothing to roll out for $SHA"
+          else
+            echo "rolling out: ${selected[*]}"
+          fi
+
+      # In release order, stopping at the first failure. A failed migrate hook
+      # or rollout is rolled back by Helm; a failed smoke test leaves the new
+      # revision running and says how to roll it back.
+      - name: Roll out
+        if: steps.select.outputs.services != ''
+        env:
+          SERVICES: ${{ steps.select.outputs.services }}
+          API_BASE: ${{ needs.guard.outputs.api_base }}
+          WEB_BASE: ${{ needs.guard.outputs.web_base }}
+        run: |
+          set -euo pipefail
+          read -ra services <<<"$SERVICES"
+          for svc in "${services[@]}"; do
+            echo "::group::$svc"
+            case $svc in
+              identity | workspace | billing | conference) deploy/k8s/backup-schema.sh "$svc" ;;
+            esac
+            tag=$SHA
+            [[ $svc == web ]] && tag="$TARGET-$SHA"
+            helm upgrade --install "$svc" deploy/helm/chatofy-service -n "$NAMESPACE" \
+              -f "deploy/helm/values/$svc.yaml" --set "image.tag=$tag" \
+              --timeout 10m --rollback-on-failure --wait=watcher
+            kubectl --request-timeout=30s -n "$NAMESPACE" rollout status "deployment/$svc" --timeout=5m
+            smoke=0
+            case $svc in
+              web) deploy/k8s/smoke-service.sh web "$WEB_BASE" || smoke=$? ;;
+              local-stt | local-tts) echo "$svc has no public route; its /healthz readiness probe was the rollout check" ;;
+              *) deploy/k8s/smoke-service.sh "$svc" "$API_BASE" || smoke=$? ;;
+            esac
+            if [[ $smoke -ne 0 ]]; then
+              echo "::error::$svc $tag rolled out but failed its smoke test. Roll back with: HELM_DRIVER=configmap helm rollback $svc -n $NAMESPACE"
+              exit 1
+            fi
+            echo "::endgroup::"
+            echo "::notice::$svc deployed at $tag"
+          done
+
+      - name: Remove kubeconfig
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deployer-kubeconfig"

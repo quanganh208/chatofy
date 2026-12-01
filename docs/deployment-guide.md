@@ -823,6 +823,98 @@ the Secret layout, and what must be true before the first install;
 [`deploy/k3s/README.md`](../deploy/k3s/README.md) is the bootstrap runbook,
 the restore drill and the rollback.
 
+### Per-service rollouts (`deploy-k8s.yml`, off until enabled)
+
+`.github/workflows/deploy-k8s.yml` rolls out only the releases whose inputs
+changed. It does nothing until the repository secret `K8S_DEPLOYER_KUBECONFIG`
+exists: each run stops on a GitHub-hosted runner with a notice, and the
+self-hosted runner is never allocated. `deploy.yml` stays the prod path.
+
+**When it runs.** It fires when CI or Images completes on a push to `main`,
+from this repository. It deploys a commit only once **both** have succeeded
+for that exact SHA (it asks the API about the other one), so whichever
+finishes last deploys. By hand: `gh workflow run deploy-k8s.yml -f service=<svc|auto> -f ref=<main SHA>`.
+A `ref` that is not on `main`, or lacks a green CI and Images run, is refused
+before any runner holding cluster credentials starts.
+
+**What it rolls out.** The guard first checks that all six images for the SHA
+are published on both platforms: the five services and `chatofy-migrate`.
+Images can publish part of a set. Web (`chatofy-web:<env>-<sha>`) and the
+speech sidecars are required only when they roll out. For each release, the
+deployed image tag is read from the release itself (`helm get values`) and
+diffed against the target SHA with the path map in
+[`deploy/k8s/service-changed.sh`](../deploy/k8s/service-changed.sh). A
+service's own source and Prisma chain reach only that service. Shared API
+code, the API Dockerfile and the lockfile reach all five API services. The
+chart reaches every release, and a values file reaches only its own. The diff
+is against what runs, not `HEAD^1`, so a commit whose run was cancelled is
+carried by the next one that deploys. In `auto` mode a release that is not
+installed yet is skipped (install it by hand first), and a target older than
+what runs is never rolled back automatically.
+
+**Per release, in the README's release order**, stopping at the first
+failure:
+
+1. Schema owners (identity, workspace, billing, conference):
+   [`deploy/k8s/backup-schema.sh <svc>`](../deploy/k8s/backup-schema.sh). It
+   runs a one-shot Job built from the nightly `pg-backup` CronJob, so the
+   backup runs in the cluster with no Postgres client on-prem.
+   `pg_dump -Fc --schema=<svc>` goes through `age` to
+   `chatofy-db-backups/pre-deploy/<svc>/`, and the newest 14 per schema are
+   kept. The nightly prune and the restore drill never touch that prefix.
+2. `helm upgrade --install <svc> ... --set image.tag=<sha> --timeout 10m --rollback-on-failure --wait=watcher`.
+   Web uses the tag `<env>-<sha>`. `--rollback-on-failure` is Helm 4's name
+   for `--atomic`. The migrate hook runs inside the upgrade. A failed
+   migration or rollout puts the previous revision back.
+3. `kubectl rollout status`, then
+   [`deploy/k8s/smoke-service.sh <svc> <origin>`](../deploy/k8s/smoke-service.sh)
+   through the public host: identity's `/health` is 200, each API service's
+   protected route is 401 without a token, and web's `/login` is 200. The
+   speech sidecars have no public route, so their readiness probe is the
+   check.
+
+**Settings.**
+
+| Name                                           | Kind      | What                                                                       |
+| ---------------------------------------------- | --------- | -------------------------------------------------------------------------- |
+| `K8S_DEPLOYER_KUBECONFIG`                      | secret    | The namespace-scoped deployer kubeconfig. Unset means the workflow is off. |
+| `DEPLOY_TARGET`                                | variable  | `staging` or `prod`. Picks the web image tag and the smoke-test origins.   |
+| `STAGING_API_BASE_URL`, `STAGING_WEB_BASE_URL` | variables | Staging origins. Both are required when the target is staging.             |
+| `PROD_API_BASE_URL`, `PROD_WEB_BASE_URL`       | variables | Optional; they default to the prod hosts.                                  |
+
+**The deployer credential.** Apply
+[`deploy/k8s/deployer-rbac.yaml`](../deploy/k8s/deployer-rbac.yaml) with the
+admin kubeconfig. It creates a ServiceAccount and a Role in `chatofy` only,
+with no cluster-wide rights and no access to Secrets. Then run
+[`deploy/k8s/make-deployer-kubeconfig.sh`](../deploy/k8s/make-deployer-kubeconfig.sh)
+`[--duration 720h]`. It mints a token with
+`kubectl create token --duration`, writes `~/.kube/chatofy-deployer.yaml`
+(0600) without ever printing the token, and keeps the file only if it can
+deploy in `chatofy` and cannot read Secrets, bind cluster roles or see
+kube-system. Then run
+`gh secret set K8S_DEPLOYER_KUBECONFIG < ~/.kube/chatofy-deployer.yaml`, and
+repeat before the token expires. The workflow refuses a kubeconfig that could
+do more, such as the admin one.
+
+**Helm's release records live in ConfigMaps.** Run every `helm` command
+against `chatofy` with `HELM_DRIVER=configmap`, the first install and
+rollbacks included. A release installed with the default driver is invisible
+to the workflow, and the workflow cannot read it.
+
+**Rollback.**
+
+- One service: `HELM_DRIVER=configmap helm rollback <svc> -n chatofy` returns
+  to the previous revision. Add a revision number from `helm history <svc>`
+  to pick another. A dispatch with an earlier main SHA
+  (`-f service=<svc> -f ref=<sha>`) also works, and runs the backup and smoke
+  test.
+- A migration that must be undone: restore that schema's pre-deploy dump
+  (`pre-deploy/<svc>/`) with `pg_restore -n <svc> --clean` from the operator's
+  desktop, the only place the age key exists. Do this only after confirming
+  that no later writes matter.
+- Stop all rollouts: `gh workflow disable deploy-k8s.yml`, or delete the
+  secret. Prod is unaffected either way.
+
 ## Known gaps
 
 - **Chinese speech has limits that are known and not fixed.** Kokoro spells Latin acronyms letter by letter ("ChatGPT"); `℃` and `¥` are not verbalized before synthesis; nobody has yet listened to the zh voices (47 `zf_xiaoxiao`, 51 `zm_yunxia`) for naturalness — they were chosen by round-trip intelligibility. Traditional-script output and Cantonese are out of scope.

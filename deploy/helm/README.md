@@ -44,7 +44,16 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
 The image tag is a commit SHA from `images.yml` (`ghcr.io/quanganh208/chatofy-<svc>:<sha>`);
 `latest` and an empty tag are refused.
 
+Every `helm` command against `chatofy` runs with `HELM_DRIVER=configmap`, the
+first install and any rollback included. That keeps release records in
+ConfigMaps, so the CD deployer (`deploy/k8s/deployer-rbac.yaml`) needs no
+access to Secrets. A release installed with the default driver is invisible to
+`.github/workflows/deploy-k8s.yml`. Rollouts after the first install and the
+rollback runbook are in
+[`docs/deployment-guide.md`](../../docs/deployment-guide.md#per-service-rollouts-deploy-k8syml-off-until-enabled).
+
 ```bash
+export HELM_DRIVER=configmap
 helm upgrade --install identity deploy/helm/chatofy-service -n chatofy \
   -f deploy/helm/values/identity.yaml --set image.tag=<sha> --timeout 10m
 helm upgrade --install chatofy-routing deploy/helm/chatofy-routing -n chatofy
