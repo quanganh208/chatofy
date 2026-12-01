@@ -5,13 +5,13 @@ on the cloud node (OCI A1, `site=cloud`) and an agent on the desktop
 (`site=onprem`), joined over Tailscale. Nothing here touches compose prod: until the
 cutover of 2026-12-01 the desktop served it throughout, and the scripts checked
 that it still did. Prod now runs on this cluster; compose keeps its Postgres and
-Redis as the rollback store, and `install-agent.sh` skips its compose guard once
-the compose api is stopped.
+Redis as the rollback store, and `install-agent.sh --compose-retired` skips its
+compose guard (run it without the flag after a rollback to compose).
 
 | Script                      | Runs on           | What it does                                                                                                                                          |
 | --------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `install-server.sh`         | cloud node, root  | Installs or reconciles the pinned k3s server and opens the OCI image's iptables for it; checks node Ready, secrets encryption and the flannel MTU.    |
-| `install-agent.sh`          | desktop, root     | Installs or reconciles the pinned k3s agent with memory reservations; refuses to start unless compose prod answers, and re-checks prod on every exit. |
+| `install-agent.sh`          | desktop, root     | Installs or reconciles the pinned k3s agent with memory reservations; refuses to start unless compose prod answers, and re-checks prod on every exit; `--compose-retired` skips that once prod runs on k3s. |
 | `fetch-admin-kubeconfig.sh` | desktop, operator | Copies the admin kubeconfig to `~/.kube/chatofy-k3s.yaml` (0600), pointed at the server's Tailscale IP.                                               |
 | `label-nodes.sh`            | desktop, operator | Applies and verifies `site` labels and the on-prem taint; asserts the cloud node's pod CIDR is Traefik's `trustedIPs`.                                |
 | `restore-drill.sh`          | desktop, operator | Checks the newest dump is under 26 h old and the bucket unpublished, restores it into a throwaway pod, checks roles and grants, prints row counts.    |
@@ -108,7 +108,8 @@ Wait for the OCI cost gate first: no k3s install before it has passed.
    and it cannot join a server.
 4. **Agent** (on the desktop):
    `sudo deploy/k3s/install-agent.sh --server-ip <server-ts-ip> --token-file <file>`,
-   then delete the token file. It refuses to start unless compose prod answers,
+   then delete the token file. Add `--compose-retired` now that prod runs on
+   k3s. Without it, it refuses to start unless compose prod answers,
    and whatever happens, it ends by saying whether prod still answers and how
    to back out (`/usr/local/bin/k3s-agent-uninstall.sh`, which removes k3s and
    its iptables rules).
@@ -177,7 +178,7 @@ kubectl -n chatofy get pods -o wide          # every infra pod on the cloud node
 kubectl -n chatofy exec sts/postgres -- psql -U postgres -d chatofy -c '\dx'   # pg_trgm
 kubectl -n chatofy exec sts/redis -- redis-cli CONFIG GET appendonly           # yes
 sudo k3s secrets-encrypt status | grep -i 'Encryption Status: Enabled'         # on the server
-curl -fsS http://127.0.0.1:4000/health       # compose prod unaffected
+curl -fsS https://chatofy-api.quanganh208.dev/health   # prod (on k3s since 2026-12-01)
 ```
 
 Backup health, any day: the CronJob keeps the last 3 failed and 3 successful

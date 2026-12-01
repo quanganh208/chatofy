@@ -758,8 +758,13 @@ their sandbox and live values are in
 Both go through the tunnel like every other API route. Cloudflare Bot Fight Mode must not
 challenge them, because a provider cannot answer a challenge.
 
-**Running the credits CLI in production.** The runtime image has no pnpm, so run the
-built file with `node` inside the API container. A command that writes asks you to type
+**Running the credits CLI in production.** Since the k3s cutover (2026-12-01) this has
+no prod path: the CLI runs only against the monolith database, the billing image leaves
+it out, and `chatofy_prod_api` is stopped. The command below applies only inside the
+rollback window, after a rollback to compose. See
+[credits-and-billing.md](architecture/credits-and-billing.md).
+
+The runtime image has no pnpm, so run the built file with `node` inside the API container. A command that writes asks you to type
 the email or id back, so it needs `-it`:
 
 ```bash
