@@ -30,12 +30,10 @@ cd "$(dirname "$0")/.."
 CLI=dist/services/billing/cli/credits-cost-report.js
 [[ -f $CLI ]] || { echo "missing $CLI: build the api first" >&2; exit 2; }
 
-SECRET=$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')
-
 # Runs the read-only command; extra KEY=value arguments are added to its env.
 cost_report() {
   env -i PATH="$PATH" HOME="$HOME" \
-    DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL" AUTH_JWT_SECRET="$SECRET" \
+    DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL" \
     "$@" node "$CLI"
 }
 

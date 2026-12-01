@@ -12,8 +12,9 @@ import {
 const SECRET = 'a-test-secret-long-enough-for-the-schema';
 
 describe('PurposeTokenService', () => {
-  // The app's own JwtService, registered exactly as AuthModule registers it, so
-  // an access token minted here is one the API would have minted.
+  // A JwtService keyed with the bare secret: what the API signed HS256 access
+  // tokens with before they became EdDSA only, and the first key anyone
+  // forging a link would try.
   const jwt = new JwtService({
     secret: SECRET,
     signOptions: { expiresIn: 60 },
@@ -29,6 +30,16 @@ describe('PurposeTokenService', () => {
     // what redeeming this token creates.
     locale: 'en',
   };
+
+  it('stops the boot without AUTH_JWT_SECRET, naming it', () => {
+    const unset = { get: () => undefined } as unknown as ConfigService<
+      never,
+      true
+    >;
+    expect(() => new PurposeTokenService(jwt, unset)).toThrow(
+      /AUTH_JWT_SECRET must be set/,
+    );
+  });
 
   describe('registration tokens', () => {
     it('round-trips the pending account', async () => {
@@ -165,9 +176,9 @@ describe('PurposeTokenService', () => {
      *
      * A row with a null `passwordHash` — every Google-first account — would
      * derive `AUTH_JWT_SECRET` itself under a naive `secret + (hash ?? '')`
-     * scheme. That is the key the API signs ACCESS tokens with, so a stolen
-     * access token would redeem as a reset token for whoever it names, and a
-     * reset token would open every guarded route.
+     * scheme. That is the key the API once signed HS256 access tokens with, so
+     * such a token would redeem as a reset token for whoever it names, and a
+     * reset token would verify as one.
      */
     describe('a null-passwordHash row', () => {
       it('does not accept an access token as a reset token', async () => {

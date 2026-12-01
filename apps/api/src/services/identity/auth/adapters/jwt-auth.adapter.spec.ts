@@ -1,13 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { JwtService } from '@nestjs/jwt';
+import { generateKeyPairSync } from 'node:crypto';
 import { UnauthorizedException } from '@nestjs/common';
+import { CompactSign, decodeJwt } from 'jose';
 import { JwtAuthAdapter } from './jwt-auth.adapter';
 import { AccessTokenKeyring } from '../access-token-keyring';
 import type { UsersService } from '../../users/users.service';
+import {
+  loadAccessTokenSigningKey,
+  type AccessTokenSigningKey,
+} from '../../../../libs/auth-guard/access-token-keys';
 import type { UserRecord } from '../../users/interfaces/user-repository.interface';
 
-const SECRET = 'a-test-secret-long-enough-for-the-schema';
+const newKey = () =>
+  loadAccessTokenSigningKey(
+    generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'der', type: 'pkcs8' })
+      .toString('base64'),
+  );
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** An EdDSA token over exactly these claims, under `key` and its kid. */
+const signEd = (claims: Record<string, unknown>, key: AccessTokenSigningKey) =>
+  new CompactSign(new TextEncoder().encode(JSON.stringify(claims)))
+    .setProtectedHeader({ alg: 'EdDSA', kid: key.kid, typ: 'JWT' })
+    .sign(key.privateKey);
+
+const iatOf = (token: string) => Number(decodeJwt(token).iat);
 
 function record(over: Partial<UserRecord> = {}): UserRecord {
   return {
@@ -22,10 +41,7 @@ function record(over: Partial<UserRecord> = {}): UserRecord {
 }
 
 describe('JwtAuthAdapter', () => {
-  const jwt = new JwtService({
-    secret: SECRET,
-    signOptions: { expiresIn: 60 },
-  });
+  const key = newKey();
   let users: { findById: Mock; findAuthStateById: Mock };
   let adapter: JwtAuthAdapter;
 
@@ -39,12 +55,9 @@ describe('JwtAuthAdapter', () => {
         .fn()
         .mockResolvedValue({ id: 'user_1', passwordChangedAt: null }),
     };
-    // HS256: the algorithm these cases were written for, and the one still
-    // signed until a key is configured. EdDSA has its own spec.
     adapter = new JwtAuthAdapter(
-      jwt,
       users as unknown as UsersService,
-      new AccessTokenKeyring(null, 'HS256'),
+      new AccessTokenKeyring(key),
     );
   });
 
@@ -71,16 +84,21 @@ describe('JwtAuthAdapter', () => {
     expect(claims).not.toHaveProperty('auth_time');
   });
 
-  it('rejects a token signed with a different secret', async () => {
-    const other = new JwtService({ secret: 'a-completely-different-secret-x' });
-    const token = await other.signAsync({ sub: 'user_1' });
+  it('rejects a token signed with a different key', async () => {
+    const token = await new JwtAuthAdapter(
+      users as unknown as UsersService,
+      new AccessTokenKeyring(newKey()),
+    ).issueToken('user_1');
     await expect(adapter.verifyToken(token)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });
 
   it('rejects an expired token', async () => {
-    const token = jwt.sign({ sub: 'user_1' }, { expiresIn: '-1s' });
+    const token = await signEd(
+      { sub: 'user_1', iat: nowSeconds() - 61, exp: nowSeconds() - 1 },
+      key,
+    );
     await expect(adapter.verifyToken(token)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
@@ -93,7 +111,10 @@ describe('JwtAuthAdapter', () => {
   });
 
   it('rejects a well-signed token carrying no subject', async () => {
-    const token = await jwt.signAsync({ role: 'admin' });
+    const token = await signEd(
+      { role: 'admin', iat: nowSeconds(), exp: nowSeconds() + 60 },
+      key,
+    );
     await expect(adapter.verifyToken(token)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
@@ -108,7 +129,7 @@ describe('JwtAuthAdapter', () => {
   describe('revocation', () => {
     it('refuses a token issued before the password changed', async () => {
       const token = await adapter.issueToken('user_1');
-      const { iat } = jwt.decode<{ iat: number }>(token);
+      const iat = iatOf(token);
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',
         passwordChangedAt: new Date((iat + 1) * 1000),
@@ -125,7 +146,7 @@ describe('JwtAuthAdapter', () => {
       // days — and the person a reset locks out is exactly the one who knows the
       // password and can poll login to land inside that second.
       const token = await adapter.issueToken('user_1');
-      const { iat } = jwt.decode<{ iat: number }>(token);
+      const iat = iatOf(token);
       const changedAtMs = Math.ceil((iat * 1000 + 1) / 1000) * 1000;
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',
@@ -138,7 +159,7 @@ describe('JwtAuthAdapter', () => {
 
     it('accepts a token issued after the password changed', async () => {
       const token = await adapter.issueToken('user_1');
-      const { iat } = jwt.decode<{ iat: number }>(token);
+      const iat = iatOf(token);
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',
         passwordChangedAt: new Date((iat - 5) * 1000),
@@ -151,7 +172,10 @@ describe('JwtAuthAdapter', () => {
     it('refuses a token with no iat once a change is recorded', async () => {
       // `AuthClaims` indexes to `unknown`, and `Math.floor(undefined) < x` is
       // `false` — so an unguarded comparison would PASS this token. Fail closed.
-      const token = jwt.sign({ sub: 'user_1' }, { noTimestamp: true });
+      const token = await signEd(
+        { sub: 'user_1', exp: nowSeconds() + 60 },
+        key,
+      );
       users.findAuthStateById.mockResolvedValue({
         id: 'user_1',
         passwordChangedAt: new Date(),

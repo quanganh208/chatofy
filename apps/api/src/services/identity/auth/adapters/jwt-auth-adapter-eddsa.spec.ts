@@ -1,15 +1,15 @@
 import { createHmac, generateKeyPairSync } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
-import { Logger, UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import { CompactSign, decodeProtectedHeader } from 'jose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadAccessTokenSigningKey } from '../../../../libs/auth-guard/access-token-keys';
-import { verifyAccessToken } from '../../../../libs/auth-guard/verify-access-token';
+import type { Env } from '../../../../libs/common/config/env.schema';
 import type { UsersService } from '../../users/users.service';
 import { AccessTokenKeyring } from '../access-token-keyring';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../auth.service';
-import { IdentityAccessTokenSignatures } from '../identity-access-token-signatures';
 import { JwtAuthAdapter } from './jwt-auth.adapter';
 
 const SECRET = 'a-test-secret-long-enough-for-the-schema';
@@ -24,6 +24,8 @@ const b64url = (value: unknown) =>
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 describe('JwtAuthAdapter with an Ed25519 key', () => {
+  // What an access token signed with the purpose-token secret would look
+  // like, if anything still accepted one: HS256 under AUTH_JWT_SECRET.
   const jwt = new JwtService({
     secret: SECRET,
     signOptions: { expiresIn: 60 },
@@ -34,7 +36,7 @@ describe('JwtAuthAdapter with an Ed25519 key', () => {
     findById: vi.fn(),
   };
   const adapterWith = (keyring: AccessTokenKeyring) =>
-    new JwtAuthAdapter(jwt, users as unknown as UsersService, keyring);
+    new JwtAuthAdapter(users as unknown as UsersService, keyring);
   let adapter: JwtAuthAdapter;
 
   beforeEach(() => {
@@ -42,7 +44,7 @@ describe('JwtAuthAdapter with an Ed25519 key', () => {
       id: 'user_1',
       passwordChangedAt: null,
     });
-    adapter = adapterWith(new AccessTokenKeyring(key, 'EdDSA'));
+    adapter = adapterWith(new AccessTokenKeyring(key));
   });
 
   const rejects = (token: string) =>
@@ -73,10 +75,15 @@ describe('JwtAuthAdapter with an Ed25519 key', () => {
     expect(claims.exp).toBe(iat + ACCESS_TOKEN_TTL_SECONDS);
   });
 
-  it('still verifies an HS256 token under the secret (the move window)', async () => {
-    await expect(
-      adapter.verifyToken(await jwt.signAsync({ sub: 'user_1' })),
-    ).resolves.toMatchObject({ sub: 'user_1' });
+  it('refuses an HS256 token signed with AUTH_JWT_SECRET', async () => {
+    await rejects(await jwt.signAsync({ sub: 'user_1' }));
+    // Even one naming identity's own kid in its header.
+    await rejects(
+      await jwt.signAsync(
+        { sub: 'user_1' },
+        { header: { alg: 'HS256', kid: key.kid } },
+      ),
+    );
   });
 
   it('refuses HS384 and HS512 under the same secret', async () => {
@@ -136,70 +143,27 @@ describe('JwtAuthAdapter with an Ed25519 key', () => {
       await rejects(token);
     }
   });
+});
 
-  it('applies the expired-up-to bound to both algorithms alike', async () => {
-    const signatures = new IdentityAccessTokenSignatures(
-      jwt,
-      new AccessTokenKeyring(key, 'EdDSA'),
+describe('AccessTokenKeyring.fromConfig', () => {
+  const configWith = (values: Partial<Env>) =>
+    ({
+      get: (name: keyof Env) => values[name],
+    }) as unknown as ConfigService<Env, true>;
+
+  it('stops the boot without a private key: there is no other algorithm', () => {
+    expect(() => AccessTokenKeyring.fromConfig(configWith({}))).toThrow(
+      /AUTH_JWT_PRIVATE_KEY must be set/,
     );
-    const read = () =>
-      Promise.resolve({ passwordChangedAt: null, sessionsRevokedAt: null });
-    const opts = { expiredUpTo: { maxAgeSeconds: 3600 } };
-    const iat = nowSeconds() - 1800;
-    const ed = await adapter.issueToken('user_1', { issuedAtSeconds: iat });
-    const hs = await jwt.signAsync({ sub: 'user_1', iat });
-    for (const token of [ed, hs]) {
-      await expect(
-        verifyAccessToken(signatures, token, read),
-      ).rejects.toThrow();
-      await expect(
-        verifyAccessToken(signatures, token, read, opts),
-      ).resolves.toMatchObject({ sub: 'user_1' });
-    }
-    const old = nowSeconds() - 3601;
-    for (const token of [
-      await adapter.issueToken('user_1', { issuedAtSeconds: old }),
-      await jwt.signAsync({ sub: 'user_1', iat: old }),
-    ]) {
-      await expect(
-        verifyAccessToken(signatures, token, read, opts),
-      ).rejects.toThrow();
-    }
   });
 
-  it('signs HS256 on rollback and still verifies EdDSA tokens already out', async () => {
-    const issued = await adapter.issueToken('user_1');
-    const rolledBack = adapterWith(new AccessTokenKeyring(key, 'HS256'));
-    const fresh = await rolledBack.issueToken('user_1');
-    expect(decodeProtectedHeader(fresh).alg).toBe('HS256');
-    await expect(rolledBack.verifyToken(issued)).resolves.toMatchObject({
-      sub: 'user_1',
-    });
-  });
-
-  it('counts only HS256 tokens it fully accepted, and only once it signs EdDSA', async () => {
-    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
-    const counted = () =>
-      log.mock.calls.filter(([m]) => String(m).includes('HS256 access token'));
-    // Signing HS256 (prod before the key): every token is HS256, so silent.
-    const keyless = adapterWith(new AccessTokenKeyring(null, 'HS256'));
-    await keyless.verifyToken(await keyless.issueToken('user_1'));
-    expect(counted()).toHaveLength(0);
-    // Signing EdDSA: an expired HS256 token is refused and not counted...
-    const expired = await jwt.signAsync({ sub: 'user_1' }, { expiresIn: -1 });
-    await expect(adapter.verifyToken(expired)).rejects.toThrow();
-    expect(counted()).toHaveLength(0);
-    // ...and a live one is.
-    await adapter.verifyToken(await jwt.signAsync({ sub: 'user_1' }));
-    expect(counted()).toHaveLength(1);
-    log.mockRestore();
-  });
-
-  it('refuses EdDSA tokens when no key is configured', async () => {
-    const issued = await adapter.issueToken('user_1');
-    const keyless = adapterWith(new AccessTokenKeyring(null, 'HS256'));
-    await expect(keyless.verifyToken(issued)).rejects.toBeInstanceOf(
-      UnauthorizedException,
+  it('loads the configured key', () => {
+    const raw = generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'der', type: 'pkcs8' })
+      .toString('base64');
+    const keyring = AccessTokenKeyring.fromConfig(
+      configWith({ AUTH_JWT_PRIVATE_KEY: raw }),
     );
+    expect(keyring.signingKey.kid).toBe(loadAccessTokenSigningKey(raw).kid);
   });
 });

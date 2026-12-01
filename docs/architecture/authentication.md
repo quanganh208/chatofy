@@ -37,15 +37,22 @@ have to reimplement Auth.js key derivation.
 Redis.** Both are returned by every route that mints a session, and `expiresAt`
 dates the access half.
 
-The access token is signed EdDSA (Ed25519) with a `kid` once
-`AUTH_JWT_PRIVATE_KEY` is set, and HS256 under `AUTH_JWT_SECRET` before. Only
-identity holds the private key; any other service verifies against identity's
-published key (`GET /internal/identity/jwks`) and accepts EdDSA alone. During
-the move identity verifies both, each algorithm against its own key, so a
-header cannot steer a token into the other branch. Both pass the same claim
-rule (`checkAccessTokenClaims`): `exp` and `iat` required, no clock tolerance,
-an `iat` up to a second ahead allowed for a refreshed session. A JWKS that
-cannot be read, or reads empty, is a 503 in the verifying service, never a 401.
+The access token is signed EdDSA (Ed25519) with a `kid`, the only algorithm
+one is ever signed or accepted under. Only identity holds the private key
+(`AUTH_JWT_PRIVATE_KEY`), and a process that signs refuses to boot without it.
+Identity verifies against its own key by `kid`; any other service verifies
+against identity's published key (`GET /internal/identity/jwks`). Verification
+is pinned to EdDSA everywhere, so an HS256 token — even one MACed with
+`AUTH_JWT_SECRET`, which signed access tokens before EdDSA — or any other
+header algorithm is a 401 on HTTP and a refused upgrade on `/ws/translate` and
+`/ws/conference`. Every service applies the same claim rule
+(`checkAccessTokenClaims`): `exp` and `iat` required, no clock tolerance, an
+`iat` up to a second ahead allowed for a refreshed session. A JWKS that cannot
+be read, or reads empty, is a 503 in the verifying service, never a 401.
+
+`AUTH_JWT_SECRET` is now only the root the purpose-token keys derive from.
+Identity (and the monolith) need it and refuse to boot without it; no other
+service reads it, and a split service handed one logs a warning to remove it.
 
 The refresh token is opaque — 256 bits of `randomBytes`, base64url — and carries
 no subject, no `iat` and no expiry a client can read. **Only its SHA-256 is ever
@@ -307,8 +314,9 @@ family server-side — web and extension both call `POST /auth/revoke` on the wa
 out, so the credential is dead when you leave rather than sitting renewable for
 the remainder of its thirty days. That is a real change and it is also the whole
 of it: other devices hold their own families and are untouched, and the access
-token already issued runs out its remaining ≤15 minutes. Rotating
-`AUTH_JWT_SECRET` remains the only way to invalidate everything at once.
+token already issued runs out its remaining ≤15 minutes. Replacing
+`AUTH_JWT_PRIVATE_KEY` remains the only way to invalidate every access token at
+once; refresh families live in Redis and mint new ones under the new key.
 Enumerating a user's sessions would need a `rtu:<userId>` index, which does not
 exist and is not needed for anything else.
 
@@ -589,8 +597,8 @@ Password reset uses the same machinery with a different key derivation —
 `AUTH_JWT_SECRET` plus a purpose infix plus the row's **current** password hash,
 so completing a reset changes the key and kills every outstanding link at once.
 The purpose infix is not decoration: without it, a row with a null `passwordHash`
-would derive the bare `AUTH_JWT_SECRET`, and a stolen access token would verify
-as a reset token.
+would derive the bare `AUTH_JWT_SECRET`, and any token MACed with the bare secret
+(as access tokens were before EdDSA) would verify as a reset token.
 
 ### Mail cannot be aimed at a mailbox, or at the product
 

@@ -36,15 +36,13 @@ export class IdentityInternalController {
   ) {}
 
   /**
-   * The public key access tokens are signed with. Empty when identity has no
-   * Ed25519 key, which a verifier reads as identity being unusable — never as
-   * "no token is valid" (see `JwksKeyCache`).
+   * The public key access tokens are signed with. Identity cannot boot
+   * without one, so the set is never empty here.
    */
   @Public()
   @Get('jwks')
   jwks(): IdentityJwks {
-    const key = this.keyring.signingKey;
-    return { keys: key ? [key.jwk] : [] };
+    return { keys: [this.keyring.signingKey.jwk] };
   }
 
   @Public()

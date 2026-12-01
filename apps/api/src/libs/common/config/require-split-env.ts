@@ -90,16 +90,35 @@ export function isHttpUrl(value: string | undefined): boolean {
  * reads it — its clients take only `<SVC>_DATABASE_URL`, and in split mode
  * nothing falls back to the monolith URL — so one in a split deployment's
  * environment is a credential to every service's tables, held by a container with
- * no use for it. Warned rather than refused, so a deployment that still
- * carries it from before keeps booting while its Secret is cleaned up.
+ * no use for it.
+ *
+ * `AUTH_JWT_SECRET` derives identity's purpose-token keys (registration and
+ * password-reset links). Access tokens are EdDSA only and every other service
+ * verifies them against identity's public keys, so outside identity the
+ * secret is never read, and holding it would let a compromised service forge
+ * those links.
+ *
+ * Warned rather than refused, so a deployment that still carries either from
+ * before keeps booting while its Secret is cleaned up.
  */
-export function splitEnvWarnings(env: NodeJS.ProcessEnv): string[] {
-  return env.DATABASE_URL
-    ? [
-        'DATABASE_URL is set but a split service never reads it; ' +
-          "remove the monolith's whole-database URL from this deployment",
-      ]
-    : [];
+export function splitEnvWarnings(
+  service: SplitService,
+  env: NodeJS.ProcessEnv,
+): string[] {
+  const warnings: string[] = [];
+  if (env.DATABASE_URL) {
+    warnings.push(
+      'DATABASE_URL is set but a split service never reads it; ' +
+        "remove the monolith's whole-database URL from this deployment",
+    );
+  }
+  if (service !== 'identity' && env.AUTH_JWT_SECRET) {
+    warnings.push(
+      `AUTH_JWT_SECRET is set but ${service} never reads it; only identity ` +
+        'signs with it, so remove it from this deployment',
+    );
+  }
+  return warnings;
 }
 
 /**
@@ -141,14 +160,15 @@ export function requireSplitEnv(
     problems.push('EVENT_TRANSPORT must be redis-stream');
   }
   if (service === 'identity') {
-    // A split identity signs EdDSA, so no other service ever needs a secret
-    // that could also sign. HS256 here would mint tokens nothing split can
-    // verify. Only presence is checked; env validation loads the key itself.
+    // Identity alone signs: access tokens EdDSA under the private key, which
+    // every other service verifies through the JWKS, and purpose tokens under
+    // keys derived from the secret. Only presence is checked here; env
+    // validation loads the key and holds the secret to its length.
     if (!env.AUTH_JWT_PRIVATE_KEY) {
       problems.push('AUTH_JWT_PRIVATE_KEY must be set');
     }
-    if (env.AUTH_JWT_SIGN_ALG === 'HS256') {
-      problems.push('AUTH_JWT_SIGN_ALG must not be HS256');
+    if (!env.AUTH_JWT_SECRET) {
+      problems.push('AUTH_JWT_SECRET must be set');
     }
   }
   if (problems.length > 0) {
@@ -157,5 +177,7 @@ export function requireSplitEnv(
     );
   }
   const logger = new Logger(`${service} split env`);
-  for (const warning of splitEnvWarnings(env)) logger.warn(warning);
+  for (const warning of splitEnvWarnings(service, env)) {
+    logger.warn(warning);
+  }
 }

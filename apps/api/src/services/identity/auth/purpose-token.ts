@@ -21,10 +21,10 @@ import type { Env } from '../../../libs/common/config/env.schema';
  * Each purpose signs with `AUTH_JWT_SECRET` plus a purpose infix, so a token
  * minted for one flow cannot verify in another. Drop the infix and the schemes
  * collapse: a reset key of `AUTH_JWT_SECRET + (passwordHash ?? '')` is EXACTLY
- * `AUTH_JWT_SECRET` for a Google-first row that has no password — and that is
- * the key the API signs access tokens with. A stolen access token would then
- * verify as a reset token for whoever it names. `:register:` closes the same
- * collapse from the other side.
+ * `AUTH_JWT_SECRET` for a Google-first row that has no password — the key the
+ * API once signed HS256 access tokens with, and the bare key any future use of
+ * the secret would reach for first. `:register:` closes the same collapse from
+ * the other side.
  *
  * A `purpose` claim is checked on redemption as well. The infix makes a
  * cross-purpose token fail to verify at all; the claim makes it fail loudly if
@@ -138,7 +138,16 @@ export class PurposeTokenService {
     private readonly jwt: JwtService,
     @Inject(ConfigService) config: ConfigService<Env, true>,
   ) {
-    this.secret = config.get('AUTH_JWT_SECRET', { infer: true });
+    const secret = config.get('AUTH_JWT_SECRET', { infer: true });
+    // Optional in the env schema, because only identity (and the monolith
+    // that contains it) mints purpose tokens. Here it is required: without it
+    // no verification or reset link can be signed, so the boot stops.
+    if (!secret) {
+      throw new Error(
+        'AUTH_JWT_SECRET must be set: registration and password-reset links are signed with it',
+      );
+    }
+    this.secret = secret;
     this.payloadKey = Buffer.from(
       hkdfSync('sha256', this.secret, '', PAYLOAD_KEY_INFO, 32),
     );

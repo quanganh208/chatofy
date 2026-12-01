@@ -32,10 +32,11 @@ pnpm install
 # api, the web, prisma and the benchmarks (see docs/environment-variables.md)
 cp .env.example .env
 # The default DATABASE_URL already matches the Postgres in docker-compose.yml.
-# Set AUTH_JWT_SECRET (the api refuses to start without it — no auth-off mode),
-# AUTH_SECRET (signs the web's session cookie) and the two
-# CLOUDFLARE_REALTIME_APP_* keys (meetings always load):
-#   openssl rand -base64 32
+# Set AUTH_JWT_SECRET and AUTH_JWT_PRIVATE_KEY (the api refuses to start
+# without either — no auth-off mode), AUTH_SECRET (signs the web's session
+# cookie) and the two CLOUDFLARE_REALTIME_APP_* keys (meetings always load):
+#   openssl rand -base64 32                       # each secret
+#   node apps/api/scripts/generate-jwt-keypair.mts  # the access-token key line
 # No SMTP setup is needed in dev: verification and password reset links are
 # printed to the api's console instead of emailed, so the whole
 # register → verify → reset flow works without a Gmail account.

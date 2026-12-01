@@ -55,9 +55,9 @@ D = dev root `.env`, P = prod.env. "Pinned" means compose sets it per service;
 | Key                                                                                | Read by                                 | Required                                        | Default                          | D                | P                   |
 | ---------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------- | -------------------------------- | ---------------- | ------------------- |
 | `DATABASE_URL`                                                                     | api, prisma, bench-user script          | monolith + credits CLI; never a split service   | —                                | ✓                | pinned              |
-| `AUTH_JWT_SECRET`                                                                  | api                                     | yes (≥32 chars)                                 | —                                | ✓                | ✓                   |
-| `AUTH_JWT_PRIVATE_KEY`                                                             | api (identity)                          | no; access tokens are EdDSA when set            | — (HS256 under the secret)       | —                | —                   |
-| `AUTH_JWT_SIGN_ALG`                                                                | api (identity)                          | no; `HS256` is the rollback                     | EdDSA with a key, else HS256     | —                | —                   |
+| `AUTH_JWT_SECRET`                                                                  | api (identity, monolith)                | yes there (≥32 chars); never elsewhere          | —                                | ✓                | ✓                   |
+| `AUTH_JWT_PRIVATE_KEY`                                                             | api (identity, monolith)                | yes there (Ed25519); never elsewhere            | —                                | ✓                | ✓                   |
+| `AUTH_JWT_SIGN_ALG`                                                                | api                                     | retired: `EdDSA` tolerated, else boot fails     | —                                | —                | —                   |
 | `CLOUDFLARE_REALTIME_APP_ID`, `_SECRET`                                            | api                                     | yes (boot refuses)                              | —                                | ✓                | ✓                   |
 | `CLOUDFLARE_TURN_KEY_ID`, `_API_TOKEN`                                             | api                                     | no; TURN on when both set                       | —                                | ✓                | ✓                   |
 | `WEB_BASE_URL`                                                                     | api, web, compose (`AUTH_URL`)          | prod yes                                        | `http://localhost:3001`          | default          | ✓                   |
@@ -106,14 +106,16 @@ D = dev root `.env`, P = prod.env. "Pinned" means compose sets it per service;
 ## Secrets
 
 `AUTH_JWT_SECRET` (at least 32 characters) derives the keys for verification
-and reset links, and signs access tokens while no Ed25519 key is set. There is
-no "auth off" mode, so the api refuses to boot without it. Rotating it signs
-every user out at once. That is still the only blanket revocation; a password
-reset only invalidates that user's earlier tokens and closes their open sockets.
+and reset links, and nothing else: it signs no access token. Identity and the
+monolith refuse to boot without it. No other split service reads it; one that
+is given it boots and logs a warning to remove it, and the Helm check refuses a
+release other than identity that sets it. Rotating it voids every outstanding
+verification and reset link.
 
 `AUTH_JWT_PRIVATE_KEY` is the Ed25519 key access tokens are signed with
-(EdDSA). Only identity holds it; a split service verifies with the public half
-from identity's internal JWKS, so it never holds anything that could sign.
+(EdDSA, the only algorithm). Only identity (and the monolith) holds it, and
+refuses to boot without it; a split service verifies with the public half from
+identity's internal JWKS, so it never holds anything that could sign.
 Generate it straight into the env file and prove the line before recreating
 the container:
 
@@ -130,14 +132,15 @@ to the env file.
 so the key never passes through a terminal or shell history.
 
 The key is one line of base64 PKCS8 DER; a PEM also reads. The api loads and
-self-tests it at boot and refuses to start on a key it cannot use. While the
-move off HS256 is open, identity verifies both algorithms; HS256 verification
-is removed 24 hours after EdDSA starts in prod. `AUTH_JWT_SIGN_ALG=HS256` with
-the key kept is the rollback: new tokens are HS256 and the EdDSA ones already
-out still verify. Rolling back to an image without EdDSA support instead turns
-every live EdDSA access token into a 401, which clients recover from by
-refreshing. There is one key and no rotation scheme: replacing it is like
-rotating the secret, access tokens die and refresh tokens mint new ones.
+self-tests it at boot and refuses to start on a key it cannot use. HS256 access
+tokens are no longer signed or accepted anywhere, so there is no algorithm
+rollback: `AUTH_JWT_SIGN_ALG` is retired, a leftover `AUTH_JWT_SIGN_ALG=EdDSA`
+is tolerated, and `HS256` stops the boot with a message saying so. Rolling
+back to an image that predates EdDSA turns every live access token into a 401,
+which clients recover from by refreshing. There is one key and no rotation
+scheme: replacing it signs every access token out, and refresh tokens mint new
+ones. That is the only blanket revocation; a password reset only invalidates
+that user's earlier tokens and closes their open sockets.
 
 `AUTH_SECRET` signs the web's session cookie. `next build` needs it too, because
 `/login` is prerendered. It and the two Google keys are server-only: they live in

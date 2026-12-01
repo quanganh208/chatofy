@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mocked } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import * as argon2 from 'argon2';
 import { ACCESS_TOKEN_TTL_SECONDS, AuthService } from './auth.service';
 import { JwtAuthAdapter } from './adapters/jwt-auth.adapter';
 import { AccessTokenKeyring } from './access-token-keyring';
+import { loadAccessTokenSigningKey } from '../../../libs/auth-guard/access-token-keys';
 import { isRevokedByPasswordChange } from '../../../libs/auth-guard/password-change-revocation';
 import { PasswordChangeService } from './password-change.service';
 import { SessionTerminator } from '../../../libs/session-revocation/session-terminator';
@@ -23,7 +25,6 @@ import {
   mockUsers,
   realHasher,
   record,
-  SECRET,
   stubConfig,
 } from './auth-flow.harness';
 
@@ -68,14 +69,16 @@ describe('PasswordChangeService', () => {
     });
 
     adapter = new JwtAuthAdapter(
-      new JwtService({
-        secret: SECRET,
-        signOptions: { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
-      }),
       {
         findAuthStateById: async () => ({ id: 'user_1', passwordChangedAt }),
       } as unknown as UsersService,
-      new AccessTokenKeyring(null, 'HS256'),
+      new AccessTokenKeyring(
+        loadAccessTokenSigningKey(
+          generateKeyPairSync('ed25519')
+            .privateKey.export({ format: 'der', type: 'pkcs8' })
+            .toString('base64'),
+        ),
+      ),
     );
     const auth = new AuthService(
       users,

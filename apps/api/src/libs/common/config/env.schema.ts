@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import {
-  ACCESS_TOKEN_SIGN_ALGS,
-  loadAccessTokenSigningKey,
-} from '../../auth-guard/access-token-keys';
+import { loadAccessTokenSigningKey } from '../../auth-guard/access-token-keys';
 
 /**
  * Wraps an optional schema so an empty-string env var is treated as "unset".
@@ -40,18 +37,21 @@ export const envSchema = z.object({
   // URL at all. The monolith and the credits CLI still refuse to start
   // without it: see `requireMonolithDatabaseUrl` in prisma/service-database.ts.
   DATABASE_URL: emptyStringAsUndefined(z.string().url().optional()),
-  // Signs and verifies every access token the API issues. REQUIRED — there is no
-  // "auth off" mode, so a missing secret must stop the boot rather than silently
-  // produce a deployment that mints unverifiable tokens. 32 chars is the floor
-  // for the HS256 key; `openssl rand -base64 32` clears it.
-  AUTH_JWT_SECRET: z.string().min(32),
-  // The Ed25519 key identity signs access tokens with (one line of base64
-  // PKCS8 DER from `scripts/generate-jwt-keypair.mts`; a PEM also reads).
-  // OPTIONAL while access tokens move off HS256: unset, identity signs HS256
-  // under AUTH_JWT_SECRET as before. Loaded and self-tested here, so a key
-  // that cannot sign stops the boot instead of the first login. The secret
-  // above stays: purpose tokens derive from it, and HS256 access tokens still
-  // verify until the window closes.
+  // The root the purpose-token keys (registration and password-reset links)
+  // are derived from; see purpose-token.ts. Never an access-token key: those
+  // are EdDSA only. OPTIONAL here because only identity, and the monolith
+  // that contains it, mints purpose tokens — a split service that only
+  // verifies access tokens has no use for it, and `requireSplitEnv` warns
+  // when one is given it anyway. Where it is used, PurposeTokenService stops
+  // the boot without it. 32 chars is the floor; `openssl rand -base64 32`
+  // clears it.
+  AUTH_JWT_SECRET: emptyStringAsUndefined(z.string().min(32).optional()),
+  // The Ed25519 key identity signs every access token with (one line of
+  // base64 PKCS8 DER from `scripts/generate-jwt-keypair.mts`; a PEM also
+  // reads). EdDSA is the only access-token algorithm. OPTIONAL here because
+  // only identity, and the monolith that contains it, signs; where signing
+  // happens the keyring stops the boot without it. Loaded and self-tested
+  // here, so a key that cannot sign stops the boot instead of the first login.
   AUTH_JWT_PRIVATE_KEY: emptyStringAsUndefined(
     z
       .string()
@@ -69,12 +69,19 @@ export const envSchema = z.object({
         }
       }),
   ),
-  // Which algorithm access tokens are SIGNED with. Unset means EdDSA when the
-  // key above is set, HS256 otherwise. HS256 with the key kept is the
-  // rollback: EdDSA tokens already issued still verify. EdDSA without the key
-  // stops the boot.
+  // Retired: access tokens are signed EdDSA only. A leftover `EdDSA` is
+  // tolerated so an env file that still names it keeps booting; any other
+  // value — `HS256` above all — stops the boot rather than being ignored,
+  // because whoever set it expects a behaviour that no longer exists.
   AUTH_JWT_SIGN_ALG: emptyStringAsUndefined(
-    z.enum(ACCESS_TOKEN_SIGN_ALGS).optional(),
+    z
+      .string()
+      .optional()
+      .refine((value) => value === undefined || value === 'EdDSA', {
+        message:
+          'access tokens are signed EdDSA only; HS256 is no longer supported. ' +
+          'Remove AUTH_JWT_SIGN_ALG (or set it to EdDSA) and set AUTH_JWT_PRIVATE_KEY',
+      }),
   ),
   // Where the rotating refresh-token families live. DEFAULTED, not required:
   // the default is the port docker-compose publishes, and a required value

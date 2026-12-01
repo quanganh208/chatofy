@@ -1,10 +1,10 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { CompactSign } from 'jose';
 import { AccessTokenKeyring } from '../access-token-keyring';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../auth.service';
-import { IdentityAccessTokenSignatures } from '../identity-access-token-signatures';
 import { UsersService } from '../../users/users.service';
+import type { AccessTokenSignatureVerifier } from '../../../../libs/auth-guard/access-token-claims';
+import { verifyEdDsaSignature } from '../../../../libs/auth-guard/eddsa-signature';
 import { verifyAccessToken } from '../../../../libs/auth-guard/verify-access-token';
 import {
   AuthAdapter,
@@ -30,14 +30,24 @@ import {
  */
 @Injectable()
 export class JwtAuthAdapter implements AuthAdapter {
-  private readonly signatures: IdentityAccessTokenSignatures;
+  /**
+   * EdDSA under identity's own key, found by `kid`, and nothing else: no
+   * other algorithm has a key here, so an HS256 token (even one MACed with
+   * `AUTH_JWT_SECRET`) or any header naming another algorithm is refused.
+   */
+  private readonly signatures: AccessTokenSignatureVerifier;
 
   constructor(
-    private readonly jwt: JwtService,
     private readonly users: UsersService,
     private readonly keyring: AccessTokenKeyring,
   ) {
-    this.signatures = new IdentityAccessTokenSignatures(jwt, keyring);
+    const key = keyring.signingKey;
+    this.signatures = {
+      verifySignature: (token) =>
+        verifyEdDsaSignature(token, (kid) =>
+          kid === key.kid ? key.publicKey : null,
+        ),
+    };
   }
 
   /**
@@ -46,12 +56,10 @@ export class JwtAuthAdapter implements AuthAdapter {
    * itself is `verifyAccessToken`, shared with every other service.
    * `JwtAuthGuard` and the gateways' upgrade check both route through here.
    */
-  async verifyToken(token: string): Promise<AuthClaims> {
-    const claims = await verifyAccessToken(this.signatures, token, (id) =>
+  verifyToken(token: string): Promise<AuthClaims> {
+    return verifyAccessToken(this.signatures, token, (id) =>
       this.users.findAuthStateById(id),
     );
-    this.signatures.noteAccepted(token);
-    return claims;
   }
 
   /**
@@ -74,26 +82,15 @@ export class JwtAuthAdapter implements AuthAdapter {
   }
 
   /**
-   * Signs an access token with the keyring's algorithm: EdDSA under identity's
-   * Ed25519 key once one is configured, HS256 under AUTH_JWT_SECRET before.
+   * Signs an access token EdDSA under identity's Ed25519 key, its `kid` in
+   * the header.
    *
-   * An explicit `iat` is honoured and `exp` is measured from it, on both
-   * algorithms. Nothing rejects an `iat` up to a second ahead of the clock —
-   * a refresh mints exactly that, and the claim check allows it.
+   * An explicit `iat` is honoured and `exp` is measured from it. Nothing
+   * rejects an `iat` up to a second ahead of the clock — a refresh mints
+   * exactly that, and the claim check allows it.
    */
   async issueToken(userId: string, opts?: IssueTokenOptions): Promise<string> {
     const key = this.keyring.signingKey;
-    if (this.keyring.signAlg === 'HS256' || !key) {
-      return this.jwt.signAsync({
-        sub: userId,
-        ...(opts?.issuedAtSeconds === undefined
-          ? {}
-          : { iat: opts.issuedAtSeconds }),
-        ...(opts?.authTimeSeconds === undefined
-          ? {}
-          : { auth_time: opts.authTimeSeconds }),
-      });
-    }
     const iat = opts?.issuedAtSeconds ?? Math.floor(Date.now() / 1000);
     const claims = {
       sub: userId,

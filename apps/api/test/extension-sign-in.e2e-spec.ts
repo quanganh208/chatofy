@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
 import request from 'supertest';
@@ -14,6 +13,10 @@ import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { PRIMARY_SIGN_IN_MAX_AGE_SECONDS } from '../src/libs/auth-guard/primary-sign-in-freshness';
+import {
+  AUTH_ADAPTER,
+  type AuthAdapter,
+} from '../src/libs/auth-guard/auth-adapter.interface';
 import { errorBody, successBody } from './utils/response-body';
 import { withDatabaseStubs } from './utils/database-client-stubs';
 
@@ -113,14 +116,20 @@ describe('Extension sign-in (e2e)', () => {
   describe('the recent primary sign-in gate', () => {
     /**
      * A token signed with the API's own key, the way a renewal of an older
-     * session would arrive. Signed directly on purpose: the claim's VALUE is
-     * the variable here, and no route mints a ten-minute-old sign-in on demand.
+     * session would arrive. Minted through the adapter on purpose: the claim's
+     * VALUE is the variable here, and no route mints a ten-minute-old sign-in
+     * on demand.
      */
-    const signed = (claims: Record<string, unknown>) =>
-      app
-        .get(JwtService)
-        .signAsync({ sub: identity.userId, ...claims })
-        .then((token) => `Bearer ${token}`);
+    const signed = async (claims: { auth_time?: number }) => {
+      const adapter = app.get<AuthAdapter>(AUTH_ADAPTER);
+      if (!adapter.issueToken) throw new Error('this app cannot issue tokens');
+      const token = await adapter.issueToken(identity.userId, {
+        ...(claims.auth_time === undefined
+          ? {}
+          : { authTimeSeconds: claims.auth_time }),
+      });
+      return `Bearer ${token}`;
+    };
 
     const expectReauth = async (res: request.Response) => {
       const body = errorBody(res);

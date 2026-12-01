@@ -80,8 +80,11 @@ so it needs cluster-admin. For a namespace-scoped install, set both
   `%5C` around it, and rewrites it to a path no service serves (404). The
   chart refuses a `/` prefix or a prefix containing `internal`.
 - **Signing key.** Only identity may set `jwtSigning.enabled`; it reads
-  `AUTH_JWT_PRIVATE_KEY` and `AUTH_JWT_SECRET` from `identity-jwt-signing`, a
-  Secret no other release names. The others verify tokens through identity's JWKS.
+  `AUTH_JWT_PRIVATE_KEY` (EdDSA access tokens, the only algorithm) and
+  `AUTH_JWT_SECRET` (verification and reset links) from `identity-jwt-signing`,
+  a Secret no other release names. The others verify access tokens through
+  identity's JWKS and hold neither key; a split service given `AUTH_JWT_SECRET`
+  logs a warning, and the check script refuses a release that sets it.
 - **Secrets stay out of values.** `env` refuses `*DATABASE_URL`,
   `INTERNAL_TOKEN_*`, `AUTH_JWT_*` keys, `AUTH_SECRET` and `REDIS_URL`; those live in
   `<svc>-env`. No release gets `DATABASE_URL`.
@@ -193,9 +196,6 @@ config refuses a URL without it.
 - `TRUST_PROXY_HOPS` is `2` in the values (cloudflared, then Traefik). Measure
   it from two distinct source IPs before relying on it. A wrong count puts every
   client in identity's single auth-throttle bucket.
-- The env schema still requires `AUTH_JWT_SECRET` (and, until that change
-  lands, `DATABASE_URL`) in every split service. A non-identity service cannot
-  boot without one until the schema makes them optional for split mains.
 - The `chatofy-migrate` and `chatofy-web` images must be published before
   their releases can pull them.
 - The namespace comes from `deploy/k8s/namespace.yaml`, which enforces Pod

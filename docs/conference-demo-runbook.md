@@ -20,8 +20,11 @@ The repo-root `.env` (copy `.env.example`; see
 [environment-variables.md](./environment-variables.md)), at minimum:
 
 ```bash
-# Required — the API refuses to start without it (openssl rand -base64 32)
+# Required — the API refuses to start without either.
+# openssl rand -base64 32
 AUTH_JWT_SECRET=<32-byte base-64 string>
+# The line node apps/api/scripts/generate-jwt-keypair.mts prints
+AUTH_JWT_PRIVATE_KEY=<base64 PKCS8 Ed25519 key>
 
 # Required: Cloudflare dashboard > Realtime > Serverless SFU.
 # The API refuses to boot without both. Never paste the secret into chat or a log.
