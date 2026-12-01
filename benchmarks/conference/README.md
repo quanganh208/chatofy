@@ -21,7 +21,7 @@ Measurement-only: not in the pnpm workspace and never imported by the app. `data
      --token-file "$A" --token-file "$B" --pair 0 --arm turn-taking --seconds 300 --run-tag <tag>
    ```
 
-   `--watch-prod` polls `chatofy_prod_local_stt` every 5 s and stops the run with exit code 3 above 4 GiB. Never load-test the production sidecars: a 96 s `/transcribe` once OOM-killed one.
+   `--watch-prod` polls `kubectl -n chatofy top pod -l app.kubernetes.io/name=local-stt --no-headers` (KUBECONFIG must point at the cluster) every 5 s and stops the run with exit code 3 above 4 GiB. Never load-test the production sidecars: a 96 s `/transcribe` once OOM-killed one.
 
 3. `node benchmarks/conference/analyze.mjs --run <tag>` writes `summary.json` and prints the table.
 4. `node benchmarks/conference/export-judge-rows.mjs --run <tag> [--polished]` writes judge rows and prints the word error against Scribe. Then follow `benchmarks/translation-judge/README.md`.

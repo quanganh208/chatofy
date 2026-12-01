@@ -15,12 +15,10 @@ record, which it refuses while the prod CNAMEs exist. Until DNS is flipped no
 request for the prod hostnames reaches this tunnel, so staging is unaffected.
 
 Then it proves DNS was not touched: each prod record is read before and after
-and must be identical (type, target, proxied). It records those records in
-the state file (~/.config/chatofy/cutover/dns-before-cutover.json, mode 0600)
-for `flip-dns.py --to old`.
+and must be identical (type, target, proxied).
 
 --dry-run reads the tunnel configuration and the DNS records and prints what
-it would change; it writes nothing, locally or remotely.
+it would change; it writes nothing.
 
 Prints statuses only, never a token.
 """
@@ -28,13 +26,11 @@ Prints statuses only, never a token.
 from __future__ import annotations
 
 import json
-import os
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the scripts
 
-from cloudflare_tunnel_api import (CLUSTER_TUNNEL, PROD_HOSTS, STATE_FILE, Api, check_zone, fail,
-                                   say)
+from cloudflare_tunnel_api import CLUSTER_TUNNEL, PROD_HOSTS, Api, check_zone, fail, say
 
 
 def snapshot(api: Api) -> dict[str, dict]:
@@ -90,7 +86,7 @@ def main(argv: list[str]) -> int:
             fail(f"{h} is already in the ingress with another origin; fix it by hand")
 
     if dry_run:
-        say(f"dry run: would add {len(missing)} rule(s) and record the DNS state to {STATE_FILE}; nothing changed")
+        say(f"dry run: would add {len(missing)} rule(s); nothing changed")
         return 0
 
     if missing:
@@ -119,17 +115,6 @@ def main(argv: list[str]) -> int:
         say(f"dns {host}: {'unchanged' if same else 'CHANGED'}")
         if not same:
             fail(f"DNS for {host} changed during the ingress update; check it in the dashboard now")
-
-    # Keep the first snapshot: a re-run after a flip must not overwrite the
-    # old target with the new one.
-    if STATE_FILE.exists():
-        say(f"state: {STATE_FILE} kept (written by an earlier run)")
-    else:
-        STATE_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        fd = os.open(STATE_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump({"records": before, "cluster_tunnel_id": tid}, fh, indent=2)
-        say(f"state: DNS before cutover recorded in {STATE_FILE}")
     return 0
 
 

@@ -24,7 +24,11 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ConferenceTranslationBroadcast, LanguageCode, ServerEvent } from '../../packages/types/src/index';
+import type {
+  ConferenceTranslationBroadcast,
+  LanguageCode,
+  ServerEvent,
+} from '../../packages/types/src/index';
 
 import { pushedCaptureDeps } from '../../packages/realtime-client/src/audio/pushed-pcm-capture';
 import {
@@ -152,15 +156,18 @@ function parseArgs(argv: string[]): Args {
     else if (flag === '--loop') args.loop = true;
     else throw new Error(`unknown flag ${flag}`);
   }
-  if (args.tokenFiles.length < 2) throw new Error('--token-file is required once per speaker, at least twice');
+  if (args.tokenFiles.length < 2)
+    throw new Error('--token-file is required once per speaker, at least twice');
   if (!args.runTag) throw new Error('--run-tag is required');
-  if (args.arm !== 'turn-taking' && args.arm !== 'overlap') throw new Error('--arm is turn-taking or overlap');
+  if (args.arm !== 'turn-taking' && args.arm !== 'overlap')
+    throw new Error('--arm is turn-taking or overlap');
   if (!(args.seconds > 0)) throw new Error('--seconds must be positive');
   return args;
 }
 
 function readToken(path: string): string {
-  if ((statSync(path).mode & 0o077) !== 0) throw new Error(`${path} is readable by others; chmod 600 it`);
+  if ((statSync(path).mode & 0o077) !== 0)
+    throw new Error(`${path} is readable by others; chmod 600 it`);
   const token = readFileSync(path, 'utf8').trim();
   if (!token) throw new Error(`${path} is empty`);
   return token;
@@ -175,10 +182,12 @@ function readWav(path: string): Float32Array {
     const id = buffer.toString('ascii', offset, offset + 4);
     const size = buffer.readUInt32LE(offset + 4);
     const body = offset + 8;
-    if (id === 'fmt ' && buffer.readUInt32LE(body + 4) !== SAMPLE_RATE) throw new Error(`${path}: expected 48 kHz`);
+    if (id === 'fmt ' && buffer.readUInt32LE(body + 4) !== SAMPLE_RATE)
+      throw new Error(`${path}: expected 48 kHz`);
     if (id === 'data') {
       const samples = new Float32Array(size / 2);
-      for (let i = 0; i < samples.length; i += 1) samples[i] = buffer.readInt16LE(body + i * 2) / 0x8000;
+      for (let i = 0; i < samples.length; i += 1)
+        samples[i] = buffer.readInt16LE(body + i * 2) / 0x8000;
       return samples;
     }
     offset = body + size + (size % 2);
@@ -196,7 +205,13 @@ function fillRoomTone(block: Float32Array, seed: { value: number }): void {
   }
 }
 
-async function http<T>(api: string, method: string, path: string, token: string, body?: unknown): Promise<T> {
+async function http<T>(
+  api: string,
+  method: string,
+  path: string,
+  token: string,
+  body?: unknown,
+): Promise<T> {
   const response = await fetch(`${api}${path}`, {
     method,
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
@@ -237,7 +252,8 @@ function joinRoom(
         data: Record<string, unknown>;
       };
       if (event === 'conference.join') {
-        if (typeof data.error === 'string') reject(new Error(`${speaker.name}: join refused: ${data.error}`));
+        if (typeof data.error === 'string')
+          reject(new Error(`${speaker.name}: join refused: ${data.error}`));
         else {
           speaker.socketId = String(data.socketId);
           resolve();
@@ -255,19 +271,38 @@ function holdsFloor(arm: Arm, index: number, speakers: number, elapsedMs: number
   return Math.floor(elapsedMs / FLOOR_MS) % speakers === index;
 }
 
-/** `2.982GiB / 5GiB` from `docker stats`, as bytes. */
+/**
+ * Memory in bytes from `kubectl top pod --no-headers` (`<pod>  4m  3628Mi`, one
+ * line per pod; the largest wins, so a rollout's second pod still counts) or
+ * from `docker stats` (`2.982GiB / 5GiB`, the usage comes first). The size must
+ * be a standalone word, so CPU columns such as `4m` never match.
+ */
 export function parseMemUsage(text: string): number | null {
-  const match = /^\s*([\d.]+)\s*(B|KiB|MiB|GiB)/.exec(text);
-  if (!match) return null;
-  const unit = { B: 1, KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3 }[match[2] as 'B' | 'KiB' | 'MiB' | 'GiB'];
-  return Number(match[1]) * unit;
+  const word = /(?:^|\s)([\d.]+)(B|KiB|MiB|GiB|Ki|Mi|Gi)(?=\s|$)/;
+  const units = {
+    B: 1,
+    KiB: 1024,
+    MiB: 1024 ** 2,
+    GiB: 1024 ** 3,
+    Ki: 1024,
+    Mi: 1024 ** 2,
+    Gi: 1024 ** 3,
+  };
+  let largest: number | null = null;
+  for (const line of text.split('\n')) {
+    const match = word.exec(line);
+    if (!match) continue;
+    const bytes = Number(match[1]) * units[match[2] as keyof typeof units];
+    if (Number.isFinite(bytes) && (largest === null || bytes > largest)) largest = bytes;
+  }
+  return largest;
 }
 
 function watchProdMemory(onOverLimit: () => void): () => void {
   const timer = setInterval(() => {
     execFile(
-      'docker',
-      ['stats', '--no-stream', '--format', '{{.MemUsage}}', 'chatofy_prod_local_stt'],
+      'kubectl',
+      ['-n', 'chatofy', 'top', 'pod', '-l', 'app.kubernetes.io/name=local-stt', '--no-headers'],
       (error, stdout) => {
         if (error) return;
         const bytes = parseMemUsage(stdout);
@@ -337,13 +372,16 @@ async function main() {
     if (event === 'conference.translation.subtitle') {
       const row = rows.get(String(data.turnId));
       if (!row) return;
-      if (row.firstSubtitleMs === null && (data.translatedText || data.sourceText)) row.firstSubtitleMs = now();
+      if (row.firstSubtitleMs === null && (data.translatedText || data.sourceText))
+        row.firstSubtitleMs = now();
       if (data.isFinal === true) row.listenerFinalMs ??= now();
     } else if (event === 'conference.translation.revised') {
       const row = rows.get(String(data.turnId));
       if (row) row.revisedMs ??= now();
     } else if (event === 'conference.translation.audio') {
-      const row = audioFrames.get(`${String(data.speakerSocketId)}|${String(data.lang)}|${String(data.sequence)}`);
+      const row = audioFrames.get(
+        `${String(data.speakerSocketId)}|${String(data.lang)}|${String(data.sequence)}`,
+      );
       if (!row) return;
       row.audioFramesDelivered += 1;
       row.firstAudioMs ??= now();
@@ -375,14 +413,17 @@ async function main() {
             for (let i = 0; !stopFeeding; i += 1) {
               const elapsed = Date.now() - playStart;
               const block = new Float32Array(BLOCK_SAMPLES);
-              if (args.loop && speaker.position + BLOCK_SAMPLES > speaker.samples.length) speaker.position = 0;
+              if (args.loop && speaker.position + BLOCK_SAMPLES > speaker.samples.length)
+                speaker.position = 0;
               const speaking =
                 index < (args.active ?? speakers.length) &&
                 elapsed < speechEndMs &&
                 speaker.position + BLOCK_SAMPLES <= speaker.samples.length &&
                 holdsFloor(args.arm, index, args.active ?? speakers.length, elapsed);
               if (speaking) {
-                block.set(speaker.samples.subarray(speaker.position, speaker.position + BLOCK_SAMPLES));
+                block.set(
+                  speaker.samples.subarray(speaker.position, speaker.position + BLOCK_SAMPLES),
+                );
                 speaker.position += BLOCK_SAMPLES;
               } else fillRoomTone(block, seed);
               onBuffer(block, SAMPLE_RATE);
@@ -445,7 +486,10 @@ async function main() {
 
     // Records what the leg sends and hears on its translate socket, and changes nothing.
     class TimedSocket extends TranslateSocket {
-      override startSession(options: Parameters<TranslateSocket['startSession']>[0], turnId: string): void {
+      override startSession(
+        options: Parameters<TranslateSocket['startSession']>[0],
+        turnId: string,
+      ): void {
         const row: TurnRow = {
           speaker: speaker.name,
           recording: speaker.recording,
@@ -508,7 +552,9 @@ async function main() {
             );
           } else unmatchedAudio += 1;
         }
-        speaker.ws?.send(JSON.stringify({ event: 'conference.translation.broadcast', data: envelope }));
+        speaker.ws?.send(
+          JSON.stringify({ event: 'conference.translation.broadcast', data: envelope }),
+        );
       },
       sourceLanguage: speaker.language,
       roomLanguages: rooms,
@@ -537,9 +583,12 @@ async function main() {
     // The gate needs room tone to close the last turn, and in-flight turns need time.
     const drainUntil = Date.now() + DRAIN_TIMEOUT_MS;
     await sleep(3_000);
-    while (!aborted && Date.now() < drainUntil && speakers.some((speaker) => speaker.translating)) await sleep(250);
+    while (!aborted && Date.now() < drainUntil && speakers.some((speaker) => speaker.translating))
+      await sleep(250);
     if (!aborted) await sleep(POLISH_GRACE_MS);
-    await Promise.all(speakers.map((speaker) => (aborted ? speaker.leg?.stop() : speaker.leg?.leave())));
+    await Promise.all(
+      speakers.map((speaker) => (aborted ? speaker.leg?.stop() : speaker.leg?.leave())),
+    );
     stopFeeding = true;
     await Promise.all(feeders);
   } finally {
@@ -553,8 +602,14 @@ async function main() {
   }
 
   const finishedRows = [...new Set([...byClientTurn.values()])];
-  writeFileSync(join(dir, 'turns.jsonl'), finishedRows.map((row) => JSON.stringify(row)).join('\n') + '\n');
-  writeFileSync(join(dir, 'text.jsonl'), [...texts.values()].map((text) => JSON.stringify(text)).join('\n') + '\n');
+  writeFileSync(
+    join(dir, 'turns.jsonl'),
+    finishedRows.map((row) => JSON.stringify(row)).join('\n') + '\n',
+  );
+  writeFileSync(
+    join(dir, 'text.jsonl'),
+    [...texts.values()].map((text) => JSON.stringify(text)).join('\n') + '\n',
+  );
   writeFileSync(
     join(dir, 'run.json'),
     JSON.stringify(
@@ -576,7 +631,9 @@ async function main() {
       2,
     ),
   );
-  console.log(`run=${args.runTag} turns=${finishedRows.length} finals=${texts.size} aborted=${aborted}`);
+  console.log(
+    `run=${args.runTag} turns=${finishedRows.length} finals=${texts.size} aborted=${aborted}`,
+  );
   // A leg's reconnect timer can outlive the run; the run is over.
   process.exit(aborted ? EXIT_ABORTED : 0);
 }

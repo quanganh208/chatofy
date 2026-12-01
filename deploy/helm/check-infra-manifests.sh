@@ -9,7 +9,7 @@
 #   - cloudflared carries the label the routing chart admits to Traefik and
 #     runs where Traefik's trustedIPs point;
 #   - Postgres 16 with 1 GiB and 20 GiB local-path; Redis with an append-only
-#     file and the same maxmemory as compose prod, 512 MiB, password from a
+#     file and the same maxmemory as the retired compose stack, 512 MiB, password from a
 #     Secret and not on its command line;
 #   - Postgres admits only chatofy.db-client pods, Redis only
 #     chatofy.redis-client ones, and no on-prem service is a db client;

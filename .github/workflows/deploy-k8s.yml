@@ -124,8 +124,7 @@ jobs:
       # prod hosts, which are fixed: the prod overlays
       # (deploy/helm/values/prod/) and chatofy-routing/values-prod.yaml name
       # them, so the origins are constants here, not variables. Turn this
-      # workflow on for prod only after the DNS points at the cluster tunnel;
-      # before that a prod smoke test would reach compose.
+      # workflow on for prod only after the DNS points at the cluster tunnel.
       - name: Enabled
         id: enabled
         env:
@@ -298,10 +297,8 @@ jobs:
     name: Roll out to ${{ needs.guard.outputs.target }}
     needs: guard
     if: needs.guard.outputs.enabled == 'true'
-    # Its own runner, not deploy.yml's `chatofy`: a rollout here can take
-    # hours in the worst case and must never hold up a prod deploy. The labels
-    # are disjoint both ways, so neither workflow can land on the other's
-    # runner. Register exactly ONE runner with this label (as a user that
+    # Its own runner, not the retired compose runner's `chatofy` label: a
+    # rollout here can take hours in the worst case. Register exactly ONE runner with this label (as a user that
     # cannot read prod.env): one runner runs one job at a time, which is what
     # serializes by-hand and automatic rollouts against each other.
     runs-on: [self-hosted, linux, chatofy-k8s]

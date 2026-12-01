@@ -87,8 +87,7 @@ nothing else, and no foreign key crosses schemas.
 - Roles, schemas and `search_path`: `deploy/db-split/01-roles-and-schemas.sql`.
 - The one-time move from the retired single-schema chain's `public` tables:
   `deploy/db-split/split-database.sh`. Production made it at the cutover; it remains for
-  a dev database still in `public`. Its reverse, `deploy/db-split/reverse-split.sql`,
-  served the full rollback to compose, which closed on 2026-12-01.
+  a dev database still in `public`. The rollback to compose closed on 2026-12-01.
 - A split service connects with `<SVC>_DATABASE_URL` and no other URL; see
   [environment-variables.md](../environment-variables.md#split-services).
 - Only cloud pods may reach Postgres. realtime-translate, on the desktop, has no database

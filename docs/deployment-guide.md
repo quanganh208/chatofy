@@ -842,8 +842,9 @@ and every command; the tools it calls sit beside it. The cutover ran on
 
 **The rollback window closed on 2026-12-01.** Compose prod, `deploy.yml` and the
 single-schema migration chain were removed, so the runbook's fast and full
-rollbacks to compose no longer apply; its scripts stay as history. The compose
-Postgres and Redis volumes are kept 30 more days as cold history only. Dev and
+rollbacks to compose no longer apply. Its rollback scripts were removed; git
+history has them. The compose Postgres and Redis volumes are kept 30 more days
+as cold history only. Dev and
 the e2e suites keep running all five services in one process through
 `apps/api/src/app.module.ts`, each on its own schema.
 

@@ -2,20 +2,17 @@
 
 The runbook for the two-node k3s cluster the split services run on: a server
 on the cloud node (OCI A1, `site=cloud`) and an agent on the desktop
-(`site=onprem`), joined over Tailscale. Nothing here touches compose prod: until the
-cutover of 2026-12-01 the desktop served it throughout, and the scripts checked
-that it still did. Prod now runs on this cluster; compose keeps its Postgres and
-Redis as the rollback store, and `install-agent.sh --compose-retired` skips its
-compose guard (run it without the flag after a rollback to compose).
+(`site=onprem`), joined over Tailscale. Prod has run on this cluster since the
+cutover of 2026-12-01.
 
-| Script                      | Runs on           | What it does                                                                                                                                                                                                |
-| --------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `install-server.sh`         | cloud node, root  | Installs or reconciles the pinned k3s server and opens the OCI image's iptables for it; checks node Ready, secrets encryption and the flannel MTU.                                                          |
-| `install-agent.sh`          | desktop, root     | Installs or reconciles the pinned k3s agent with memory reservations; refuses to start unless compose prod answers, and re-checks prod on every exit; `--compose-retired` skips that once prod runs on k3s. |
-| `fetch-admin-kubeconfig.sh` | desktop, operator | Copies the admin kubeconfig to `~/.kube/chatofy-k3s.yaml` (0600), pointed at the server's Tailscale IP.                                                                                                     |
-| `label-nodes.sh`            | desktop, operator | Applies and verifies `site` labels and the on-prem taint; asserts the cloud node's pod CIDR is Traefik's `trustedIPs`.                                                                                      |
-| `restore-drill.sh`          | desktop, operator | Checks the newest dump is under 26 h old and the bucket unpublished, restores it into a throwaway pod, checks roles and grants, prints row counts.                                                          |
-| `k3s-node-common.sh`        | sourced           | The pinned k3s version and installer digest, Tailscale and MTU helpers.                                                                                                                                     |
+| Script                      | Runs on           | What it does                                                                                                                                       |
+| --------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `install-server.sh`         | cloud node, root  | Installs or reconciles the pinned k3s server and opens the OCI image's iptables for it; checks node Ready, secrets encryption and the flannel MTU. |
+| `install-agent.sh`          | desktop, root     | Installs or reconciles the pinned k3s agent with memory reservations.                                                                              |
+| `fetch-admin-kubeconfig.sh` | desktop, operator | Copies the admin kubeconfig to `~/.kube/chatofy-k3s.yaml` (0600), pointed at the server's Tailscale IP.                                            |
+| `label-nodes.sh`            | desktop, operator | Applies and verifies `site` labels and the on-prem taint; asserts the cloud node's pod CIDR is Traefik's `trustedIPs`.                             |
+| `restore-drill.sh`          | desktop, operator | Checks the newest dump is under 26 h old and the bucket unpublished, restores it into a throwaway pod, checks roles and grants, prints row counts. |
+| `k3s-node-common.sh`        | sourced           | The pinned k3s version and installer digest, Tailscale and MTU helpers.                                                                            |
 
 Every install script takes `--dry-run`, which prints the k3s config it would
 write and needs no root. Both install scripts are idempotent: they rewrite
@@ -37,8 +34,7 @@ site with a `nodeSelector`. realtime-translate never carries
 
 ## Desktop memory
 
-The desktop has 31 GiB. Beside k3s it runs the Docker Desktop VM (9.7 GiB,
-which holds compose prod) and the host itself: the desktop session, editors,
+The desktop has 31 GiB. Beside k3s it runs the Docker Desktop VM (9.7 GiB) and the host itself: the desktop session, editors,
 the CI runner and the host cloudflared, about 7 GiB measured with the VM up
 (17 GiB used in total). The agent's kubelet is told so, so the scheduler never
 promises pods memory the host is already using:
@@ -56,9 +52,9 @@ up to about 10.1 GiB (local-stt 5 GiB, local-tts 4 GiB, realtime-translate
 1 GiB) and their requests to 5.5 GiB, so they fit with room for a rollout.
 Kubelet measures `memory.available` on the whole host, the VM included, so
 when memory runs short it evicts pods rather than letting the OOM killer reach
-the Docker VM that runs prod. The reservations only shape allocatable (no
+the Docker VM. The reservations only shape allocatable (no
 cgroup enforcement on system slices). Lower `system-reserved` in
-`install-agent.sh` once compose prod is retired and the VM shrinks.
+`install-agent.sh` if the VM shrinks.
 
 The kubelet also listens on the Tailscale IP only (`address=`), so 10250 is
 not reachable from the LAN.
@@ -108,11 +104,9 @@ Wait for the OCI cost gate first: no k3s install before it has passed.
    and it cannot join a server.
 4. **Agent** (on the desktop):
    `sudo deploy/k3s/install-agent.sh --server-ip <server-ts-ip> --token-file <file>`,
-   then delete the token file. Add `--compose-retired` now that prod runs on
-   k3s. Without it, it refuses to start unless compose prod answers,
-   and whatever happens, it ends by saying whether prod still answers and how
-   to back out (`/usr/local/bin/k3s-agent-uninstall.sh`, which removes k3s and
-   its iptables rules).
+   then delete the token file. To back out, run
+   `/usr/local/bin/k3s-agent-uninstall.sh`, which removes k3s and its iptables
+   rules.
 5. **Labels and trusted proxy**:
    `deploy/k3s/label-nodes.sh <cloud-node> <desktop-node> [routing-values.yaml]`.
    It fails unless the cloud node's `spec.podCIDR` equals the routing chart's

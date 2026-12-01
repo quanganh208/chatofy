@@ -39,7 +39,7 @@ export const RULES = [
   [/^(docs|plans|\.claude|\.agentkit|\.opencode|kits|\.vscode)\//, NONE],
   [/\.md$/, NONE],
   [/^(LICENSE|knip\.json)$/, NONE],
-  [/^\.github\/workflows\/(deploy|main-failure-alert)\.yml$/, NONE],
+  [/^\.github\/workflows\/main-failure-alert\.yml$/, NONE],
 
   // The sidecar's Python splitter test reads the api's case file, so the two
   // splitters cannot drift apart unseen.
@@ -66,7 +66,7 @@ export const RULES = [
   // can turn Lint red without touching a line of code.
   [/^(\.prettierrc\.cjs|\.prettierignore|\.editorconfig)$/, ['node']],
   // api's env.schema.spec reads these from the repo root.
-  [/^(\.env\.example|prod\.env\.example|docker-compose(\.prod)?\.yml)$/, ['node']],
+  [/^(\.env\.example|prod\.env\.example|docker-compose\.yml)$/, ['node']],
 
   // Non-Node inputs of the specialised lanes. The replay fixture cache is keyed
   // on the TTS engine files, so a sidecar change can force a re-synthesis.

@@ -22,10 +22,11 @@ Run (host):
     uv run python run_latency.py --out results/latency-host.csv
 
 Run (inside the production image — see README):
+    image=$(kubectl -n chatofy get deploy local-stt -o jsonpath='{.spec.template.spec.containers[0].image}')
     docker run --rm \\
       -e LOCAL_STT_THREADS=4 -e OMP_NUM_THREADS=4 -e MKL_NUM_THREADS=4 \\
       -v "$PWD:/bench" -v "$PWD/../../services/local-stt/models:/stt-models:ro" \\
-      chatofy_prod-local-stt \\
+      "$image" \\
       /app/.venv/bin/python /bench/run_latency.py \\
         --models-dir /bench/models --stt-models-dir /stt-models \\
         --out /bench/results/latency-container.csv
@@ -363,7 +364,7 @@ def write_csv(path: Path, rows: list[Row]) -> None:
 GATED_THREADS = 2
 
 #: Conditions the gate judges. `contended-stt8` is DEV parity
-#: (`docker-compose.yml:66`); production runs 4 (`docker-compose.prod.yml:209`),
+#: (`docker-compose.yml:66`); production runs 4 (`LOCAL_STT_THREADS` in `deploy/helm/values/local-stt.yaml`),
 #: so stt8 is printed as context and does not decide the exit code.
 GATED_CONDITIONS = ("idle", "contended-stt4")
 

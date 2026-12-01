@@ -125,7 +125,6 @@ jobs:
           "$RUNNER_TEMP"/rendered-infra/*.yaml "$RUNNER_TEMP"/rendered-infra/prod/*.yaml
 
       - name: Shellcheck
-        # nullglob: deploy/k8s/cutover may not exist on every branch.
         run: |
           shopt -s nullglob
           shellcheck -x deploy/k3s/*.sh deploy/helm/*.sh deploy/k8s/*.sh deploy/k8s/cutover/*.sh

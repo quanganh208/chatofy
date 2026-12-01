@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Builds the prod cluster Secrets from scratch. THE OWNER RUNS THIS: it reads
-# the compose prod env file, which no agent may read.
+# the prod env file, which no agent may read.
 #
 #   deploy/k8s/cutover/generate-prod-secrets.sh            # build the files
 #   DRY_RUN=1 deploy/k8s/cutover/generate-prod-secrets.sh  # report set/missing only
-#   deploy/k8s/cutover/generate-prod-secrets.sh --check-live  # built values == compose's
 #   deploy/k8s/cutover/generate-prod-secrets.sh --apply    # replace them in the cluster
 #
 # Build (the default) writes, into $PROD_SECRETS_DIR (mode 0700, files 0600):
@@ -36,10 +35,7 @@
 # The env file is parsed by name, not by compose, so a value compose rewrites
 # (`$` outside single quotes, an escape inside double quotes) is reported
 # unreadable rather than guessed, and every key no Secret carries is listed
-# by name. --check-live then proves the carried values: the sha256 of each one
-# must equal the sha256 of `docker exec <container> printenv <KEY>` in the
-# running compose api (web for web-env). Read-only; it prints same/DIFFERENT
-# per key name. Run it after the build, while compose still runs.
+# by name.
 #
 # Left alone: cloudflared-tunnel, pg-backup-r2 (and the age recipient in the
 # infra values) are the same Secrets prod keeps using.
@@ -52,8 +48,7 @@
 #
 # Environment: CHATOFY_ENV_FILE [~/.config/chatofy/prod.env], PROD_SECRETS_DIR
 # [~/.config/chatofy/k8s-prod], KUBECONFIG [~/.kube/chatofy-k3s.yaml],
-# NAMESPACE [chatofy], DRY_RUN [0], COMPOSE_API_CONTAINER [chatofy_prod_api],
-# COMPOSE_WEB_CONTAINER [chatofy_prod_web].
+# NAMESPACE [chatofy], DRY_RUN [0].
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -73,17 +68,11 @@ command -v python3 >/dev/null || die "python3 is not installed"
 
 case ${1:-} in
   '')
-    [[ -r $env_file ]] || die "cannot read the prod env file at the compose path"
+    [[ -r $env_file ]] || die "cannot read the prod env file at the prod env path"
     [[ -d $values_dir ]] || die "missing the chart values at $values_dir"
     args=(build "$env_file" "$out_dir" "$values_dir")
     [[ ${DRY_RUN:-0} == 1 ]] && args+=(--dry-run)
     python3 -I "$builder" "${args[@]}"
-    ;;
-  --check-live)
-    command -v docker >/dev/null || die "docker is not installed"
-    [[ -d $out_dir ]] || die "no $out_dir: build the files first"
-    python3 -I "$builder" check-live "$out_dir" \
-      "${COMPOSE_API_CONTAINER:-chatofy_prod_api}" "${COMPOSE_WEB_CONTAINER:-chatofy_prod_web}"
     ;;
   --apply)
     [[ ${DRY_RUN:-0} != 1 ]] || die "--apply has no dry run; run without --apply to check the keys"
@@ -105,5 +94,5 @@ case ${1:-} in
     done
     echo "applied from scratch: $names"
     ;;
-  *) die "usage: $0 [--check-live|--apply]   (DRY_RUN=1 to check the keys only)" ;;
+  *) die "usage: $0 [--apply]   (DRY_RUN=1 to check the keys only)" ;;
 esac
