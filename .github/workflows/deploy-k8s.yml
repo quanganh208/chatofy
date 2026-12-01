@@ -386,7 +386,8 @@ jobs:
           set -euo pipefail
           order=(billing identity workspace conference web local-stt local-tts realtime-translate)
           if [[ $SERVICE == auto ]]; then candidates=("${order[@]}"); else candidates=("$SERVICE"); fi
-          releases=$(timeout 60 helm list -n "$NAMESPACE" -a -o json | jq -c 'map({(.name): .status}) | add // {}')
+          # Helm 4 lists every status by default and no longer has -a/--all.
+          releases=$(timeout 60 helm list -n "$NAMESPACE" -o json | jq -c 'map({(.name): .status}) | add // {}')
           holds=$(deploy/k8s/deploy-hold.sh list)
           selected=()
           for svc in "${candidates[@]}"; do
