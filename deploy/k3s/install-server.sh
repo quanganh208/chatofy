@@ -14,6 +14,12 @@
 #                                Service would still get node ports)
 #   secrets-encryption           Secrets are encrypted at rest in the datastore
 #   write-kubeconfig-mode 0600   the admin kubeconfig is root's alone
+#   egress-selector-mode disabled
+#                                the API server dials each kubelet at its node
+#                                IP (Tailscale) instead of through the agent
+#                                tunnel, which dials 127.0.0.1:10250 on the agent;
+#                                the desktop kubelet listens on its Tailscale IP
+#                                only, so the tunnel broke `kubectl logs`/`exec`
 #
 # Traefik and local-path stay enabled (the routing and infra charts use them).
 #
@@ -118,7 +124,8 @@ node-label:
 disable:
   - servicelb
 secrets-encryption: true
-write-kubeconfig-mode: \"0600\""
+write-kubeconfig-mode: \"0600\"
+egress-selector-mode: disabled"
 
 if $dry_run; then
   printf '%s\n' "$config"
