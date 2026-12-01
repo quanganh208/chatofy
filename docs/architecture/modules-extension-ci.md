@@ -434,6 +434,24 @@ Until the cutover the monolith chain stays authoritative.
   - each schema is owned by its role and granted to nobody else;
   - all 12 cross-role reads are refused.
 
+**Scrubbing a staging restore.** Staging runs on a restored production dump, scrubbed before the split and before any service starts. The restore and scrub run in this order:
+
+1. Create the empty database.
+2. Mark it: `COMMENT ON DATABASE <db> IS 'chatofy-staging-restore'`.
+3. `pg_restore --no-owner -d <db> <dump>`, without `--create`, which would replace the database and its comment.
+4. Run `deploy/db-split/scrub-staging-pii.sh <admin-url>`.
+
+The runner runs `scrub-staging-pii.sql` on the monolith-shaped `public` schema as its own transaction, then `VACUUM (FULL, ANALYZE)` on the scrubbed tables outside it, so dead row versions and planner statistics keep no original value. (`pg_restore` cannot carry another file into its transaction, and nothing reads the restore until the services start.)
+
+- **The marker is the authoritative guard.** Production's database carries no such comment and a dump restored without `--create` brings none, so the SQL refuses an unmarked database however the connection was made. It also refuses while another client is connected to the database, outside a transaction, when `-v scrub_database` does not name the connected database, and after a split.
+- **The runner's checks come first and are a convenience.** It drops every `PG*` variable except `PGPASSWORD`, so neither the environment nor a service file can redirect libpq. It accepts only `postgresql://[user[:password]@]host:port/db` with a decimal port and no query string, and refuses port 5433 (compared as a number, so `05433` counts), the host `postgres` (bare or as `postgres.<network>`) and any host containing `prod`.
+- **Accounts.** Emails become `user-<id>@scrubbed.invalid` (invites `invite-<id>@…`). Names, Google subjects, avatar keys and recording keys become null, and invite token hashes match no token. Every password hash becomes `scrubbed:no-password`. Argon2 cannot parse it, so `PasswordHasher.verify` returns no match and login answers its usual 401. It is not null, so Google sign-in never auto-links a restored row. No restored account can sign in; testers register fresh accounts.
+- **Content.** What people wrote or said becomes lorem ipsum of the same length: transcripts, translations, minutes and their action items (due dates included), conference turns and chat, glossaries, AI Contexts, titles, team and speaker names, and payment notes. JSON keeps its shape.
+- **Payments.** Provider ids (Polar/SePay subscriptions, orders, webhook events, grant references) become `scrubbed:<row id>`, and SePay order codes become null. Ledger keys built from a provider id become `scrubbed:<id>` with their `#` part suffix kept, because the usage report groups by the part before `#`. Ledger reasons the code wrote (`overshoot_uncovered`, `polar …`, `sepay <plan>`) stay; an owner's free text is scrubbed. Free-month and promo keys stay.
+- **What stays.** Ids, timestamps, settings and credit amounts, so row counts and the ledger still add up. A second run changes nothing.
+- **Checks.** The run raises if a scrubbed column still holds an unscrubbed value. It also raises if `public` has a column whose type is not a number, boolean, date, timestamp, enum or uuid and that the file neither scrubs nor lists as kept. The last statement prints the real-email count, which must be 0.
+- **CI.** CI checks that an unmarked database is refused, then marks the split rehearsal's database and scrubs it twice before splitting it, so a migration that adds an unreviewed column fails there.
+
 Each service then runs `prisma migrate resolve --applied 0_init_<svc>` with its own config. A dump taken after the split restores only after `01-roles-and-schemas.sql` has run, because the tables are owned by the service roles. Rehearsed on a copy of the production dump on 2026-11-30, the split took about 0.1 s, and `04` and `migrate status` passed for all four services. The drift check differed only in three extensions production has always carried and nothing uses (`pgcrypto`, `unaccent`, `uuid-ossp`; see the note in the init migration).
 
 **Prisma clients at runtime.** Services moved off the shared `PrismaService` one at a time; all four have moved, and no server composition root builds it any more, the monolith's `AppModule` included. It survives only for the credits CLI's `User` lookup, which has no billing-owned source. The Postgres e2e suites seed and read rows through a whole-database client of their own (`test/utils/whole-database-client.ts`), opened and closed by each suite and never part of the app.
