@@ -85,7 +85,9 @@ absolute paths — compose does not expand `~` there.
 
 `.github/workflows/deploy.yml`, triggered by `workflow_run` on the **CI**
 workflow (`branches: [main]`, gated on `conclusion == 'success'`), plus
-`workflow_dispatch` for manual runs and rollback.
+`workflow_dispatch` for manual runs and rollback. Its job is skipped, dispatch
+included, while the repository variable `DEPLOY_TARGET` is `prod`: prod then
+runs on the cluster and deploys through `deploy-k8s.yml`.
 
 `on: push` is deliberately not used: it starts the deploy _in parallel with_ CI,
 which reads like a gate and is not one. `pull_request` is deliberately absent and
@@ -835,9 +837,13 @@ the restore drill and the rollback.
 `.github/workflows/deploy-k8s.yml` rolls out only the releases whose inputs
 changed. It does nothing until the repository secret `K8S_DEPLOYER_KUBECONFIG`
 exists: each run stops on a GitHub-hosted runner with a notice, and the
-self-hosted runner is never allocated. `deploy.yml` stays the prod path:
-`DEPLOY_TARGET=prod` is refused until the charts have prod values and prod
-smoke origins.
+self-hosted runner is never allocated. The variable `DEPLOY_TARGET` picks the
+environment. With `prod`, every release is rendered with its prod overlay
+(`deploy/helm/values/prod/<svc>.yaml`) and smoked on the prod hosts, and
+`deploy.yml` (compose) skips its deploy job, so only one path ever deploys
+prod. Set `prod` when merges freeze for the cutover, and turn this workflow
+on for prod only after DNS points at the cluster tunnel. An abort sets it back
+to `staging`.
 
 **When it runs.** It fires when CI or Images completes on a push to `main`,
 from this repository. The triggering run's success comes from the event; the
@@ -874,8 +880,10 @@ recorded tag never ran. If it is `pending-install`, `pending-upgrade` or
 person can tell a killed rollout from one still running.
 
 **Per release, in the README's release order**, by
-[`deploy/k8s/roll-out-release.sh <svc> <tag> <origin>`](../deploy/k8s/roll-out-release.sh),
-stopping at the first failure:
+[`DEPLOY_TARGET=<staging|prod> deploy/k8s/roll-out-release.sh <svc> <tag> <origin>`](../deploy/k8s/roll-out-release.sh),
+stopping at the first failure. The target is required. A by-hand prod rollout
+(the cutover) uses the same command under the admin kubeconfig; prod web takes
+only a `prod-<sha>` tag.
 
 1. Schema owners (identity, workspace, billing, conference):
    [`deploy/k8s/backup-schema.sh <svc>`](../deploy/k8s/backup-schema.sh). It
@@ -913,11 +921,11 @@ group of its own, so an automatic run never cancels a queued dispatch.
 
 **Settings.**
 
-| Name                                           | Kind      | What                                                                                                          |
-| ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| `K8S_DEPLOYER_KUBECONFIG`                      | secret    | The namespace-scoped deployer kubeconfig. Unset means the workflow is off.                                    |
-| `DEPLOY_TARGET`                                | variable  | `staging`. Picks the web image tag and the smoke-test origins. `prod` is refused for now.                     |
-| `STAGING_API_BASE_URL`, `STAGING_WEB_BASE_URL` | variables | Staging origins, both required. Refused if either is a live compose host, so a smoke test never reaches prod. |
+| Name                                           | Kind      | What                                                                                                                                                    |
+| ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `K8S_DEPLOYER_KUBECONFIG`                      | secret    | The namespace-scoped deployer kubeconfig. Unset means the workflow is off.                                                                              |
+| `DEPLOY_TARGET`                                | variable  | `staging` or `prod`. Picks the values overlay, the web image tag and the smoke origins. `prod` stops `deploy.yml`.                                      |
+| `STAGING_API_BASE_URL`, `STAGING_WEB_BASE_URL` | variables | Staging origins, both required. Refused if either is a prod host, so a staging smoke test never reaches prod. Prod's origins are fixed in the workflow. |
 
 **Namespace, Pod Security and the deployer credential.** In this order, with
 the admin kubeconfig:
