@@ -5,7 +5,8 @@
 #
 # Asks the usage API for DAILY COST grouped by skuName from the day of
 # --since (the API takes whole days) to tomorrow, prints every SKU with a
-# non-zero amount, and exits 1 if one of them is an A1 SKU. Exit 0 means the
+# non-zero amount, and exits 1 if one of them is an A1 SKU, 2 if no A1 row is
+# reported at all (no evidence either way). Exit 0 means the
 # free allowance covered the node. The usage API can lag by up to about a
 # day, which is why this runs at +24 h and again at +48 h.
 set -euo pipefail
@@ -42,5 +43,10 @@ a1 = [sku for sku in billed if "A1" in sku]
 if a1:
     print("A1 COST FOUND: " + ", ".join(a1))
     sys.exit(1)
-print("no A1 cost")
+# Zero is only evidence if A1 was metered at all: list the A1 rows seen.
+seen = sorted({item.get("sku-name") or "" for item in items if "A1" in (item.get("sku-name") or "")})
+if not seen:
+    print("NO A1 ROWS: usage for the A1 instance is not reported yet; this is not a $0 result")
+    sys.exit(2)
+print("A1 metered at $0: " + ", ".join(seen))
 '

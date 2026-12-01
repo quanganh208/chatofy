@@ -11,6 +11,13 @@
 set -euo pipefail
 peer=${1:?usage: measure-tailscale-path.sh <tailscale peer>}
 
+# The log is committed to a public repository: mask public IPv4 addresses (and
+# their ports) and this host's name. Tailnet (100.64.0.0/10) and private
+# addresses stay, since they are what the measurement is about.
+exec > >(MASK_HOST=$(hostname) perl -pe '
+  s/\b(?!100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)(?!10\.)(?!127\.)(?!192\.168\.)(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/<public-ip>/g;
+  s/\Q$ENV{MASK_HOST}\E/<desktop>/g') 2>&1
+
 echo "== $(date -u +%FT%TZ) $(hostname) -> $peer"
 
 echo "-- netcheck"
