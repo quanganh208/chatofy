@@ -68,8 +68,11 @@ CARRIED: dict[str, list[str]] = {
 }
 # Without these prod cannot keep its sessions, sign anyone in, send a
 # verification or reset mail, or accept a paid order's webhook: refuse.
+# SMTP_HOST and SMTP_PORT have schema defaults (env.schema.ts: smtp.gmail.com,
+# 465) and compose prod relies on them; the credentials have none, and
+# without them MailModule silently falls back to a no-op sender.
 MUST_CARRY = {"AUTH_JWT_PRIVATE_KEY", "AUTH_JWT_SECRET", "AUTH_SECRET", "AUTH_GOOGLE_ID",
-              "AUTH_GOOGLE_SECRET", "SMTP_HOST", "POLAR_WEBHOOK_SECRET"}
+              "AUTH_GOOGLE_SECRET", "SMTP_USER", "SMTP_PASS", "POLAR_WEBHOOK_SECRET"}
 
 SCHEMA_SERVICES = ["identity", "workspace", "billing", "conference"]
 CALLERS = ["workspace", "billing", "conference", "realtime-translate"]
