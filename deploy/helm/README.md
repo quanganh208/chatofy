@@ -8,6 +8,7 @@ lints, renders and validates these charts.
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `chatofy-service/`            | One service: a Deployment, its ClusterIP Service and, for a schema owner, a migrate hook Job. Installed once per service.                            |
 | `values/<svc>.yaml`           | Per-service values: identity, workspace, billing, conference, realtime-translate, web, local-stt, local-tts.                                         |
+| `values/prod/<svc>.yaml`      | Prod overlays, passed after `values/<svc>.yaml`: only what prod changes. See "Prod overlays" below.                                                  |
 | `chatofy-routing/`            | Traefik IngressRoutes and Middleware, the ingress NetworkPolicies, and the HelmChartConfig that sets Traefik's trusted proxies.                      |
 | `check-rendered-manifests.sh` | Renders everything and asserts the invariants below; also proves the charts' own guards refuse bad values.                                           |
 | `chatofy-infra/`              | Postgres, Redis, the cloudflared connector, the nightly encrypted backup to R2, the Postgres/Redis NetworkPolicies, and staging's Mailpit mail sink. |
@@ -17,9 +18,9 @@ lints, renders and validates these charts.
 ## The infra chart
 
 `chatofy-infra` is installed once, before the services, with
-`chatofy-infra/values-staging.yaml` and a values file kept outside the repo
-(`backup.ageRecipient` at least). Pass both on every upgrade; the workflows
-never upgrade this chart. The k3s bootstrap that comes
+`chatofy-infra/values-staging.yaml` (prod: `chatofy-infra/values-prod.yaml`,
+no mail sink) and a values file kept outside the repo (`backup.ageRecipient`
+at least). Pass both on every upgrade; the workflows never upgrade this chart. The k3s bootstrap that comes
 before it is in [`../k3s/README.md`](../k3s/README.md).
 
 - **Cloud node only.** Every pod selects `site=cloud` and tolerates nothing.
@@ -32,7 +33,9 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
   writes Traefik's HelmChartConfig; the routing chart owns it.
 - **Postgres 16** (1 GiB, 20 GiB local-path) admits only `chatofy.db-client`
   pods; **Redis 8** (append-only, compose prod's `maxmemory`, 512 MiB, password
-  from a Secret) admits only `chatofy.redis-client` pods.
+  from a Secret) admits only `chatofy.redis-client` pods. Redis is pinned to
+  the version compose prod runs (8.10.1), so an RDB copied either way at the
+  cutover or a full rollback loads.
 - **Backup.** At 02:00 Asia/Ho_Chi_Minh, `pg_dump -Fc` streams into `age -r` and the
   ciphertext goes to the private `chatofy-db-backups` bucket with a
   bucket-scoped token; the newest 14 are kept. The decrypting key exists only
@@ -127,9 +130,12 @@ so it needs cluster-admin. For a namespace-scoped install, set both
 - **Probes and limits.** Startup, liveness and readiness probes on `/health`
   (`/login` for web, `/healthz` for speech); Kubernetes ignores the images'
   Docker `HEALTHCHECK`. Every container has CPU and memory requests and limits,
-  except that the speech sidecars (local-stt, local-tts) must have no CPU
-  limit. Prod compose runs them unlimited, and a CFS quota throttles their
-  onnx threads (`values/local-stt.yaml`). Their memory limit stays.
+  except that the speech sidecars (local-stt, local-tts) may carry a CPU limit
+  only as Guaranteed QoS, with requests equal to limits for CPU and memory.
+  Staging runs them with no CPU limit, as prod compose does, because a 4-CPU
+  CFS quota throttled their onnx threads (`values/local-stt.yaml`). Prod sets
+  the Guaranteed pair (see "Prod overlays"). A lone CPU limit is refused, and
+  their memory limit stays.
 - **Placement.** Nodes carry `site=cloud` or `site=onprem`, and the desktop
   is tainted `site=onprem:NoSchedule`. Cloud services select `site=cloud`.
   realtime-translate and the speech sidecars select `site=onprem` and tolerate
@@ -251,6 +257,53 @@ works. Staging gets media storage once it has its own bucket and token.
   cloudflared pod carries `app.kubernetes.io/name=cloudflared`, and that
   Traefik's `web` entrypoint listens on container port 8000.
 
+## Prod overlays
+
+Prod reuses the `chatofy` namespace; staging is retired at the cutover and its
+values stay in the repo so it can be rebuilt. A prod release is rendered with
+`-f values/<svc>.yaml -f values/prod/<svc>.yaml`, which
+[`deploy/k8s/roll-out-release.sh`](../k8s/roll-out-release.sh) does when
+`DEPLOY_TARGET=prod` (the variable is required, never defaulted). The overlays
+hold only the differences:
+
+- `WEB_BASE_URL` is `https://chatofy.quanganh208.dev` on the five API services
+  and web, and so is web's `AUTH_URL`. CORS, mailed links, checkout return URLs
+  and Auth.js redirects all derive from them. The API origin and the media
+  origin in web's CSP are baked into the `prod-<sha>` web image, which the
+  script requires for prod.
+- identity and workspace drop `NODE_EXTRA_CA_CERTS` and the `mail-sink-ca`
+  mount: prod mails through the real relay. An env value of `null` in an
+  overlay deletes the key (the chart skips null env values).
+- local-stt and local-tts run 1 replica with Guaranteed QoS (below).
+- Routing: `chatofy-routing/values-prod.yaml` names the two prod hosts.
+  Infra: `chatofy-infra/values-prod.yaml` turns the mail sink off.
+
+Nothing secret is in an overlay. The prod `<svc>-env` Secrets carry what
+compose prod reads from `prod.env`, built fresh and never patched from
+staging's (staging's `SMTP_HOST` names the sink). That includes
+`R2_PUBLIC_BASE_URL` and the other `R2_*` keys in identity-env and
+workspace-env, which staging leaves unset.
+
+**Speech QoS in prod.** On the desktop, earlyoom kills by kernel badness, and
+a Burstable pod scores above 1000, so prod speech would die before a browser.
+A Guaranteed pod scores lowest, at the price of a CPU limit. The prod overlays
+set local-stt to 7000m and local-tts to 4250m, with memory
+at the staging limits (5120Mi, 4Gi). With realtime-translate's 250m request
+that is all 11500m of the node's 11500m and 9.5 GiB of its 12.2 GiB.
+It is the largest pair that fits, and it still throttles. Measured on staging
+on 2026-12-01: one 155 s baseline recording, replayed with voice on, with
+`cpu.stat` read before and after.
+
+| CPU limits (STT / TTS)  | Throttled periods (STT / TTS) | First audio p50 / p90 |
+| ----------------------- | ----------------------------- | --------------------- |
+| none (staging shape)    | 0 / 0                         | 2550 / 3544 ms        |
+| 6000m / 3000m           | 40% / 71%                     | 3184 / 4904 ms        |
+| 7000m / 4250m (shipped) | 27% / 7%                      | 2674 / 3833 ms        |
+
+The <5% target is out of reach on this node while local-stt runs 4 lanes x 4
+onnx threads. One run per row, so read the latency columns as about +120 ms
+p50 for the shipped pair, not as exact figures.
+
 ## Checking locally
 
 ```bash
@@ -258,6 +311,10 @@ deploy/helm/check-rendered-manifests.sh            # needs helm, python3 + PyYAM
 deploy/helm/check-infra-manifests.sh               # same tools
 ```
 
-CI runs the same checks, `helm lint --strict` per values file, kubeconform,
-and shellcheck over `deploy/k3s/*.sh`.
+Both scripts also render the prod set (overlays, `values-prod.yaml`) into
+`<output-dir>/prod` and check it: no staging hostname, no mail-sink CA, prod
+speech at one Guaranteed replica, and no part of the mail sink. CI runs the
+same checks, `helm lint --strict` per values file and per prod overlay,
+Pod Security and kubeconform over both environments, and shellcheck over
+`deploy/k3s/*.sh`.
 It pins the tool versions and the CRD schema commit in `.github/workflows/helm.yml`.

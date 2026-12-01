@@ -1,0 +1,27 @@
+# Prod overlay for local-stt: only what differs from values/local-stt.yaml.
+# Always passed after it (deploy/k8s/roll-out-release.sh, DEPLOY_TARGET=prod).
+#
+# Prod runs it: compose speech is stopped at cutover before this scales up.
+replicas: 1
+
+# Guaranteed QoS: requests equal limits for CPU and memory. On the desktop,
+# earlyoom picks its victim by kernel badness, and a Burstable pod scores
+# above 1000, so prod speech would die before a browser does. A Guaranteed
+# pod scores lowest. The price is a CPU limit, which values/local-stt.yaml
+# leaves off because a 4-CPU quota throttled recognition. The limit here is
+# sized from a throttling measurement on staging (deploy/helm/README.md,
+# "Speech QoS in prod"), and check-rendered-manifests.py accepts a speech CPU
+# limit only when it equals the request.
+#
+# With local-tts and realtime-translate's request this must fit the desktop
+# node's allocatable (11500m CPU, about 12.2 GiB). 7000m + 4250m + 250m is all
+# of it: the largest pair that fits, and it still throttles (README). Another
+# on-prem CPU request, or a larger one for realtime-translate, will not
+# schedule until one of these shrinks.
+resources:
+  requests:
+    cpu: 7000m
+    memory: 5120Mi
+  limits:
+    cpu: 7000m
+    memory: 5120Mi

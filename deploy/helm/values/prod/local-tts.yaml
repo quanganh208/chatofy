@@ -1,0 +1,15 @@
+# Prod overlay for local-tts: only what differs from values/local-tts.yaml.
+# Always passed after it (deploy/k8s/roll-out-release.sh, DEPLOY_TARGET=prod).
+#
+# Prod runs it: compose speech is stopped at cutover before this scales up.
+replicas: 1
+
+# Guaranteed QoS, for the reason given in prod/local-stt.yaml: requests equal
+# limits, CPU sized from the staging throttling measurement.
+resources:
+  requests:
+    cpu: 4250m
+    memory: 4Gi
+  limits:
+    cpu: 4250m
+    memory: 4Gi

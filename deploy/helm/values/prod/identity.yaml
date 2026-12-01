@@ -1,0 +1,14 @@
+# Prod overlay for identity: only what differs from values/identity.yaml.
+# Always passed after it:
+#   -f deploy/helm/values/identity.yaml -f deploy/helm/values/prod/identity.yaml
+# (deploy/k8s/roll-out-release.sh does this for DEPLOY_TARGET=prod).
+env:
+  # Mailed links, checkout return URLs and the CORS origin derive from it.
+  WEB_BASE_URL: https://chatofy.quanganh208.dev
+  # Prod mails through the real SMTP relay; there is no mail sink to trust.
+  # null deletes the key the staging values set.
+  NODE_EXTRA_CA_CERTS: null
+
+# No mail-sink CA mount in prod. An empty list replaces staging's.
+volumes: []
+volumeMounts: []

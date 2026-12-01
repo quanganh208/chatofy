@@ -1,0 +1,8 @@
+# Prod's settings for this chart: the two prod hostnames. Pass it on every
+# prod upgrade:
+#   helm upgrade --install chatofy-routing deploy/helm/chatofy-routing -n chatofy \
+#     -f deploy/helm/chatofy-routing/values-prod.yaml
+# The cloud tunnel's public hostnames must name the same two hosts.
+hosts:
+  api: chatofy-api.quanganh208.dev
+  web: chatofy.quanganh208.dev

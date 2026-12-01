@@ -19,6 +19,9 @@
 #   - with values-staging.yaml, the mail sink relays nothing, serves SMTP over
 #     TLS with a certificate its CA ConfigMap verifies, admits identity and
 #     workspace alone, and both mount that CA; without it, no sink renders;
+#   - with values-prod.yaml (into <output-dir>/prod, with the prod routing
+#     values), all of the above but the sink holds, and no part of the sink
+#     renders;
 #   - the chart itself refuses the misconfigurations below.
 #
 # Usage: deploy/helm/check-infra-manifests.sh [output-dir]
@@ -31,6 +34,7 @@ infra_chart="$here/chatofy-infra"
 routing_chart="$here/chatofy-routing"
 render_values="$infra_chart/ci/render-values.yaml"
 staging_values="$infra_chart/values-staging.yaml"
+prod_values="$infra_chart/values-prod.yaml"
 namespace=chatofy
 
 if [[ $# -ge 1 ]]; then
@@ -51,6 +55,11 @@ if helm template chatofy-infra "$infra_chart" --namespace "$namespace" \
 fi
 helm template chatofy-routing "$routing_chart" --namespace "$namespace" \
   >"$out/chatofy-routing.yaml"
+mkdir -p "$out/prod"
+helm template chatofy-infra "$infra_chart" --namespace "$namespace" \
+  -f "$render_values" -f "$prod_values" >"$out/prod/chatofy-infra.yaml"
+helm template chatofy-routing "$routing_chart" --namespace "$namespace" \
+  -f "$routing_chart/values-prod.yaml" >"$out/prod/chatofy-routing.yaml"
 
 # The chart's own guards: each of these renders must FAIL, with the reason.
 refusals=0
@@ -92,3 +101,4 @@ echo "infra chart guards OK"
 
 # -B: write no bytecode cache into the repo.
 python3 -B "$here/check-infra-manifests.py" "$out"
+python3 -B "$here/check-infra-manifests.py" "$out/prod" --environment prod

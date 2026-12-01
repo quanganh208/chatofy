@@ -1,0 +1,11 @@
+# Prod's settings for this chart, in the repo so every upgrade keeps them.
+# Pass it after the values file kept outside the repo (the age recipient),
+# in place of values-staging.yaml:
+#   helm upgrade --install chatofy-infra deploy/helm/chatofy-infra -n chatofy \
+#     -f <your values file> -f deploy/helm/chatofy-infra/values-prod.yaml
+#
+# No mail sink: prod mails through the real SMTP relay named in identity-env
+# and workspace-env. Turning it off removes Mailpit, its Secret and the
+# mail-sink-ca ConfigMap; the prod service overlays drop the CA mount too.
+mailSink:
+  enabled: false
