@@ -210,7 +210,7 @@ CREATE TABLE "ConferenceTurn" (
 
   -- Translation
   translations JSONB, -- {vi: "...", en: "...", ...} partial map (keyed by language)
-  translationModelUsed VARCHAR(64), -- e.g. gemini-3.5-flash-lite (a model id from translation-model-policy.ts)
+  translationModelUsed VARCHAR(64), -- the model id the translation provider reports as having answered
   translationCostMicros INT, -- Estimated API cost (for billing; optional)
 
   -- Speaker Attribution

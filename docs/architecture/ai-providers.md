@@ -410,8 +410,8 @@ OpenAI-compatible host table in `apps/api/src/libs/ai-provider-registry/register
 environment. `OpenAiCompatibleTranslationProvider` imports the shipped prompt
 rather than owning one, and has no key rotation and no cooldown memory: those
 hosts meter per account, not per project per model. It also serves only its
-row's model, so the model lists in `session/translation-model-policy.ts` do
-not choose its model.
+row's model; the live path passes no model list and leaves the choice to the
+row.
 
 _Command Code, with DeepSeek behind it._ `AI_TRANSLATION_PROVIDER=commandcode`
 is the one selection that calls two hosts. Every translate-path call — the

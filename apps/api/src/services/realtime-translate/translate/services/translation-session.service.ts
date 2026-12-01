@@ -142,10 +142,7 @@ import {
 import type { StreamSocket } from '../session/stream-socket';
 import { HeldClosingVoices } from '../session/held-closing-voices';
 import { LivePreview } from '../session/live-preview';
-import {
-  FINAL_MODELS,
-  SPECULATION_MODELS,
-} from '../session/translation-model-policy';
+import { TRANSLATION_BUDGET_KEY } from '../session/translation-model-policy';
 import {
   MAX_CONCURRENT_MEETING_TURNS,
   MAX_CONCURRENT_TURNS_GLOBAL,
@@ -762,7 +759,6 @@ export class TranslationSessionService implements OnModuleDestroy {
         {
           audio: audio.toWav(),
           mimeType: 'audio/wav',
-          models: SPECULATION_MODELS,
           purpose: 'speculation',
           // A guess most turns throw away; the homophone repair on it costs
           // a call whether or not the guess is the one shown.
@@ -1212,7 +1208,6 @@ export class TranslationSessionService implements OnModuleDestroy {
                   {
                     audio: audio.toWav(),
                     mimeType: 'audio/wav',
-                    models: FINAL_MODELS,
                     purpose: 'final',
                     hints: session.hints,
                     learnedTerms: this.context.learnedTerms(socket),
@@ -1655,7 +1650,6 @@ export class TranslationSessionService implements OnModuleDestroy {
           plan,
           hints,
           learnedTerms,
-          models: FINAL_MODELS,
           context: turn.context,
           continuesCut: turn.continuesCut,
           restoreDisplay: restoreRequestFor(
@@ -1748,7 +1742,6 @@ export class TranslationSessionService implements OnModuleDestroy {
           {
             audio: audio.toWav(),
             mimeType: 'audio/wav',
-            models: FINAL_MODELS,
             purpose: 'final',
             hints,
             learnedTerms,
@@ -1800,7 +1793,6 @@ export class TranslationSessionService implements OnModuleDestroy {
       text: sourceText,
       source: plan.recognition,
       targets: plan.targets,
-      models: FINAL_MODELS,
       purpose: 'final',
       hints,
       context: turn.context,
@@ -1967,7 +1959,7 @@ export class TranslationSessionService implements OnModuleDestroy {
     return {
       label: `session=${session.sessionId}`,
       allow: () => {
-        const model = FINAL_MODELS[0] ?? '';
+        const model = TRANSLATION_BUDGET_KEY;
         if (!this.budget.canSpend(session.userId, model)) return false;
         this.budget.spend(session.userId, model);
         return true;
@@ -1987,7 +1979,6 @@ export class TranslationSessionService implements OnModuleDestroy {
       translated,
       session.languages.recognition,
       {
-        models: FINAL_MODELS,
         hints: session.hints,
         scriptRetry: this.scriptRetryFor(session),
       },
@@ -2059,7 +2050,7 @@ export class TranslationSessionService implements OnModuleDestroy {
       const translation = language && translations[language];
       if (!language || !translation) return {};
 
-      const model = FINAL_MODELS[0] ?? '';
+      const model = TRANSLATION_BUDGET_KEY;
       if (!this.budget.canSpend(session.userId, model)) {
         this.logger.log(
           'loanword respelling skipped, translation budget spent',

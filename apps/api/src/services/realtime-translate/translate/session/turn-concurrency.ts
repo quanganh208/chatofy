@@ -3,8 +3,8 @@ import { MAX_TURN_BYTES } from './turn-audio';
 /**
  * How many turns may be in flight at once, and why each number is what it is.
  *
- * Kept apart from `translation-model-policy.ts`, which is about which models a
- * turn may spend. These are not quota decisions: they bound memory and CPU on
+ * Kept apart from `translation-model-policy.ts`, which is about how much
+ * translation a turn may spend. These are not spend decisions: they bound memory and CPU on
  * this machine, and they are answered by the sidecars' throughput rather than by
  * anyone's per-minute ceiling. Both files follow the same rule — the reasoning
  * travels with the constant.

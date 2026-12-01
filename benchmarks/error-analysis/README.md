@@ -101,8 +101,8 @@ That was settled by re-running both arms on both models rather than by argument:
 On 3.5 it roughly doubles the rows whose words are right, which is the shape the
 original recording has; on 3.1 it does not help at all. That is why the two
 models are not interchangeable here, and why this benchmark measures 3.5: it
-leads `FINAL_MODELS`, so it answers with the sentence a user actually receives.
-`gemini-3.1-flash-lite` leads only `SPECULATION_MODELS`, whose output is
+led `FINAL_MODELS` at the time, so it answered with the sentence a user received.
+`gemini-3.1-flash-lite` led only `SPECULATION_MODELS`, whose output is
 provisional — so on the evidence here the glossary does not improve the live
 provisional line, only the answer that replaces it.
 

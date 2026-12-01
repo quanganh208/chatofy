@@ -84,9 +84,10 @@ function percentile(values, fraction) {
  * one, `gemini-3.1-flash-lite` takes the speculations. Summing them into one figure
  * hides the fact that either can hit its own ceiling while the total looks fine.
  *
- * The mapping mirrors `session/translation-model-policy.ts`. If that file's ladders
- * change, this has to change with it — which is why the model names are stated here
- * rather than inferred.
+ * The mapping mirrors the Gemini ladders `session/translation-model-policy.ts` held
+ * until 2026-12-01, which is what every recorded run here was made under. A run on
+ * today's translation host needs its own mapping — which is why the model names are
+ * stated here rather than inferred.
  */
 function requestsByModel(turns) {
   const final = 'gemini-3.5-flash-lite';

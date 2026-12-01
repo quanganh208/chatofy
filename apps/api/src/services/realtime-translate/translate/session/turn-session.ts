@@ -17,8 +17,8 @@ import { PartialTranscriptScheduler } from '../audio/partial-transcript-schedule
 import { LiveTranslationTrigger } from '../audio/live-translation-trigger';
 import { TranslationBudget } from '../audio/translation-budget';
 import {
-  LIVE_TRANSLATION_MODELS,
   MAX_SPECULATIONS_PER_TURN,
+  TRANSLATION_BUDGET_KEY,
 } from './translation-model-policy';
 import { StreamingCommitter } from '../audio/streaming-committer';
 import type { TranslatedTurnText } from '../services/pipeline-translator.service';
@@ -295,7 +295,7 @@ export class TurnSession {
         () => this.languages.recognition,
       ),
       userId: this.userId,
-      model: LIVE_TRANSLATION_MODELS[0] ?? '',
+      model: TRANSLATION_BUDGET_KEY,
     });
   }
 
