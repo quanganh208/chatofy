@@ -769,10 +769,13 @@ rendered chart pod against `restricted` with
 
 Then run
 [`deploy/k8s/make-deployer-kubeconfig.sh`](../deploy/k8s/make-deployer-kubeconfig.sh)
-`[--duration 720h]`:
+`[--duration 720h | --no-expiry]`:
 
 - It refuses a namespace without `restricted`.
-- It mints a token with `kubectl create token --duration`.
+- It mints a token with `kubectl create token --duration`, or with
+  `--no-expiry` reads a token that never expires from the Secret
+  `deployer-token` (type `kubernetes.io/service-account-token`), creating it
+  if needed.
 - It writes `~/.kube/chatofy-deployer.yaml` (0600) without ever printing the
   token.
 - It keeps the file only if it can deploy in `chatofy` and cannot read
@@ -780,7 +783,9 @@ Then run
 
 Store it with
 `gh secret set K8S_DEPLOYER_KUBECONFIG < ~/.kube/chatofy-deployer.yaml`, and
-repeat before the token expires. The workflow refuses a kubeconfig that could
+repeat before the token expires. Prod uses `--no-expiry`, so nothing has to be
+renewed; revoke it with `kubectl -n chatofy delete secret deployer-token`,
+then mint and store a new one. The workflow refuses a kubeconfig that could
 do more, such as the admin one.
 
 **Helm's release records live in ConfigMaps.** Run every `helm` command
