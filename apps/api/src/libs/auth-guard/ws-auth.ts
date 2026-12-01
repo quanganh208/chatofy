@@ -93,6 +93,33 @@ export function isAuthRefusal(err: unknown): boolean {
   return err instanceof HttpException && [401, 403].includes(err.getStatus());
 }
 
+/** How deep {@link describeWithCauses} follows `cause`; the chain is short. */
+const MAX_CAUSE_DEPTH = 4;
+
+/**
+ * An error's message followed by each `cause` under it, outermost first.
+ *
+ * "Identity is unavailable" on its own does not say whether the call timed
+ * out, was refused or got a 5xx, and each points somewhere else (DNS and the
+ * tunnel, identity's pod, identity's own errors). The cause chain carries that,
+ * and messages only: never headers, so no credential reaches the log.
+ */
+export function describeWithCauses(err: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = err;
+  for (let depth = 0; current != null && depth < MAX_CAUSE_DEPTH; depth += 1) {
+    parts.push(
+      current instanceof Error
+        ? `${current.name}: ${current.message}`
+        : typeof current === 'string'
+          ? current
+          : 'non-error value',
+    );
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return parts.join(' <- ');
+}
+
 /** The close code for a live socket whose re-check failed with `err`. */
 export const closeCodeForFailedRecheck = (err: unknown): 1008 | 1013 =>
   isAuthRefusal(err) ? 1008 : 1013;
@@ -142,7 +169,9 @@ export function createVerifyClient(verify: TokenVerifier, logger?: Logger) {
       (err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
         if (!isAuthRefusal(err)) {
-          logger?.warn(`could not check a socket upgrade: ${message}`);
+          logger?.warn(
+            `could not check a socket upgrade: ${describeWithCauses(err)}`,
+          );
           cb(false, 503, 'Service Unavailable');
           return;
         }

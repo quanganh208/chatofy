@@ -17,8 +17,24 @@ import {
 import type { IdentityClientPort } from './identity-client.port';
 import { IdentityUnavailableError } from './identity-unavailable.error';
 
-/** Identity answers from one indexed read; past this it is treated as down. */
+/**
+ * Identity answers from one indexed read; past this an ATTEMPT is given up.
+ * The budget is per attempt, not per call: see {@link IDENTITY_ATTEMPTS}.
+ */
 export const IDENTITY_TIMEOUT_MS = 1_500;
+
+/**
+ * Every call here is a read, so a call that got no answer is tried once more.
+ *
+ * Why not a longer timeout instead: a caller on another site resolves
+ * identity's name through cluster DNS across the tunnel, over UDP. When one of
+ * those packets is lost, musl resends it only after 2.5 s, so that lookup
+ * takes ~2.6 s while the next one takes ~140 ms. A second attempt with a fresh
+ * lookup answers in ~1.7 s in total. A 3 s timeout would answer in ~2.6 s with
+ * almost no margin, and would never cover a stale keep-alive socket being
+ * reset. A real outage costs both designs the same 3 s.
+ */
+export const IDENTITY_ATTEMPTS = 2;
 
 export interface HttpIdentityClientOptions {
   baseUrl: string;
@@ -80,26 +96,33 @@ export class HttpIdentityClient implements IdentityClientPort {
     path: string,
     body?: unknown,
   ): Promise<InternalResponse> {
-    try {
-      return await internalRequest(
-        {
-          baseUrl: this.options.baseUrl,
-          identity: this.options.identity,
-          timeoutMs: this.options.timeoutMs ?? IDENTITY_TIMEOUT_MS,
-          ...(this.options.fetchImpl
-            ? { fetchImpl: this.options.fetchImpl }
-            : {}),
-        },
-        method,
-        path,
-        body,
-      );
-    } catch (err) {
-      if (err instanceof InternalTransportError) {
-        throw new IdentityUnavailableError(err.message, { cause: err });
+    // Only a call that got NO answer is retried. An answer, whatever its
+    // status, is returned for `parse` to map; a 5xx is not tried again.
+    let lastError: InternalTransportError | undefined;
+    for (let attempt = 0; attempt < IDENTITY_ATTEMPTS; attempt += 1) {
+      try {
+        return await internalRequest(
+          {
+            baseUrl: this.options.baseUrl,
+            identity: this.options.identity,
+            timeoutMs: this.options.timeoutMs ?? IDENTITY_TIMEOUT_MS,
+            ...(this.options.fetchImpl
+              ? { fetchImpl: this.options.fetchImpl }
+              : {}),
+          },
+          method,
+          path,
+          body,
+        );
+      } catch (err) {
+        if (!(err instanceof InternalTransportError)) throw err;
+        lastError = err;
       }
-      throw err;
     }
+    throw new IdentityUnavailableError(
+      lastError?.message ?? 'identity did not answer',
+      { cause: lastError },
+    );
   }
 
   /** The success envelope's `data`, checked against its contract. */

@@ -53,10 +53,15 @@ monolith, HTTP for the split.
   path middleware (`internal-path.middleware.ts`) canonicalises the path first, so a
   mixed-case or encoded spelling cannot slip past. A refusal answers 404, by design, so
   a probe learns nothing.
-- The identity client's timeout is `IDENTITY_TIMEOUT_MS` in
-  `libs/identity-client/http-identity-client.ts`. A call that times out is an outage,
+- The identity client's timeout is `IDENTITY_TIMEOUT_MS` (1.5 s) per attempt, in
+  `libs/identity-client/http-identity-client.ts`. Every identity call is a read, so a
+  call that gets no answer (a timeout, a reset or a refused connection) is tried once
+  more. A desktop pod resolves identity through CoreDNS on the cloud node, over UDP
+  across Tailscale. When a packet is lost there, musl resends it only after 2.5 s, and
+  the second attempt is what absorbs that. A call that fails both attempts is an outage,
   not a refusal: 503 on HTTP, 1013 on a socket (see
-  [Authentication](./authentication.md#websocket-auth-refused-at-the-upgrade)).
+  [Authentication](./authentication.md#websocket-auth-refused-at-the-upgrade)). An
+  answer, a 5xx included, is never retried.
 
 ## Events
 
