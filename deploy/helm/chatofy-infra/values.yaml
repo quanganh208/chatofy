@@ -28,6 +28,10 @@ images:
   curl:
     repository: curlimages/curl
     tag: '8.23.0'
+  # The staging mail sink (mailSink below).
+  mailpit:
+    repository: axllent/mailpit
+    tag: v1.34.1
 imagePullPolicy: IfNotPresent
 
 postgres:
@@ -126,3 +130,19 @@ backup:
     limits:
       cpu: 500m
       memory: 256Mi
+
+# A mail sink for staging: Mailpit, with no relay, so a registration's mail is
+# caught instead of sent. Off by default; values-staging.yaml turns it on.
+# Only identity and workspace reach its SMTP port; its UI is reached by
+# port-forward only. See templates/mail-sink.yaml for the TLS it serves and how
+# identity and workspace come to trust it.
+mailSink:
+  enabled: false
+  maxMessages: 500
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi

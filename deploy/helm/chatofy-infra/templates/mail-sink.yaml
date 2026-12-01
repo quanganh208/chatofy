@@ -1,0 +1,196 @@
+{{- if .Values.mailSink.enabled }}
+{{- /*
+Staging's mail sink: Mailpit, so a registration can finish without real mail.
+It has no relay configured, so nothing it receives reaches a real mailbox.
+identity and workspace send to it with SMTP_HOST=mailpit.<namespace>.svc and
+SMTP_PORT=1025 in their <svc>-env (any SMTP_USER/SMTP_PASS is accepted).
+
+The API's SMTP transport always uses implicit TLS and verifies the server, so
+Mailpit serves a certificate signed by a CA this chart generates. The CA's key
+is never stored: it signs the server certificate once and is dropped, so no
+other certificate can ever chain to it. The server certificate and key go in
+the Secret `<name>-tls`; the CA certificate, which is public, in the ConfigMap
+`mail-sink-ca` that identity's and workspace's values mount and name in
+NODE_EXTRA_CA_CERTS. Both are looked up on every upgrade and kept, so the CA
+the services trust never changes under them. Delete both to rotate, then
+restart identity and workspace (Node reads the extra CAs at start).
+`helm template` has no cluster to look up, so it renders a fresh pair.
+*/ -}}
+{{- /* SMTP_HOST in identity-env and workspace-env names this Service. */ -}}
+{{- $name := "mailpit" -}}
+{{- $secret := lookup "v1" "Secret" .Release.Namespace (printf "%s-tls" $name) -}}
+{{- $caMap := lookup "v1" "ConfigMap" .Release.Namespace "mail-sink-ca" -}}
+{{- $crt := "" -}}
+{{- $key := "" -}}
+{{- $caCrt := "" -}}
+{{- if and $secret $caMap (index ($secret.data | default dict) "tls.crt") (index ($secret.data | default dict) "tls.key") (index ($caMap.data | default dict) "ca.crt") -}}
+{{- $crt = index $secret.data "tls.crt" | b64dec -}}
+{{- $key = index $secret.data "tls.key" | b64dec -}}
+{{- $caCrt = index $caMap.data "ca.crt" -}}
+{{- else -}}
+{{- $ca := genCA "chatofy staging mail sink CA" 3650 -}}
+{{- $dns := list $name (printf "%s.%s.svc" $name .Release.Namespace) (printf "%s.%s.svc.cluster.local" $name .Release.Namespace) -}}
+{{- $cert := genSignedCert (printf "%s.%s.svc" $name .Release.Namespace) nil $dns 3650 $ca -}}
+{{- $crt = $cert.Cert -}}
+{{- $key = $cert.Key -}}
+{{- $caCrt = $ca.Cert -}}
+{{- end -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}-tls
+  labels:
+    {{- include "chatofy-infra.labels" (dict "name" $name "root" .) | nindent 4 }}
+type: kubernetes.io/tls
+data:
+  tls.crt: {{ $crt | b64enc }}
+  tls.key: {{ $key | b64enc }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mail-sink-ca
+  labels:
+    {{- include "chatofy-infra.labels" (dict "name" $name "root" .) | nindent 4 }}
+data:
+  ca.crt: |
+    {{- $caCrt | trim | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chatofy-infra.labels" (dict "name" $name "root" .) | nindent 4 }}
+spec:
+  replicas: 1
+  # The message store is an emptyDir: one pod, replaced, never two at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "chatofy-infra.selectorLabels" (dict "name" $name "root" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chatofy-infra.selectorLabels" (dict "name" $name "root" .) | nindent 8 }}
+      annotations:
+        # A new certificate restarts Mailpit, which reads it only at start.
+        checksum/tls: {{ $crt | sha256sum }}
+    spec:
+      {{- include "chatofy-infra.cloudPlacement" . | nindent 6 }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "chatofy-infra.podSecurityContext" (dict "uid" 1000) | nindent 8 }}
+      containers:
+        - name: mailpit
+          image: {{ include "chatofy-infra.image" (dict "root" . "image" "mailpit") }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          securityContext:
+            {{- include "chatofy-infra.containerSecurityContext" . | nindent 12 }}
+            readOnlyRootFilesystem: true
+          env:
+            - name: MP_DATABASE
+              value: /data/mailpit.db
+            - name: MP_MAX_MESSAGES
+              value: {{ .Values.mailSink.maxMessages | quote }}
+            - name: MP_SMTP_TLS_CERT
+              value: /tls/tls.crt
+            - name: MP_SMTP_TLS_KEY
+              value: /tls/tls.key
+            # Implicit TLS only, matching the API's transport.
+            - name: MP_SMTP_REQUIRE_TLS
+              value: "true"
+            # No outbound calls: the sink never phones home for releases.
+            - name: MP_DISABLE_VERSION_CHECK
+              value: "true"
+            # The services authenticate with whatever SMTP_USER/SMTP_PASS
+            # their Secret holds; the sink checks none of it.
+            - name: MP_SMTP_AUTH_ACCEPT_ANY
+              value: "true"
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: http
+              containerPort: 8025
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.mailSink.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tls
+          secret:
+            secretName: {{ $name }}-tls
+---
+# SMTP only. The web UI (8025) is not in the Service: read mail with
+#   kubectl -n <namespace> port-forward deploy/{{ $name }} 8025:8025
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "chatofy-infra.labels" (dict "name" $name "root" .) | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "chatofy-infra.selectorLabels" (dict "name" $name "root" .) | nindent 4 }}
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: smtp
+---
+# Only the two services that send mail may reach SMTP; nothing reaches the UI
+# port (a port-forward enters the pod directly and needs no policy).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-from-mail-senders
+  labels:
+    {{- include "chatofy-infra.labels" (dict "name" $name "root" .) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "chatofy-infra.selectorLabels" (dict "name" $name "root" .) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 1025
+      from:
+        {{- range list "identity" "workspace" }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+              app.kubernetes.io/part-of: chatofy
+        {{- end }}
+{{- end }}

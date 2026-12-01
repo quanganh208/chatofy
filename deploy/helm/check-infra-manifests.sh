@@ -2,7 +2,7 @@
 # Renders the chatofy-infra chart (with the routing chart it meets at
 # cloudflared) and asserts what must hold before it is applied to a cluster:
 #
-#   - no Secret is rendered and every credential is a secretKeyRef; the chart
+#   - no Secret is rendered but the mail sink's TLS pair, and every credential is a secretKeyRef; the chart
 #     never writes Traefik's HelmChartConfig (the routing chart owns it);
 #   - every pod is pinned to the cloud node, tolerates nothing, runs non-root,
 #     has requests, limits and (long-running ones) probes, and a pinned image;
@@ -16,6 +16,9 @@
 #   - the backup runs at 02:00 Asia/Ho_Chi_Minh, pipes pg_dump -Fc into age, checks
 #     the age binary's digest, uploads privately to chatofy-db-backups, keeps
 #     14 and stays under 256 MiB per container;
+#   - with values-staging.yaml, the mail sink relays nothing, serves SMTP over
+#     TLS with a certificate its CA ConfigMap verifies, admits identity and
+#     workspace alone, and both mount that CA; without it, no sink renders;
 #   - the chart itself refuses the misconfigurations below.
 #
 # Usage: deploy/helm/check-infra-manifests.sh [output-dir]
@@ -27,6 +30,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 infra_chart="$here/chatofy-infra"
 routing_chart="$here/chatofy-routing"
 render_values="$infra_chart/ci/render-values.yaml"
+staging_values="$infra_chart/values-staging.yaml"
 namespace=chatofy
 
 if [[ $# -ge 1 ]]; then
@@ -38,7 +42,13 @@ else
 fi
 
 helm template chatofy-infra "$infra_chart" --namespace "$namespace" \
-  -f "$render_values" >"$out/chatofy-infra.yaml"
+  -f "$render_values" -f "$staging_values" >"$out/chatofy-infra.yaml"
+# The sink is staging's alone: off by default, nothing of it renders.
+if helm template chatofy-infra "$infra_chart" --namespace "$namespace" \
+  -f "$render_values" | grep -qE '^ *name: (mailpit|mail-sink-ca)$'; then
+  echo "the mail sink renders without mailSink.enabled"
+  exit 1
+fi
 helm template chatofy-routing "$routing_chart" --namespace "$namespace" \
   >"$out/chatofy-routing.yaml"
 
@@ -72,6 +82,8 @@ must_refuse "unpinned age digest" "must be sha256 hex digests" \
   -f "$render_values" --set backup.age.sha256.arm64=
 must_refuse "no tunnel connector" "cloudflared.replicas must be at least 1" \
   -f "$render_values" --set cloudflared.replicas=0
+must_refuse "latest mail sink image" "must pin a version, not latest" \
+  -f "$render_values" -f "$staging_values" --set images.mailpit.tag=latest
 if [[ $refusals -gt 0 ]]; then
   echo "$refusals infra chart guard(s) did not hold"
   exit 1

@@ -134,7 +134,11 @@ deploys them yet:
   is skipped with a notice and not published. Prod builds and publishes on
   its own either way. Once staging is enabled it also needs
   `STAGING_R2_PUBLIC_BASE_URL`, or its legs fail before building: an image
-  without the R2 origin blocks every avatar in its CSP `img-src`.
+  without the R2 origin blocks every avatar in its CSP `img-src`. Staging's is
+  `https://chatofy-next-cdn.quanganh208.dev`, reserved for a staging bucket
+  that does not exist yet. It must never be the prod media origin: staging's
+  scrubbed data still names prod object keys (see
+  [`deploy/helm/README.md`](../deploy/helm/README.md#secrets)).
 
 See [Per-service images](./architecture/modules-extension-ci.md#cicd).
 
@@ -804,8 +808,11 @@ Prod is the compose stack above.
 - `chatofy-infra` is the cloud side the services run on: Postgres 16, Redis 8,
   the cloudflared connector of a new staging tunnel, and a nightly
   `pg_dump -Fc` encrypted with `age` on the way out and uploaded to the private
-  R2 bucket `chatofy-db-backups` (never the public media bucket). Every pod is
-  pinned to the cloud node, and the chart renders no Secret.
+  R2 bucket `chatofy-db-backups` (never the public media bucket). On staging
+  (`values-staging.yaml`) it also runs a Mailpit mail sink with no relay, so
+  registration mail is caught; identity and workspace trust its generated CA
+  through their repo values. Every pod is pinned to the cloud node, and the
+  chart renders no Secret but that sink's TLS pair.
 - `.github/workflows/helm.yml` lints, renders and validates the three charts
   on every change, runs `deploy/helm/check-rendered-manifests.sh` and
   `check-infra-manifests.sh` without a cluster, and shellchecks

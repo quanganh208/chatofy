@@ -1,0 +1,6 @@
+# Staging's settings for this chart, in the repo so every upgrade keeps them.
+# Pass it before the values file kept outside the repo (the age recipient):
+#   helm upgrade --install chatofy-infra deploy/helm/chatofy-infra -n chatofy \
+#     -f deploy/helm/chatofy-infra/values-staging.yaml -f <your values file>
+mailSink:
+  enabled: true
