@@ -54,9 +54,17 @@ default_client=$(in_image 'find node_modules -type d -name .prisma')
 [[ -z $default_client ]] || fail "default Prisma client present: $default_client"
 echo "ok: generated Prisma clients: ${expected:-none}"
 
+# The owner's credits CLI ships in the billing image (run with kubectl exec).
+# Each entrypoint must be there, and with no configuration one must refuse by
+# naming its database variable rather than crash on a missing module.
 if [[ $SERVICE == billing ]]; then
-  in_image 'test ! -e dist/services/billing/cli' || fail "the monolith-only credits CLI is present"
-  echo "ok: no credits CLI"
+  for cli in credits-grant credits-void credits-resolve-payment credits-cost-report; do
+    in_image "test -f dist/services/billing/cli/$cli.js" || fail "the credits CLI $cli.js is missing"
+  done
+  refusal=$(docker run --rm --entrypoint node "$IMAGE" dist/services/billing/cli/credits-cost-report.js 2>&1) &&
+    fail "the credits CLI ran with no configuration"
+  grep -q BILLING_DATABASE_URL <<<"$refusal" || fail "the credits CLI did not refuse on BILLING_DATABASE_URL: ${refusal:0:300}"
+  echo "ok: credits CLI present and refuses without BILLING_DATABASE_URL"
 fi
 
 if [[ $OWNS_SCHEMA == 1 ]]; then
