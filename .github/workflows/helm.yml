@@ -10,7 +10,7 @@ name: Helm
 # cloudflared's label, no Secret rendered but the staging mail sink's TLS
 # pair, private encrypted backups, the mail sink relaying nothing).
 # shellcheck covers the k3s node scripts under deploy/k3s and the rollout
-# scripts under deploy/k8s, whose manifests kubeconform validates, whose
+# and cutover scripts under deploy/k8s, whose manifests kubeconform validates, whose
 # change map has its own test, and whose Pod Security check the rendered
 # charts must pass. Nothing here deploys or installs k3s.
 
@@ -129,7 +129,10 @@ jobs:
           "$RUNNER_TEMP"/rendered-infra/*.yaml "$RUNNER_TEMP"/rendered-infra/prod/*.yaml
 
       - name: Shellcheck
-        run: shellcheck -x deploy/k3s/*.sh deploy/helm/*.sh deploy/k8s/*.sh
+        # nullglob: deploy/k8s/cutover may not exist on every branch.
+        run: |
+          shopt -s nullglob
+          shellcheck -x deploy/k3s/*.sh deploy/helm/*.sh deploy/k8s/*.sh deploy/k8s/cutover/*.sh
 
       - name: Test the rollout change map
         run: deploy/k8s/test-service-changed.sh
