@@ -84,4 +84,16 @@ Install chatofy-routing with --set 'traefik.trustedIPs={$pod_cidr}' (and keep it
 fi
 log "Traefik trustedIPs $trusted = $cloud podCIDR: OK"
 
+# A LoadBalancer or NodePort Traefik would take node-port traffic that kube-proxy
+# masquerades into the trusted range; the render check cannot see the live type.
+if kubectl -n kube-system get svc traefik >/dev/null 2>&1; then
+  svc_type="$(kubectl -n kube-system get svc traefik -o jsonpath='{.spec.type}')"
+  node_ports="$(kubectl -n kube-system get svc traefik -o jsonpath='{.spec.ports[*].nodePort}')"
+  [[ $svc_type == ClusterIP && -z $node_ports ]] ||
+    die "Traefik's Service is $svc_type${node_ports:+ with node ports $node_ports}; install chatofy-routing so it is ClusterIP"
+  log "Traefik Service is ClusterIP with no node ports: OK"
+else
+  log "Traefik Service not found yet; rerun after installing chatofy-routing"
+fi
+
 kubectl get nodes -L site

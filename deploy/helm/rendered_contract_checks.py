@@ -183,7 +183,7 @@ def check_traefik_config(rendered: dict[str, list[dict]]) -> list[str]:
         return ["no HelmChartConfig for k3s's Traefik"]
     values = yaml.safe_load(configs[0]["spec"]["valuesContent"]) or {}
     problems: list[str] = []
-    if values.get("service", {}).get("type") != "ClusterIP":
+    if values.get("service", {}).get("spec", {}).get("type") != "ClusterIP":
         problems.append("Traefik's Service must be ClusterIP (no node-published entry)")
     trusted = values.get("ports", {}).get("web", {}).get("forwardedHeaders", {}).get("trustedIPs") or []
     if not trusted:

@@ -9,8 +9,9 @@
 #   node-ip / advertise-address  this host's tailscale0 address
 #   flannel-iface tailscale0     pod traffic between the sites rides Tailscale
 #   node-label site=cloud        cloud workloads select it
-#   disable servicelb            nothing is published on a node port; the only
-#                                way in is the cloudflared tunnel
+#   disable servicelb            no klipper-lb pods; Traefik's Service is made
+#                                ClusterIP by the routing chart (a LoadBalancer
+#                                Service would still get node ports)
 #   secrets-encryption           Secrets are encrypted at rest in the datastore
 #   write-kubeconfig-mode 0600   the admin kubeconfig is root's alone
 #
