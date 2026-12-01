@@ -9,3 +9,10 @@
 # mail-sink-ca ConfigMap; the prod service overlays drop the CA mount too.
 mailSink:
   enabled: false
+
+# Prod dumps every six hours (00:00, 06:00, 12:00 and 18:00 in
+# Asia/Ho_Chi_Minh), so a restore loses at most six hours of data, and keeps
+# 56 of them: the same two weeks the nightly staging backup keeps.
+backup:
+  schedule: '0 */6 * * *'
+  keep: 56

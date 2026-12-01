@@ -32,7 +32,9 @@ REPO = HERE.parents[1]
 INFRA = "chatofy-infra"
 ROUTING = "chatofy-routing"
 BACKUP_BUCKET = "chatofy-db-backups"
-BACKUP_SCHEDULE = "0 2 * * *"
+# Staging dumps nightly at 02:00 and keeps two weeks; prod dumps every six
+# hours and keeps the same two weeks (4 x 14).
+BACKUP_SCHEDULE = {"staging": ("0 2 * * *", 14), "prod": ("0 */6 * * *", 56)}
 BACKUP_TIME_ZONE = "Asia/Ho_Chi_Minh"
 BACKUP_MEMORY_LIMIT = 256 * 2**20
 POSTGRES_MEMORY_LIMIT = 2**30
@@ -241,13 +243,14 @@ def check_cloudflared(docs: list[dict], routing: list[dict]) -> None:
         fail("cloudflared's tunnel token is not read from a Secret")
 
 
-def check_backup(docs: list[dict]) -> None:
+def check_backup(docs: list[dict], environment: str) -> None:
+    schedule, keep = BACKUP_SCHEDULE[environment]
     cron = by_kind(docs, "CronJob").get("pg-backup")
     if cron is None:
         fail("CronJob/pg-backup was not rendered")
         return
-    if cron["spec"].get("schedule") != BACKUP_SCHEDULE or cron["spec"].get("timeZone") != BACKUP_TIME_ZONE:
-        fail(f"backup runs at {cron['spec'].get('schedule')!r} {cron['spec'].get('timeZone')}, expected 02:00 {BACKUP_TIME_ZONE}")
+    if cron["spec"].get("schedule") != schedule or cron["spec"].get("timeZone") != BACKUP_TIME_ZONE:
+        fail(f"backup runs at {cron['spec'].get('schedule')!r} {cron['spec'].get('timeZone')}, expected {schedule!r} {BACKUP_TIME_ZONE}")
     if cron["spec"].get("concurrencyPolicy") != "Forbid":
         fail("two backups may run at once")
     if cron["spec"].get("failedJobsHistoryLimit", 1) < 1:
@@ -276,8 +279,8 @@ def check_backup(docs: list[dict]) -> None:
         fail(f"backups go to {env.get('BUCKET', {}).get('value')!r}, not the private {BACKUP_BUCKET}")
     if env.get("RCLONE_CONFIG_R2_ACL", {}).get("value") != "private":
         fail("backups are not uploaded with the private ACL")
-    if int(env.get("KEEP", {}).get("value", 0)) != 14:
-        fail(f"backups keep {env.get('KEEP', {}).get('value')} dumps, expected 14")
+    if int(env.get("KEEP", {}).get("value", 0)) != keep:
+        fail(f"backups keep {env.get('KEEP', {}).get('value')} dumps, expected {keep}")
     for key in ("R2_ACCOUNT_ID", "RCLONE_CONFIG_R2_ACCESS_KEY_ID", "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY"):
         if "secretKeyRef" not in env.get(key, {}).get("valueFrom", {}):
             fail(f"backup {key} is not read from a Secret")
@@ -430,7 +433,7 @@ def main() -> None:
     check_postgres(docs)
     check_redis(docs)
     check_cloudflared(docs, rendered[ROUTING])
-    check_backup(docs)
+    check_backup(docs, environment)
     check_client_policies(docs)
     check_no_onprem_db_client()
     if environment == "prod":

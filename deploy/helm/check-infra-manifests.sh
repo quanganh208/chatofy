@@ -13,9 +13,10 @@
 #     Secret and not on its command line;
 #   - Postgres admits only chatofy.db-client pods, Redis only
 #     chatofy.redis-client ones, and no on-prem service is a db client;
-#   - the backup runs at 02:00 Asia/Ho_Chi_Minh, pipes pg_dump -Fc into age, checks
-#     the age binary's digest, uploads privately to chatofy-db-backups, keeps
-#     14 and stays under 256 MiB per container;
+#   - the backup runs at 02:00 Asia/Ho_Chi_Minh and keeps 14 (prod: every six
+#     hours, keeping 56), pipes pg_dump -Fc into age, checks the age binary's
+#     digest, uploads privately to chatofy-db-backups and stays under 256 MiB
+#     per container;
 #   - with values-staging.yaml, the mail sink relays nothing, serves SMTP over
 #     TLS with a certificate its CA ConfigMap verifies, admits identity and
 #     workspace alone, and both mount that CA; without it, no sink renders;
