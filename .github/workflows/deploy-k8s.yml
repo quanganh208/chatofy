@@ -12,8 +12,8 @@ name: Deploy k8s
 # and nothing reaches the self-hosted one. The repository variable
 # DEPLOY_TARGET picks the environment: staging, or prod, which renders each
 # release with deploy/helm/values/prod/<svc>.yaml on top of its values and
-# smokes the prod hosts. deploy.yml (compose) runs only while DEPLOY_TARGET is
-# not prod, so the two paths never both deploy.
+# smokes the prod hosts. This is the only deploy path: the compose deploy
+# (deploy.yml) was retired when the rollback window closed on 2026-12-01.
 #
 # Trigger. A commit deploys only when BOTH CI and Images concluded success for
 # it on a push to main. Images runs on every main push, unfiltered, so a run of
@@ -28,14 +28,26 @@ name: Deploy k8s
 # deploys must carry every change since what actually runs. A release held by
 # a rollback (deploy/k8s/deploy-hold.sh) is never deployed automatically.
 #
-# Trust. As in deploy.yml, `pull_request` is absent on purpose, and the guard
-# job's `if:` refuses any workflow_run that did not come from a push to this
-# repository's main (a fork can name its branch main). `workflow_dispatch`
-# needs write access; its `ref` must still be on main with CI and Images
-# green, checked in the guard job before any runner with cluster credentials
-# is allocated.
+# Gated on CI, not racing it. `on: push` would start in PARALLEL with CI, so a
+# deploy could begin while tests were still running and finish before they
+# failed. `workflow_run` is the trigger that actually waits, and since it also
+# fires for FAILED runs, the conclusion check in the guard job is what gates.
 #
-# NOTE: `workflows:` matches by the workflows' `name:` fields (CI, Images).
+# Trust. `pull_request` is absent on purpose and must stay absent: the deploy
+# job runs on a self-hosted runner with cluster credentials, and the
+# repository is PUBLIC, so fork-PR code execution there is the classic
+# compromise. Absence of the trigger is not the whole guard, because
+# `workflow_run` is itself reachable from a pull request (GitHub's guidance is
+# to avoid it with untrusted code "including from pull request forks"), so the
+# guard job's `if:` refuses any workflow_run that did not come from a push to
+# this repository's main (a fork can name its branch main).
+# `workflow_dispatch` needs write access; its `ref` must still be on main with
+# CI and Images green, checked in the guard job before any runner with cluster
+# credentials is allocated.
+#
+# NOTE: `workflows:` matches by the workflows' `name:` fields (CI, Images),
+# not their filenames. Rename one and this trigger silently stops firing, with
+# no error anywhere: pushes simply stop deploying.
 on:
   workflow_run:
     workflows: [CI, Images]
@@ -74,8 +86,8 @@ jobs:
     name: Guard and images
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Copied from deploy.yml, plus the event test: only a push to this
-    # repository's main, or a maintainer dispatching by hand. A job skipped
+    # Only a successful run from a push to this repository's main, or a
+    # maintainer dispatching by hand (see Trust above). A job skipped
     # here never allocates a runner.
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -108,8 +120,8 @@ jobs:
       # defaults, and may never be the prod hosts: a staging smoke test that
       # reached prod would pass whatever the cluster did.
       #
-      # Prod (DEPLOY_TARGET=prod, set at cutover when deploy.yml stands down)
-      # smokes the prod hosts, which are fixed: the prod overlays
+      # Prod (DEPLOY_TARGET=prod since the 2026-12-01 cutover) smokes the
+      # prod hosts, which are fixed: the prod overlays
       # (deploy/helm/values/prod/) and chatofy-routing/values-prod.yaml name
       # them, so the origins are constants here, not variables. Turn this
       # workflow on for prod only after the DNS points at the cluster tunnel;

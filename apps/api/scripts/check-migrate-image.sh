@@ -1,30 +1,29 @@
 #!/usr/bin/env bash
 # Checks a built chatofy-migrate image on this machine's architecture: what it
-# carries, what it refuses, and that it takes a freshly split database over as
-# each service's own role.
+# carries, what it refuses, and that it builds each service's schema in a
+# fresh database as that service's own role.
 #
 #   PG_ADMIN_URL=postgresql://chatofy:chatofy@localhost:5432 \
 #     apps/api/scripts/check-migrate-image.sh chatofy-migrate:check
 #
 # PG_ADMIN_URL is a superuser on a DISPOSABLE server, with no database in the
 # path. The check creates `chatofy_migrate_check` there and the four
-# cluster-wide <svc>_svc roles the split creates, with a password generated per
-# run, refuses to start if any of them exists already, and drops them on exit.
+# cluster-wide <svc>_svc roles the admin bootstrap creates, with a password
+# generated per run, refuses to start if any of them exists already, and drops them on exit.
 #
 # What it checks:
 #   - the image runs as a non-root user and carries no application code;
 #   - the Prisma CLI starts and finds its schema engine for this architecture;
 #   - the entrypoint refuses a missing or schema-less SERVICE, and a URL
 #     without ?schema=<svc>;
-#   - the monolith chain (deployed with this checkout's prisma.config.ts
-#     mounted in, the image carries no monolith config) is split by
-#     deploy/db-split/split-database.sh, as production will be;
+#   - the admin bootstrap (deploy/db-split/01-roles-and-schemas.sql) makes
+#     the roles and schemas, as for any new environment;
 #   - for each schema-owning service, as its own role: `migrate status` reports
-#     the baseline as pending, `migrate resolve --applied` marks it, then
-#     `migrate status` is up to date and the image's default command,
-#     `migrate deploy`, applies nothing.
+#     its chain as pending, the image's default command, `migrate deploy`,
+#     applies it, then `migrate status` is up to date and a second deploy
+#     applies nothing.
 #
-# Needs docker, psql (15+, for the split's \getenv) and GNU find on PATH.
+# Needs docker, psql (15+, for the bootstrap's \getenv) and GNU find on PATH.
 # Containers use the host network, so localhost in PG_ADMIN_URL reaches the
 # same server from inside them.
 set -euo pipefail
@@ -71,8 +70,8 @@ migrate() {
 # 1. What the image is.
 [[ $(in_image 'id -u') != 0 ]] || fail "runs as root"
 in_image 'test ! -e /app/dist && test ! -e /app/src' || fail "carries application code"
-in_image 'test -f /app/prisma/schema.prisma && test -d /app/prisma/migrations' ||
-  fail "no monolith schema and chain under /app/prisma"
+in_image 'test ! -e /app/prisma/schema.prisma && test ! -e /app/prisma/migrations' ||
+  fail "carries a whole-database schema or chain under /app/prisma"
 for s in "${SERVICES[@]}"; do
   in_image "test -f /app/prisma/$s/prisma.config.ts && test -d /app/prisma/$s/migrations" ||
     fail "no prisma/$s config and chain"
@@ -132,39 +131,37 @@ expect_entrypoint_refusal migrate resolve --applied
 expect_entrypoint_refusal migrate resolve --applied '0_init;rm'
 expect_entrypoint_refusal 'migrate deploy'
 
-# 3. A monolith database at the head of this checkout's chain, then split.
+# 3. A fresh database with the roles and schemas the admin bootstrap makes.
 [[ -z $(psql_admin -c "SELECT 1 FROM pg_database WHERE datname = '$DB'") ]] ||
   fail "$DB already exists; point PG_ADMIN_URL at a disposable server"
-# An existing role keeps its own password through the split, so this run could
-# not log in as it, and dropping it on exit would not be this run's to do.
+# An existing role keeps its own password through the bootstrap, so this run
+# could not log in as it, and dropping it on exit would not be this run's to do.
 existing=$(psql_admin -c "SELECT string_agg(rolname, ', ') FROM pg_roles WHERE rolname IN ('identity_svc', 'workspace_svc', 'billing_svc', 'conference_svc')")
 [[ -z $existing ]] || fail "roles already exist ($existing); point PG_ADMIN_URL at a disposable server"
 psql_admin -c "CREATE DATABASE $DB"
 created=1
-docker run --rm --network host \
-  -e DATABASE_URL="$admin_db_url" \
-  -v "$REPO/apps/api/prisma.config.ts:/app/prisma.config.ts:ro" \
-  --entrypoint node "$IMAGE" "$CLI" migrate deploy --config /app/prisma.config.ts
 
 # Hex, so the password needs no escaping in a URL.
 PASSWORD=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
 for s in "${SERVICES[@]}"; do export "$(upper "$s")_SVC_PASSWORD=$PASSWORD"; done
-"$REPO/deploy/db-split/split-database.sh" "$admin_db_url"
+psql "$admin_db_url" --no-psqlrc -v ON_ERROR_STOP=1 -q \
+  -f "$REPO/deploy/db-split/01-roles-and-schemas.sql"
 
-# 4. Each service takes its schema over, as its own role.
+# 4. Each service builds its schema with its own chain, as its own role.
 for s in "${SERVICES[@]}"; do
   if out=$(migrate "$s" migrate status 2>&1); then
-    echo "$out" >&2; fail "$s: status before the baseline was resolved reported nothing pending"
+    echo "$out" >&2; fail "$s: status on an empty schema reported nothing pending"
   fi
   grep -q "0_init_$s" <<<"$out" || { echo "$out" >&2; fail "$s: status did not list 0_init_$s as pending"; }
 
-  migrate "$s" migrate resolve --applied "0_init_$s"
-
-  out=$(migrate "$s" migrate status 2>&1) || { echo "$out" >&2; fail "$s: status failed after resolve"; }
-  grep -q "Database schema is up to date" <<<"$out" || { echo "$out" >&2; fail "$s: status is not up to date"; }
-
   # No arguments: the image's default command.
   out=$(migrate "$s" 2>&1) || { echo "$out" >&2; fail "$s: migrate deploy failed"; }
-  grep -q "No pending migrations to apply" <<<"$out" || { echo "$out" >&2; fail "$s: migrate deploy applied something"; }
-  echo "ok: $s resolves its baseline, is up to date and deploys nothing, as ${s}_svc"
+  grep -q "0_init_$s" <<<"$out" || { echo "$out" >&2; fail "$s: migrate deploy did not apply 0_init_$s"; }
+
+  out=$(migrate "$s" migrate status 2>&1) || { echo "$out" >&2; fail "$s: status failed after deploy"; }
+  grep -q "Database schema is up to date" <<<"$out" || { echo "$out" >&2; fail "$s: status is not up to date"; }
+
+  out=$(migrate "$s" 2>&1) || { echo "$out" >&2; fail "$s: a second migrate deploy failed"; }
+  grep -q "No pending migrations to apply" <<<"$out" || { echo "$out" >&2; fail "$s: a second migrate deploy applied something"; }
+  echo "ok: $s deploys its chain, is up to date and deploys nothing more, as ${s}_svc"
 done

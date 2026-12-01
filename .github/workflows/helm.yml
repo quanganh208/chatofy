@@ -22,8 +22,6 @@ on:
       - deploy/helm/**
       - deploy/k3s/**
       - deploy/k8s/**
-      # The infra check compares Redis with compose prod's limits.
-      - docker-compose.prod.yml
       # The check compares the charts with these two contract tables.
       - apps/api/src/libs/common/config/require-split-env.ts
       - apps/api/src/libs/internal-http/internal-route-allowlist.ts
@@ -34,8 +32,6 @@ on:
       - deploy/helm/**
       - deploy/k3s/**
       - deploy/k8s/**
-      # The infra check compares Redis with compose prod's limits.
-      - docker-compose.prod.yml
       # The check compares the charts with these two contract tables.
       - apps/api/src/libs/common/config/require-split-env.ts
       - apps/api/src/libs/internal-http/internal-route-allowlist.ts

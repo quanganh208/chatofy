@@ -25,8 +25,7 @@
 #   API service <svc>  all of apps/api except the other services' own source
 #                      (apps/api/src/services/<other>) and Prisma chains
 #                      (apps/api/prisma/<other>), so a shared lib, the
-#                      Dockerfile, package.json or the monolith schema reaches
-#                      all five; the workspace packages apps/api depends on;
+#                      Dockerfile or package.json reaches all five; the workspace packages apps/api depends on;
 #                      the repo-wide build inputs. Not deploy/db-split: images.yml
 #                      checks the migrate image against it, but no image
 #                      contains it, and the operator applies it by hand.

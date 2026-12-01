@@ -57,7 +57,7 @@ postgres:
       memory: 1Gi
 
 redis:
-  # The same as compose prod (docker-compose.prod.yml): an append-only file,
+  # The same as compose prod ran it before the cutover: an append-only file,
   # 256 MB of data, and errors instead of eviction, because the event streams
   # and refresh-token families must not be dropped silently.
   maxmemory: 256mb

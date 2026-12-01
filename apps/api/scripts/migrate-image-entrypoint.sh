@@ -10,8 +10,7 @@
 #
 # SERVICE picks prisma/<svc>/prisma.config.ts, which reads <SVC>_DATABASE_URL
 # and refuses a URL without exactly one ?schema=<svc>. There is no
-# DATABASE_URL fallback and no monolith mode: this image never migrates the
-# `public` schema.
+# DATABASE_URL fallback: this image never migrates the `public` schema.
 #
 # Only three commands are accepted, in exactly these shapes:
 #   migrate deploy
