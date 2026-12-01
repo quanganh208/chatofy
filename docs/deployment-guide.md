@@ -823,6 +823,165 @@ the Secret layout, and what must be true before the first install;
 [`deploy/k3s/README.md`](../deploy/k3s/README.md) is the bootstrap runbook,
 the restore drill and the rollback.
 
+### Per-service rollouts (`deploy-k8s.yml`, off until enabled)
+
+`.github/workflows/deploy-k8s.yml` rolls out only the releases whose inputs
+changed. It does nothing until the repository secret `K8S_DEPLOYER_KUBECONFIG`
+exists: each run stops on a GitHub-hosted runner with a notice, and the
+self-hosted runner is never allocated. `deploy.yml` stays the prod path:
+`DEPLOY_TARGET=prod` is refused until the charts have prod values and prod
+smoke origins.
+
+**When it runs.** It fires when CI or Images completes on a push to `main`,
+from this repository. The triggering run's success comes from the event; the
+workflow then looks up only the other one for that exact SHA. If the other is
+still running, this run stops cleanly, and the other's completion triggers the
+run that deploys. By hand:
+`gh workflow run deploy-k8s.yml -f service=<svc|auto> -f ref=<main SHA> [-f release_hold=true]`.
+A `ref` that is not on `main`, or lacks a green CI and Images run, is refused
+before any runner holding cluster credentials starts.
+
+**What it rolls out.** The guard first checks that all six images for the SHA
+are published on both platforms: the five services and `chatofy-migrate`.
+Images can publish part of a set. Web (`chatofy-web:<env>-<sha>`) and the
+speech sidecars are required only when they roll out. For each release, the
+deployed image tag is read from the release itself (`helm get values`) and
+diffed against the target SHA with the path map in
+[`deploy/k8s/service-changed.sh`](../deploy/k8s/service-changed.sh). A
+service's own source and Prisma chain reach only that service. Shared API
+code, the API Dockerfile and the lockfile reach all five API services. The
+chart reaches every release, and a values file reaches only its own. The diff
+is against what runs, not `HEAD^1`, so a commit whose run was cancelled is
+carried by the next one that deploys.
+
+An automatic run skips a release that is:
+
+- held (see Rollback);
+- not installed yet (the operator does each first install);
+- unchanged, or older than the target;
+- missing its image (a warning).
+
+If a release's latest revision is `failed`, it is retried, because its
+recorded tag never ran. If it is `pending-install`, `pending-upgrade` or
+`pending-rollback`, the run fails: Helm refuses to upgrade over it, and only a
+person can tell a killed rollout from one still running.
+
+**Per release, in the README's release order**, by
+[`deploy/k8s/roll-out-release.sh <svc> <tag> <origin>`](../deploy/k8s/roll-out-release.sh),
+stopping at the first failure:
+
+1. Schema owners (identity, workspace, billing, conference):
+   [`deploy/k8s/backup-schema.sh <svc>`](../deploy/k8s/backup-schema.sh). It
+   runs a one-shot Job built from the nightly `pg-backup` CronJob, so the
+   backup runs in the cluster with no Postgres client on-prem.
+   `pg_dump -Fc --schema=<svc>` goes through `age` to
+   `chatofy-db-backups/pre-deploy/<svc>/`, and the newest 14 per schema are
+   kept. The nightly prune and the restore drill never touch that prefix.
+2. `helm upgrade --install <svc> ... --set image.tag=<sha> --timeout 10m --rollback-on-failure --wait=watcher`.
+   Web uses the tag `<env>-<sha>`. `--rollback-on-failure` is Helm 4's name
+   for `--atomic`. The migrate hook runs inside the upgrade. A failed
+   migration or rollout puts the previous revision back.
+3. `kubectl rollout status`, then
+   [`deploy/k8s/smoke-service.sh <svc> <origin>`](../deploy/k8s/smoke-service.sh)
+   through the public host: identity's `/health` is 200, each API service's
+   protected route is 401 without a token, and web's `/login` is 200. The
+   speech sidecars have no public route, so their readiness probe is the
+   check. **A failed smoke test rolls the release back** to its previous
+   revision and fails the run, so the failed tag never looks deployed and the
+   next run retries it.
+
+The job's timeout, 260 minutes, sits above the sum of every step's own bound:
+four schema owners at about 35 minutes each, four other releases at about 24,
+and one rollback. A job killed in the middle of `helm upgrade` would leave the
+release `pending-upgrade`.
+
+**Runner.** The deploy job runs on its own self-hosted runner, labelled
+`chatofy-k8s`, never on deploy.yml's `chatofy` runner, so a long rollout
+never holds up a prod deploy. Register exactly one runner with that label,
+under a user that cannot read `prod.env`. One runner runs one job at a time,
+and that serializes automatic and by-hand rollouts. Automatic runs share a
+concurrency group, in which a newer pending run replaces an older one. That
+loses nothing, because each run diffs against what runs. Each dispatch has a
+group of its own, so an automatic run never cancels a queued dispatch.
+
+**Settings.**
+
+| Name                                           | Kind      | What                                                                                                          |
+| ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `K8S_DEPLOYER_KUBECONFIG`                      | secret    | The namespace-scoped deployer kubeconfig. Unset means the workflow is off.                                    |
+| `DEPLOY_TARGET`                                | variable  | `staging`. Picks the web image tag and the smoke-test origins. `prod` is refused for now.                     |
+| `STAGING_API_BASE_URL`, `STAGING_WEB_BASE_URL` | variables | Staging origins, both required. Refused if either is a live compose host, so a smoke test never reaches prod. |
+
+**Namespace, Pod Security and the deployer credential.** In this order, with
+the admin kubeconfig:
+
+1. Apply [`deploy/k8s/namespace.yaml`](../deploy/k8s/namespace.yaml). It
+   creates `chatofy` with Pod Security `restricted` enforced.
+2. Apply [`deploy/k8s/speech-model-volumes.yaml`](../deploy/k8s/speech-model-volumes.yaml).
+   This holds the local PVs for the speech model directories. `restricted`
+   refuses hostPath, so the sidecars mount PVCs bound to these instead.
+3. Apply [`deploy/k8s/deployer-rbac.yaml`](../deploy/k8s/deployer-rbac.yaml).
+   It creates a ServiceAccount and a Role in `chatofy` only. The Role has no
+   cluster-wide rights and no access to Secrets.
+
+The deployer's bounds depend on the Pod Security label. It may create
+Deployments and Jobs, and without `restricted`, one of those could run a
+privileged or host-mounting pod on the server node. `helm.yml` checks every
+rendered chart pod against `restricted` with
+[`deploy/k8s/check-pod-security.py`](../deploy/k8s/check-pod-security.py).
+
+Then run
+[`deploy/k8s/make-deployer-kubeconfig.sh`](../deploy/k8s/make-deployer-kubeconfig.sh)
+`[--duration 720h]`:
+
+- It refuses a namespace without `restricted`.
+- It mints a token with `kubectl create token --duration`.
+- It writes `~/.kube/chatofy-deployer.yaml` (0600) without ever printing the
+  token.
+- It keeps the file only if it can deploy in `chatofy` and cannot read
+  Secrets, bind cluster roles or see kube-system.
+
+Store it with
+`gh secret set K8S_DEPLOYER_KUBECONFIG < ~/.kube/chatofy-deployer.yaml`, and
+repeat before the token expires. The workflow refuses a kubeconfig that could
+do more, such as the admin one.
+
+**Helm's release records live in ConfigMaps.** Run every `helm` command
+against `chatofy` with `HELM_DRIVER=configmap`, the first install and
+rollbacks included. A release installed with the default driver is invisible
+to the workflow, and the workflow cannot read it.
+
+**Rollback.** A rollback must stick: otherwise the next green push to `main`
+rolls the release forward again. Rollbacks therefore set a **deploy hold**,
+stored as a key of the ConfigMap `deploy-holds`
+([`deploy/k8s/deploy-hold.sh`](../deploy/k8s/deploy-hold.sh)
+`list | get | set | clear`), and automatic runs skip a held release with a
+notice.
+
+- One service:
+  [`deploy/k8s/rollback-service.sh <svc> [revision] [reason]`](../deploy/k8s/rollback-service.sh).
+  It holds the release, then runs `helm rollback`; without a revision it goes
+  to the previous one (`helm history <svc> -n chatofy` lists them). Do not run
+  a bare `helm rollback`. If you did, follow it with
+  `deploy/k8s/deploy-hold.sh set <svc> "<why>"`.
+- A dispatch of a commit other than main's tip
+  (`-f service=<svc> -f ref=<sha>`) also holds the release at that commit, and
+  runs the backup and smoke test on the way.
+- To release a hold: fix forward on `main`, then dispatch
+  `-f service=<svc> -f release_hold=true`. That deploys main's tip and clears
+  the hold. `deploy/k8s/deploy-hold.sh clear <svc>` releases it without
+  deploying; the next automatic run then rolls the release forward.
+- **A release stuck in `pending-upgrade` or `pending-install`** blocks every
+  later run, which fails and names it. This happens when a run is killed
+  mid-upgrade. First make sure no rollout is still running, then run
+  `deploy/k8s/rollback-service.sh <svc>`.
+- A migration that must be undone: restore that schema's pre-deploy dump
+  (`pre-deploy/<svc>/`) with `pg_restore -n <svc> --clean` from the operator's
+  desktop, the only place the age key exists. Do this only after confirming
+  that no later writes matter. A code rollback does not undo a migration.
+- Stop all rollouts: `gh workflow disable deploy-k8s.yml`, or delete the
+  secret. Prod is unaffected either way.
+
 ## Known gaps
 
 - **Chinese speech has limits that are known and not fixed.** Kokoro spells Latin acronyms letter by letter ("ChatGPT"); `℃` and `¥` are not verbalized before synthesis; nobody has yet listened to the zh voices (47 `zf_xiaoxiao`, 51 `zm_yunxia`) for naturalness — they were chosen by round-trip intelligibility. Traditional-script output and Cantonese are out of scope.

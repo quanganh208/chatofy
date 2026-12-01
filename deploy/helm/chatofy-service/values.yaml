@@ -138,7 +138,9 @@ runAsUser: 1001
 runAsGroup: 1001
 
 # Extra volumes, as raw pod spec entries (the speech sidecars mount their model
-# directories from the desktop).
+# directories from the desktop through PVCs). The namespace enforces Pod
+# Security restricted, so hostPath and other host-bound volume types are
+# refused at admission; deploy/k8s/check-pod-security.py catches them in CI.
 volumes: []
 volumeMounts: []
 

@@ -6,6 +6,7 @@
 | ------------------------ | ------------------------------------------------------------------------------ |
 | `ci.yml`                 | Lint, typecheck, test, build and the gate jobs. On every PR and push to `main` |
 | `deploy.yml`             | Deploys production, on a self-hosted runner, after CI succeeds on `main`       |
+| `deploy-k8s.yml`         | Rolls changed split services out to k3s on runner `chatofy-k8s`; off until set |
 | `main-failure-alert.yml` | Opens an issue when CI fails on `main`, and closes it when main is green again |
 
 Job lists live in the files themselves, so this table stays a map rather than a

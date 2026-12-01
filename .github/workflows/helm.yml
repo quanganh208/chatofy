@@ -7,8 +7,10 @@ name: Helm
 # identity alone, socket services single-replica, probes, limits, pinned
 # images), and check-infra-manifests.sh for the infra chart (cloud placement,
 # cloudflared's label, no Secret rendered, private encrypted backups).
-# shellcheck covers the k3s node scripts under deploy/k3s. Nothing here
-# deploys or installs k3s.
+# shellcheck covers the k3s node scripts under deploy/k3s and the rollout
+# scripts under deploy/k8s, whose manifests kubeconform validates, whose
+# change map has its own test, and whose Pod Security check the rendered
+# charts must pass. Nothing here deploys or installs k3s.
 
 on:
   pull_request:
@@ -17,6 +19,7 @@ on:
     paths:
       - deploy/helm/**
       - deploy/k3s/**
+      - deploy/k8s/**
       # The infra check compares Redis with compose prod's limits.
       - docker-compose.prod.yml
       # The check compares the charts with these two contract tables.
@@ -28,6 +31,7 @@ on:
     paths:
       - deploy/helm/**
       - deploy/k3s/**
+      - deploy/k8s/**
       # The infra check compares Redis with compose prod's limits.
       - docker-compose.prod.yml
       # The check compares the charts with these two contract tables.
@@ -109,8 +113,16 @@ jobs:
       - name: Check rendered infra manifests
         run: deploy/helm/check-infra-manifests.sh "$RUNNER_TEMP/rendered-infra"
 
+      # The namespace enforces Pod Security restricted (deploy/k8s/namespace.yaml),
+      # so a chart pod that drifts past it would be refused at install time.
+      - name: Check Pod Security
+        run: python deploy/k8s/check-pod-security.py restricted "$RUNNER_TEMP"/rendered/*.yaml "$RUNNER_TEMP"/rendered-infra/*.yaml
+
       - name: Shellcheck
-        run: shellcheck -x deploy/k3s/*.sh deploy/helm/*.sh
+        run: shellcheck -x deploy/k3s/*.sh deploy/helm/*.sh deploy/k8s/*.sh
+
+      - name: Test the rollout change map
+        run: deploy/k8s/test-service-changed.sh
 
       - name: Validate schemas
         run: |
@@ -120,4 +132,5 @@ jobs:
             -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRDS_CATALOG_REF}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
             "$RUNNER_TEMP"/rendered/*.yaml \
             "$RUNNER_TEMP"/rendered-infra/*.yaml \
-            deploy/helm/chatofy-infra/secrets.example.yaml
+            deploy/helm/chatofy-infra/secrets.example.yaml \
+            deploy/k8s/*.yaml

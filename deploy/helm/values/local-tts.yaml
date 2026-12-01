@@ -49,10 +49,13 @@ resources:
     memory: 4Gi
 
 volumes:
+  # A PVC bound to a local PV on the desktop's ~/chatofy/models/tts, which the
+  # operator creates (deploy/k8s/speech-model-volumes.yaml). Not a hostPath:
+  # the namespace enforces Pod Security restricted, which refuses one.
   - name: models
-    hostPath:
-      path: /home/quanganh208/chatofy/models/tts
-      type: Directory
+    persistentVolumeClaim:
+      claimName: local-tts-models
+      readOnly: true
   # The engine downloads its Vietnamese voice here as it loads; scratch space
   # that a restart may refill (within the startup window).
   - name: hf-cache
