@@ -11,6 +11,7 @@ The tools live in this directory:
 | --- | --- |
 | `stage-prod-tunnel-ingress.py` | T-1: add the prod hosts to the cluster tunnel, DNS untouched |
 | `generate-prod-secrets.sh` | T-1 build (owner), step 5 `--apply` |
+| `resolve-baselines.sh` | step 5, after the split |
 | `copy-redis-rdb.sh` | step 6 |
 | `flip-dns.py --to new\|old` | step 7, and both rollbacks |
 | `export-billing-since-cutover.sh`, `replay-billing-into-compose.sh` | fast rollback, T-1 rehearsal |
@@ -32,13 +33,19 @@ Every box must be ticked before the window opens. "Owner" items need sudo or a
 credential only the owner holds.
 
 - [ ] **Cluster Redis pinned to compose's version.** Compose runs Redis 8.10.1
-  (`docker inspect chatofy_prod_redis`), and the chart still pins 8.8.4. The tooling
-  rehearsal proved that 8.8.4 refuses an 8.10.1 RDB with `Can't handle RDB format version 15`.
-  `copy-redis-rdb.sh` also refuses the pair until `images.redis.tag` is `8.10.1-alpine3.23`.
+  (`docker inspect chatofy_prod_redis`), and the infra chart pins `images.redis.tag` to
+  `8.10.1-alpine3.23`, which staging already runs. Check it with
+  `kubectl -n chatofy get sts redis -o jsonpath='{.spec.template.spec.containers[0].image}'`.
+  The tooling rehearsal proved that 8.8.4 refuses an 8.10.1 RDB with
+  `Can't handle RDB format version 15`, and `copy-redis-rdb.sh` refuses a cluster Redis older
+  than compose's.
 - [ ] **Prod overlays merged.** These are `deploy/helm/values/prod/<svc>.yaml`, the routing
   chart's prod hosts and the infra prod values (`mailSink.enabled: false`, the Redis pin and
-  a 6-hourly backup). `roll-out-release.sh` must take the overlay. Read its usage line
-  before the window.
+  a 6-hourly backup). `roll-out-release.sh` takes the overlay with `DEPLOY_TARGET=prod`
+  and smokes through a port-forward with `SMOKE=in-cluster` (step 7).
+- [ ] **Migrate image for the cutover sha.** `ghcr.io/quanganh208/chatofy-migrate:$SHA`
+  exists (images.yml built it), since step 5 resolves the baselines with it. Render the
+  Jobs once: `deploy/k8s/cutover/resolve-baselines.sh --render "$SHA"`.
 - [ ] **earlyoom avoid list (owner, desktop).** The VM process is `com.docker.sail`, not
   `qemu-system-x86`. Fix `--avoid` in `/etc/default/earlyoom`, then run
   `sudo systemctl restart earlyoom`. Check it with `systemctl status earlyoom | grep -o -- '--avoid [^ ]*'`.
@@ -168,17 +175,19 @@ export PGPASSFILE=~/.config/chatofy/k8s-prod/pgpass
 ```
 
 The split prints NOTICEs for each check and ends with `cross-role reads: 12 of 12 refused`.
-Then mark each baseline applied as its own role, from `apps/api` in a checkout with
-dependencies installed:
+Then mark each baseline applied, in the cluster: one Job per schema owner, built from the
+chart's migrate hook Job, running `chatofy-migrate:$SHA` as `migrate resolve --applied
+0_init_<svc>` with the service's own DB URL from its Secret:
 
 ```bash
-( set -a; . ~/.config/chatofy/k8s-prod/db-roles.env; set +a; cd apps/api
-  for s in identity workspace billing conference; do
-    S=${s^^}; pw_var=${S}_SVC_PASSWORD
-    env "${S}_DATABASE_URL=postgresql://${s}_svc:${!pw_var}@127.0.0.1:15432/chatofy?schema=$s" \
-      pnpm exec prisma migrate resolve --applied "0_init_$s" --config "prisma/$s/prisma.config.ts"
-  done )
+deploy/k8s/cutover/resolve-baselines.sh "$SHA"
+#   identity: 0_init_identity marked applied   (then workspace, billing, conference)
+#   baselines resolved: identity workspace billing conference
 ```
+
+It stops at the first failure with that Job's logs. Prisma refuses a baseline already
+recorded (P3008), so after a partial run pass only the services still to do, for example
+`resolve-baselines.sh "$SHA" billing conference`.
 
 Compare the cluster's counts with the compose manifest from step 4:
 
@@ -217,25 +226,29 @@ holds. If the cause cannot be fixed before T+35, users sign in again; no data is
 
 ### Step 7, T+18 (15-25 min): bring the services up, flip DNS, smoke
 
-Use `deploy/k8s/roll-out-release.sh` with the prod overlay `deploy/helm/values/prod/<svc>.yaml`.
-Check its current usage line, since the overlay argument is being added separately. The
-API services go first and the speech sidecars last, after compose speech stopped in step 3:
+Use `deploy/k8s/roll-out-release.sh` with `DEPLOY_TARGET=prod`, which adds the prod overlay
+`deploy/helm/values/prod/<svc>.yaml`. DNS still points the prod hosts at compose, so the
+smoke runs in the cluster: `SMOKE=in-cluster` with `-` as the origin runs the same
+`smoke-service.sh` checks through `kubectl port-forward` to the new pods (the admin
+kubeconfig has `pods/portforward`; the script checks before it changes anything). The API
+services go first and the speech sidecars last, after compose speech stopped in step 3:
 
 ```bash
+export DEPLOY_TARGET=prod SMOKE=in-cluster
 for svc in identity billing workspace conference realtime-translate; do
-  deploy/k8s/roll-out-release.sh "$svc" "$SHA" https://chatofy-api.quanganh208.dev || break
+  deploy/k8s/roll-out-release.sh "$svc" "$SHA" - || break
 done
-deploy/k8s/roll-out-release.sh web "prod-$SHA" https://chatofy.quanganh208.dev
+deploy/k8s/roll-out-release.sh web "prod-$SHA" -
 for svc in "${SPEECH[@]}"; do deploy/k8s/roll-out-release.sh "$svc" "$SHA" -; done   # the speech tags the rehearsal used
+unset SMOKE
 helm upgrade chatofy-routing deploy/helm/chatofy-routing -n chatofy -f deploy/helm/chatofy-routing/values-prod.yaml
 kubectl -n chatofy get pods -o wide        # all Running, speech Ready after the model load (3-10 min)
 ```
 
-The smoke origins are the prod hosts. Until the flip, `smoke-service.sh` cannot pass
-through them, because Traefik admits only the cloudflared pods. Pass `-` if the script's
-smoke step blocks before the flip, then run the smoke checks below after it.
+Each in-cluster pass prints that Traefik and the tunnel were not exercised: a direct 401
+does not prove a route exists. The external smoke after the flip is what proves them.
 
-Flip DNS and smoke:
+Flip DNS, then run the external smoke against the prod hosts:
 
 ```bash
 deploy/k8s/cutover/flip-dns.py --to new --dry-run
