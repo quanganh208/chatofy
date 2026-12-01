@@ -31,11 +31,16 @@ env:
   NODE_ENV: production
   EVENT_TRANSPORT: redis-stream
   IDENTITY_CLIENT: http
-  IDENTITY_SERVICE_URL: http://identity.chatofy.svc:3000
+  # Fully qualified with a trailing dot: this pod runs on the desktop and the
+  # cluster's only DNS server on the cloud node, so every lookup crosses
+  # Tailscale. A short name walks the search list first (up to four lookups,
+  # 137 ms measured); the absolute name is one (43 ms), with fewer packets to
+  # lose. A lost one costs a 2.5 s resend, past the 1.5 s identity timeout.
+  IDENTITY_SERVICE_URL: http://identity.chatofy.svc.cluster.local.:3000
   CREDIT_LEDGER: http
-  BILLING_SERVICE_URL: http://billing.chatofy.svc:3000
-  LOCAL_STT_URL: http://local-stt.chatofy.svc:8002
-  LOCAL_TTS_URL: http://local-tts.chatofy.svc:8003
+  BILLING_SERVICE_URL: http://billing.chatofy.svc.cluster.local.:3000
+  LOCAL_STT_URL: http://local-stt.chatofy.svc.cluster.local.:8002
+  LOCAL_TTS_URL: http://local-tts.chatofy.svc.cluster.local.:8003
   WEB_BASE_URL: https://chatofy-next.quanganh208.dev
   TRUST_PROXY_HOPS: '2'
 
