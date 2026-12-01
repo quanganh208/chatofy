@@ -38,6 +38,10 @@ overrides:
   react-dom: 19.3.0
   # GHSA-c83g-rgw3-j3cx, GHSA-73wf-gq98-2v4g — high, <=4.28.6. Build-time only.
   browserslist: '>=4.28.8'
+  # GHSA-ghv9-86vm-4v8m — critical, >=7.0.0 <7.1.0: command injection on
+  # Windows through argument escaping. Every parent asks for ^7; a caret floor
+  # keeps them on 7.x rather than jumping to the 8.0 major.
+  cross-spawn: ^7.1.0
   # GHSA-587h-7wmj-h5pm — high, >=8.0.0 <=8.1.5: launch-editor's existence check
   # bypassable on Windows. Dev-only (vitest, unplugin-swc), 32 paths deep. Scoped
   # and capped to the 8 line so the v4 consumer is not dragged across majors.
