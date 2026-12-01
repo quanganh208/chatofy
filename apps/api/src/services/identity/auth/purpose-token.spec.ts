@@ -124,6 +124,25 @@ describe('PurposeTokenService', () => {
       );
     });
 
+    /**
+     * Signed with the RIGHT key, so only the algorithm is wrong. Without a
+     * pinned list the verifier accepts any HMAC alg for a string secret, so
+     * this token would redeem.
+     */
+    it('refuses a token signed with an algorithm other than HS256', async () => {
+      const real = await tokens.issueRegistration(pending);
+      const { exp, iat, ...claims } = jwt.decode<Record<string, unknown>>(real);
+      void exp;
+      void iat;
+      const forged = await jwt.signAsync(claims, {
+        secret: `${SECRET}:register:`,
+        algorithm: 'HS512',
+      });
+      await expect(tokens.readRegistration(forged)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
     it('refuses a reset token presented as a verification link', async () => {
       const reset = await tokens.issuePasswordReset('user_1', null);
       await expect(tokens.readRegistration(reset)).rejects.toBeInstanceOf(
@@ -200,6 +219,16 @@ describe('PurposeTokenService', () => {
           'user_1',
         );
       });
+    });
+
+    it('refuses a reset token signed with an algorithm other than HS256', async () => {
+      const forged = await jwt.signAsync(
+        { sub: 'user_1', purpose: 'pwreset' },
+        { secret: `${SECRET}:pwreset:`, algorithm: 'HS384' },
+      );
+      await expect(
+        tokens.verifyPasswordReset(forged, null),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
     it('refuses a verification link presented as a reset token', async () => {

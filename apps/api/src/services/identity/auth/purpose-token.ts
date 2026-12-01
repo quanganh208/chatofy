@@ -325,6 +325,11 @@ export class PurposeTokenService {
    * Expiry, a wrong signature and malformed input all mean the same thing to
    * whoever followed the link — it does not work — so they collapse into one
    * message rather than reporting which.
+   *
+   * The algorithm is pinned to HS256, the one these tokens are minted with.
+   * Left open, the verifier accepts any HMAC alg the header names for a string
+   * secret, so the header — attacker-controlled — would choose how the key is
+   * used.
    */
   private async verify(
     token: string,
@@ -333,6 +338,7 @@ export class PurposeTokenService {
     try {
       return await this.jwt.verifyAsync<Record<string, unknown>>(token, {
         secret,
+        algorithms: ['HS256'],
       });
     } catch {
       throw new UnauthorizedException(BAD_TOKEN);
