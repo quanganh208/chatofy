@@ -294,6 +294,15 @@ def check_live(out_dir: Path, api: str, web: str) -> int:
     def digest(value: str) -> str:
         return hashlib.sha256(value.encode()).hexdigest()
 
+    # A stopped or misnamed container makes every printenv exit 1 with no
+    # output, which would read as "absent" for every key and pass.
+    for container in (api, web):
+        r = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", container],
+                           capture_output=True, text=True, check=False)
+        if r.stdout.strip() != "true":
+            print(f"error: {container} is not running; nothing to compare against", file=sys.stderr)
+            return 1
+
     different = 0
     for name, keys in CARRIED.items():
         data = read_kv(out_dir / f"{name}.env")

@@ -271,7 +271,8 @@ redis copied: N keys, AOF on; RDB kept at ~/chatofy-backups/cutover/redis-<stamp
 The counts are live keys (both sides counted right after a full SCAN, which reclaims
 expired keys), so they must be equal. If the script fails, the StatefulSet stays at 0 and
 the RDB is kept. Fix the cause and run it again, since it moves aside whatever the PVC
-holds. If the cause cannot be fixed before T+35, users sign in again; no data is lost.
+holds. Step 7 does not wait for it: if the cause is not fixed by the T+35 decision, go on without
+the copy and users sign in again; no data is lost.
 `MIGRATE ... COPY` is not scripted.
 
 ### Step 7, T+13 (20 min at most): bring the services up, flip DNS, smoke
@@ -401,7 +402,9 @@ since-`$TS` selection does not foresee. The export already takes every `PaymentO
 because the credits reaper flips an order that was pending at `$TS` but past its expiry to
 `expired` without stamping any column; the rehearsal staged exactly that and the earlier
 selection missed it. For anything else, replay whole tables (they are small) and verify
-again:
+again. Do this before `compose up`: the upsert is cluster-wins on every column, so after
+compose has taken writes it would revert them. The replay refuses in that case, since a
+compose row dated after `$TS` that the export lacks means compose wrote.
 
 ```bash
 mv ~/chatofy-backups/cutover/billing-since-<stamp> ~/chatofy-backups/cutover/billing-since-<stamp>.first

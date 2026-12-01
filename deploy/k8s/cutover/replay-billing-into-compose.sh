@@ -94,6 +94,12 @@ replay() {
       printf '\\.\n'
       printf "DO \$\$ BEGIN IF (SELECT count(*) FROM \"replay_%s\") <> %s THEN RAISE EXCEPTION '%s: loaded rows differ from the manifest (%s)'; END IF; END \$\$;\n" \
         "$table" "$n" "$table" "$n"
+      # Compose must not have written since the cutover: a row there dated
+      # after it that the export does not carry means compose came back and
+      # took writes, which this cluster-wins upsert would silently revert.
+      # (A row an earlier replay put there is in the export, so a rerun passes.)
+      printf "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM public.\"%s\" c WHERE c.\"%s\" > %s AND NOT EXISTS (SELECT 1 FROM \"replay_%s\" r WHERE r.id = c.id)) THEN RAISE EXCEPTION '%s: compose holds rows written after the cutover; it took writes, so nothing was replayed'; END IF; END \$\$;\n" \
+        "$table" "$(since_column "$table")" "$ts" "$table" "$table"
       printf 'WITH up AS (INSERT INTO public."%s" (%s) SELECT %s FROM "replay_%s" ON CONFLICT (id) DO %s RETURNING (xmax = 0) AS inserted)\n' \
         "$table" "$cols" "$cols" "$table" "$([[ -n $set ]] && echo "UPDATE SET $set" || echo NOTHING)"
       printf "SELECT format('  %%-14s %%6s inserted %%6s updated', '%s', count(*) FILTER (WHERE inserted), count(*) FILTER (WHERE NOT inserted)) FROM up;\n" "$table"
