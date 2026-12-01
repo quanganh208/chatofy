@@ -20,8 +20,12 @@ metadata:
     app.kubernetes.io/part-of: chatofy
 spec:
   valuesContent: |-
+    # The chart k3s bundles (traefik 41.x) reads the Service type from
+    # service.spec.type; a top-level service.type is ignored and the Service
+    # stays LoadBalancer, with node ports open on every node.
     service:
-      type: {{ .Values.traefik.serviceType }}
+      spec:
+        type: {{ .Values.traefik.serviceType }}
     ports:
       web:
         forwardedHeaders:
