@@ -758,17 +758,16 @@ their sandbox and live values are in
 Both go through the tunnel like every other API route. Cloudflare Bot Fight Mode must not
 challenge them, because a provider cannot answer a challenge.
 
-**Running the credits CLI in production.** Since the k3s cutover (2026-12-01) this has
-no prod path: the CLI runs only against the monolith database, the billing image leaves
-it out, and `chatofy_prod_api` is stopped. The command below applies only inside the
-rollback window, after a rollback to compose. See
-[credits-and-billing.md](architecture/credits-and-billing.md).
-
-The runtime image has no pnpm, so run the built file with `node` inside the API container. A command that writes asks you to type
-the email or id back, so it needs `-it`:
+**Running the credits CLI in production.** The CLI ships in the billing image and runs
+in the billing pod, with billing's own environment: billing's database role and schema
+(`BILLING_DATABASE_URL`), and identity's internal API to turn an email into an account.
+The pod has no pnpm, so run the built file with `node`. Any database that is not local
+needs `--prod`, and a command that writes asks you to type the email or id back, so it
+needs `-it`:
 
 ```bash
-docker exec -it chatofy_prod_api node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
+kubectl -n chatofy exec -it deploy/billing -- \
+  node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
 ```
 
 The other commands (`credits-void`, `credits-resolve-payment`, `credits-cost-report`)
