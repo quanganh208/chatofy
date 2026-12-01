@@ -22,7 +22,6 @@ const KEY_BY_CODE: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>
     credits_exhausted: 'common.billing.exhausted',
     credits_low: 'common.billing.lowUnknown',
     credits_unavailable: 'common.billing.unavailable',
-    client_outdated: 'common.realtime.outdated',
     too_many_turns: 'common.realtime.busy',
     language_unavailable: 'common.realtime.languageUnavailable',
     turn_too_long: 'common.realtime.turnTooLong',

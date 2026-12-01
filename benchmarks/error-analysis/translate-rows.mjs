@@ -4,12 +4,11 @@
 //   node benchmarks/error-analysis/translate-rows.mjs rows.jsonl --glossary glossary.json > after.jsonl
 //   node benchmarks/error-analysis/translate-rows.mjs rows.jsonl --provider deepseek > ds.jsonl
 //
-// Run manually. This spends real quota — on the free Gemini tier, 15 requests
-// per minute per model — so it paces itself and is never wired into `pnpm test`
+// Run manually. This spends real quota, so it paces itself and is never wired into `pnpm test`
 // or CI. The pacing belongs to the host and comes from the preset, so a host
 // that meters spend rather than requests is not slowed to a free tier's speed.
 //
-// It drives `GeminiTranslationProvider` itself rather than re-declaring the
+// It drives the shipped translation provider itself rather than re-declaring the
 // prompt, for the reason `benchmarks/prompt-injection/run.mjs` gives: a harness
 // carrying its own copy of the instruction keeps passing after the real one has
 // drifted, and would have nothing to say about production. That is also why the
@@ -55,7 +54,7 @@ function parseArgs(argv) {
   if (!rowsPath) {
     throw new Error(
       'usage: translate-rows.mjs <rows.jsonl> [--glossary f] [--model m] [--gap-ms n] ' +
-        '[--provider gemini|deepseek|openai-compatible] [--base-url u] [--api-key-env v] ' +
+        '[--provider deepseek|openai-compatible] [--base-url u] [--api-key-env v] ' +
         '[--extra-body json]',
     );
   }

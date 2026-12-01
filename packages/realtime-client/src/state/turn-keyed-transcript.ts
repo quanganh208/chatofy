@@ -634,25 +634,6 @@ export function turnKeyedTranscriptReducer(
         event.sessionId,
       );
 
-    case 'server.transcript.display':
-      // LEGACY. The server no longer emits this — the rendering rides on
-      // `server.transcript.final` instead, so it lands in the same update as its
-      // turn and the line never visibly changes. Handled anyway, because this
-      // client may be talking to a server that has not been deployed yet, and
-      // dropping the case would lose a display rather than merely delay one.
-      //
-      // Kept OUT of `turns`, and that is the whole rule. `TranscriptSegment.sourceText`
-      // is the persisted record of what the recognizer actually produced and stays
-      // the only thing measured; overwriting it with a repaired string would make the
-      // transcript stop being evidence of what the local engine can do.
-      //
-      // Stored by `sessionId` with no check that the turn has arrived. It normally
-      // has — the server sends this only after that turn's final — but a repair for
-      // an unknown turn is harmless: rendering reads `displays[sessionId]` per turn,
-      // so an orphan entry is simply never looked at. Refusing it here would instead
-      // lose a repair to any ordering the transport does not actually guarantee.
-      return { ...state, displays: { ...state.displays, [event.sessionId]: event.text } };
-
     case 'server.translation.polished': {
       // The second pass over a finished turn: the draft was shown and spoken,
       // and this replaces what the line READS and what is saved. Written into

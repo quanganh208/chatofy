@@ -3518,7 +3518,7 @@ describe('TranslationSessionService', () => {
   //
   // A speaker who hesitates mid-sentence produces two-word turns, and each one
   // used to reach the translator alone. What these pin is not the prompt — that
-  // is `gemini-translation-hints.spec.ts` — but the three things only the
+  // is `openai-compatible-translation-provider.spec.ts` — but the three things only the
   // service can get wrong: that a turn's finished text becomes the next turn's
   // context, that it does so only once the turn actually has text, and that it
   // never crosses from one connection to another.

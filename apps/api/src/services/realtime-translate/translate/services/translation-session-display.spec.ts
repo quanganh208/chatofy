@@ -294,7 +294,6 @@ describe('the finished line carries its digits when it first paints', () => {
     await runTurn(service, socket);
 
     expect(socket.ofType('server.transcript.final')).toHaveLength(1);
-    expect(socket.ofType('server.transcript.display')).toHaveLength(0);
   });
 
   it('A5 — leaves the persisted record raw, which is what every metric reads', async () => {

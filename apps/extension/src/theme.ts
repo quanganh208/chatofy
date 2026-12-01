@@ -16,20 +16,12 @@ import { readCachedPreferences } from './preferences-cache';
  * `prefers-color-scheme` answers for the operating system rather than for the meeting
  * page, so following a preference there would put a light panel over a dark call.
  */
-/** The key older builds kept the choice under, before the account held it. */
-const LEGACY_KEY = 'chatofy.theme';
-
 /** What the reader chose. `system` follows the machine. */
 export type ThemeChoice = 'light' | 'dark' | 'system';
 
 /** The cached account's choice; `system` while signed out or never synced. */
 export async function loadTheme(): Promise<ThemeChoice> {
   return (await readCachedPreferences())?.theme ?? 'system';
-}
-
-/** Forget the per-browser value: the account's choice replaces it, unimported. */
-export async function dropLegacyTheme(): Promise<void> {
-  await chrome.storage.local.remove(LEGACY_KEY);
 }
 
 /**

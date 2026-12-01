@@ -1,15 +1,12 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { defaultUserPreferences } from '@chatofy/types';
-import { MIC_PROCESSING_STORAGE_KEY } from '@/lib/mic-processing-store';
 import {
-  LEGACY_PREFERENCE_KEYS,
   PREFERENCES_CACHE_KEY,
   accountPreferencesCache,
   cachedUserId,
   forgetAccountPreferences,
   readCachedTheme,
-  removeLegacyPreferenceKeys,
   writeVisitorTheme,
 } from './preferences-cache';
 
@@ -83,30 +80,5 @@ describe('unsent changes', () => {
     void cache.writePending!({ contexts: { tab: { patch: { translateMode: 'two-way' }, at: 1 } } });
     forgetAccountPreferences();
     expect(raw()).toEqual({ userId: null, preferences: { theme: 'dark' } });
-  });
-});
-
-describe('removing the keys preferences used to live in', () => {
-  it('removes every one, carrying the microphone chain across first', () => {
-    for (const key of LEGACY_PREFERENCE_KEYS) localStorage.setItem(key, '"x"');
-    localStorage.setItem(
-      'chatofy.translate-settings',
-      JSON.stringify({ micProcessing: { noiseSuppression: false } }),
-    );
-    localStorage.setItem('chatofy.sidebar-width', '300');
-
-    removeLegacyPreferenceKeys();
-
-    for (const key of LEGACY_PREFERENCE_KEYS) expect(localStorage.getItem(key), key).toBeNull();
-    expect(JSON.parse(localStorage.getItem(MIC_PROCESSING_STORAGE_KEY)!)).toMatchObject({
-      noiseSuppression: false,
-    });
-    // Panel widths are the screen's, not the person's: they stay.
-    expect(localStorage.getItem('chatofy.sidebar-width')).toBe('300');
-  });
-
-  it('is safe to run again', () => {
-    removeLegacyPreferenceKeys();
-    expect(() => removeLegacyPreferenceKeys()).not.toThrow();
   });
 });

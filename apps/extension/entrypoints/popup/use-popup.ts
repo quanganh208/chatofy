@@ -7,13 +7,13 @@ import {
   openMicrophonePermissionPage,
 } from '../../src/microphone-permission';
 import { loadSiteEnablement, type SiteEnablement } from '../../src/site-enablement';
-import { applyTheme, dropLegacyTheme, loadTheme } from '../../src/theme';
+import { applyTheme, loadTheme } from '../../src/theme';
 import { verifyAccessToken } from '../../src/access-token';
 import { onSessionStarted } from '../../src/token-storage';
 import { PREFERENCES_KEY } from '../../src/preferences-cache';
 import { captureVoicesOf, patchFromSynced, syncedFieldsOf } from '../../src/preferences-mapping';
 import { createExtensionPreferences } from '../../src/preferences-store';
-import { dropLegacySyncedSettings, loadSettings, saveSettings } from '../../src/settings';
+import { loadSettings, saveSettings } from '../../src/settings';
 import {
   loadSetupProgress,
   onSetupProgressChanged,
@@ -181,8 +181,6 @@ export function usePopup() {
       store.receive(next as UserPreferences);
     };
     chrome.storage.onChanged.addListener(onCacheChanged);
-    void dropLegacyTheme();
-    void dropLegacySyncedSettings();
     void store.start();
 
     return () => {

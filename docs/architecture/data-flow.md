@@ -556,8 +556,11 @@ SecureStore `chatofy.preferences` + `chatofy.preferences.pending`, extension
 `chrome.storage.local` under the same two names. Each is cleared on sign-out.
 The per-browser keys this replaced (`chatofy.translate-settings`,
 `chatofy.theme`, `chatofy.translate-mode`, `chatofy.call-preferences`,
-`chatofy.conference.language`, mobile `chatofy.translate.settings`) are removed
-by the clients; their values were deliberately not imported.
+`chatofy.conference.language`, mobile `chatofy.translate.settings`) are no
+longer read or cleared: their values were deliberately not imported, and a
+device that last ran a build from before the account store keeps them unread in
+storage. The microphone chain is no longer carried over from them either; such
+a device starts on the default chain.
 
 ### Meeting speaker legs (the same cascade, relayed into a room)
 
