@@ -20,31 +20,55 @@
 # (600 s here), each helm call <= 3 x 10 min (hook, rollout, rollback on
 # failure), rollout status <= 2 min, smoke <= SMOKE_TIMEOUT_S (120 s).
 #
-# Environment: KUBECONFIG, NAMESPACE [chatofy]. HELM_DRIVER is set to
-# configmap here. Needs helm 4, kubectl, jq and curl. Run from the repo root.
+# Values: values/<svc>.yaml always; for DEPLOY_TARGET=prod, values/prod/<svc>.yaml
+# after it (prod hostnames, no mail-sink CA, speech at 1 replica with
+# Guaranteed QoS). The target is required, never defaulted: a prod release
+# upgraded with staging values alone would switch to the staging hostnames
+# and scale prod speech to 0.
+#
+# Environment: DEPLOY_TARGET (staging or prod, required), KUBECONFIG,
+# NAMESPACE [chatofy]. HELM_DRIVER is set to configmap here. Needs helm 4,
+# kubectl, jq and curl. Run from the repo root.
 set -euo pipefail
 
-usage() { echo "usage: $0 <svc> <tag> <smoke-origin|->" >&2; exit 2; }
+usage() { echo "usage: DEPLOY_TARGET=<staging|prod> $0 <svc> <tag> <smoke-origin|->" >&2; exit 2; }
 [[ $# -eq 3 ]] || usage
 svc=$1 tag=$2 origin=$3
+target=${DEPLOY_TARGET:-}
 case $svc in
   identity | workspace | billing | conference | realtime-translate | web | local-stt | local-tts) ;;
   *) usage ;;
 esac
+case $target in
+  staging | prod) ;;
+  *) echo "DEPLOY_TARGET must be staging or prod, got '$target'" >&2; usage ;;
+esac
 [[ $tag =~ ^([a-z]+-)?[0-9a-f]{40}$ ]] || { echo "tag must be <sha> or <env>-<sha>, got '$tag'" >&2; exit 2; }
+# Web's API and media origins are baked into its image per environment, so
+# prod must run a prod-<sha> image: a staging one would call the staging API.
+if [[ $target == prod && $svc == web && $tag != prod-* ]]; then
+  echo "prod web must run a prod-<sha> image, got '$tag'" >&2
+  exit 2
+fi
 
 export HELM_DRIVER=configmap
 export BACKUP_TIMEOUT_S=${BACKUP_TIMEOUT_S:-600}
 namespace=${NAMESPACE:-chatofy}
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 chart="$here/../helm/chatofy-service"
-values="$here/../helm/values/$svc.yaml"
+values=(-f "$here/../helm/values/$svc.yaml")
+if [[ $target == prod ]]; then
+  overlay="$here/../helm/values/prod/$svc.yaml"
+  [[ -f $overlay ]] || { echo "missing prod overlay $overlay" >&2; exit 2; }
+  values+=(-f "$overlay")
+fi
 
 case $svc in
   identity | workspace | billing | conference) NAMESPACE=$namespace "$here/backup-schema.sh" "$svc" ;;
 esac
 
-helm upgrade --install "$svc" "$chart" -n "$namespace" -f "$values" \
+echo "$svc -> $target at $tag"
+helm upgrade --install "$svc" "$chart" -n "$namespace" "${values[@]}" \
   --set "image.tag=$tag" --timeout 10m --rollback-on-failure --wait=watcher
 
 kubectl --request-timeout=30s -n "$namespace" rollout status "deployment/$svc" --timeout=2m
