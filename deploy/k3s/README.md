@@ -2,8 +2,11 @@
 
 The runbook for the two-node k3s cluster the split services run on: a server
 on the cloud node (OCI A1, `site=cloud`) and an agent on the desktop
-(`site=onprem`), joined over Tailscale. Nothing here touches compose prod: the
-desktop keeps serving it throughout, and the scripts check that it still does.
+(`site=onprem`), joined over Tailscale. Nothing here touches compose prod: until the
+cutover of 2026-12-01 the desktop served it throughout, and the scripts checked
+that it still did. Prod now runs on this cluster; compose keeps its Postgres and
+Redis as the rollback store, and `install-agent.sh` skips its compose guard once
+the compose api is stopped.
 
 | Script                      | Runs on           | What it does                                                                                                                                          |
 | --------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |

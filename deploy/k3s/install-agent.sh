@@ -14,9 +14,11 @@
 #                                   Docker Desktop VM and the host; see
 #                                   deploy/k3s/README.md (Desktop memory)
 #
-# The compose prod stack keeps running on this host. The script refuses to
+# While the compose prod stack serves from this host, the script refuses to
 # start unless prod answers first, and on every exit, success or failure,
 # checks it again and prints whether it still answers and how to back out.
+# Once prod runs on k3s (the compose api container stopped), that guard is
+# skipped.
 #
 # Usage: sudo deploy/k3s/install-agent.sh --server-ip <100.x.y.z> [--token-file <path>] [--dry-run]
 #   --server-ip   the cloud node's Tailscale address
@@ -121,6 +123,12 @@ prod_answers() {
   fi
 }
 warn_advertised_routes
+# Since the cutover prod runs on k3s, and compose keeps only its Postgres and
+# Redis as the rollback store: its api container is stopped, not gone. The
+# guard below protects compose prod while it serves, so it applies only then.
+if [[ "$(docker inspect chatofy_prod_api --format '{{.State.Running}}' 2>/dev/null)" != true ]]; then
+  log "compose prod api is not running (prod runs on k3s): the compose prod guard is skipped"
+else
 prod_answers || die "compose prod is not answering ($PROD_API_HEALTH, $PROD_WEB, host cloudflared).
 Fix prod first: with it already down, this script could not tell whether k3s broke it."
 log "compose prod answering before install: yes"
@@ -141,6 +149,7 @@ report_prod_on_exit() {
   exit "$status"
 }
 trap report_prod_on_exit EXIT
+fi
 
 if [[ -n $token_file ]]; then
   [[ -f $token_file && -s $token_file ]] || die "$token_file is missing or empty"
