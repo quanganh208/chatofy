@@ -292,21 +292,24 @@ set local-stt to 10000m and local-tts to 4250m, with memory
 at the staging limits (5120Mi, 4Gi). The desktop reserves 1 CPU for the
 system (`deploy/k3s/install-agent.sh`), so its allocatable is 14500m; with
 realtime-translate's 250m request the pair takes all 14500m of it and 9.5 GiB
-of its 12.2 GiB. The rows below were measured on staging on 2026-12-01, when
-4 CPUs were reserved and the node had 11500m: one 155 s baseline recording,
-replayed with voice on, with `cpu.stat` read before and after.
+of its 12.2 GiB. The rows below were measured on staging on 2026-12-01: one
+155 s baseline recording, replayed with voice on, with `cpu.stat` read before
+and after. The first three ran with 4 CPUs reserved (11500m allocatable), the
+shipped pair with 1 (14500m).
 
 | CPU limits (STT / TTS)    | Throttled periods (STT / TTS) | First audio p50 / p90 |
 | ------------------------- | ----------------------------- | --------------------- |
 | none (staging shape)      | 0 / 0                         | 2550 / 3544 ms        |
 | 6000m / 3000m             | 40% / 71%                     | 3184 / 4904 ms        |
 | 7000m / 4250m             | 27% / 7%                      | 2674 / 3833 ms        |
-| 10000m / 4250m (shipped)  | measurement pending           | measurement pending   |
+| 10000m / 4250m (shipped)  | 8% / 9%                       | 2528 / 3122 ms        |
 
 At 11500m the <5% target was out of reach while local-stt runs 4 lanes x 4
-onnx threads; 7000m cost about +120 ms p50 (one run per row, so read the
-latency columns as indicative). The shipped 10000m pair has not been measured
-yet.
+onnx threads; 7000m cost about +120 ms p50. The shipped 10000m pair cuts STT
+throttling from 27% to 8% of periods (14 s of throttled time instead of 76 s,
+for the same 624 CPU-seconds of work) and its first audio is no slower than
+the unlimited run. It still misses <5%, by 3 points on each side. One run per
+row, so read the latency columns as indicative.
 
 ## Checking locally
 

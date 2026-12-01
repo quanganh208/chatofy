@@ -86,10 +86,15 @@ class Api:
         r = self.call("GET", f"/accounts/{self.account}/cfd_tunnel/{tid}")
         return r["result"] if r.get("success") else None
 
-    def tunnel_ingress(self, tid: str) -> list[dict]:
+    def tunnel_config(self, tid: str) -> dict:
+        """The tunnel's whole remote configuration: ingress plus any
+        config-level settings (originRequest, warp-routing)."""
         r = self.ok("GET", f"/accounts/{self.account}/cfd_tunnel/{tid}/configurations",
                     what="read tunnel configuration")
-        return ((r.get("result") or {}).get("config") or {}).get("ingress") or []
+        return (r.get("result") or {}).get("config") or {}
+
+    def tunnel_ingress(self, tid: str) -> list[dict]:
+        return self.tunnel_config(tid).get("ingress") or []
 
     def dns_record(self, host: str) -> dict:
         q = urllib.parse.urlencode({"name": host})

@@ -59,12 +59,16 @@ parse_cutover_ts() {
 
 export_dir_for() { printf '%s/billing-since-%s\n' "$CUTOVER_DIR" "$1"; }
 
-# cluster_psql [psql args...]: psql against the cluster database, stdin passed.
+# cluster_psql [psql args...]: psql against the cluster database, queries
+# given with -c only. No stdin: with `exec -i` and an stdin already at EOF,
+# kubectl closes its half early and the API server resets the stream; the
+# rehearsal saw a 370 KB COPY arrive cut at 153 KB, and the export fail three
+# times in a row. Without -i the same COPY came back whole every time.
 cluster_psql() {
   if [[ -n ${CLUSTER_DATABASE_URL:-} ]]; then
     psql "$CLUSTER_DATABASE_URL" --no-psqlrc -v ON_ERROR_STOP=1 "$@"
   else
-    kubectl -n "$CUTOVER_NAMESPACE" exec -i "$CLUSTER_PG_POD" -c postgres -- \
+    kubectl -n "$CUTOVER_NAMESPACE" exec "$CLUSTER_PG_POD" -c postgres -- \
       psql -U postgres -d chatofy --no-psqlrc -v ON_ERROR_STOP=1 "$@"
   fi
 }
