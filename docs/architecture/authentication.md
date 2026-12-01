@@ -50,6 +50,11 @@ header algorithm is a 401 on HTTP and a refused upgrade on `/ws/translate` and
 `iat` up to a second ahead allowed for a refreshed session. A JWKS that cannot
 be read, or reads empty, is a 503 in the verifying service, never a 401.
 
+EdDSA signing started on 2026-11-30 with HS256 still verified, so tokens
+already issued kept working through the switch. HS256 verification was dropped
+on 2026-12-01, before production moved to the split services, so no service
+in the cluster has ever needed `AUTH_JWT_SECRET` to verify a token.
+
 `AUTH_JWT_SECRET` is now only the root the purpose-token keys derive from.
 Identity (and the monolith) need it and refuse to boot without it; no other
 service reads it, and a split service handed one logs a warning to remove it.
@@ -197,7 +202,7 @@ must not read a row: it is sent precisely because no row matched, so it takes th
 REQUESTING locale unconditionally. Resolving it by looking anything up would give a real
 address the stored preference and an unknown one a default — a difference the recipient
 can see, and therefore the account-enumeration signal that `POST /auth/forgot-password`'s
-uniform answer exists to remove. `apps/api/src/modules/auth/mail-language.spec.ts` asserts
+uniform answer exists to remove. `apps/api/src/services/identity/auth/mail-language.spec.ts` asserts
 both halves: no second read on that path, and the same awaited work on both branches.
 
 The switcher writes the cookie and, when there is a session, the column — one control,
@@ -378,7 +383,7 @@ holding one could mint a code for a challenge of their own and turn a
 fifteen-minute credential into a thirty-day family. So `POST /auth/extension/code`
 also requires a **primary sign-in, meaning a password or a Google id_token, within
 the last ten minutes** (`PRIMARY_SIGN_IN_MAX_AGE_SECONDS` in
-`apps/api/src/modules/auth/primary-sign-in-freshness.ts`).
+`apps/api/src/libs/auth-guard/primary-sign-in-freshness.ts`).
 
 **What it protects against, and what it does not.** The gate stops a token taken
 **off the device**: one copied out of a log or a crash report, or lifted by a
@@ -491,6 +496,22 @@ A client cannot read the refusal's status — an aborted upgrade surfaces as a b
 error — so on any connection failure it probes `GET /auth/me`. A 401 from that
 probe now **starts** recovery rather than concluding it: the shared path attempts
 a renewal and signs out only if that renewal is terminally refused.
+
+**Close codes on a live socket.** `/ws/translate` and `/ws/conference` close
+with:
+
+- **1008** when the user's sessions are revoked (password change or reset,
+  refresh-token reuse), or when the re-check after the upgrade finds the token
+  refused. Clients do not reconnect after 1008.
+- **1013** when that re-check could not run: identity unreachable or slower than
+  its client timeout, or the revocation read failing. Clients reconnect after
+  1013, so an outage never ends a conversation for good.
+
+The choice is `closeCodeForFailedRecheck` in `apps/api/src/libs/auth-guard/ws-auth.ts`.
+At the upgrade itself the same split is 401 against 503. `/ws/conference` also
+uses 1011, but for a media restart (`conference-sfu-signaling.service.ts`), not
+for auth. In the drills a revoke closed both sockets within about 1 s, and an
+identity outage produced 503 and never 1008.
 
 **Shortening the access token changed nothing about a LIVE socket.** No frame
 re-authenticates and a socket has no maximum lifetime, so one already open stays
@@ -619,7 +640,7 @@ sender bound to `MAIL_SENDER`, so there is no unguarded seam to inject instead:
   recovery depends on.
 
 A third sender is authenticated: `POST /teams/:teamId/invites`, an admin or owner
-naming the invitee (`apps/api/src/modules/teams/invites/team-invites.service.ts`). It
+naming the invitee (`apps/api/src/services/workspace/teams/invites/team-invites.service.ts`). It
 draws on the same attacker-facing tier as registration, because the recipient is still an
 address the caller chose, and the route adds its own caps before anything is mailed: 20
 invites per inviter per rolling 24 hours, and a refusal when any team invited that address

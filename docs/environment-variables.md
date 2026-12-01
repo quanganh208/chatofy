@@ -6,12 +6,13 @@ reasoning that does not fit in a template comment. The templates themselves
 
 ## Where env lives
 
-| Environment | File                                                                                    | Read by                                                                                                                     |
-| ----------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Development | `.env` at the repo root (template `.env.example`)                                       | Docker Compose, the api, the web, prisma, benchmarks, `apps/api/scripts/create-bench-user.cjs`, VS Code's api launch config |
-| Production  | `~/.config/chatofy/prod.env`, chmod 600, outside the repo (template `prod.env.example`) | `docker-compose.prod.yml` via `--env-file`; deploy checks its key set with `scripts/check-prod-env.mjs`                     |
-| Mobile      | `apps/mobile/.env`                                                                      | Expo, which reads only its own directory                                                                                    |
-| Extension   | `apps/extension/.env`                                                                   | WXT, which reads only its own directory                                                                                     |
+| Environment              | File                                                                                    | Read by                                                                                                                                                         |
+| ------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development              | `.env` at the repo root (template `.env.example`)                                       | Docker Compose, the api, the web, prisma, benchmarks, `apps/api/scripts/create-bench-user.cjs`, VS Code's api launch config                                     |
+| Production               | one Kubernetes Secret per service, plus `deploy/helm/values/` and its `prod/` overlays  | each service's pod; the Secret layout is in `deploy/helm/README.md`, built from prod.env by `deploy/k8s/cutover/generate-prod-secrets.sh`                       |
+| Compose (rollback store) | `~/.config/chatofy/prod.env`, chmod 600, outside the repo (template `prod.env.example`) | `docker-compose.prod.yml` via `--env-file`; the compose deploy checks its key set with `scripts/check-prod-env.mjs`; the owner's source for the cluster Secrets |
+| Mobile                   | `apps/mobile/.env`                                                                      | Expo, which reads only its own directory                                                                                                                        |
+| Extension                | `apps/extension/.env`                                                                   | WXT, which reads only its own directory                                                                                                                         |
 
 A variable already set in the real environment always wins over the file, in
 every loader. How each dev reader finds the root file:
@@ -49,8 +50,11 @@ falls back with `||` or an empty check, never `??`.
 
 ## All keys
 
-D = dev root `.env`, P = prod.env. "Pinned" means compose sets it per service;
-`environment:` outranks the env file, so setting it there does nothing.
+D = dev root `.env`, P = prod.env (compose, and the source of the cluster
+Secrets). "Pinned" means compose sets it per service; `environment:` outranks
+the env file, so setting it there does nothing. On the cluster, "read by api"
+means the split services that need the key; which Secret carries it is in
+`deploy/helm/README.md`.
 
 | Key                                                                                | Read by                                 | Required                                        | Default                          | D                | P                   |
 | ---------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------- | -------------------------------- | ---------------- | ------------------- |
@@ -168,7 +172,11 @@ How many reverse proxies sit in front of the api. A **count**, never `true`.
 With 0 behind an ingress or CDN, every request looks like it came from the proxy,
 so the per-IP auth rate limit becomes one global bucket and one attacker's login
 attempts lock everyone out. `true` makes `X-Forwarded-For` attacker-controlled
-and removes the limit altogether. Prod compose pins it to 1.
+and removes the limit altogether. Prod compose pins it to 1. On the cluster
+every API service sets `2` in its chart values (`deploy/helm/values/<svc>.yaml`):
+cloudflared, then Traefik. That count holds only because nothing but cloudflared
+can reach Traefik with a forwarded header; how the routing chart closes the
+other ways in is in `deploy/helm/README.md` ("Client address and Traefik").
 
 ## Redis
 
@@ -196,7 +204,7 @@ connection.
 `OPENAI_COMPATIBLE_API_KEY` is one key for the whole OpenAI-compatible family,
 because exactly one such host is ever selected. The endpoint, model and per-host
 flags are not env: they live beside the host's name in
-`apps/api/src/modules/translate/providers/register-default-providers.ts`. A
+`apps/api/src/libs/ai-provider-registry/register-default-providers.ts`. A
 model id only means anything against the endpoint that serves it, and a model
 override once sent `gpt-5-nano` to api.deepseek.com, which answered 400 on every
 turn. To try a host that is not in that table, use
@@ -227,7 +235,7 @@ translation: `commandcode` there means `commandcode` here, anything else
 The cost knobs default to the cheaper turn measured in `benchmarks/call-budget`:
 about 54% of the calls and 59% of the billed tokens, the same final translations,
 p50 within 5%. `on`, `on` and `1` restore the earlier turn. What each knob trades
-is documented in `apps/api/src/modules/translate/session/translation-cost-policy.ts`.
+is documented in `apps/api/src/services/realtime-translate/translate/session/translation-cost-policy.ts`.
 
 ## Google sign-in
 
@@ -281,7 +289,7 @@ Gmail account. It also means a stray SMTP password in a dev `.env` can never
 mail a live account-takeover link. `SMTP_PASS` is a Gmail **app** password, which
 requires 2FA on that account. Production refuses to boot without both. Blank and
 missing are the same: a blank pair once started a sender that failed every mail
-at Gmail (fixed in `apps/api/src/modules/mail/mail.module.ts`). `MAIL_FROM` sets
+at Gmail (fixed in `apps/api/src/libs/mail/mail.module.ts`). `MAIL_FROM` sets
 only the display name. Gmail rewrites the address to `SMTP_USER` regardless.
 
 ## R2 storage
@@ -318,7 +326,7 @@ again when a payment is granted, so a checkout link made outside the api credits
 no one. Every key is optional, so a deployment without billing boots.
 
 Each rail reports `sandbox`, `live` or `unavailable` in `GET /billing/me`
-(`apps/api/src/modules/credits/payments/rail-status.ts`). It is `unavailable`
+(`apps/api/src/services/billing/credits/payments/rail-status.ts`). It is `unavailable`
 while any of its secrets is missing; otherwise it reports its mode.
 
 - Polar: `POLAR_MODE` picks `https://sandbox-api.polar.sh/v1` or
@@ -396,8 +404,10 @@ sidecars come up with no weights.
 ## Split services
 
 Keys that only a service running as its own process reads. Production runs the
-monolith, which binds every cross-service port in-process and reads none of
-them, so they are in neither template. They are read from the raw environment,
+split services on k3s; the monolith (dev, e2e, the compose rollback store) binds
+every cross-service port in-process and reads none of them, so they are in
+neither template. In the cluster the non-secret ones are chart values in
+`deploy/helm/values/<svc>.yaml`, and the rest are in the service's Secret. They are read from the raw environment,
 not `envSchema`, and `requireSplitEnv(service)` in
 `apps/api/src/libs/common/config/require-split-env.ts` refuses to boot a split
 service that lacks one or leaves a selection on its in-process value.
@@ -415,11 +425,27 @@ still never reads it.
 | Key                                       | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SERVICE_NAME`                            | Which service this process is: `identity`, `workspace`, `billing`, `conference` or `realtime-translate`. It names the caller on every internal request.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `IDENTITY_CLIENT`, `IDENTITY_SERVICE_URL` | `http` and identity's base URL. Every split service except identity.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `CREDIT_LEDGER`, `BILLING_SERVICE_URL`    | `http` and billing's base URL. Workspace, conference and realtime-translate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `IDENTITY_CLIENT`, `IDENTITY_SERVICE_URL` | `http` and identity's base URL (`http://identity.chatofy.svc:3000` in the cluster). Every split service except identity. The call timeout is not env: `IDENTITY_TIMEOUT_MS` in `libs/identity-client/http-identity-client.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `CREDIT_LEDGER`, `BILLING_SERVICE_URL`    | `http` and billing's base URL (`http://billing.chatofy.svc:3000`). Workspace, conference and realtime-translate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `INTERNAL_TOKEN_<CALLER>`                 | One random token of at least 32 characters per calling service (`WORKSPACE`, `BILLING`, `CONFERENCE`, `REALTIME_TRANSLATE`). A caller holds only its own; identity and billing hold the tokens of the callers they answer. Which caller may call which route is `apps/api/src/libs/internal-http/internal-route-allowlist.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `EVENT_TRANSPORT`                         | `redis-stream` in every split service. LLM usage and session revokes travel between services on Redis streams (`REDIS_URL`). The monolith ignores it and stays in-process.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `<SVC>_DATABASE_URL`                      | `IDENTITY_`, `WORKSPACE_`, `BILLING_`, `CONFERENCE_`: the service's own database role, with `?schema=<svc>`. `prisma <cmd> --config prisma/<svc>/prisma.config.ts` reads it to apply or diff that service's migration chain. A split service whose code has moved to its own client also connects with it at runtime (all four), and `requireSplitEnv` refuses to boot one without it. It never falls back to `DATABASE_URL`: only `AppModule` and the owner credits CLI put the clients on `DATABASE_URL`, by binding the monolith database mode, and the CLI refuses to run while `BILLING_DATABASE_URL` is set, since there it would write billing's rows into `public`. For `migrate diff` the config sets the same schema on `SHADOW_DATABASE_URL`, which must have `pg_trgm` and must not be the monolith's shadow. Roles and schemas: `deploy/db-split/01-roles-and-schemas.sql`. |
+
+**Pool size is not env.** Each client's pool is fixed in `POOL_SIZE`
+(`apps/api/src/libs/common/prisma/pool-budget.ts`), and the boot refuses a sum
+past the server's `max_connections` minus 10. There is no `PG_POOL_MAX` key.
+
+**Signing keys on the cluster.** `AUTH_JWT_PRIVATE_KEY` and `AUTH_JWT_SECRET`
+live only in the `identity-jwt-signing` Secret, mounted by identity alone; every
+other service verifies through identity's JWKS. `AUTH_JWT_SIGN_ALG` is retired
+(see [Secrets](#secrets)).
+
+**Backups.** The backup Job reads `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and
+`R2_SECRET_ACCESS_KEY` from its own Secret (`backup.r2SecretName` in
+`deploy/helm/chatofy-infra/values.yaml`, `pg-backup-r2`). They belong to a
+token scoped to the private bucket `chatofy-db-backups` alone, never the media
+token above. The `age` public key the dumps are encrypted to is a chart value
+kept outside the repo; the private key never enters the cluster.
 
 ## Known risks
 

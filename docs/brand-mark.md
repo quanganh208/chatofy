@@ -45,7 +45,7 @@ The size rule exists because the dawn centre petal disappears when small.
   strip. It inlines the geometry as literals, so `apps/web/src/design/brand-mark-parity.spec.ts`
   holds it to `brand-mark.ts`. `favicon.ico` is the night tile, because a browser that ignores the SVG
   cannot swap colours for a dark tab strip either.
-- **Auth mail.** The HTML part of every auth mail (`apps/api/src/modules/mail/branded-mail-layout.ts`)
+- **Auth mail.** The HTML part of every auth mail (`apps/api/src/libs/mail/branded-mail-layout.ts`)
   leads with `apps/web/public/email/chatofy-mark@2x.png`: the `full` mark on the same
   rounded night tile as the extension icon (128×128, radius 28), shown at 36 CSS px and
   loaded from `WEB_BASE_URL` because a mail cannot inline SVG. Not `dawn`: a raster cannot

@@ -25,8 +25,8 @@ Dual-build (CommonJS + ESM via tsup) for NestJS (CJS require) + frontend (ESM im
 - Each provider owns its own model default — there is no model-selection layer above them. Gemini holds the ordered quota-fallback list; an OpenAI-compatible host takes its one model from its row in the host table; the local sidecars pick their engine from the language and take no model argument at all
 - `registry/` — `ProviderRegistry`, typed via the `ProviderKindMap` mapped type
   - Holds implementations by kind (stt/translation/tts/speakerEmbedding/displayRestorer/summarization) and name, resolved at runtime
-  - `AiProvidersFactory` lives in the API (`apps/api/src/modules/translate/providers/`) and builds the trio from the registry (no name-construction conditionals)
-  - Default providers registered at composition root (`apps/api/src/modules/translate/providers/register-default-providers.ts`)
+  - `AiProvidersFactory` lives in the API (`apps/api/src/services/realtime-translate/translate/providers/`) and builds the trio from the registry (no name-construction conditionals)
+  - Default providers registered at composition root (`apps/api/src/libs/ai-provider-registry/register-default-providers.ts`)
 
 Lazy config validation: API boots without keys; missing config only errors when `/translate` is called. With the local defaults the common failure shifts from `ProviderConfigError` (missing key) to `ProviderConnectionError` (sidecar not running) — both map to HTTP 503.
 
@@ -406,7 +406,7 @@ _Which host._ `AI_TRANSLATION_PROVIDER` defaults to `deepseek`; set it to
 `gemini` to translate with Gemini (`prod.env.example` records the latency
 measurement behind the default and the data-governance cost: conversation content reaches servers operated in
 China). Any name other than `gemini` selects a row of the OpenAI-compatible host
-table in `apps/api/src/modules/translate/providers/register-default-providers.ts`
+table in `apps/api/src/libs/ai-provider-registry/register-default-providers.ts`
 — endpoint, model and host flags live together there, and only the key
 (`OPENAI_COMPATIBLE_API_KEY`, one for the whole family) comes from the
 environment. `OpenAiCompatibleTranslationProvider` imports the shipped prompt

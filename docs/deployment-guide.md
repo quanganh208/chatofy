@@ -1,9 +1,17 @@
 # Deployment guide
 
-How Chatofy reaches production, and what has to be true on the host for it to
-work. Production is a Docker stack on the maintainer's own machine, published
-through a Cloudflare Tunnel, deployed by a GitHub Actions self-hosted runner on
-that same machine.
+How Chatofy reaches production, and what has to be true for it to work.
+Production runs on a two-node k3s cluster: an OCI A1 cloud node and the
+maintainer's desktop, joined over Tailscale and published through a Cloudflare
+Tunnel whose connector runs in the cluster. `deploy-k8s.yml` deploys it from a
+self-hosted runner on the desktop. Start at
+[Production on k3s](#production-on-k3s); why it is shaped this way is in
+[system-architecture.md](./system-architecture.md#services-and-sites).
+
+Until 2026-12-01 production was a Docker Compose stack on the desktop. That
+stack is stopped, not removed: its Postgres and Redis volumes are the rollback
+store for 14 days after the cutover, and the compose sections below describe it
+for that rollback only. Removing it is a separate change after the window.
 
 - Web — <https://chatofy.quanganh208.dev>
 - API — <https://chatofy-api.quanganh208.dev>
@@ -15,10 +23,12 @@ see `CLOUDFLARE_INSIGHTS` in `apps/web/next.config.ts`). The CSP is fixed at bui
 time, so the beacon starts counting after the next web image deploy. If Web Analytics
 is turned off for the zone, remove both origins from the CSP.
 
-## The two stacks
+## The two compose stacks
 
-Dev and production run **side by side on one host**, sharing nothing. Isolation
-is by compose project name, published port, and volume.
+Dev and the former production stack run **side by side on one host**, sharing
+nothing. Isolation is by compose project name, published port, and volume. Since
+the cutover the `chatofy_prod` api, web and speech containers are stopped; its
+postgres and redis stay up as the rollback store.
 
 |                | dev (`docker-compose.yml`)       | production (`docker-compose.prod.yml`) |
 | -------------- | -------------------------------- | -------------------------------------- |
@@ -35,6 +45,20 @@ Every production port binds `127.0.0.1`. The tunnel reaches them over loopback,
 so nothing needs to listen on `0.0.0.0`.
 
 ## Configuration
+
+**On the cluster**, configuration is one Kubernetes Secret per service, built by
+the owner with
+[`deploy/k8s/cutover/generate-prod-secrets.sh`](../deploy/k8s/cutover/generate-prod-secrets.sh)
+from the compose env file below: shared values are carried over by key name,
+and the database passwords, the Redis password and the internal tokens are
+generated fresh. Which Secret holds which key is in
+[`deploy/helm/README.md`](../deploy/helm/README.md#secrets); non-secret values
+are in `deploy/helm/values/` and its `prod/` overlays. A key changed in
+`prod.env` reaches the cluster only through a rebuild and `--apply` of the
+Secrets, then a rollout of the services that read it.
+
+The rest of this section is the compose configuration. The env file is still
+the owner's source for the Secrets.
 
 The production environment file lives **outside the repository** at
 `~/.config/chatofy/prod.env`, mode `600`. It is deliberately not in git and
@@ -81,7 +105,11 @@ absolute paths — compose does not expand `~` there.
 | `R2_PUBLIC_BASE_URL`                | Read by **both** services — at runtime by the API, at **build** time by web, which bakes it into the CSP `img-src`. Changing the origin is therefore a **web rebuild**, not only an API restart.                                                                                                                                                                          |
 | `STT_MODELS_DIR` / `TTS_MODELS_DIR` | Optional overrides of the compose defaults; absolute paths only. `services/local-*/models` is gitignored with zero tracked files, so a relative path resolves to an empty directory inside the runner's checkout.                                                                                                                                                         |
 
-## The deploy pipeline
+## The compose deploy pipeline (stood down)
+
+This section describes the compose path, which no longer deploys production:
+`DEPLOY_TARGET` is `prod`, so its job is skipped. It stays documented because the
+fast rollback sets `DEPLOY_TARGET` back and runs compose again.
 
 `.github/workflows/deploy.yml`, triggered by `workflow_run` on the **CI**
 workflow (`branches: [main]`, gated on `conclusion == 'success'`), plus
@@ -430,7 +458,13 @@ The same rule applies within the API's own commits: **never pull
 That removes the only way to renew a fifteen-minute token, so revert the TTL first
 or in the same commit as the route.
 
-## Rollback
+## Rollback (compose)
+
+On the cluster, rollback is per release; see
+[Production on k3s → Rollback](#rollback-on-the-cluster). Returning production
+from the cluster to compose is the cutover runbook's fast or full rollback
+([`deploy/k8s/cutover/cutover-runbook.md`](../deploy/k8s/cutover/cutover-runbook.md)).
+What follows applies to the compose stack.
 
 Two different failures with two different answers:
 
@@ -603,6 +637,10 @@ deletion, which requires a second API token and is out of scope.
 
 ## Host prerequisites
 
+What the desktop needs for the compose stack and its runner. The cluster's own
+requirements (k3s, Tailscale, the speech model volumes) are under
+[Production on k3s](#production-on-k3s) and in `deploy/k3s/README.md`.
+
 - **Postgres `pg_trgm`** — history search uses one trigram GIN index over
   `ConversationTurn.searchText`, and `gin_trgm_ops` cannot be resolved without
   the extension. The baseline migration creates it with
@@ -720,8 +758,13 @@ their sandbox and live values are in
 Both go through the tunnel like every other API route. Cloudflare Bot Fight Mode must not
 challenge them, because a provider cannot answer a challenge.
 
-**Running the credits CLI in production.** The runtime image has no pnpm, so run the
-built file with `node` inside the API container. A command that writes asks you to type
+**Running the credits CLI in production.** Since the k3s cutover (2026-12-01) this has
+no prod path: the CLI runs only against the monolith database, the billing image leaves
+it out, and `chatofy_prod_api` is stopped. The command below applies only inside the
+rollback window, after a rollback to compose. See
+[credits-and-billing.md](architecture/credits-and-billing.md).
+
+The runtime image has no pnpm, so run the built file with `node` inside the API container. A command that writes asks you to type
 the email or id back, so it needs `-it`:
 
 ```bash
@@ -790,12 +833,37 @@ copy and keeps sign-in and settings, as does unzipping over the loaded folder an
 reloading. The matching private key was discarded: it
 only signs a CRX.
 
-## Split services on k3s (charts only, not deployed)
+## Production on k3s
 
-The split API services also have Helm charts under `deploy/helm/`, for a
-k3s cluster with a cloud node (`site=cloud`) and the on-prem desktop
-(`site=onprem`, tainted `NoSchedule`). Nothing uses them in production yet.
-Prod is the compose stack above.
+Production runs from the Helm charts under `deploy/helm/`, on a k3s cluster
+with a cloud node (`site=cloud`) and the on-prem desktop (`site=onprem`,
+tainted `NoSchedule`). Which pod runs where, and why, is in
+[system-architecture.md](./system-architecture.md#services-and-sites). Staging
+ran on the same cluster under its own hostnames until the cutover, which reused
+its releases with the prod overlays.
+
+**What is live, any day:**
+
+```bash
+export KUBECONFIG=~/.kube/chatofy-k3s.yaml HELM_DRIVER=configmap
+kubectl get nodes -L site               # 2 Ready: cloud, onprem
+kubectl -n chatofy get pods -o wide     # every pod on its site
+helm -n chatofy list                    # 8 service releases, chatofy-infra, chatofy-routing
+gh variable get DEPLOY_TARGET           # prod
+```
+
+**Migrations.** Each schema owner has its own chain under
+`apps/api/prisma/<svc>/`, applied by the `chatofy-migrate` hook on every
+upgrade. At the cutover each chain was a single baseline marked applied; on
+2026-12-01 every schema's `_prisma_migrations` held exactly that baseline,
+finished and not rolled back. To check it again, run the migrate image's
+`migrate status` for a service (see [Migrate image](./architecture/modules-extension-ci.md#cicd)),
+or read the table directly:
+
+```bash
+kubectl -n chatofy exec postgres-0 -- psql -U postgres -d chatofy \
+  -c 'select migration_name, finished_at, rolled_back_at from identity._prisma_migrations'
+```
 
 - `chatofy-service` is one release per service, configured by
   `deploy/helm/values/<svc>.yaml`. The image is pinned by SHA. Each pod gets
@@ -808,42 +876,49 @@ Prod is the compose stack above.
   public path is listed explicitly, and the root route is an exact `Path('/')`.
   There is no catch-all, and `/internal` in any spelling answers 404.
 - `chatofy-infra` is the cloud side the services run on: Postgres 16, Redis 8,
-  the cloudflared connector of a new staging tunnel, and a nightly
-  `pg_dump -Fc` encrypted with `age` on the way out and uploaded to the private
-  R2 bucket `chatofy-db-backups` (never the public media bucket). On staging
-  (`values-staging.yaml`) it also runs a Mailpit mail sink with no relay, so
-  registration mail is caught; identity and workspace trust its generated CA
-  through their repo values. Every pod is pinned to the cloud node, and the
-  chart renders no Secret but that sink's TLS pair.
+  the cloudflared connector of the cluster tunnel (which now carries the prod
+  hostnames), and a scheduled `pg_dump -Fc` encrypted with `age` on the way out
+  and uploaded to the private R2 bucket `chatofy-db-backups` (never the public
+  media bucket). Prod (`values-prod.yaml`) dumps every 6 hours and keeps 56;
+  the chart default is nightly. On staging (`values-staging.yaml`) it also runs
+  a Mailpit mail sink with no relay, so registration mail is caught; prod turns
+  it off. Every pod is pinned to the cloud node, and the chart renders no
+  Secret but that sink's TLS pair.
 - `.github/workflows/helm.yml` lints, renders and validates the three charts
   on every change, runs `deploy/helm/check-rendered-manifests.sh` and
   `check-infra-manifests.sh` without a cluster, and shellchecks
   `deploy/k3s/*.sh`.
 
-The cluster itself is bootstrapped by the scripts in `deploy/k3s/`: a pinned
+### Cluster bootstrap
+
+The cluster is bootstrapped by the scripts in `deploy/k3s/`: a pinned
 k3s server on the cloud node and an agent on the desktop, joined over
 Tailscale (`flannel-iface: tailscale0`, pod MTU 1230 under Tailscale's 1280),
 with `--disable servicelb` and secrets encryption on. The desktop agent runs
-natively under systemd beside Docker Desktop and checks that compose prod
-still answers after it starts. The admin kubeconfig is the operator's alone.
+natively under systemd beside Docker Desktop. The admin kubeconfig is the
+operator's alone. Both k3s units follow `tailscaled`: they stop, start and
+restart with it, because a restarted `tailscaled` recreates `flannel.1`, and
+flannel did not restore the route to the other site's pod subnet on its own.
+The cloudflared connector is pinned to http2: QUIC dials did not fit the
+1230 pod MTU and timed out.
 
 [`deploy/helm/README.md`](../deploy/helm/README.md) covers install order,
 the Secret layout, and what must be true before the first install;
 [`deploy/k3s/README.md`](../deploy/k3s/README.md) is the bootstrap runbook,
 the restore drill and the rollback.
 
-### Per-service rollouts (`deploy-k8s.yml`, off until enabled)
+### Per-service rollouts (`deploy-k8s.yml`)
 
 `.github/workflows/deploy-k8s.yml` rolls out only the releases whose inputs
-changed. It does nothing until the repository secret `K8S_DEPLOYER_KUBECONFIG`
-exists: each run stops on a GitHub-hosted runner with a notice, and the
+changed. It does nothing while the repository secret `K8S_DEPLOYER_KUBECONFIG`
+is absent: each run stops on a GitHub-hosted runner with a notice, and the
 self-hosted runner is never allocated. The variable `DEPLOY_TARGET` picks the
-environment. With `prod`, every release is rendered with its prod overlay
+environment, and is `prod`: every release is rendered with its prod overlay
 (`deploy/helm/values/prod/<svc>.yaml`) and smoked on the prod hosts, and
 `deploy.yml` (compose) skips its deploy job, so only one path ever deploys
-prod. Set `prod` when merges freeze for the cutover, and turn this workflow
-on for prod only after DNS points at the cluster tunnel. An abort sets it back
-to `staging`.
+prod. The fast rollback to compose is the only reason to change it.
+
+A docs-only merge deploys nothing: no release's change filter reaches `docs/`.
 
 **When it runs.** It fires when CI or Images completes on a push to `main`,
 from this repository. The triggering run's success comes from the event; the
@@ -970,7 +1045,9 @@ against `chatofy` with `HELM_DRIVER=configmap`, the first install and
 rollbacks included. A release installed with the default driver is invisible
 to the workflow, and the workflow cannot read it.
 
-**Rollback.** A rollback must stick: otherwise the next green push to `main`
+### Rollback on the cluster
+
+A rollback must stick: otherwise the next green push to `main`
 rolls the release forward again. Rollbacks therefore set a **deploy hold**,
 stored as a key of the ConfigMap `deploy-holds`
 ([`deploy/k8s/deploy-hold.sh`](../deploy/k8s/deploy-hold.sh)
@@ -1000,6 +1077,79 @@ notice.
   that no later writes matter. A code rollback does not undo a migration.
 - Stop all rollouts: `gh workflow disable deploy-k8s.yml`, or delete the
   secret. Prod is unaffected either way.
+
+### Cutover and the way back to compose
+
+[`deploy/k8s/cutover/cutover-runbook.md`](../deploy/k8s/cutover/cutover-runbook.md)
+is the record of how production moved and the only procedure for moving it back.
+It owns the preflight, the step timings and every command; the tools it calls
+sit beside it. The cutover ran on 2026-12-01 from 15:54 to 16:06 ICT, about
+12 minutes of downtime.
+
+- **Fast rollback**, inside the window: stop the cluster's writers, export the
+  billing rows written since the cutover timestamp, replay them into compose,
+  flip DNS back to the host tunnel, start compose and delete `DEPLOY_TARGET`.
+  Other writes since the cutover (history, glossaries, teams) are lost; that is
+  the accepted trade-off. Rehearsed on staging in under 20 s of script time.
+- **Full rollback**: dump the cluster database, reverse the split with
+  `deploy/db-split/reverse-split.sql` in a scratch copy, restore it into
+  compose, copy Redis back, flip DNS.
+
+**The rollback window is 14 days from the cutover.** Until it closes, keep the
+compose volumes, the host tunnel config in `/etc/cloudflared`, the DNS state
+file the runbook names, and the cutover dump. After it closes, the compose prod
+files, `deploy.yml` and the monolith migration chain are removed from the prod
+path in their own changes; dev and the e2e suites keep running
+`apps/api/src/app.module.ts`.
+
+### Backups and the restore drill
+
+- **Scheduled:** the `pg-backup` CronJob in `chatofy-infra`, every 6 hours on
+  prod, `age`-encrypted to a public key and uploaded to `chatofy-db-backups`.
+  The private key is only on the operator's desktop, so nothing in the cluster
+  can read a backup back.
+- **Before each rollout:** `deploy/k8s/backup-schema.sh <svc>`, one schema, kept
+  under `pre-deploy/<svc>/`.
+- **Drill:** [`deploy/k3s/restore-drill.sh`](../deploy/k3s/restore-drill.sh) on
+  the desktop. It refuses a newest dump older than 26 h or a bucket that is
+  published, restores into a throwaway pod, and checks roles and grants. Health
+  checks for the CronJob are in
+  [`deploy/k3s/README.md`](../deploy/k3s/README.md#verification).
+
+### OCI cost gate
+
+The cloud node is OCI A1 at 4 OCPU / 24 GB on a pay-as-you-go account, so a
+change in what Oracle meters would bill. The check on 2026-12-01 found both A1
+lines (OCPU and memory) metered at $0. It is watched three ways:
+
+- the budget `zero-spend-guard` ($1), alerting on 1% actual and 100% forecast;
+- a compartment quota capping A1 at 4 cores and 24 GB, so a second instance is
+  refused rather than billed;
+- [`deploy/oci/check-a1-cost.sh --since <date>`](../deploy/oci/check-a1-cost.sh),
+  which exits 1 if any A1 SKU has billed more than $0. It needs a live OCI CLI
+  session (`oci session authenticate --region ap-singapore-1`).
+
+If it ever fails, [`deploy/oci/resize-a1-to-2-12.sh`](../deploy/oci/resize-a1-to-2-12.sh)
+shrinks the node to 2 / 12; see
+[the 2/12 fallback](./architecture/microservices-and-k3s.md#the-212-fallback).
+
+### Tailscale check
+
+The two sites reach each other only over Tailscale, and only a direct path is
+fast enough. When translate misbehaves while everything else works, check the
+WAN first:
+
+```bash
+tailscale status                     # both nodes online
+tailscale ping <cloud node name>     # "via <ip>:<port>" is direct; "via DERP" is the slow relay
+kubectl get nodes -L site            # both Ready
+```
+
+A DERP path, or a route to the other site's pod subnet missing after a
+`tailscaled` restart, shows as translate refusing while the cloud services
+answer. The k3s units restart with `tailscaled` for that reason (see
+[Cluster bootstrap](#cluster-bootstrap)); the MTU and route notes are in
+[`deploy/k3s/README.md`](../deploy/k3s/README.md#mtu).
 
 ## Known gaps
 

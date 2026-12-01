@@ -239,7 +239,7 @@ the reasons in §4.2 and §4.5.
 
 ## 9. Where the chosen path lives
 
-- API, `apps/api/src/modules/conference/`: `cloudflare-realtime.client.ts` (the HTTPS client
+- API, `apps/api/src/services/conference/conference/`: `cloudflare-realtime.client.ts` (the HTTPS client
   for sessions, tracks and TURN credentials), `conference-sfu-signaling.service.ts` (publish,
   subscribe, renegotiate and cleanup per participant), `sfu-session-queue.ts` (one queue per
   SFU session), `conference-sfu-pull.ts` and `conference-sfu-ice-servers.ts`.

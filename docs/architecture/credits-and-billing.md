@@ -24,7 +24,7 @@ quota.
 
 1 credit = 1 minute of translated captions. The ledger stores and moves **integer
 credit-seconds** (60 per credit); a credit is only a display unit. The constants are in
-`apps/api/src/modules/credits/credit-pricing.ts`, and the conversion is
+`apps/api/src/libs/credit-pricing/credit-pricing.ts`, and the conversion is
 `CREDIT_SECONDS_PER_CREDIT` in `packages/types/src/http/billing.ts`.
 
 | What is charged                           | Price                                         | Why                                                                                                                                                                     |
@@ -67,8 +67,9 @@ reuses a fetched list for 60 s, so page renders do not share out the API's per-I
 Production read-out, 2026-11-09:
 
 - **The call-budget arm** comes from the API's boot line:
-  `speculationOverlap=off speculationHomophones=off liveCommitScale=3`. To read it:
-  `docker logs chatofy_prod_api 2>&1 | grep "cost policy:" | tail -1`.
+  `speculationOverlap=off speculationHomophones=off liveCommitScale=3`. To read it on
+  the cluster:
+  `kubectl -n chatofy logs deploy/realtime-translate | grep "cost policy:" | tail -1`.
 - **Production $/min is not measured yet.** LLM calls are now recorded as
   `LlmCallRecord` rows, but the log since that boot had 0 `llm kind=` lines, so there was
   no traffic to measure. Once there is, `credits:cost-report` gives the figure.
@@ -185,7 +186,7 @@ down the connection ends with `credits_unavailable`.
 
 ## Payments
 
-Each rail is a `PaymentProvider` (`apps/api/src/modules/credits/payments/`):
+Each rail is a `PaymentProvider` (`apps/api/src/services/billing/credits/payments/`):
 
 - **Polar**: card payments in USD, for the monthly subscription and the top-ups.
 - **SePay**: VietQR bank transfers in VND, for the 30-day pass and the top-ups.
@@ -262,7 +263,12 @@ container.
 - In development: `pnpm --filter api build` once, then
   `pnpm --filter api credits:grant <email> <credits> <reason>`. The same pattern works for
   `credits:void`, `credits:resolve-payment` and `credits:cost-report`.
-- In production:
+- In production: **no path since the move to k3s.** The CLI ships only in the
+  monolith image, and the billing image leaves it out on purpose
+  (`apps/api/scripts/check-image-contents.sh`). Until a split-mode CLI is built (the
+  `User` lookup over identity's internal API, the ledger on the `billing` schema), a
+  grant, void or report against production has no supported command. On the compose
+  rollback store, while it runs, the command is:
 
   ```bash
   docker exec -it chatofy_prod_api node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
@@ -365,7 +371,9 @@ Selling to the public needs every item below. None of them is done.
 5. For the live top-up, repeat steps 2 and 3 in Live mode for the owner's real account.
    Then set `SEPAY_MODE=live` with the real account and bank.
 
-A changed prod.env takes effect on the next deploy or API restart. What a deploy needs
+A changed prod.env reaches production only once the cluster Secrets are rebuilt
+from it and billing is rolled out
+([deployment-guide.md → Configuration](../deployment-guide.md#configuration)). What a deploy needs
 is in [deployment-guide.md → Deploying credits and billing](../deployment-guide.md#deploying-credits-and-billing).
 
 ## Demo runbook
@@ -408,7 +416,8 @@ Use the owner's allowlisted account on production. Open Settings › Billing
    it ends: reload with Billing open and the balance is lower, with a "Translation" usage row
    linked to the conversation. With 2 credits or fewer left, the translate page shows the low-credit
    notice. At 0, the conversation stops and is still saved in `/history`.
-5. **Cost report.**
+5. **Cost report.** Not available on the k3s production (see the Owner CLI above);
+   this is the compose command:
 
    ```bash
    docker exec chatofy_prod_api node dist/services/billing/cli/credits-cost-report.js --from <YYYY-MM-DD> --prod

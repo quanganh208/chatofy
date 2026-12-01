@@ -14,9 +14,11 @@
 #                                   Docker Desktop VM and the host; see
 #                                   deploy/k3s/README.md (Desktop memory)
 #
-# The compose prod stack keeps running on this host. The script refuses to
+# While the compose prod stack serves from this host, the script refuses to
 # start unless prod answers first, and on every exit, success or failure,
 # checks it again and prints whether it still answers and how to back out.
+# Once prod runs on k3s, pass --compose-retired to skip that guard; after a
+# rollback to compose, run without it again.
 #
 # Usage: sudo deploy/k3s/install-agent.sh --server-ip <100.x.y.z> [--token-file <path>] [--dry-run]
 #   --server-ip   the cloud node's Tailscale address
@@ -24,6 +26,10 @@
 #                 the server). Needed on the first run; it is copied to
 #                 /etc/rancher/k3s/agent-token (0600) and reused afterwards.
 #   --dry-run     print the config it would write and exit; needs no root.
+#   --compose-retired
+#                 prod runs on k3s, not compose (since the 2026-12-01 cutover):
+#                 skip the compose prod guard. A flag, not a docker probe: under
+#                 sudo, root cannot reach the user's Docker Desktop socket.
 set -euo pipefail
 
 # shellcheck source=deploy/k3s/k3s-node-common.sh
@@ -49,6 +55,7 @@ usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "$0"; }
 server_ip=""
 token_file=""
 dry_run=false
+compose_retired=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --server-ip)
@@ -62,6 +69,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --dry-run) dry_run=true ;;
+    --compose-retired) compose_retired=true ;;
     -h | --help)
       usage
       exit 0
@@ -121,6 +129,12 @@ prod_answers() {
   fi
 }
 warn_advertised_routes
+# The guard below protects compose prod while it serves from this host. Since
+# the cutover prod runs on k3s and compose keeps only its Postgres and Redis as
+# the rollback store, so the owner says so with --compose-retired.
+if $compose_retired; then
+  log "--compose-retired: prod runs on k3s, the compose prod guard is skipped"
+else
 prod_answers || die "compose prod is not answering ($PROD_API_HEALTH, $PROD_WEB, host cloudflared).
 Fix prod first: with it already down, this script could not tell whether k3s broke it."
 log "compose prod answering before install: yes"
@@ -141,6 +155,7 @@ report_prod_on_exit() {
   exit "$status"
 }
 trap report_prod_on_exit EXIT
+fi
 
 if [[ -n $token_file ]]; then
   [[ -f $token_file && -s $token_file ]] || die "$token_file is missing or empty"

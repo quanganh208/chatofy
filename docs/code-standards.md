@@ -70,9 +70,11 @@ derives language pairs from it rather than naming `vi` or `en`.
 
 ## Structure and naming
 
-- **API**: one NestJS module per domain under `apps/api/src/modules/<domain>/`
-  (`auth`, `conversations`, `translate`, `minutes`, `storage`, …), each with its
-  `*.module.ts` and, where it takes input over HTTP, a `dto/`. Module layout: [Modules, Browser Extension and CI/CD](./architecture/modules-extension-ci.md).
+- **API**: one NestJS module per domain, owned by one service under
+  `apps/api/src/services/<svc>/<domain>/` (`identity/auth`, `workspace/conversations`,
+  `realtime-translate/translate`, …), or shared under `apps/api/src/libs/<lib>/`. Each has
+  its `*.module.ts` and, where it takes input over HTTP, a `dto/`. A service never imports
+  another service's code: [Microservices on k3s](./architecture/microservices-and-k3s.md). Module layout: [Modules, Browser Extension and CI/CD](./architecture/modules-extension-ci.md).
 - **Providers**: STT, translation, TTS and summarization sit behind interfaces in
   `packages/ai-providers`; the API picks implementations from env, see
   [AI Provider Abstraction](./architecture/ai-providers.md).

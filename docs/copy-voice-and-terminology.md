@@ -2,7 +2,7 @@
 
 The contract every rewrite of interface copy follows, in English, Vietnamese and
 Chinese: the web app (`packages/i18n/src/{en,vi,zh}.ts`), mobile (`mobile.*` keys),
-the extension, and the four mails (`apps/api/src/modules/mail/interfaces/mail-sender.interface.ts`).
+the extension, and the four mails (`apps/api/src/libs/mail/interfaces/mail-sender.interface.ts`).
 
 It sits under [design-guidelines.md § Copy register](./design-guidelines.md#copy-register),
 which still decides WHAT may be said (the wait, the outcome, the next step — never the
