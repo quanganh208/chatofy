@@ -83,7 +83,7 @@ MAX_CONCURRENT_DECODES = 2
 
 #: STT thread counts for the contended condition — BOTH real deployments.
 #:
-#: Production sets 4 (`docker-compose.prod.yml:209`, `PROD_LOCAL_STT_THREADS`),
+#: Production sets 4 (`LOCAL_STT_THREADS` in deploy/helm/values/local-stt.yaml),
 #: dev sets 8 (`docker-compose.yml:66`). The plan assumed 8 everywhere; on an
 #: 8-physical-core host that difference decides whether the extractor is
 #: competing for the whole machine or half of it, so both are measured.

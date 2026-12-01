@@ -380,21 +380,14 @@ describe('prod.env.example', () => {
   const commented = collect(text, COMMENTED_LINE);
 
   // This template is the one file every Secret is built from, so it carries
-  // keys this schema does not read: the web app's Auth.js setup, and the
-  // retired compose stack's leftovers.
+  // keys this schema does not read: the web app's Auth.js setup.
   const NON_SCHEMA_KEYS = [
-    'POSTGRES_PASSWORD',
     'AUTH_SECRET',
     // AUTH_URL is deliberately absent: web's release values set it beside
     // WEB_BASE_URL, so setting it here would be a second copy of one value.
     // Leaving it off this list is what makes the template fail if it comes back.
     'AUTH_GOOGLE_SECRET',
     'NEXT_PUBLIC_API_BASE_URL',
-    // Sidecar thread and concurrency knobs the retired compose stack read,
-    // with POSTGRES_PASSWORD above; see the template's own note on them.
-    'PROD_LOCAL_STT_THREADS',
-    'PROD_LOCAL_TTS_THREADS',
-    'PROD_LOCAL_STT_CONCURRENCY',
   ];
 
   it('leaves no commented line ambiguous between a default and prose', () => {
