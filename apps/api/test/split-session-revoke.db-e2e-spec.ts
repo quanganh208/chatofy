@@ -48,11 +48,7 @@ import {
 } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { RealtimeTranslateAppModule } from '../src/services/realtime-translate/realtime-translate-app.module';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
-import {
-  deployServiceSchema,
-  dropServiceSchema,
-  serviceSchemaUrl,
-} from './utils/service-schema';
+import { serviceSchemaUrl } from './utils/service-schema';
 
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 const OLD = 'the-old-password';
@@ -239,10 +235,10 @@ describe('session revoke across split services (db-e2e)', () => {
     }
     saved.SERVICE_NAME = process.env.SERVICE_NAME;
     saved.IDENTITY_SERVICE_URL = process.env.IDENTITY_SERVICE_URL;
-    // Each split root reads only its own schema, built by its own chain.
+    // Each split root reads only its own schema, migrated by its own chain in
+    // the suite's global setup.
     // Realtime translate owns no tables.
     for (const service of SPLIT_SCHEMAS) {
-      deployServiceSchema(service);
       const key = serviceDatabaseUrlKey(service);
       saved[key] = process.env[key];
       process.env[key] = serviceSchemaUrl(service);
@@ -274,13 +270,9 @@ describe('session revoke across split services (db-e2e)', () => {
       await conference?.app.close();
       await translate?.app.close();
       await identity?.app.close();
-      try {
-        for (const service of SPLIT_SCHEMAS) dropServiceSchema(service);
-      } finally {
-        for (const [key, value] of Object.entries(saved)) {
-          if (value === undefined) delete process.env[key];
-          else process.env[key] = value;
-        }
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
       }
     }
   }, 60_000);

@@ -26,8 +26,8 @@ interface SplitRequirements {
   /** Caller tokens this service must hold: its own, and those of every caller it answers. */
   tokens: readonly InternalCaller[];
   /**
-   * The schema whose own client this service reads through, once its code has
-   * moved off the shared monolith client: its `<SVC>_DATABASE_URL` must be set.
+   * The schema whose own client this service reads through: its
+   * `<SVC>_DATABASE_URL` must be set.
    */
   database?: DatabaseService;
 }
@@ -44,9 +44,10 @@ const LEDGER_HTTP = {
 
 /**
  * What each split service needs before it may boot. The `inprocess`
- * defaults exist only for the monolith, where every service is in one
- * process; a split service left on one would reach for a module it does not
- * contain, or — worse — answer from a database that is not its own.
+ * defaults exist only for the composed dev app (`AppModule`), where every
+ * service is in one process; a split service left on one would reach for a
+ * module it does not contain, or — worse — answer from a database that is not
+ * its own.
  */
 export const SPLIT_REQUIREMENTS: Record<SplitService, SplitRequirements> = {
   identity: { http: [], tokens: ANSWERS_ALL, database: 'identity' },
@@ -86,9 +87,9 @@ export function isHttpUrl(value: string | undefined): boolean {
  * log. Never a refusal: a key here is harmless to the service, only a
  * credential that should not be where it is.
  *
- * `DATABASE_URL` is the monolith's whole-database URL. A split service never
- * reads it — its clients take only `<SVC>_DATABASE_URL`, and in split mode
- * nothing falls back to the monolith URL — so one in a split deployment's
+ * `DATABASE_URL` was the retired monolith's whole-database URL. No service
+ * reads it — its clients take only `<SVC>_DATABASE_URL`, and nothing falls
+ * back to another URL — so one in a deployment's
  * environment is a credential to every service's tables, held by a container with
  * no use for it.
  *
@@ -109,7 +110,7 @@ export function splitEnvWarnings(
   if (env.DATABASE_URL) {
     warnings.push(
       'DATABASE_URL is set but a split service never reads it; ' +
-        "remove the monolith's whole-database URL from this deployment",
+        'remove the whole-database URL from this deployment',
     );
   }
   if (service !== 'identity' && env.AUTH_JWT_SECRET) {
@@ -124,7 +125,7 @@ export function splitEnvWarnings(
 /**
  * Throws, naming every problem at once, unless `env` is a complete split
  * configuration for `service`. Reads the raw environment rather than the
- * validated config, because the monolith's schema defaults are exactly what
+ * validated config, because the env schema's in-process defaults are exactly what
  * this refuses. A split entrypoint calls it before anything else.
  */
 export function requireSplitEnv(

@@ -27,10 +27,13 @@ if (!process.env.AUTH_JWT_PRIVATE_KEY) {
     .toString('base64');
 }
 
-// Most suites mock every Prisma client outright and never open a connection; the URL
-// only has to be present and parse, because the monolith's clients refuse to be
-// built without one.
-process.env.DATABASE_URL ??= 'postgresql://test:test@localhost:5432/test';
+// Most suites mock every Prisma client outright and never open a connection; the
+// URLs only have to be present and parse, because each service's client refuses
+// to be built without its own.
+for (const service of ['identity', 'workspace', 'billing', 'conference']) {
+  process.env[`${service.toUpperCase()}_DATABASE_URL`] ??=
+    `postgresql://test:test@localhost:5432/test?schema=${service}`;
+}
 
 // The refresh-token families. UNLIKE the two above this one has to point at a
 // REAL, RUNNING Redis for the fast e2e suites: six of them log in for real

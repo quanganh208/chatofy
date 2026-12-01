@@ -25,20 +25,22 @@ import {
   type MeetingMinutesDraft,
 } from '@chatofy/ai-providers';
 import { AppModule } from '../src/app.module';
-import type { PrismaClient } from '@prisma/client';
 import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
 import { PrismaConferenceMinutesStore } from '../src/services/conference/conference/stores/prisma-conference-minutes.store';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
-import { openWholeDatabaseClient } from './utils/whole-database-client';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 describe('Conference minutes (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaClient;
+  let prisma: WholeDatabaseClient;
   // Conference rows go through conference's own client, as the code under test does.
   let conferenceDb: ConferencePrismaService;
   let owner: Identity;

@@ -42,19 +42,21 @@ import {
   type SaveTranslationContextRequest,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import type { PrismaClient } from '@prisma/client';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
 import { TranslationContextResponseDto } from '../src/services/workspace/translation-contexts/dto/translation-contexts.dto';
-import { openWholeDatabaseClient } from './utils/whole-database-client';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 describe('AI Context library (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaClient;
+  let prisma: WholeDatabaseClient;
   let alice: Identity;
   let bob: Identity;
 

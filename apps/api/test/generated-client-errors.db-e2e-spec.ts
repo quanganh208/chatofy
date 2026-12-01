@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ConfigService } from '@nestjs/config';
 
-import type { Env } from '../src/libs/common/config/env.schema';
 import { isRetryableConflict } from '../src/libs/common/prisma/serialization-retry';
 import { BillingPrismaService } from '../src/services/billing/prisma/billing-prisma.service';
 import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
@@ -17,11 +15,6 @@ import { WorkspacePrismaService } from '../src/services/workspace/prisma/workspa
 // generated client actually throws against a real Postgres, so a client or
 // adapter upgrade that moved a code would fail here rather than surface as a
 // 500 or an unretried abort.
-
-const DATABASE_URL = process.env.DATABASE_URL ?? '';
-const config = {
-  get: () => DATABASE_URL,
-} as unknown as ConfigService<Env, true>;
 
 /** The check every duplicate handler performs. */
 const isUniqueViolation = (err: unknown) =>
@@ -51,10 +44,10 @@ function barrier(parties: number) {
 }
 
 describe('generated clients throw the shapes the error handlers read (db-e2e)', () => {
-  const identity = new IdentityPrismaService(config, 'monolith');
-  const workspace = new WorkspacePrismaService(config, 'monolith');
-  const conference = new ConferencePrismaService(config, 'monolith');
-  const billing = new BillingPrismaService(config, 'monolith');
+  const identity = new IdentityPrismaService();
+  const workspace = new WorkspacePrismaService();
+  const conference = new ConferencePrismaService();
+  const billing = new BillingPrismaService();
   const run = randomUUID();
   const owner = `errors-${run}`;
 

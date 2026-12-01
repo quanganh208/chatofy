@@ -382,7 +382,7 @@ diff and each job above skips, through its own `if:`, when the diff provably can
 reach it — a docs-only PR runs none of them, a web-only PR does not wait on Chromium.
 It is job-level and never a workflow-level `paths` filter: every job name is a required
 check, a skipped job satisfies one and a workflow that never starts leaves it pending,
-and on `main` `deploy.yml` would never see a run. It fails open — an unmapped path,
+and on `main` `deploy-k8s.yml` would never see a run. It fails open — an unmapped path,
 a crash, or anything but an explicit `false` runs the job — and every push to `main`
 runs every job. A spec that starts reading a file outside its own package must add
 that path to the lane it runs in, in `scripts/ci-changed-jobs.mjs`.
@@ -391,7 +391,7 @@ that path to the lane it runs in, in `scripts/ci-changed-jobs.mjs`.
 `main` but cannot see a merge commit that fails afterwards.
 `.github/workflows/main-failure-alert.yml` follows CI on `main` via `workflow_run`,
 opens (or comments on) one `main CI is red` issue on failure or timeout, and closes
-it when `main` is green again. Like `deploy.yml`, it matches CI by its `name:`, so
+it when `main` is green again. Like `deploy-k8s.yml`, it matches CI by its `name:`, so
 renaming the CI workflow silently stops both.
 
 **Why supply chain is not simply "zero high advisories".** Two entries in
@@ -409,30 +409,26 @@ under `apps/api/test/` had ever run in CI, which is exactly where enforcement is
 proved. `api-e2e` runs
 the fast suites on an in-memory user repository (with a Redis service, because
 login mints a refresh family); `api-e2e-db` brings up Postgres and Redis service
-containers, applies migrations, checks the migration chain against
-`schema.prisma` for drift, and runs every `*.db-e2e-spec.ts` suite. They are split
-so the fast ones are not held behind a database.
+containers and runs every `*.db-e2e-spec.ts` suite. Their global setup
+(`test/global-setup-db.ts`) rebuilds each service's schema with its own chain on the
+job's database, and each suite derives the four `<SVC>_DATABASE_URL`s from
+`DATABASE_URL`. They are split so the fast ones are not held behind a database.
 
-`api-e2e-db` also builds the four per-service schemas (`apps/api/prisma/<svc>/`)
-the split deployment will migrate:
+`api-e2e-db` also builds the four per-service schemas (`apps/api/prisma/<svc>/`) the
+way every deployment does:
 
 1. In a second database, `deploy/db-split/01-roles-and-schemas.sql` makes the roles and schemas.
-2. Each service's chain applies as its own role, and is diffed against its schema.
-3. `scripts/check-service-schemas-match-monolith.mts` proves the four still describe exactly the monolith. It compares the model blocks, then the two databases' columns, indexes, constraints and extensions; column order is ignored.
-4. In a third database built by the monolith chain and seeded with a row, it rehearses the cutover's data move (below):
-   - a split that fails must leave the database untouched;
-   - a second split must refuse;
-   - the monolith chain must refuse to deploy over the result;
-   - each service marks its baseline applied as its own role, then `migrate status` must be clean and the drift check must pass again.
+2. Each service's chain applies as its own role, and is diffed against its schema in a shadow database, so an index that exists only in migration SQL fails here.
+3. The five services boot on that database from their compiled entrypoints, each as its own role (`apps/api/scripts/boot-split-services-smoke.sh`), and the owner credits CLI runs with billing's environment: a report, a grant and a void, with billing's balance checked after each.
 
-Production has run on the four per-service chains since the cutover. The monolith chain is kept, with its drift check, until the rollback window closes, because the compose rollback store is built from it.
+The four per-service chains are the only migration chains. The monolith chain, its drift check and the split rehearsal were removed when the rollback window closed on 2026-12-01.
 
-**Moving the data at cutover.** `deploy/db-split/split-database.sh <admin-url>` (the four `<SVC>_SVC_PASSWORD` variables set, the application stopped) runs `01-roles-and-schemas.sql` through `04-verify.sql` in one transaction. A failed check therefore undoes the whole split.
+**Moving the data at cutover.** This is how production moved on 2026-12-01; the scripts stay for a dev database still in `public`. `deploy/db-split/split-database.sh <admin-url>` (the four `<SVC>_SVC_PASSWORD` variables set, the application stopped) runs `01-roles-and-schemas.sql` through `04-verify.sql` in one transaction. A failed check therefore undoes the whole split.
 
 - **02** records each table's row count and destination in the admin-only `db_split` schema, then moves the 27 tables with `ALTER TABLE ... SET SCHEMA`, a catalog change that copies no data. It stops in these cases:
   - `public` holds an object no service owns: a table, view, sequence, type or function;
   - a table is missing;
-  - the database is not at the head of the monolith chain this checkout ships;
+  - the database is not at the head of the retired monolith chain (its last migration is pinned in the script);
   - the database was already split;
   - it was run outside the script's transaction.
 - **03** makes each service role the owner of its tables, because one role both migrates and runs. It moves the monolith's `_prisma_migrations` into `db_split` and leaves in `public` a history holding one unfinished migration. Prisma refuses to deploy over that (P3009), so a deploy or rollback that still runs the monolith chain fails, instead of building 27 empty tables in `public`.
@@ -459,25 +455,23 @@ The runner runs `scrub-staging-pii.sql` on the monolith-shaped `public` schema a
 - **Payments.** Provider ids (Polar/SePay subscriptions, orders, webhook events, grant references) become `scrubbed:<row id>`, and SePay order codes become null. Ledger keys built from a provider id become `scrubbed:<id>` with their `#` part suffix kept, because the usage report groups by the part before `#`. Ledger reasons the code wrote (`overshoot_uncovered`, `polar …`, `sepay <plan>`) stay; an owner's free text is scrubbed. Free-month and promo keys stay.
 - **What stays.** Ids, timestamps, settings and credit amounts, so row counts and the ledger still add up. A second run changes nothing.
 - **Checks.** The run raises if a scrubbed column still holds an unscrubbed value. It also raises if `public` has a column whose type is not a number, boolean, date, timestamp, enum or uuid and that the file neither scrubs nor lists as kept. The last statement prints the real-email count, which must be 0.
-- **CI.** CI checks that an unmarked database is refused, then marks the split rehearsal's database and scrubs it twice before splitting it, so a migration that adds an unreviewed column fails there.
 
 Each service then runs `prisma migrate resolve --applied 0_init_<svc>` with its own config. A dump taken after the split restores only after `01-roles-and-schemas.sql` has run, because the tables are owned by the service roles. Rehearsed on a copy of the production dump on 2026-11-30, the split took about 0.1 s, and `04` and `migrate status` passed for all four services. The drift check differed only in three extensions production has always carried and nothing uses (`pgcrypto`, `unaccent`, `uuid-ossp`; see the note in the init migration).
 
-**Prisma clients at runtime.** Services moved off the shared `PrismaService` one at a time; all four have moved, and no server composition root builds it any more, the monolith's `AppModule` included. It survives only for the credits CLI's `User` lookup, which has no billing-owned source. The Postgres e2e suites seed and read rows through a whole-database client of their own (`test/utils/whole-database-client.ts`), opened and closed by each suite and never part of the app.
+**Prisma clients at runtime.** Each service has its own generated client and nothing holds a client on every table: the shared `PrismaService` and the monolith database mode are gone. The Postgres e2e suites seed and read rows through an object over the four generated clients (`test/utils/whole-database-client.ts`), opened and closed by each suite and never part of the app; raw SQL goes through one named client, and it offers no cross-schema transaction.
 
-- A moved service injects its own generated client (`services/<svc>/prisma/<svc>-prisma.service.ts`), which knows only its own models. Each is built on `servicePrismaAdapter` (`libs/common/prisma/service-prisma-adapter.ts`).
-- `AppModule` binds `DatabaseModeModule.forRoot('monolith')`, so in the monolith every client uses `DATABASE_URL` and the `public` schema. The env schema leaves `DATABASE_URL` optional, since a split deployment carries none; a monolith client refuses to be built without it (`requireMonolithDatabaseUrl`), which stops the boot.
-- Unbound, a client is in split mode: it reads only `<SVC>_DATABASE_URL` and its own schema, and fails closed without it. Its connections also set `search_path` to that schema, because the client qualifies model queries but not raw SQL: an unqualified `"User"` would otherwise reach `public` whenever the role's default was missing. The value matches the role's own default in `deploy/db-split/01-roles-and-schemas.sql` (only workspace adds `public`, for `pg_trgm`; a spec compares the two). A split URL may not carry `?options=`, which pg would let override it. A connection pooler such as PgBouncer refuses or drops the `options` startup parameter, so behind one the role default is the only guard.
-- The credits CLI is its own composition root, so it binds the monolith mode itself (`credits-cli.module.ts`): it is an operator tool for the monolith's database.
-- The split identity and billing roots (`IdentityAppModule`, `BillingAppModule`) no longer open the shared `PrismaService` pool at all; `test/split-services.db-e2e-spec.ts` boots them on schemas built by each service's own migration chain (`test/utils/service-schema.ts`).
-- Pool sizes are fixed per client in `POOL_SIZE` (`libs/common/prisma/pool-budget.ts`). At bootstrap `PoolBudgetCheck` sums the clients the application holds, and refuses to start past `max_connections` minus 10. The monolith holds the four service pools, 56 connections (`database pools: 56 of 90 connections (identity, workspace, conference, billing)` on a server with `max_connections` 100); the 20 of the shared client's `legacy` pool are opened only by the credits CLI.
+- A service injects its own generated client (`services/<svc>/prisma/<svc>-prisma.service.ts`), which knows only its own models. Each is built on `servicePrismaAdapter` (`libs/common/prisma/service-prisma-adapter.ts`).
+- A client reads only `<SVC>_DATABASE_URL` and its own schema, and fails closed without it, both split and in `AppModule`, which composes the five services for dev and e2e with the four URLs naming schemas on one database. Its connections also set `search_path` to that schema, because the client qualifies model queries but not raw SQL: an unqualified `"User"` would otherwise reach `public` whenever the role's default was missing. The value matches the role's own default in `deploy/db-split/01-roles-and-schemas.sql` (only workspace adds `public`, for `pg_trgm`; a spec compares the two). A split URL may not carry `?options=`, which pg would let override it. A connection pooler such as PgBouncer refuses or drops the `options` startup parameter, so behind one the role default is the only guard.
+- The credits CLI is its own composition root (`credits-cli.module.ts`): billing's client and identity's internal API, run in the billing pod. See [credits-and-billing.md → Owner CLI](./credits-and-billing.md#owner-cli).
+- `test/split-services.db-e2e-spec.ts` boots the split identity and billing roots (`IdentityAppModule`, `BillingAppModule`) on the schemas the global setup built.
+- Pool sizes are fixed per client in `POOL_SIZE` (`libs/common/prisma/pool-budget.ts`). At bootstrap `PoolBudgetCheck` sums the clients the application holds, and refuses to start past `max_connections` minus 10. `AppModule` holds the four service pools, 56 connections (`database pools: 56 of 90 connections (identity, workspace, conference, billing)` on a server with `max_connections` 100).
 - Suites without a database replace every client through `test/utils/database-client-stubs.ts`.
-- The `api-image` job builds the production image and loads each service's client inside it: the clients are compiled into the build output, not `node_modules`, so a missing one would only fail at boot.
+- The `api-image` job builds the billing image and runs `check-image-contents.sh` on it: its client is compiled into the build output, not `node_modules`, so a missing one would only fail at boot, and every credits CLI command must load inside it.
 
-**Per-service images.** `apps/api/Dockerfile` takes `--build-arg SERVICE=<svc>` (identity, workspace, billing, conference, realtime-translate). Without it the build is the monolith image, file for file as before, which only `deploy.yml` and `docker-compose.prod.yml` still build, for the compose rollback store. A service image holds `dist/services/<svc>` (with its own generated client, if it owns a schema), `dist/libs`, the deployed `node_modules` and `package.json`, and runs `node $SERVICE_MAIN` (`dist/services/<svc>/main.js`). It leaves out the other services, `app.module`, the legacy `src/prisma`, the monolith's `.prisma` client and the credits CLI, which binds the monolith's database and runs from the monolith image.
+**Per-service images.** `apps/api/Dockerfile` requires `--build-arg SERVICE=<svc>` (identity, workspace, billing, conference, realtime-translate); a build without it stops with a message, and there is no whole-app image. A service image holds `dist/services/<svc>` (with its own generated client, if it owns a schema), `dist/libs`, the deployed `node_modules` and `package.json`, and runs `node $SERVICE_MAIN` (`dist/services/<svc>/main.js`). It leaves out the other services and `app.module`. Billing's directory includes the owner credits CLI.
 
-- `src/services/service-image-import-closure.spec.ts` walks each service's runtime imports in source and fails on any that leave `services/<svc>` and `libs`, or that load the monolith's `@prisma/client`. Shared code a service needs therefore lives under `libs`; `serialization-retry` moved to `libs/common/prisma` for this reason.
-- `apps/api/scripts/check-image-contents.sh <image> <svc>` checks a built image: only `<svc>` under `dist/services`, only its own generated client, the client loads, and the image's CMD run with no split configuration stops at `requireSplitEnv`'s refusal. `main.js` loads its whole module graph before that check, so the refusal proves every file it imports resolves inside the image. For identity it also hashes and verifies with `argon2`, the native dependency on the auth path.
+- `src/services/service-image-import-closure.spec.ts` walks each service's runtime imports in source and fails on any that leave `services/<svc>` and `libs`, or that load a default `@prisma/client`. The credits CLI is part of billing's closure. Shared code a service needs therefore lives under `libs`; `serialization-retry` moved to `libs/common/prisma` for this reason.
+- `apps/api/scripts/check-image-contents.sh <image> <svc>` checks a built image: only `<svc>` under `dist/services`, only its own generated client, the client loads, for billing every credits CLI command loads and refuses without arguments or a database, and the image's CMD run with no split configuration stops at `requireSplitEnv`'s refusal. `main.js` loads its whole module graph before that check, so the refusal proves every file it imports resolves inside the image. For identity it also hashes and verifies with `argon2`, the native dependency on the auth path.
 - `.github/workflows/images.yml` builds each image on native `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64) runners and checks it on both. A pull request builds without pushing, and only the image families its diff reaches (a `changes` job: API and migrate for `apps/api` and `deploy/db-split`, web for `apps/web`, all of them for the packages, the lockfile and the workflow). Every push to `main` builds everything, pushes each architecture by digest and publishes two-platform manifest lists (`scripts/publish-image-manifest.sh` asserts both platforms are listed). The speech sidecars `local-stt` and `local-tts` are built for amd64 only, tagged `<sha>`; a pull request rebuilds one only when its directory changed. `deploy-k8s.yml` deploys these images to production; see [deployment-guide.md](../deployment-guide.md#per-service-rollouts-deploy-k8syml).
 
 | Image                                                                                          | Tag                           | Built from                                                         | Checked by                                 |
@@ -486,7 +480,7 @@ Each service then runs `prisma migrate resolve --applied 0_init_<svc>` with its 
 | `ghcr.io/<owner>/chatofy-migrate`                                                              | `<sha>`                       | `apps/api/Dockerfile`, `--target migrate`                          | `apps/api/scripts/check-migrate-image.sh`  |
 | `ghcr.io/<owner>/chatofy-web`                                                                  | `staging-<sha>`, `prod-<sha>` | `apps/web/Dockerfile`, the environment's API origin as a build arg | `apps/web/scripts/check-web-image.sh`      |
 
-**Migrate image.** The Prisma CLI, `dotenv`, `@prisma/adapter-pg` and everything under `apps/api/prisma` (the monolith chain and the four service schemas, chains and configs), with no application code. The packages are copied out of the builder's frozen-lockfile install by `apps/api/scripts/collect-migrate-image-packages.mjs`, which walks pnpm's store from those three packages, so the CLI is the one the lockfile pins. It runs as the non-root `nestjs` user. The interface is `SERVICE` (one of the four schema-owning services) plus that service's `<SVC>_DATABASE_URL`, which must carry exactly one `?schema=<svc>`. The entrypoint (`apps/api/scripts/migrate-image-entrypoint.sh`) accepts only `migrate deploy` (the default), `migrate status` and `migrate resolve --applied|--rolled-back <migration>`, and appends `--config prisma/$SERVICE/prisma.config.ts`. Anything else is refused before Prisma starts: `migrate reset`, `db push`, `db execute`, `studio`, extra arguments, and any `--config`, `--schema`, `--url` or bare `--`. So it cannot migrate the monolith's `public` schema or run a destructive command. CI asserts each refusal. On both architectures, CI deploys the monolith chain into a Postgres service container, splits it with `deploy/db-split/split-database.sh`, and then runs the image once per service as that service's role. Before the baseline is resolved, `migrate status` must report it pending. After it is resolved, `status` must be up to date and `migrate deploy` must apply nothing.
+**Migrate image.** The Prisma CLI, `dotenv`, `@prisma/adapter-pg` and everything under `apps/api/prisma` (the four service schemas, chains and configs), with no application code. The packages are copied out of the builder's frozen-lockfile install by `apps/api/scripts/collect-migrate-image-packages.mjs`, which walks pnpm's store from those three packages, so the CLI is the one the lockfile pins. It runs as the non-root `nestjs` user. The interface is `SERVICE` (one of the four schema-owning services) plus that service's `<SVC>_DATABASE_URL`, which must carry exactly one `?schema=<svc>`. The entrypoint (`apps/api/scripts/migrate-image-entrypoint.sh`) accepts only `migrate deploy` (the default), `migrate status` and `migrate resolve --applied|--rolled-back <migration>`, and appends `--config prisma/$SERVICE/prisma.config.ts`. Anything else is refused before Prisma starts: `migrate reset`, `db push`, `db execute`, `studio`, extra arguments, and any `--config`, `--schema`, `--url` or bare `--`. So it cannot migrate the `public` schema or run a destructive command. CI asserts each refusal. On both architectures, CI prepares a fresh database in a Postgres service container with `deploy/db-split/01-roles-and-schemas.sql`, and then runs the image once per service as that service's role. Before the deploy, `migrate status` must report the chain pending; the default command must apply it; then `status` must be up to date and a second `migrate deploy` must apply nothing.
 
 **Web image.** One image per environment, because Next inlines `NEXT_PUBLIC_API_BASE_URL` and `next.config.ts` bakes the CSP at build time. The origins come from repository variables: `STAGING_API_BASE_URL`, `STAGING_R2_PUBLIC_BASE_URL`, `PROD_API_BASE_URL` and `PROD_R2_PUBLIC_BASE_URL`. Prod falls back to `https://chatofy-api.quanganh208.dev` and `https://chatofy-cdn.quanganh208.dev`. Staging has no fallback. Until `STAGING_API_BASE_URL` is set, the staging legs and the staging manifest skip with a notice, on pull requests and on `main`. Each environment's manifest is published only from that environment's own digests, so staging never holds back prod. A built environment must also have its R2 public origin, or the leg fails before building. The check asserts that origin in the CSP's `img-src`, both baked and served. The check finds the origin in a client chunk under `.next/static` and in the baked CSP (`connect-src 'self' <api> <wss twin>`). It then starts the image and reads the same CSP from `/login`'s response header.
 
@@ -498,5 +492,5 @@ Cloudflare Tunnel whose connector runs in the cluster, at
 `deploy-k8s.yml` deploys only the releases a merge changed, from a self-hosted
 runner on the desktop, triggered by `workflow_run` on CI and Images, and only
 for runs that came from a push to this repository's own `main`. The former
-compose stack and its `deploy.yml` stand down as the rollback store. Full
-detail: [`deployment-guide.md`](../deployment-guide.md#production-on-k3s).
+compose stack and its `deploy.yml` were removed when the rollback window closed
+on 2026-12-01. Full detail: [`deployment-guide.md`](../deployment-guide.md#production-on-k3s).

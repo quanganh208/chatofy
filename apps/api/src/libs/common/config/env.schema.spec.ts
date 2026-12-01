@@ -141,9 +141,8 @@ const schemaKeys = Object.keys(envSchema.shape);
  * The keys the schema REFUSES to boot without — where parsing an absent value
  * fails outright, rather than falling back to a default or meaning "feature
  * off", plus the keys optional to the schema because a split service has no
- * use for them, which the monolith both templates configure refuses to boot
- * without: DATABASE_URL, and identity's AUTH_JWT_SECRET (purpose tokens) and
- * AUTH_JWT_PRIVATE_KEY (access tokens).
+ * use for them, which identity refuses to boot without: AUTH_JWT_SECRET
+ * (purpose tokens) and AUTH_JWT_PRIVATE_KEY (access tokens).
  *
  * Used only on the production template, which carries a subset of the keys by
  * design. A subset is fine; a subset missing one of these is a deploy that
@@ -156,8 +155,7 @@ const requiredKeys = [
       !envSchema.shape[key as keyof typeof envSchema.shape].safeParse(undefined)
         .success,
   ),
-  // Optional to the schema, required by the monolith the templates configure.
-  'DATABASE_URL',
+  // Optional to the schema, required by identity.
   'AUTH_JWT_SECRET',
   'AUTH_JWT_PRIVATE_KEY',
 ];
@@ -195,28 +193,6 @@ describe('defaults', () => {
   });
 });
 
-describe('DATABASE_URL', () => {
-  // A split service boots with no whole-database URL; the monolith's own
-  // refusal is in service-database.spec.ts, where the URL is read.
-  const base = { AUTH_JWT_SECRET: 'x'.repeat(32) };
-
-  it('may be absent, as in a split deployment', () => {
-    expect(envSchema.parse(base).DATABASE_URL).toBeUndefined();
-  });
-
-  it('reads a blank placeholder as absent', () => {
-    expect(
-      envSchema.parse({ ...base, DATABASE_URL: '' }).DATABASE_URL,
-    ).toBeUndefined();
-  });
-
-  it('still refuses a value that is not a URL', () => {
-    expect(
-      envSchema.safeParse({ ...base, DATABASE_URL: 'not a url' }).success,
-    ).toBe(false);
-  });
-});
-
 describe('access-token keys', () => {
   it('lets a service that neither signs nor mints links boot without either', () => {
     const env = envSchema.parse({});
@@ -249,8 +225,7 @@ describe('access-token keys', () => {
 /**
  * The two templates and the schema must agree on what a deployment has to
  * supply. Every key with no default is required to boot, so it has to be
- * visible in the dev template and the prod one — `DATABASE_URL` in prod is the
- * one exception, composed by docker-compose.prod.yml from the compose network.
+ * visible in the dev template and the prod one.
  */
 describe('required keys', () => {
   const namesIn = (text: string) =>
@@ -265,13 +240,11 @@ describe('required keys', () => {
     );
   });
 
-  it('are all listed in prod.env.example, apart from the compose-composed one', () => {
+  it('are all listed in prod.env.example', () => {
     const present = namesIn(read('../../prod.env.example'));
-    expect(
-      requiredKeys.filter(
-        (key) => !present.includes(key) && key !== 'DATABASE_URL',
-      ),
-    ).toStrictEqual([]);
+    expect(requiredKeys.filter((key) => !present.includes(key))).toStrictEqual(
+      [],
+    );
   });
 });
 
@@ -299,6 +272,13 @@ describe('.env.example (repo root)', () => {
     'AUTH_SECRET',
     'AUTH_GOOGLE_SECRET',
     'NEXT_PUBLIC_API_BASE_URL',
+    // Each service's own database URL, read raw by its Prisma client and by
+    // its chain's Prisma config, never through this schema (see
+    // libs/common/prisma/service-database.ts).
+    'IDENTITY_DATABASE_URL',
+    'WORKSPACE_DATABASE_URL',
+    'BILLING_DATABASE_URL',
+    'CONFERENCE_DATABASE_URL',
     // Tooling: prisma's migrate diff, model downloads, the translation judge,
     // and the ElevenLabs Scribe reference the benchmarks grade against.
     'SHADOW_DATABASE_URL',
@@ -399,30 +379,23 @@ describe('prod.env.example', () => {
   const live = collect(text, LIVE_LINE);
   const commented = collect(text, COMMENTED_LINE);
 
-  // This template is copied to one file the whole deployment shares, so it
-  // carries keys three other consumers read: the compose file itself, the
-  // postgres image, and the web app's Auth.js setup.
+  // This template is the one file every Secret is built from, so it carries
+  // keys this schema does not read: the web app's Auth.js setup, and the
+  // retired compose stack's leftovers.
   const NON_SCHEMA_KEYS = [
     'POSTGRES_PASSWORD',
     'AUTH_SECRET',
-    // AUTH_URL is deliberately absent: docker-compose.prod.yml derives it from
+    // AUTH_URL is deliberately absent: web's release values set it beside
     // WEB_BASE_URL, so setting it here would be a second copy of one value.
     // Leaving it off this list is what makes the template fail if it comes back.
     'AUTH_GOOGLE_SECRET',
     'NEXT_PUBLIC_API_BASE_URL',
-    // Sidecar thread and concurrency knobs, read by docker-compose.prod.yml and
-    // passed to the services under their unprefixed names. The PROD_ prefix
-    // keeps them from colliding with the dev stack's values in a shell that has
-    // both.
+    // Sidecar thread and concurrency knobs the retired compose stack read,
+    // with POSTGRES_PASSWORD above; see the template's own note on them.
     'PROD_LOCAL_STT_THREADS',
     'PROD_LOCAL_TTS_THREADS',
     'PROD_LOCAL_STT_CONCURRENCY',
   ];
-
-  // Supplied by docker-compose.prod.yml's per-service `environment:`, composed
-  // from the compose network — `postgres:5432`, which no file copied to a host
-  // could know. Setting it here would be outranked anyway.
-  const COMPOSE_PINNED_KEYS = ['DATABASE_URL'];
 
   it('leaves no commented line ambiguous between a default and prose', () => {
     expect(
@@ -436,11 +409,9 @@ describe('prod.env.example', () => {
 
   it('carries every key the schema refuses to boot without', () => {
     const present = [...live, ...commented].map((line) => line.key);
-    expect(
-      requiredKeys.filter(
-        (key) => !present.includes(key) && !COMPOSE_PINNED_KEYS.includes(key),
-      ),
-    ).toStrictEqual([]);
+    expect(requiredKeys.filter((key) => !present.includes(key))).toStrictEqual(
+      [],
+    );
   });
 
   it('carries nothing the schema and the deployment both cannot read', () => {

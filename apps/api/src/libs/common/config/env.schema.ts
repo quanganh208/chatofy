@@ -31,16 +31,10 @@ export const envSchema = z.object({
     .enum(['development', 'production', 'test'])
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
-  // The monolith's one database: every service's tables in `public`. OPTIONAL
-  // here because a split service never reads it — each reaches its own data
-  // through `<SVC>_DATABASE_URL` alone, so its Secrets need no whole-database
-  // URL at all. The monolith and the credits CLI still refuse to start
-  // without it: see `requireMonolithDatabaseUrl` in prisma/service-database.ts.
-  DATABASE_URL: emptyStringAsUndefined(z.string().url().optional()),
   // The root the purpose-token keys (registration and password-reset links)
   // are derived from; see purpose-token.ts. Never an access-token key: those
-  // are EdDSA only. OPTIONAL here because only identity, and the monolith
-  // that contains it, mints purpose tokens — a split service that only
+  // are EdDSA only. OPTIONAL here because only identity, and the composed
+  // dev app that contains it, mints purpose tokens — a split service that only
   // verifies access tokens has no use for it, and `requireSplitEnv` warns
   // when one is given it anyway. Where it is used, PurposeTokenService stops
   // the boot without it. 32 chars is the floor; `openssl rand -base64 32`
@@ -49,7 +43,7 @@ export const envSchema = z.object({
   // The Ed25519 key identity signs every access token with (one line of
   // base64 PKCS8 DER from `scripts/generate-jwt-keypair.mts`; a PEM also
   // reads). EdDSA is the only access-token algorithm. OPTIONAL here because
-  // only identity, and the monolith that contains it, signs; where signing
+  // only identity, and the composed dev app that contains it, signs; where signing
   // happens the keyring stops the boot without it. Loaded and self-tested
   // here, so a key that cannot sign stops the boot instead of the first login.
   AUTH_JWT_PRIVATE_KEY: emptyStringAsUndefined(

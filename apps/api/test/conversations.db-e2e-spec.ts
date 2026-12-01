@@ -28,7 +28,6 @@ import {
   type Conversation,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import type { PrismaClient } from '@prisma/client';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerNarrowBodyLimits } from '../src/libs/common/middleware/narrow-body-limits';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
@@ -43,7 +42,10 @@ import {
   CONVERSATION_STORE,
   type ConversationStore,
 } from '../src/services/workspace/conversations/interfaces/conversation-store.interface';
-import { openWholeDatabaseClient } from './utils/whole-database-client';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -79,7 +81,7 @@ interface SaveConversationBody {
 
 describe('Conversation history (db-e2e)', () => {
   let app: NestExpressApplication;
-  let prisma: PrismaClient;
+  let prisma: WholeDatabaseClient;
   let alice: Identity;
   let bob: Identity;
   // Constructed at describe time, not in a hook: the module factory above closes

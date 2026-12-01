@@ -12,11 +12,11 @@ name: Main failure alert
 # notification because it outlives the moment — it stays until someone acts,
 # which is exactly what the four red days were missing.
 #
-# `workflow_run` rather than `on: push`, for the reason deploy.yml gives: a push
+# `workflow_run` rather than `on: push`, for the reason deploy-k8s.yml gives: a push
 # trigger starts in parallel with CI and would end up reporting on a run that
 # has not finished.
 #
-# NOTE: like deploy.yml, `workflows: [CI]` matches the CI workflow by its
+# NOTE: like deploy-k8s.yml, `workflows: [CI]` matches the CI workflow by its
 # `name:` field, not its filename. Rename CI and this silently stops firing,
 # with no error anywhere.
 on:

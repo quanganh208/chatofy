@@ -486,7 +486,7 @@ question frame, not the "who are you" frame — correctly keeps rendering "are
 you an AI?" in an AI-topic conversation; that is the grammatically correct
 reading of that shape and not a case the note is meant to flip.
 
-**Two models hold it** (`apps/api/prisma/schema.prisma`).
+**Two models hold it** (`apps/api/prisma/workspace/schema.prisma`).
 `TranslationContext` is addressed by its `clientId` within a scope: every store query
 builds its `where` through `scopeWhere(scope)`, so a read can never omit the owner or
 the team (`apps/api/src/common/library-scope/library-scope.ts`), which is the lesson

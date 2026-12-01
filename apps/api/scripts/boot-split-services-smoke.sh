@@ -2,7 +2,7 @@
 # Boots every split service from its own compiled entrypoint against a split
 # database, each as its own Postgres role, and proves each one answers:
 #
-#   SPLIT_DB_ADDRESS=localhost:5432/chatofy_split SPLIT_ROLE_PASSWORD=... \
+#   SPLIT_DB_ADDRESS=localhost:5432/chatofy_services SPLIT_ROLE_PASSWORD=... \
 #   REDIS_URL=redis://localhost:6379 \
 #     apps/api/scripts/boot-split-services-smoke.sh
 #
@@ -14,18 +14,23 @@
 #     answers 200;
 #   - identity logs in a user seeded into its schema; workspace, billing and
 #     conference each answer one authenticated route that reads their own
-#     tables; realtime-translate, which owns none, accepts the same token.
+#     tables; realtime-translate, which owns none, accepts the same token;
+#   - the owner credits CLI, run with billing's environment as the billing
+#     pod runs it, reads the ledger, grants that user credits (looking the
+#     email up through identity's internal API) and voids the grant, and
+#     billing's balance follows each step.
 #
 # Each process gets a clean environment (`env -i`), so nothing the caller
 # exports leaks in. No DATABASE_URL at all: a split service needs only its own
-# `<SVC>_DATABASE_URL`, and one that reached for the monolith's URL instead
+# `<SVC>_DATABASE_URL`, and one that reached for a whole-database URL instead
 # would fail to boot here rather than quietly answer from another database.
 # (A repo-root .env is still read by every service; run this from a checkout
-# without one, or one without DATABASE_URL, to prove that last point.)
+# without one to prove that last point.)
 # Secrets are generated per run and never printed.
 #
-# It writes one throwaway login into identity's schema and deletes it on exit.
-# Point it only at a rehearsal database, never at one anyone keeps.
+# It writes one throwaway login into identity's schema and deletes it on exit,
+# and leaves one voided promo grant in billing's. Point it only at a rehearsal
+# database, never at one anyone keeps.
 set -euo pipefail
 
 : "${SPLIT_DB_ADDRESS:?host:port/database of the split database}"
@@ -188,8 +193,8 @@ for s in "${SERVICES[@]}"; do
 done
 echo 'ok: every split service booted with no DATABASE_URL, and only identity with AUTH_JWT_SECRET'
 
-# A deployment that still carries the monolith's URL keeps booting and says to
-# remove it. The URL is dead, so a service that read it would fail instead.
+# A deployment that still carries a whole-database URL keeps booting and says
+# to remove it. The URL is dead, so a service that read it would fail instead.
 warned_port=$((BASE_PORT + ${#SERVICES[@]}))
 run_service identity "PORT=$warned_port" \
   'DATABASE_URL=postgresql://nobody:unused@127.0.0.1:9/nothing' \
@@ -264,4 +269,47 @@ expect conference GET /conference 200
 # refused one would stop at the guard (401).
 expect realtime-translate POST /translate 400 '{}'
 
-echo "all ${#SERVICES[@]} split services booted and answered"
+# 5. The owner credits CLI, with exactly billing's environment: billing's own
+#    role and schema, and identity over its internal API for the email.
+# CLI_ENV entries are added after billing's, so one can blank a key (KEY=).
+CLI_ENV=()
+cli() {
+  local cmd=$1; shift
+  local -a vars
+  mapfile -t vars < <(service_env billing)
+  env -i "${vars[@]}" "${CLI_ENV[@]}" node "$OUT/billing/cli/$cmd.js" "$@"
+}
+total_credits() {
+  curl -s -H "authorization: Bearer $token" "$(url_of billing)/billing/me" |
+    jq -er '[.. | .totalCredits? // empty][0]'
+}
+
+cli credits-cost-report >"$LOG_DIR/cli.log" 2>&1 ||
+  { cat "$LOG_DIR/cli.log" >&2; fail 'credits:cost-report did not exit 0'; }
+echo 'ok: credits:cost-report reads the billing schema'
+
+before=$(total_credits) || fail 'billing /billing/me returned no totalCredits'
+grant_id=$(cli credits-grant "$email" 3 'split smoke' 2>"$LOG_DIR/cli.log") ||
+  { cat "$LOG_DIR/cli.log" >&2; fail 'credits:grant did not exit 0'; }
+[[ -n $grant_id ]] || fail 'credits:grant printed no grant id'
+after=$(total_credits)
+[[ $(node -p "$after - $before") == 3 ]] ||
+  fail "balance went from $before to $after after granting 3 credits"
+echo "ok: credits:grant $email 3 -> $grant_id; balance $before -> $after"
+
+cli credits-void "$grant_id" --note 'split smoke' >"$LOG_DIR/cli.log" 2>&1 ||
+  { cat "$LOG_DIR/cli.log" >&2; fail 'credits:void did not exit 0'; }
+grep -q "Voided grant $grant_id" "$LOG_DIR/cli.log" || fail 'credits:void did not report the void'
+voided=$(total_credits)
+[[ $voided == "$before" ]] || fail "balance is $voided after the void, expected $before"
+echo "ok: credits:void $grant_id; balance back to $voided"
+
+CLI_ENV=(BILLING_DATABASE_URL=)
+if cli credits-cost-report >"$LOG_DIR/cli.log" 2>&1; then
+  fail 'the credits CLI ran with no BILLING_DATABASE_URL'
+fi
+grep -q 'BILLING_DATABASE_URL is not set' "$LOG_DIR/cli.log" ||
+  { cat "$LOG_DIR/cli.log" >&2; fail 'the credits CLI did not name BILLING_DATABASE_URL'; }
+echo 'ok: the credits CLI refuses to run without BILLING_DATABASE_URL'
+
+echo "all ${#SERVICES[@]} split services booted and answered, and the credits CLI ran against billing"

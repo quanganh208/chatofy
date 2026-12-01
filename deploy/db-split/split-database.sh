@@ -11,8 +11,10 @@
 # in 04 included: any error or failed check leaves the database exactly as it
 # was. A second run stops at 02 (the database is already split).
 #
-# The database must be at the head of the monolith chain this checkout ships,
-# which is what the service baselines describe; 02 refuses otherwise.
+# The database must be at the head of the retired monolith chain, which is
+# what the service baselines describe; 02 refuses otherwise. That chain left
+# the repository once production ran split, so its last migration is pinned
+# here; this script remains for a dev database still in `public`.
 #
 # Afterwards each service marks its baseline as applied, as its own role:
 #   prisma migrate resolve --applied 0_init_<svc> --config prisma/<svc>/prisma.config.ts
@@ -24,12 +26,8 @@ if [[ $# -ne 1 ]]; then
 fi
 url=$1
 dir=$(cd "$(dirname "$0")" && pwd)
-head=$(find "$dir/../../apps/api/prisma/migrations" -mindepth 1 -maxdepth 1 -type d \
-  -printf '%f\n' | sort | tail -1)
-if [[ -z $head ]]; then
-  echo "no monolith migrations found next to $dir" >&2
-  exit 2
-fi
+# The last migration of the retired monolith chain.
+head=20261130120309_add_user_sessions_revoked_at
 
 psql "$url" --no-psqlrc -v ON_ERROR_STOP=1 -v expected_head="$head" \
   --single-transaction \

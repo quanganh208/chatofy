@@ -26,7 +26,7 @@ function checkOver(instances: unknown[]) {
 describe('assertPoolsFit', () => {
   it('passes when the pools leave the reserved connections free', () => {
     expect(() =>
-      assertPoolsFit([{ poolName: 'legacy', poolSize: 90 }], 100),
+      assertPoolsFit([{ poolName: 'billing', poolSize: 90 }], 100),
     ).not.toThrow();
   });
 
@@ -34,12 +34,12 @@ describe('assertPoolsFit', () => {
     expect(() =>
       assertPoolsFit(
         [
-          { poolName: 'legacy', poolSize: 80 },
+          { poolName: 'billing', poolSize: 80 },
           { poolName: 'conference', poolSize: 11 },
         ],
         100,
       ),
-    ).toThrow(/need 91 connections \(legacy 80, conference 11\).*leaves 90/);
+    ).toThrow(/need 91 connections \(billing 80, conference 11\).*leaves 90/);
   });
 
   it('fits every client in one process within a default server', () => {
@@ -50,32 +50,32 @@ describe('assertPoolsFit', () => {
 
 describe('PoolBudgetCheck', () => {
   it('sums the clients this application holds and asks one for the limit', async () => {
-    const legacy = pooled('legacy');
+    const billing = pooled('billing');
     const conference = pooled('conference');
     await expect(
       checkOver([
-        legacy,
+        billing,
         conference,
         { unrelated: true },
       ]).onApplicationBootstrap(),
     ).resolves.toBeUndefined();
-    expect(legacy.maxConnections).toHaveBeenCalledTimes(1);
+    expect(billing.maxConnections).toHaveBeenCalledTimes(1);
     expect(conference.maxConnections).not.toHaveBeenCalled();
   });
 
   it('refuses to boot when they do not fit', async () => {
     await expect(
       checkOver([
-        pooled('legacy', 30),
+        pooled('billing', 30),
         pooled('conference', 30),
       ]).onApplicationBootstrap(),
     ).rejects.toThrow(/need 30 connections.*leaves 20/);
   });
 
   it('counts a client bound under two tokens once', async () => {
-    const legacy = pooled('legacy', 31);
+    const billing = pooled('billing', 31);
     await expect(
-      checkOver([legacy, legacy]).onApplicationBootstrap(),
+      checkOver([billing, billing]).onApplicationBootstrap(),
     ).resolves.toBeUndefined();
   });
 

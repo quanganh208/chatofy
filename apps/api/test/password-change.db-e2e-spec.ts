@@ -7,7 +7,6 @@ import { App } from 'supertest/types';
 import { authSessionSchema } from '@chatofy/types';
 import * as argon2 from 'argon2';
 import { AppModule } from '../src/app.module';
-import type { PrismaClient } from '@prisma/client';
 import {
   USER_REPOSITORY,
   type UserRepository,
@@ -31,7 +30,10 @@ import {
 import { AuthService } from '../src/services/identity/auth/auth.service';
 import { PurposeTokenService } from '../src/services/identity/auth/purpose-token';
 import { successBody } from './utils/response-body';
-import { openWholeDatabaseClient } from './utils/whole-database-client';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /**
  * Changing a password against a real Postgres and a real Redis.
@@ -48,7 +50,7 @@ import { openWholeDatabaseClient } from './utils/whole-database-client';
  */
 describe('Password change against Postgres + Redis (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaClient;
+  let prisma: WholeDatabaseClient;
   let users: UserRepository;
   let redis: RedisClient;
 

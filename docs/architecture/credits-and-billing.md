@@ -52,8 +52,8 @@ and voice into three costs 6.
   caption rate (`TranslationMeter.repriceTurn`, which only ever lowers). A start with
   every language muted is priced as captions from the start.
 
-The plans are rows in the `Plan` table, seeded by
-`apps/api/prisma/migrations/20261109114047_add_credits_ledger/migration.sql`. That table
+The plans are rows in the `Plan` table, seeded by billing's baseline migration,
+`apps/api/prisma/billing/migrations/0_init_billing/migration.sql`. That table
 is the price authority, and `/pricing` and `GET /billing/plans` read it (the web server
 reuses a fetched list for 60 s, so page renders do not share out the API's per-IP throttle). In short:
 
@@ -90,8 +90,8 @@ the worst case.
 
 ## Ledger
 
-The ledger is eight tables in `apps/api/prisma/schema.prisma`. Like every other user
-column there, each `userId` is a plain indexed column with no relation and no cascade.
+The ledger is eight tables in billing's own schema, `apps/api/prisma/billing/schema.prisma`.
+Like every other user column there, each `userId` is a plain indexed column with no relation and no cascade.
 
 | Model           | Role                                                                                                                                                                                                     |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -249,9 +249,15 @@ Routes are in `billing.controller.ts`, `payments/billing-checkout.controller.ts`
 
 ## Owner CLI
 
-The commands are in `apps/api/src/services/billing/cli/` and are built to `dist/services/billing/cli/*.js`. The
-production image has no pnpm, so production runs them with `node` inside the API
-container.
+The commands are in `apps/api/src/services/billing/cli/` and are built to
+`dist/services/billing/cli/*.js`, which the billing image ships. They run with billing's
+environment: the ledger through billing's own Prisma client on `BILLING_DATABASE_URL`
+(the `billing` schema), and an email resolved to an account through identity's internal
+API (`IDENTITY_SERVICE_URL`, `SERVICE_NAME=billing`, `INTERNAL_TOKEN_BILLING`), because
+billing's database role cannot read identity's schema. The identity client is built on
+first use, so `credits-void`, `credits-cost-report` and the review list need no identity.
+The billing pod has every key already; the pod has no pnpm, so production runs the files
+with `node`.
 
 | Command                                                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -261,50 +267,42 @@ container.
 | `credits-cost-report.js [--from YYYY-MM-DD] [--to YYYY-MM-DD]`                                    | Per user and Saigon month: credits settled, plus the tokens and list-price USD behind them, joined from `LlmCallRecord` by `sessionId` at read time. Late polish calls are therefore counted. Minutes runs carry no `sessionId` and are not in it. The price table is in the file.                                                                                                                               |
 
 - In development: `pnpm --filter api build` once, then
-  `pnpm --filter api credits:grant <email> <credits> <reason>`. The same pattern works for
-  `credits:void`, `credits:resolve-payment` and `credits:cost-report`.
-- In production: **no path since the move to k3s.** The CLI ships only in the
-  monolith image, and the billing image leaves it out on purpose
-  (`apps/api/scripts/check-image-contents.sh`). Until a split-mode CLI is built (the
-  `User` lookup over identity's internal API, the ledger on the `billing` schema), a
-  grant, void or report against production has no supported command. On the compose
-  rollback store, while it runs, the command is:
+  `pnpm --filter api credits:cost-report`, with the dev `.env`'s
+  `BILLING_DATABASE_URL`. The same pattern works for `credits:void` and
+  `credits:resolve-payment`. `credits:grant` and `resolve-payment --user` look the email
+  up through identity's internal API, which the composed dev app does not serve: run the
+  identity service on its own (`dist/services/identity/main.js` with its split
+  environment) and set `IDENTITY_SERVICE_URL`, `SERVICE_NAME=billing` and
+  `INTERNAL_TOKEN_BILLING` to match it.
+- In production, in the billing pod. A command that writes asks you to type the email or
+  id back, so it needs `-it`:
 
   ```bash
-  docker exec -it chatofy_prod_api node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
+  kubectl -n chatofy exec -it deploy/billing -- \
+    node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
   ```
 
 **The guard** is in `cli-prod-guard.ts` and runs before anything connects:
 
-- The CLI works only on the monolith's database: it binds the monolith database mode,
-  so the ledger and the `User` lookup both read `public` through `DATABASE_URL`. When
-  `BILLING_DATABASE_URL` is set, from the environment or the repo's `.env`, it refuses
-  with exit 1 and says why. In a split billing container it would otherwise write into
-  `public`, which the split service never reads, and nothing would fail. Running the CLI
-  against a split billing deployment (the `User` lookup over identity's HTTP API, the
-  ledger on `billing`) is not built yet.
+- It reads `BILLING_DATABASE_URL`, from the environment or the repo's `.env`, and
+  refuses with exit 1 when it is unset.
 - Only a database on localhost, on any port other than 5433, runs without asking. 5433
-  is the production Postgres published on the deploy host.
-- Any other database needs `--prod`. Inside the production container that includes
-  `postgres:5432`.
+  was the production Postgres the retired compose stack published on the deploy host.
+- Any other database needs `--prod`. In the billing pod that is the cluster's Postgres
+  service, so production always needs it.
 - A command that writes also needs a terminal, where the operator types back the email or
-  id. That is why the production command uses `-it`.
+  id. That is why the production command uses `kubectl exec -it`.
 - The read-only list and report commands need `--prod` but no confirmation.
 
-This was checked on 2026-11-09 against an API image built locally, connected to a
-throwaway Postgres reached over the Docker network:
-
-- `dist/services/billing/cli/*.js` is present and pnpm is absent.
-- Without `--prod`, the command is refused.
-- With `--prod` but without `-it`, it is refused.
-- A wrong typed confirmation writes nothing.
-- The right one prints the grant id and writes the grant and its entry.
-- `credits-cost-report.js --prod` and `credits-resolve-payment.js --prod` run without a
-  terminal.
-
-CI boots the compiled CLI on every API change: `apps/api/scripts/credits-cli-boot-smoke.sh`
-runs `credits-cost-report.js` against the job's migrated monolith database and expects
-exit 0, then runs it again with `BILLING_DATABASE_URL` set and expects the refusal.
+CI runs the CLI on every API change, at the end of
+`apps/api/scripts/boot-split-services-smoke.sh`: with exactly billing's environment, as
+billing's own database role, against the per-service database the job migrated, and
+with identity running. `credits-cost-report.js` must exit 0; `credits-grant.js` grants
+the smoke's user 3 credits through the identity lookup and billing's `/billing/me`
+balance must rise by 3; `credits-void.js` voids that grant and the balance must return.
+Without `BILLING_DATABASE_URL` the CLI must refuse, naming it. The API image job also
+checks that each command loads inside the built billing image
+(`apps/api/scripts/check-image-contents.sh`).
 
 ## Go-live checklist
 
@@ -416,11 +414,11 @@ Use the owner's allowlisted account on production. Open Settings › Billing
    it ends: reload with Billing open and the balance is lower, with a "Translation" usage row
    linked to the conversation. With 2 credits or fewer left, the translate page shows the low-credit
    notice. At 0, the conversation stops and is still saved in `/history`.
-5. **Cost report.** Not available on the k3s production (see the Owner CLI above);
-   this is the compose command:
+5. **Cost report.** In the billing pod (see the Owner CLI above):
 
    ```bash
-   docker exec chatofy_prod_api node dist/services/billing/cli/credits-cost-report.js --from <YYYY-MM-DD> --prod
+   kubectl -n chatofy exec deploy/billing -- \
+     node dist/services/billing/cli/credits-cost-report.js --from <YYYY-MM-DD> --prod
    ```
 
    It shows credits spent against tokens and USD for the demo's user and month.

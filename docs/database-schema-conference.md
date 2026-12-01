@@ -1,11 +1,11 @@
 # Database Schema: Video Conferencing
 
 > **Status: Six models built, the rest deferred.** `Conference`, `ConferenceParticipant`,
-> `ConferenceTurn` and `ConferenceMessage` are in `apps/api/prisma/schema.prisma` (first added
-> by `20261012144353_add_conference_models`, now part of the 2026-11-04 baseline), used by the always-loaded conference module. A
+> `ConferenceTurn` and `ConferenceMessage` are in `apps/api/prisma/conference/schema.prisma` (first added
+> by `20261012144353_add_conference_models`, now part of the conference baseline `0_init_conference`), used by the always-loaded conference module. A
 > `Conference` row is created only by `POST /conference`; joining upserts the participant.
 > Minutes followed as `ConferenceMinutes` + `ConferenceMinutesActionItem` (first added by
-> `20261026033912_add_conference_minutes`, now part of the baseline): one copy per room, cascade-deleted with it,
+> `20261026033912_add_conference_minutes`, now part of that baseline): one copy per room, cascade-deleted with it,
 > mirroring `MeetingMinutes` — see
 > [video-client-support.md §4.4](./architecture/video-client-support.md#44-end-screen).
 > It supersedes the `ConferenceMeetingMinutes` sketch in
@@ -18,7 +18,7 @@
 **Scope:** Proposed schema for Conference, Participants, Messages, Turns, Recording  
 **SFU:** Cloudflare Realtime SFU (2026-10-25; replaced the in-process mediasoup of #207). Billing deferred (resolved #212).
 
-**Schema conventions (`apps/api/prisma/schema.prisma`):**
+**Schema conventions (`apps/api/prisma/conference/schema.prisma`):**
 
 - IDs: `String @id @default(cuid())` — the SQL blocks below that use UUID are historical
   sketches; §9 contains the canonical Prisma fragment following the actual conventions.
@@ -462,7 +462,7 @@ CREATE INDEX ON "ConferenceBillingLine"(status) WHERE status != 'paid';
 ### Extend `TranslationContext`
 
 Exists today; the proposal reuses it for per-meeting context. The owning definition is
-`model TranslationContext` in `apps/api/prisma/schema.prisma`: a `cuid()` id, a plain
+`model TranslationContext` in `apps/api/prisma/workspace/schema.prisma`: a `cuid()` id, a plain
 `ownerId`, a browser-minted `clientId` unique per owner, `name`, `topic`, `hotwords`,
 `style`, and `GlossaryTerm` children. It deliberately has no relation to
 `Conversation` today.
@@ -559,7 +559,7 @@ CREATE INDEX ON "ConferenceTurn"(sourceTextNormalized) USING GIN (pg_trgm);
 
 ### Prisma Schema Fragment
 
-This is the canonical representation following `apps/api/prisma/schema.prisma` conventions.
+This is the canonical representation following `apps/api/prisma/conference/schema.prisma` conventions.
 The SQL DDL blocks in §§1–5 are historical sketches; use these models when writing the
 migration.
 

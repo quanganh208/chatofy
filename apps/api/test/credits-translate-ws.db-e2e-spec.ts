@@ -12,7 +12,6 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { CREDIT_SECONDS_PER_CREDIT, type ServerEvent } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import type { PrismaClient } from '@prisma/client';
 import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
 import { encodePcm16Wav } from '../src/services/realtime-translate/translate/audio/wav-codec';
 import { billingMonthKey } from '../src/services/billing/credits/billing-period';
@@ -23,7 +22,10 @@ import {
 import { CreditLeaseReaper } from '../src/services/billing/credits/credit-lease-reaper';
 import { TranslateGateway } from '../src/services/realtime-translate/translate/translate.gateway';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
-import { openWholeDatabaseClient } from './utils/whole-database-client';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 const FREE = 120 * CREDIT_SECONDS_PER_CREDIT;
@@ -37,7 +39,7 @@ const credit = (frames: number) => Math.round(frames * FRAME_SECONDS * VOICE);
 
 describe('metered /ws/translate (db-e2e)', () => {
   let app: INestApplication<Server>;
-  let prisma: PrismaClient;
+  let prisma: WholeDatabaseClient;
   let ledger: CreditLedgerPort;
   let reaper: CreditLeaseReaper;
   let url: string;

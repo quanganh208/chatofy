@@ -21,14 +21,12 @@
     "test:e2e": "vitest run --config ./vitest.e2e.config.mts",
     "test:e2e:db": "vitest run --config ./vitest.e2e-db.config.mts",
     "typecheck": "tsc --noEmit",
-    "prisma:generate": "prisma generate && pnpm prisma:generate:services",
-    "prisma:generate:services": "for s in identity workspace billing conference; do prisma generate --schema prisma/$s/schema.prisma || exit 1; done",
-    "prisma:migrate": "prisma migrate dev",
+    "prisma:generate": "for s in identity workspace billing conference; do prisma generate --schema prisma/$s/schema.prisma || exit 1; done",
+    "prisma:migrate": "echo 'CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public' | prisma db execute --stdin --config prisma/workspace/prisma.config.ts && for s in identity workspace billing conference; do prisma migrate deploy --config prisma/$s/prisma.config.ts || exit 1; done",
     "credits:grant": "node dist/services/billing/cli/credits-grant.js",
     "credits:void": "node dist/services/billing/cli/credits-void.js",
     "credits:resolve-payment": "node dist/services/billing/cli/credits-resolve-payment.js",
-    "credits:cost-report": "node dist/services/billing/cli/credits-cost-report.js",
-    "postinstall": "prisma generate"
+    "credits:cost-report": "node dist/services/billing/cli/credits-cost-report.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1156.0",

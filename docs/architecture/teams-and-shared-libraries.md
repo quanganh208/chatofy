@@ -9,19 +9,19 @@ share AI Contexts and glossaries and use them in their own translate sessions.
 ## What is shared and what is not
 
 Shared: AI Contexts and glossaries. A team's library lives in the same tables as
-personal ones, told apart by `teamId` (`apps/api/prisma/schema.prisma`).
+personal ones, told apart by `teamId` (`apps/api/prisma/workspace/schema.prisma`).
 
 Not shared: history, recordings, minutes, meetings and credits. A session started with
 a team context is the member's own session and debits only the member's ledger. No
 `Credit*` model has a `teamId` and there is no team balance model
-(`apps/api/prisma/schema.prisma`); the translate path receives a team context as the
+(`apps/api/prisma/billing/schema.prisma`); the translate path receives a team context as the
 same inline hints a personal one produces, so it never learns which library it came
 from. Team billing, seats pricing and sharing history are out of scope, not deferred
 work.
 
 ## Data model
 
-The owner is `apps/api/prisma/schema.prisma`.
+The owner is `apps/api/prisma/workspace/schema.prisma`.
 
 - Three tables: `Team`, `TeamMember`, `TeamInvite`. `Team` has no creator column; the
   owner is the `TeamMember` row with `role = 'owner'`, so there is one source of truth for
@@ -234,5 +234,6 @@ Once `"Team"` has rows, never redeploy a ref older than
 and `scopeWhere`. Code older than that matches the personal library routes on `ownerId`
 alone, so an author would list, rename and delete team rows, even after leaving the
 team. Fix forward instead. The check to run before a dispatch is in
-[deployment-guide.md § Rollback](../deployment-guide.md#rollback-compose); the migration is
-under `apps/api/prisma/migrations/`.
+[deployment-guide.md § Rollback on the cluster](../deployment-guide.md#rollback-on-the-cluster); the
+teams tables are now part of the workspace baseline
+(`apps/api/prisma/workspace/migrations/0_init_workspace`).

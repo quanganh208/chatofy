@@ -9,7 +9,7 @@ name: Extension release
 # `extension-v*` release to serve `/extension/latest.json`, which is what that
 # notice asks, and `/extension/latest.zip`, which its Update button installs.
 #
-# Gated on CI the same way deploy.yml is, and for the same reasons: `workflow_run`
+# Gated on CI the same way deploy-k8s.yml is, and for the same reasons: `workflow_run`
 # waits for CI where `on: push` would race it, and the job-level `if:` refuses any
 # run that did not come from a push to this repository's `main` — this job holds
 # `contents: write`. `workflows: [CI]` matches CI by its `name:`, not its file.
@@ -45,7 +45,7 @@ jobs:
     name: Package and publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # See deploy.yml for why each test is here. A manual run is held to main too:
+    # See deploy-k8s.yml (Trust) for why each test is here. A manual run is held to main too:
     # the web offers the highest version to every installed popup, so a build
     # published from an untested branch would reach users at once, and the real
     # merge of that version would then skip as "already released".

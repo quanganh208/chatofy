@@ -11,8 +11,9 @@ some checks read both. Any failure exits 1 after listing every problem.
 
 Staging (the default) is a render with values-staging.yaml, so the mail sink
 is checked too. Prod is a render with values-prod.yaml: everything else holds
-the same, and no part of the mail sink may render. Needs PyYAML and openssl. Reads docker-compose.prod.yml (the Redis limits to match) and
-deploy/helm/values (which services carry chatofy.db-client) from the repo.
+the same, and no part of the mail sink may render. Needs PyYAML and openssl.
+Reads deploy/helm/values (which services carry chatofy.db-client) from the
+repo.
 """
 
 from __future__ import annotations
@@ -172,15 +173,10 @@ def check_postgres(docs: list[dict]) -> None:
             fail(f"postgres bootstrap SQL lacks {needle!r}")
 
 
-def compose_redis() -> dict[str, str]:
-    compose = yaml.safe_load((REPO / "docker-compose.prod.yml").read_text())
-    redis = compose["services"]["redis"]
-    command = redis["command"]
-    return {
-        "maxmemory": command[command.index("--maxmemory") + 1],
-        "maxmemory-policy": command[command.index("--maxmemory-policy") + 1],
-        "mem_limit": str(redis["mem_limit"]),
-    }
+# The Redis limits production ran with on compose, carried over unchanged at
+# the cutover: a ceiling Redis refuses writes at (noeviction) rather than one
+# it evicts live session keys under, well inside the container's limit.
+REDIS_FLAGS = {"maxmemory": "256mb", "maxmemory-policy": "noeviction"}
 
 
 def check_redis(docs: list[dict]) -> None:
@@ -194,13 +190,12 @@ def check_redis(docs: list[dict]) -> None:
         fail("redis does not run with --appendonly yes")
     if "--requirepass" in script:
         fail("redis takes its password on the command line")
-    want = compose_redis()
-    for flag in ("maxmemory", "maxmemory-policy"):
+    for flag, want in REDIS_FLAGS.items():
         match = re.search(rf"--{flag} (\S+)", script)
-        if not match or match.group(1) != want[flag]:
-            fail(f"redis --{flag} is {match.group(1) if match else None}, compose prod has {want[flag]}")
+        if not match or match.group(1) != want:
+            fail(f"redis --{flag} is {match.group(1) if match else None}, expected {want}")
     if memory_bytes(c["resources"]["limits"]["memory"]) != REDIS_MEMORY_LIMIT:
-        fail(f"redis memory limit is {c['resources']['limits']['memory']}, expected 512Mi (compose {want['mem_limit']})")
+        fail(f"redis memory limit is {c['resources']['limits']['memory']}, expected 512Mi")
     env = {e["name"]: e for e in c.get("env", [])}
     if "secretKeyRef" not in env.get("REDIS_PASSWORD", {}).get("valueFrom", {}):
         fail("redis password is not read from a Secret")

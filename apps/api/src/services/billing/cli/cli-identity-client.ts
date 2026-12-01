@@ -1,63 +1,46 @@
-import type { IdentityUserProfile } from '@chatofy/types/internal';
-
 import { HttpIdentityClient } from '../../../libs/identity-client/http-identity-client';
 import type { IdentityClientPort } from '../../../libs/identity-client/identity-client.port';
-import { internalCallerFromEnv } from '../../../libs/internal-http/internal-fetch';
-import type { PrismaService } from '../../../prisma/prisma.service';
-
-const PROFILE_SELECT = {
-  id: true,
-  email: true,
-  name: true,
-  locale: true,
-  avatarKey: true,
-} as const;
-
-type ProfileRow = {
-  id: string;
-  email: string;
-  name: string | null;
-  locale: string;
-  avatarKey: string | null;
-};
-
-const toProfile = (row: ProfileRow): IdentityUserProfile => ({ ...row });
+import {
+  internalCallerFromEnv,
+  requiredServiceUrl,
+} from '../../../libs/internal-http/internal-fetch';
+import { CliRefusal } from './cli-prod-guard';
 
 /**
- * The owner CLI's view of identity. A split billing process asks identity
- * over HTTP (`IDENTITY_CLIENT=http`). The monolith image, where this CLI runs
- * today, reads the user table it still shares; that branch goes when
- * billing's database role loses access to identity's tables.
+ * The owner CLI's view of identity: identity's internal API, as the billing
+ * service itself reaches it. Billing's database role cannot read identity's
+ * schema, so an email resolves to an account only through identity.
  *
- * Bound here rather than through identity's in-process module, which billing
- * code may not import: the billing image will not contain identity.
+ * Built on first use rather than at boot, so the commands that never look an
+ * account up (void, the cost report, listing payments to review) run without
+ * identity's address or the caller token. In the billing pod both are already
+ * in the environment (`IDENTITY_SERVICE_URL`, `SERVICE_NAME=billing`,
+ * `INTERNAL_TOKEN_BILLING`).
  */
-export function cliIdentityClient(prisma: PrismaService): IdentityClientPort {
-  if (process.env.IDENTITY_CLIENT === 'http') {
-    return new HttpIdentityClient({
-      baseUrl: process.env.IDENTITY_SERVICE_URL ?? '',
-      identity: internalCallerFromEnv(),
-    });
-  }
-  return {
-    authState: (userId) =>
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: { passwordChangedAt: true, sessionsRevokedAt: true },
-      }),
-    profilesByIds: async (ids) =>
-      (
-        await prisma.user.findMany({
-          where: { id: { in: [...ids] } },
-          select: PROFILE_SELECT,
-        })
-      ).map(toProfile),
-    profileByEmail: async (email) => {
-      const row = await prisma.user.findUnique({
-        where: { email },
-        select: PROFILE_SELECT,
+export function cliIdentityClient(
+  env: NodeJS.ProcessEnv = process.env,
+): IdentityClientPort {
+  let client: HttpIdentityClient | null = null;
+  const http = (): HttpIdentityClient => {
+    if (client) return client;
+    try {
+      client = new HttpIdentityClient({
+        baseUrl: requiredServiceUrl('IDENTITY_SERVICE_URL', env),
+        identity: internalCallerFromEnv(env),
       });
-      return row ? toProfile(row) : null;
-    },
+    } catch (err) {
+      throw new CliRefusal(
+        `${err instanceof Error ? err.message : String(err)}.\n` +
+          "Looking an account up by email goes through identity's internal API. " +
+          'The billing pod already has IDENTITY_SERVICE_URL, SERVICE_NAME=billing ' +
+          'and INTERNAL_TOKEN_BILLING; elsewhere, set them to a running identity service.',
+      );
+    }
+    return client;
+  };
+  return {
+    authState: (userId) => http().authState(userId),
+    profilesByIds: (ids) => http().profilesByIds(ids),
+    profileByEmail: (email) => http().profileByEmail(email),
   };
 }

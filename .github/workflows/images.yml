@@ -13,8 +13,8 @@ name: Images
 #   ghcr.io/<owner>/chatofy-migrate:<sha>
 #   ghcr.io/<owner>/chatofy-web:<env>-<sha>   env: staging, prod
 #
-# Nothing here deploys: prod still runs the monolith, which deploy.yml builds
-# from the same Dockerfiles with no SERVICE argument and no target.
+# Nothing here deploys: deploy-k8s.yml rolls these tags out once this workflow
+# and CI have both passed for the commit.
 
 on:
   pull_request:
@@ -180,10 +180,10 @@ jobs:
 
   # The Prisma CLI and every service's schema and chain, no application code
   # (`--target migrate` of the API Dockerfile). Checked on each architecture
-  # against a monolith database split exactly as production will be: each
-  # schema-owning service, as its own role, resolves its baseline, then reads
-  # up to date and deploys nothing. The split is a few seconds of SQL, so both
-  # architectures run all of it rather than a reduced check on arm64.
+  # against a fresh database the admin bootstrap prepared: each schema-owning
+  # service, as its own role, deploys its chain, then reads up to date and
+  # deploys nothing more. A few seconds of SQL, so both architectures run all
+  # of it rather than a reduced check on arm64.
   migrate:
     name: Migrate (${{ matrix.arch }})
     needs: changes
@@ -216,7 +216,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # The split's SQL reads its passwords with \getenv, which needs psql 15+;
+      # The admin bootstrap reads its passwords with \getenv, which needs psql 15+;
       # Ubuntu 24.04's client is 16. Installed only where the runner image
       # lacks one.
       - name: Ensure psql
@@ -241,7 +241,7 @@ jobs:
           cache-from: type=gha,scope=migrate-${{ matrix.arch }}
           cache-to: type=gha,mode=min,scope=migrate-${{ matrix.arch }}
 
-      - name: Check against a split database
+      - name: Check against a fresh per-service database
         env:
           PG_ADMIN_URL: postgresql://chatofy:chatofy@localhost:5432
         run: apps/api/scripts/check-migrate-image.sh chatofy-migrate:check
@@ -528,8 +528,8 @@ jobs:
 
   # The speech sidecars, amd64 only: they serve from the on-prem desktop, and
   # their wheels (sherpa-onnx, onnxruntime) are not tried on arm64. Their
-  # Dockerfiles do not change here; this only builds and tags what
-  # docker-compose.prod.yml builds.
+  # Dockerfiles do not change here; this only builds and tags them for the
+  # local-stt and local-tts releases.
   speech:
     name: Speech ${{ matrix.service }} (amd64)
     runs-on: ubuntu-latest

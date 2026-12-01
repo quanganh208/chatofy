@@ -25,13 +25,16 @@ call, so the app is not fully offline. See
 ## Quick Start
 
 ```bash
-# Install dependencies (also generates the Prisma client via api postinstall)
+# Install dependencies, then generate the four per-service Prisma clients
+# (nothing generates them on install)
 pnpm install
+pnpm --filter api prisma:generate
 
 # Configure the environment: ONE .env at the repo root, read by Compose, the
 # api, the web, prisma and the benchmarks (see docs/environment-variables.md)
 cp .env.example .env
-# The default DATABASE_URL already matches the Postgres in docker-compose.yml.
+# The four <SVC>_DATABASE_URL defaults (one schema each on one database)
+# already match the Postgres in docker-compose.yml.
 # Set AUTH_JWT_SECRET and AUTH_JWT_PRIVATE_KEY (the api refuses to start
 # without either — no auth-off mode), AUTH_SECRET (signs the web's session
 # cookie) and the two CLOUDFLARE_REALTIME_APP_* keys (meetings always load):
@@ -49,7 +52,8 @@ docker compose up -d --wait postgres
 # BOOTS without it — renewals then answer 503 rather than signing anyone out — but
 # signing in needs it, and so does `pnpm --filter api test:e2e`.
 docker compose up -d --wait redis
-pnpm --filter api exec prisma migrate deploy
+# Creates pg_trgm in public, then applies the four service chains
+pnpm --filter api prisma:migrate
 
 # Brings up the database, waits for it to be healthy, then starts every app
 # that has a dev task: api, web, and the extension's WXT watcher.
@@ -64,45 +68,25 @@ pnpm --filter web dev
 > Nothing needs to be installed on the host for it: no Postgres, no Python, no
 > `uv`. `web` needs only `AUTH_SECRET` in the root `.env`.
 
-### If `migrate deploy` fails on a database you already had
+### If `prisma:migrate` fails on a database you already had
 
-The migration history is a single baseline, `20261104064523_init`, squashed on 2026-11-04 from
-the eleven migrations that had built the schema since the previous baseline. A
-database created before that squash still has the old names recorded in
-`_prisma_migrations`, and `migrate deploy` then tries to APPLY the baseline over
-tables that already exist. It fails with P3018 (`42P07`, relation already
-exists) and records a failed row:
+Each service owns one schema (`identity`, `workspace`, `billing`, `conference`)
+with its own chain under `apps/api/prisma/<svc>/`. A dev database created before
+that still holds every table in `public`, under the retired single-schema chain,
+and the service chains cannot apply over it.
 
-```
-Error: P3018
-A migration failed to apply. New migrations cannot be applied before the error is recovered from.
-```
-
-A fresh checkout never sees this. On a database you already had, the schema is
-already what the baseline builds — the squash changed no end state, verified by
-applying both chains to empty databases and diffing `pg_dump --schema-only` — so
-the quickest fix is to recreate it:
+The quickest fix is to recreate it:
 
 ```bash
 docker compose down -v postgres && docker compose up -d --wait postgres
-pnpm --filter api exec prisma migrate deploy
+pnpm --filter api prisma:migrate
 ```
 
-To keep the rows instead, replace the ledger and leave the tables alone. No DDL
-is needed: `migrate resolve --applied` records the baseline _without_ running
-its SQL. Deleting every row also clears the failed one from an earlier attempt:
-
-```bash
-pg_dump "$DATABASE_URL" > before-rebaseline.sql   # the ledger lives in here too
-psql "$DATABASE_URL" -c 'DELETE FROM "_prisma_migrations";'
-pnpm --filter api exec prisma migrate resolve --applied 20261104064523_init
-pnpm --filter api exec prisma migrate deploy   # prints "No pending migrations to apply."
-```
-
-A database older than the 2026-09-17 squash may also carry `unaccent`,
-`pgcrypto` and `uuid-ossp`. The baseline creates only `pg_trgm`; nothing reads
-the others, because both the write path and the query path fold text through
-`normalizeForSearch` in `@chatofy/types` rather than in SQL.
+To keep the rows instead, split the database in place with
+`deploy/db-split/split-database.sh`. It moves the tables into the four schemas
+in one transaction and refuses a database that is not at the last migration of
+the retired chain; its header has the command and the `migrate resolve` step
+that follows.
 
 ## Structure
 
@@ -449,7 +433,7 @@ Compose reads a root `.env`, pnpm and turbo read no `.env` at all.
 | web       | 3001    | `WEB_PORT` — the shell (`WEB_PORT=3003 pnpm dev`) |
 
 Then point the clients at the moved ports, or the worktree will talk to the
-other stack: `DATABASE_URL`, `REDIS_URL`, `LOCAL_STT_URL` and `LOCAL_TTS_URL` in
+other stack: the four `<SVC>_DATABASE_URL`, `REDIS_URL`, `LOCAL_STT_URL` and `LOCAL_TTS_URL` in
 the worktree's root `.env`, along with `NEXT_PUBLIC_API_BASE_URL`. A new
 worktree has no `.env` (it is gitignored): copy the main checkout's.
 

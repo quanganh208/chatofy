@@ -10,9 +10,9 @@
 #
 # What it checks:
 #   - `ls dist/services` prints only <svc>, and SERVICE_MAIN points at its main;
-#   - no generated Prisma client other than <svc>'s own, and no monolith
+#   - no generated Prisma client other than <svc>'s own, and no default
 #     `.prisma` client in node_modules;
-#   - the billing image leaves out the monolith-only credits CLI;
+#   - the billing image carries the owner credits CLI, and its entrypoints load;
 #   - a schema-owning service's client loads with `require`;
 #   - the image's own CMD, started with no split configuration, exits non-zero
 #     with requireSplitEnv's refusal. main.js imports its whole module graph
@@ -50,13 +50,21 @@ clients=$(in_image 'find dist -type d -path "*/generated/prisma"')
 expected=""
 [[ $OWNS_SCHEMA == 1 ]] && expected="dist/services/$SERVICE/generated/prisma"
 [[ $clients == "$expected" ]] || fail "generated clients: $(echo "$clients" | tr '\n' ' ')"
-monolith_client=$(in_image 'find node_modules -type d -name .prisma')
-[[ -z $monolith_client ]] || fail "monolith Prisma client present: $monolith_client"
+default_client=$(in_image 'find node_modules -type d -name .prisma')
+[[ -z $default_client ]] || fail "default Prisma client present: $default_client"
 echo "ok: generated Prisma clients: ${expected:-none}"
 
+# The owner's credits CLI ships in the billing image (run with kubectl exec).
+# Each entrypoint must be there, and with no configuration one must refuse by
+# naming its database variable rather than crash on a missing module.
 if [[ $SERVICE == billing ]]; then
-  in_image 'test ! -e dist/services/billing/cli' || fail "the monolith-only credits CLI is present"
-  echo "ok: no credits CLI"
+  for cli in credits-grant credits-void credits-resolve-payment credits-cost-report; do
+    in_image "test -f dist/services/billing/cli/$cli.js" || fail "the credits CLI $cli.js is missing"
+  done
+  refusal=$(docker run --rm --entrypoint node "$IMAGE" dist/services/billing/cli/credits-cost-report.js 2>&1) &&
+    fail "the credits CLI ran with no configuration"
+  grep -q BILLING_DATABASE_URL <<<"$refusal" || fail "the credits CLI did not refuse on BILLING_DATABASE_URL: ${refusal:0:300}"
+  echo "ok: credits CLI present and refuses without BILLING_DATABASE_URL"
 fi
 
 if [[ $OWNS_SCHEMA == 1 ]]; then

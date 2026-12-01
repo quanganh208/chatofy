@@ -1,8 +1,8 @@
 # Helm charts for the split services
 
-Charts for running the split API on k3s. Nothing here is deployed yet: prod
-still runs the monolith on compose, and CI (`.github/workflows/helm.yml`) only
-lints, renders and validates these charts.
+Charts for running the split API on k3s, which is how production runs since
+the cutover on 2026-12-01. `.github/workflows/deploy-k8s.yml` rolls them out;
+CI (`.github/workflows/helm.yml`) lints, renders and validates them.
 
 | Path                          | What it is                                                                                                                                           |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,10 +32,10 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
   `http://traefik.kube-system.svc.cluster.local:80`. The infra chart never
   writes Traefik's HelmChartConfig; the routing chart owns it.
 - **Postgres 16** (1 GiB, 20 GiB local-path) admits only `chatofy.db-client`
-  pods; **Redis 8** (append-only, compose prod's `maxmemory`, 512 MiB, password
-  from a Secret) admits only `chatofy.redis-client` pods. Redis is pinned to
-  the version compose prod runs (8.10.1), so an RDB copied either way at the
-  cutover or a full rollback loads.
+  pods; **Redis 8** (append-only, the `maxmemory` compose prod ran with,
+  512 MiB, password from a Secret) admits only `chatofy.redis-client` pods.
+  Redis was pinned to compose prod's version (8.10.1) so the RDB copied at the
+  cutover would load.
 - **Backup.** At 02:00 Asia/Ho_Chi_Minh (prod: every six hours), `pg_dump -Fc`
   streams into `age -r` and the ciphertext goes to the private
   `chatofy-db-backups` bucket with a bucket-scoped token; the newest 14 are
@@ -133,7 +133,7 @@ so it needs cluster-admin. For a namespace-scoped install, set both
   Docker `HEALTHCHECK`. Every container has CPU and memory requests and limits,
   except that the speech sidecars (local-stt, local-tts) may carry a CPU limit
   only as Guaranteed QoS, with requests equal to limits for CPU and memory.
-  Staging runs them with no CPU limit, as prod compose does, because a 4-CPU
+  Staging runs them with no CPU limit, as prod compose did, because a 4-CPU
   CFS quota throttled their onnx threads (`values/local-stt.yaml`). Prod sets
   the Guaranteed pair (see "Prod overlays"). A lone CPU limit is refused, and
   their memory limit stays.
@@ -280,7 +280,7 @@ hold only the differences:
   Infra: `chatofy-infra/values-prod.yaml` turns the mail sink off.
 
 Nothing secret is in an overlay. The prod `<svc>-env` Secrets carry what
-compose prod reads from `prod.env`, built fresh and never patched from
+compose prod read from `prod.env`, built fresh and never patched from
 staging's (staging's `SMTP_HOST` names the sink). That includes
 `R2_PUBLIC_BASE_URL` and the other `R2_*` keys in identity-env and
 workspace-env, which staging leaves unset.
@@ -297,12 +297,12 @@ of its 12.2 GiB. The rows below were measured on staging on 2026-12-01: one
 and after. The first three ran with 4 CPUs reserved (11500m allocatable), the
 shipped pair with 1 (14500m).
 
-| CPU limits (STT / TTS)    | Throttled periods (STT / TTS) | First audio p50 / p90 |
-| ------------------------- | ----------------------------- | --------------------- |
-| none (staging shape)      | 0 / 0                         | 2550 / 3544 ms        |
-| 6000m / 3000m             | 40% / 71%                     | 3184 / 4904 ms        |
-| 7000m / 4250m             | 27% / 7%                      | 2674 / 3833 ms        |
-| 10000m / 4250m (shipped)  | 8% / 9%                       | 2528 / 3122 ms        |
+| CPU limits (STT / TTS)   | Throttled periods (STT / TTS) | First audio p50 / p90 |
+| ------------------------ | ----------------------------- | --------------------- |
+| none (staging shape)     | 0 / 0                         | 2550 / 3544 ms        |
+| 6000m / 3000m            | 40% / 71%                     | 3184 / 4904 ms        |
+| 7000m / 4250m            | 27% / 7%                      | 2674 / 3833 ms        |
+| 10000m / 4250m (shipped) | 8% / 9%                       | 2528 / 3122 ms        |
 
 At 11500m the <5% target was out of reach while local-stt runs 4 lanes x 4
 onnx threads; 7000m cost about +120 ms p50. The shipped 10000m pair cuts STT

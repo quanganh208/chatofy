@@ -1,10 +1,17 @@
 import { generateKeyPairSync } from 'node:crypto';
 
+import {
+  DATABASE_SERVICES,
+  serviceDatabaseUrlKey,
+} from '../src/libs/common/prisma/service-database';
+import { serviceSchemaUrl } from './utils/service-schema';
+
 /**
  * Environment for the database-backed suite.
  *
- * Unlike the fast suites, this one talks to a real Postgres, so DATABASE_URL is
- * NOT defaulted — a silent fallback to a URL nothing is listening on turns a
+ * Unlike the fast suites, this one talks to a real Postgres, so DATABASE_URL —
+ * the throwaway database's admin URL, from which each service's own URL is
+ * derived — is NOT defaulted — a silent fallback to a URL nothing is listening on turns a
  * missing service container into an obscure connection error several seconds
  * into the run. It fails here instead, saying what is missing.
  *
@@ -23,6 +30,12 @@ if (!process.env.DATABASE_URL) {
       '  DATABASE_URL=postgresql://chatofy:chatofy@localhost:5434/chatofy pnpm --filter api test:e2e:db\n' +
       'Never use 5433 here: that is the production Postgres on the deploy host.',
   );
+}
+
+// Each service's own schema on that one database, as `AppModule` and the
+// split roots read it. The global setup migrated each with its own chain.
+for (const service of DATABASE_SERVICES) {
+  process.env[serviceDatabaseUrlKey(service)] ??= serviceSchemaUrl(service);
 }
 
 // Only the signing secret is defaulted: it is not a service, and any stable

@@ -43,9 +43,9 @@ CREATE TABLE db_split.row_counts (
   row_count bigint
 );
 
--- Which service owns each table. The per-service Prisma schemas say the same,
--- and check-service-schemas-match-monolith.mts keeps them in step with the
--- monolith's; 04 fails if a table here is missing from its schema afterwards.
+-- Which service owns each table. The per-service Prisma schemas say the same
+-- (a drift check kept them equal to the monolith's until that chain retired);
+-- 04 fails if a table here is missing from its schema afterwards.
 INSERT INTO db_split.row_counts (table_name, target_schema) VALUES
   ('User', 'identity'),
   ('UserPreferences', 'identity'),
