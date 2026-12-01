@@ -14,7 +14,7 @@
  */
 const MAX_LID_SOCKETS_PER_USER = 1;
 
-/** The production sidecar's lanes per engine (`PROD_LOCAL_STT_CONCURRENCY`). */
+/** The production sidecar's lanes per engine (`LOCAL_STT_CONCURRENCY` in deploy/helm/values/local-stt.yaml). */
 const MAX_LID_SOCKETS = 4;
 
 export class LidAdmission<Socket = string> {
