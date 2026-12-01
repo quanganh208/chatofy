@@ -145,11 +145,12 @@ cloudflared can hand Traefik an `X-Forwarded-For`. The entry path is
 Cloudflare to cloudflared (a Deployment in this namespace, on the cloud node)
 to `traefik.kube-system:80`. The routing chart closes the other ways in:
 
-- **Traefik's Service is ClusterIP.** k3s's ServiceLB would otherwise publish
-  `:80` on every node through forwarding pods that live in the pod network. A
-  client reaching a node directly would then arrive from a `10.42.x` address
-  inside the trusted range, with any `X-Forwarded-For` it liked. The planned k3s
-  server flags also pass `--disable servicelb`; this does not rely on that.
+- **Traefik's Service is ClusterIP.** A LoadBalancer Service gets node ports
+  from kube-proxy even with ServiceLB disabled, and traffic to a node port is
+  masqueraded to the node's `10.42.x` address, inside the trusted range, with
+  any `X-Forwarded-For` the client liked. The bundled Traefik chart reads the
+  type from `service.spec.type`; `deploy/k3s/label-nodes.sh` asserts the live
+  Service is ClusterIP with no node ports.
 - **trustedIPs is one node's pod CIDR, not `10.42.0.0/16`.** Pod IPs change,
   so the trust is the cloud node's pod CIDR, where cloudflared is pinned. The
   default `10.42.0.0/24` is what k3s gives the first node, the server. Set it

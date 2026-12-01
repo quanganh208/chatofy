@@ -120,11 +120,12 @@ traefik:
   # k3s hands the first node (the server, i.e. the cloud VM) 10.42.0.0/24.
   trustedIPs:
     - 10.42.0.0/24
-  # Traefik's Service type. ClusterIP, never LoadBalancer: k3s's ServiceLB
-  # would publish :80 on every node, and its forwarding pods sit in the pod
-  # network, so a client reaching a node directly would arrive from a trusted
-  # 10.42.x address and could forge X-Forwarded-For. Only cloudflared needs
-  # to reach Traefik, over the ClusterIP.
+  # Traefik's Service type. ClusterIP, never LoadBalancer: a LoadBalancer
+  # Service gets node ports from kube-proxy whether or not ServiceLB runs,
+  # and traffic to a node port is masqueraded to the node's pod-network
+  # address (10.42.x), inside the trusted range, so a client reaching a node
+  # directly could forge X-Forwarded-For. Only cloudflared needs to reach
+  # Traefik, over the ClusterIP. label-nodes.sh checks the live Service.
   serviceType: ClusterIP
   # Writes kube-system/traefik's HelmChartConfig (service type and trusted
   # IPs). Needs cluster-admin; turn it off for an install that may only touch
