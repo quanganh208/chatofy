@@ -27,7 +27,8 @@ the extension, or in Chatofy's own video meetings.
 - Account (email / OAuth). **Translation history is built** (web only), which is
   milestone 6 below. Seven models in the schema: `User`, `Conversation`,
   `ConversationTurn`, `MeetingMinutes`, `MinutesActionItem`, `TranslationContext`,
-  `GlossaryTerm` (`apps/api/prisma/schema.prisma`). A finished conversation
+  `GlossaryTerm` (`User` in `apps/api/prisma/identity/schema.prisma`, the rest in
+  `apps/api/prisma/workspace/schema.prisma`). A finished conversation
   is saved automatically and `/history` lists, opens, searches and deletes past
   conversations. There is no hub: signing in lands on `/translate`, and what the hub
   uniquely said — whether the microphone and the service will cooperate — is a banner

@@ -56,7 +56,7 @@ on 2026-12-01, before production moved to the split services, so no service
 in the cluster has ever needed `AUTH_JWT_SECRET` to verify a token.
 
 `AUTH_JWT_SECRET` is now only the root the purpose-token keys derive from.
-Identity (and the monolith) need it and refuse to boot without it; no other
+Identity needs it and refuses to boot without it (as does `AppModule` in dev and e2e); no other
 service reads it, and a split service handed one logs a warning to remove it.
 
 The refresh token is opaque — 256 bits of `randomBytes`, base64url — and carries
@@ -148,7 +148,7 @@ mobile waits out that token.
 
 **Across services.** `SessionTerminator` (`apps/api/src/libs/session-revocation/`) takes the stamp a revoke wrote and closes only sockets whose token `iat` predates it, by the access-token rule. The upgrade check records each socket's `iat` for this.
 
-- **In the monolith** every socket is local and nothing is published.
+- **In the composed `AppModule`** (dev and e2e) every socket is local and nothing is published.
 - **Split identity** holds no sockets. It binds `StreamRevokePublisherModule`, so `terminate()` also publishes `user.sessions.revoke` with the stamp. It retries for about 4 s, and never fails the request.
 - **Each split socket service** consumes the event as its own group (`SessionRevokeConsumerModule.forGroup(...)`) and closes locally.
 - A late or repeated delivery cannot close a socket opened after the revoke.
@@ -707,7 +707,8 @@ reason: a data-URL prefix declares a type the API is not allowed to trust.
 The Google importer refuses redirects (`redirect: 'manual'`) and parses the
 picture URL with `new URL` against a host allowlist rather than string-matching
 it. Both matter: `fetch` follows up to 20 redirects by default, this process can
-reach the local speech sidecars and the compose network, and the fetched bytes
+reach internal services (in-cluster Services in production, the compose network
+in dev), and the fetched bytes
 land in a _public_ bucket — so a followed redirect would be a read-SSRF
 exfiltration primitive for anything whose first bytes sniff as an image.
 

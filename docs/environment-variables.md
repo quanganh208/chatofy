@@ -6,19 +6,19 @@ reasoning that does not fit in a template comment. The templates themselves
 
 ## Where env lives
 
-| Environment              | File                                                                                    | Read by                                                                                                                                                         |
-| ------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Development              | `.env` at the repo root (template `.env.example`)                                       | Docker Compose, the api, the web, prisma, benchmarks, `apps/api/scripts/create-bench-user.cjs`, VS Code's api launch config                                     |
-| Production               | one Kubernetes Secret per service, plus `deploy/helm/values/` and its `prod/` overlays  | each service's pod; the Secret layout is in `deploy/helm/README.md`, built from prod.env by `deploy/k8s/cutover/generate-prod-secrets.sh`                       |
-| Compose (rollback store) | `~/.config/chatofy/prod.env`, chmod 600, outside the repo (template `prod.env.example`) | `docker-compose.prod.yml` via `--env-file`; the compose deploy checks its key set with `scripts/check-prod-env.mjs`; the owner's source for the cluster Secrets |
-| Mobile                   | `apps/mobile/.env`                                                                      | Expo, which reads only its own directory                                                                                                                        |
-| Extension                | `apps/extension/.env`                                                                   | WXT, which reads only its own directory                                                                                                                         |
+| Environment       | File                                                                                    | Read by                                                                                                                                          |
+| ----------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Development       | `.env` at the repo root (template `.env.example`)                                       | Docker Compose, the api, the web, prisma, benchmarks, `apps/api/scripts/create-bench-user.cjs`, VS Code's api launch config                      |
+| Production        | one Kubernetes Secret per service, plus `deploy/helm/values/` and its `prod/` overlays  | each service's pod; the Secret layout is in `deploy/helm/README.md`, built from prod.env by `deploy/k8s/cutover/generate-prod-secrets.sh`        |
+| Production source | `~/.config/chatofy/prod.env`, chmod 600, outside the repo (template `prod.env.example`) | `deploy/k8s/cutover/generate-prod-secrets.sh`, which builds the cluster Secrets from it; `scripts/check-prod-env.mjs` checks its key set by hand |
+| Mobile            | `apps/mobile/.env`                                                                      | Expo, which reads only its own directory                                                                                                         |
+| Extension         | `apps/extension/.env`                                                                   | WXT, which reads only its own directory                                                                                                          |
 
 A variable already set in the real environment always wins over the file, in
 every loader. How each dev reader finds the root file:
 
 - api: `ConfigModule.forRoot({ envFilePath })` in `apps/api/src/libs/common/config/app-config.module.ts`, resolved from the module's own directory, so `src/` and `dist/` agree and the cwd does not matter. Absent in the images, where the module skips the missing file.
-- prisma: `apps/api/prisma.config.ts` calls dotenv with the root path.
+- prisma: each `apps/api/prisma/<svc>/prisma.config.ts` goes through `apps/api/prisma/service-prisma-config.ts`, which calls dotenv with the root path.
 - web: `apps/web/load-root-env.ts`, imported first by `next.config.ts`. Next has already loaded `apps/web` and caches that result, so the loader passes `forceReload`.
 - benchmarks: each key helper reads the environment first, then the root `.env` (`readApiKey` in `benchmarks/translation-providers.mjs`).
 
@@ -40,7 +40,7 @@ Both templates use two line forms, and the specs check them:
   override. A copied default is a second place to keep in step, and the api
   schema and its template drifted apart once already.
 
-`apps/api/src/config/env.schema.spec.ts` checks the root template against the
+`apps/api/src/libs/common/config/env.schema.spec.ts` checks the root template against the
 api schema, the web keys, the tooling keys and the Compose defaults: every key
 the schema reads is documented, nothing documented goes unread, and each
 commented default still equals the real one. It does the same for
@@ -50,78 +50,81 @@ falls back with `||` or an empty check, never `??`.
 
 ## All keys
 
-D = dev root `.env`, P = prod.env (compose, and the source of the cluster
-Secrets). "Pinned" means compose sets it per service; `environment:` outranks
-the env file, so setting it there does nothing. On the cluster, "read by api"
-means the split services that need the key; which Secret carries it is in
-`deploy/helm/README.md`.
+D = dev root `.env`, P = prod.env, the source of the cluster Secrets.
+"values" means the cluster sets it in `deploy/helm/values/` (and its `prod/`
+overlays), so a prod.env line does nothing; "generated" means
+`generate-prod-secrets.sh` creates it. "Read by api" means the services that
+need the key; which Secret carries it is in `deploy/helm/README.md`. "retired"
+marks a key only the compose prod stack read; it stays in prod.env.example
+while that stack's volumes are kept.
 
-| Key                                                                                | Read by                                 | Required                                        | Default                          | D                | P                   |
-| ---------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------- | -------------------------------- | ---------------- | ------------------- |
-| `DATABASE_URL`                                                                     | api, prisma, bench-user script          | monolith + credits CLI; never a split service   | —                                | ✓                | pinned              |
-| `AUTH_JWT_SECRET`                                                                  | api (identity, monolith)                | yes there (≥32 chars); never elsewhere          | —                                | ✓                | ✓                   |
-| `AUTH_JWT_PRIVATE_KEY`                                                             | api (identity, monolith)                | yes there (Ed25519); never elsewhere            | —                                | ✓                | ✓                   |
-| `AUTH_JWT_SIGN_ALG`                                                                | api                                     | retired: `EdDSA` tolerated, else boot fails     | —                                | —                | —                   |
-| `CLOUDFLARE_REALTIME_APP_ID`, `_SECRET`                                            | api                                     | yes (boot refuses)                              | —                                | ✓                | ✓                   |
-| `CLOUDFLARE_TURN_KEY_ID`, `_API_TOKEN`                                             | api                                     | no; TURN on when both set                       | —                                | ✓                | ✓                   |
-| `WEB_BASE_URL`                                                                     | api, web, compose (`AUTH_URL`)          | prod yes                                        | `http://localhost:3001`          | default          | ✓                   |
-| `CORS_ORIGIN`                                                                      | api                                     | no                                              | `WEB_BASE_URL`                   | —                | —                   |
-| `TRUST_PROXY_HOPS`                                                                 | api                                     | prod yes                                        | `0`                              | default          | pinned `1`          |
-| `REDIS_URL`                                                                        | api                                     | no                                              | `redis://localhost:6379`         | default          | pinned              |
-| `AI_TRANSLATION_PROVIDER`                                                          | api                                     | no                                              | `commandcode`                    | default          | default             |
-| `COMMAND_CODE_API_KEY`                                                             | api                                     | for `commandcode`                               | —                                | ✓                | ✓                   |
-| `OPENAI_COMPATIBLE_API_KEY`                                                        | api, benchmarks                         | for `commandcode`, `deepseek`, `openai`         | —                                | ✓                | ✓                   |
-| `GEMINI_API_KEY`                                                                   | api, benchmarks                         | for `gemini`, minutes fallback                  | —                                | ✓                | ✓                   |
-| `AI_SUMMARIZATION_PROVIDER`                                                        | api                                     | no                                              | follows translation              | —                | —                   |
-| `ELEVENLABS_API_KEY`                                                               | benchmarks only (Scribe reference)      | no                                              | —                                | ✓                | —                   |
-| `LOCAL_STT_URL`, `LOCAL_TTS_URL`                                                   | api                                     | no                                              | `http://localhost:8002` / `8003` | default          | pinned              |
-| `TRANSLATE_SPECULATION_OVERLAP`, `_HOMOPHONES`                                     | api                                     | no                                              | `off`                            | default          | default             |
-| `TRANSLATE_LIVE_COMMIT_SCALE`                                                      | api                                     | no                                              | `3`                              | default          | default             |
-| `AUTH_SECRET`                                                                      | web                                     | yes                                             | —                                | ✓                | ✓                   |
-| `AUTH_GOOGLE_ID`                                                                   | web, api                                | no; both halves or neither                      | —                                | ✓                | ✓                   |
-| `AUTH_GOOGLE_SECRET`                                                               | web                                     | no                                              | —                                | ✓                | ✓                   |
-| `AUTH_GOOGLE_MOBILE_IDS`                                                           | api                                     | no                                              | —                                | —                | —                   |
-| `NEXT_PUBLIC_API_BASE_URL`                                                         | web (build time)                        | prod yes                                        | `http://localhost:3000`          | default          | ✓                   |
-| `SMTP_USER`, `SMTP_PASS`                                                           | api                                     | prod yes                                        | —                                | ignored          | ✓                   |
-| `SMTP_HOST`, `SMTP_PORT`                                                           | api                                     | no                                              | `smtp.gmail.com`, `465`          | —                | —                   |
-| `MAIL_FROM`                                                                        | api                                     | no                                              | `SMTP_USER`                      | —                | —                   |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`           | api                                     | no; all or none                                 | —                                | ✓                | ✓                   |
-| `R2_PUBLIC_BASE_URL`                                                               | api, web (build time)                   | with the other four                             | —                                | ✓                | ✓                   |
-| `BILLING_CHECKOUT_ALLOWLIST`                                                       | api                                     | no; unset means no one may buy                  | —                                | —                | for checkout        |
-| `POLAR_MODE`, `SEPAY_MODE`                                                         | api                                     | no                                              | `sandbox`                        | —                | `sandbox` or `live` |
-| `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, `POLAR_PRODUCT_IDS`                  | api                                     | no; Polar rail unavailable without both secrets | —                                | —                | for Polar           |
-| `SEPAY_WEBHOOK_SECRET`, `SEPAY_BANK_ACCOUNT`, `SEPAY_BANK`                         | api                                     | no; SePay rail unavailable without all three    | —                                | —                | for SePay           |
-| `SEPAY_ORDER_PREFIX`                                                               | api                                     | no                                              | `CHF`                            | —                | —                   |
-| `NODE_ENV`, `PORT`                                                                 | api                                     | no                                              | `development`, `3000`            | default          | images/compose      |
-| `POSTGRES_USER`, `POSTGRES_DB`                                                     | compose                                 | no                                              | `chatofy`                        | default          | pinned              |
-| `POSTGRES_PASSWORD`                                                                | compose                                 | prod yes                                        | `chatofy` (dev)                  | default          | ✓                   |
-| `POSTGRES_PORT`, `REDIS_PORT`, `LOCAL_STT_PORT`, `LOCAL_TTS_PORT`                  | dev compose                             | no                                              | `5432`, `6379`, `8002`, `8003`   | default          | —                   |
-| `LOCAL_STT_THREADS`, `LOCAL_TTS_THREADS`, `LOCAL_STT_CONCURRENCY`, `LOCAL_STT_LID` | dev compose → sidecars                  | no                                              | `8`, `8`, `4`, `on`              | default          | —                   |
-| `PROD_LOCAL_STT_THREADS`, `PROD_LOCAL_TTS_THREADS`, `PROD_LOCAL_STT_CONCURRENCY`   | prod compose → sidecars                 | no                                              | `4`                              | —                | default             |
-| `CHATOFY_ENV_FILE`, `STT_MODELS_DIR`, `TTS_MODELS_DIR`                             | prod compose                            | no                                              | under `$HOME`                    | —                | default             |
-| `SHADOW_DATABASE_URL`                                                              | prisma `migrate diff`                   | no                                              | —                                | ✓                | never               |
-| `HF_TOKEN`                                                                         | model download scripts (from the shell) | no                                              | —                                | ✓                | —                   |
-| `ANTHROPIC_API_KEY`                                                                | `benchmarks/translation-judge`          | no                                              | —                                | ✓                | —                   |
-| `EXPO_PUBLIC_API_BASE_URL`                                                         | mobile                                  | yes                                             | —                                | mobile `.env`    | —                   |
-| `EXPO_PUBLIC_WEB_BASE_URL`                                                         | mobile (bundle time)                    | release yes                                     | `http://10.0.2.2:3001`           | mobile `.env`    | —                   |
-| `WXT_API_BASE_URL`                                                                 | extension (bundle + manifest host)      | release yes                                     | `http://localhost:3000`          | extension `.env` | —                   |
-| `WXT_WEB_BASE_URL`                                                                 | extension (bundle: update notice)       | release yes                                     | `http://localhost:3001`          | extension `.env` | —                   |
+| Key                                                                                | Read by                                                                                 | Required                                           | Default                          | D                | P                   |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------- | ---------------- | ------------------- |
+| `IDENTITY_DATABASE_URL`, `WORKSPACE_`, `BILLING_`, `CONFERENCE_`                   | api (each service its own), prisma, bench-user script (identity), credits CLI (billing) | yes (each service refuses to boot without its own) | —                                | ✓                | generated           |
+| `DATABASE_URL`                                                                     | db-e2e setup only (a throwaway admin URL); no service reads it                          | for `test:e2e:db`                                  | —                                | —                | —                   |
+| `AUTH_JWT_SECRET`                                                                  | api (identity)                                                                          | yes there (≥32 chars); never elsewhere             | —                                | ✓                | ✓                   |
+| `AUTH_JWT_PRIVATE_KEY`                                                             | api (identity)                                                                          | yes there (Ed25519); never elsewhere               | —                                | ✓                | ✓                   |
+| `AUTH_JWT_SIGN_ALG`                                                                | api                                                                                     | retired: `EdDSA` tolerated, else boot fails        | —                                | —                | —                   |
+| `CLOUDFLARE_REALTIME_APP_ID`, `_SECRET`                                            | api                                                                                     | yes (boot refuses)                                 | —                                | ✓                | ✓                   |
+| `CLOUDFLARE_TURN_KEY_ID`, `_API_TOKEN`                                             | api                                                                                     | no; TURN on when both set                          | —                                | ✓                | ✓                   |
+| `WEB_BASE_URL`                                                                     | api, web                                                                                | prod yes                                           | `http://localhost:3001`          | default          | values              |
+| `CORS_ORIGIN`                                                                      | api                                                                                     | no                                                 | `WEB_BASE_URL`                   | —                | —                   |
+| `TRUST_PROXY_HOPS`                                                                 | api                                                                                     | prod yes                                           | `0`                              | default          | values `2`          |
+| `REDIS_URL`                                                                        | api                                                                                     | no                                                 | `redis://localhost:6379`         | default          | generated           |
+| `AI_TRANSLATION_PROVIDER`                                                          | api                                                                                     | no                                                 | `commandcode`                    | default          | default             |
+| `COMMAND_CODE_API_KEY`                                                             | api                                                                                     | for `commandcode`                                  | —                                | ✓                | ✓                   |
+| `OPENAI_COMPATIBLE_API_KEY`                                                        | api, benchmarks                                                                         | for `commandcode`, `deepseek`, `openai`            | —                                | ✓                | ✓                   |
+| `GEMINI_API_KEY`                                                                   | api, benchmarks                                                                         | for `gemini`, minutes fallback                     | —                                | ✓                | ✓                   |
+| `AI_SUMMARIZATION_PROVIDER`                                                        | api                                                                                     | no                                                 | follows translation              | —                | —                   |
+| `ELEVENLABS_API_KEY`                                                               | benchmarks only (Scribe reference)                                                      | no                                                 | —                                | ✓                | —                   |
+| `LOCAL_STT_URL`, `LOCAL_TTS_URL`                                                   | api                                                                                     | no                                                 | `http://localhost:8002` / `8003` | default          | values              |
+| `TRANSLATE_SPECULATION_OVERLAP`, `_HOMOPHONES`                                     | api                                                                                     | no                                                 | `off`                            | default          | default             |
+| `TRANSLATE_LIVE_COMMIT_SCALE`                                                      | api                                                                                     | no                                                 | `3`                              | default          | default             |
+| `AUTH_SECRET`                                                                      | web                                                                                     | yes                                                | —                                | ✓                | ✓                   |
+| `AUTH_GOOGLE_ID`                                                                   | web, api                                                                                | no; both halves or neither                         | —                                | ✓                | ✓                   |
+| `AUTH_GOOGLE_SECRET`                                                               | web                                                                                     | no                                                 | —                                | ✓                | ✓                   |
+| `AUTH_GOOGLE_MOBILE_IDS`                                                           | api                                                                                     | no                                                 | —                                | —                | —                   |
+| `NEXT_PUBLIC_API_BASE_URL`                                                         | web (build time)                                                                        | prod yes                                           | `http://localhost:3000`          | default          | ✓                   |
+| `SMTP_USER`, `SMTP_PASS`                                                           | api                                                                                     | prod yes                                           | —                                | ignored          | ✓                   |
+| `SMTP_HOST`, `SMTP_PORT`                                                           | api                                                                                     | no                                                 | `smtp.gmail.com`, `465`          | —                | —                   |
+| `MAIL_FROM`                                                                        | api                                                                                     | no                                                 | `SMTP_USER`                      | —                | —                   |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`           | api                                                                                     | no; all or none                                    | —                                | ✓                | ✓                   |
+| `R2_PUBLIC_BASE_URL`                                                               | api, web (build time)                                                                   | with the other four                                | —                                | ✓                | ✓                   |
+| `BILLING_CHECKOUT_ALLOWLIST`                                                       | api                                                                                     | no; unset means no one may buy                     | —                                | —                | for checkout        |
+| `POLAR_MODE`, `SEPAY_MODE`                                                         | api                                                                                     | no                                                 | `sandbox`                        | —                | `sandbox` or `live` |
+| `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, `POLAR_PRODUCT_IDS`                  | api                                                                                     | no; Polar rail unavailable without both secrets    | —                                | —                | for Polar           |
+| `SEPAY_WEBHOOK_SECRET`, `SEPAY_BANK_ACCOUNT`, `SEPAY_BANK`                         | api                                                                                     | no; SePay rail unavailable without all three       | —                                | —                | for SePay           |
+| `SEPAY_ORDER_PREFIX`                                                               | api                                                                                     | no                                                 | `CHF`                            | —                | —                   |
+| `NODE_ENV`, `PORT`                                                                 | api                                                                                     | no                                                 | `development`, `3000`            | default          | images/values       |
+| `POSTGRES_USER`, `POSTGRES_DB`                                                     | dev compose                                                                             | no                                                 | `chatofy`                        | default          | —                   |
+| `POSTGRES_PASSWORD`                                                                | dev compose                                                                             | no                                                 | `chatofy` (dev)                  | default          | retired             |
+| `POSTGRES_PORT`, `REDIS_PORT`, `LOCAL_STT_PORT`, `LOCAL_TTS_PORT`                  | dev compose                                                                             | no                                                 | `5432`, `6379`, `8002`, `8003`   | default          | —                   |
+| `LOCAL_STT_THREADS`, `LOCAL_TTS_THREADS`, `LOCAL_STT_CONCURRENCY`, `LOCAL_STT_LID` | dev compose → sidecars                                                                  | no                                                 | `8`, `8`, `4`, `on`              | default          | —                   |
+| `PROD_LOCAL_STT_THREADS`, `PROD_LOCAL_TTS_THREADS`, `PROD_LOCAL_STT_CONCURRENCY`   | nothing (compose prod read them)                                                        | no                                                 | `4`                              | —                | retired             |
+| `CHATOFY_ENV_FILE`                                                                 | `generate-prod-secrets.sh`, from the shell                                              | no                                                 | `~/.config/chatofy/prod.env`     | —                | —                   |
+| `SHADOW_DATABASE_URL`                                                              | prisma `migrate diff`                                                                   | no                                                 | —                                | ✓                | never               |
+| `HF_TOKEN`                                                                         | model download scripts (from the shell)                                                 | no                                                 | —                                | ✓                | —                   |
+| `ANTHROPIC_API_KEY`                                                                | `benchmarks/translation-judge`                                                          | no                                                 | —                                | ✓                | —                   |
+| `EXPO_PUBLIC_API_BASE_URL`                                                         | mobile                                                                                  | yes                                                | —                                | mobile `.env`    | —                   |
+| `EXPO_PUBLIC_WEB_BASE_URL`                                                         | mobile (bundle time)                                                                    | release yes                                        | `http://10.0.2.2:3001`           | mobile `.env`    | —                   |
+| `WXT_API_BASE_URL`                                                                 | extension (bundle + manifest host)                                                      | release yes                                        | `http://localhost:3000`          | extension `.env` | —                   |
+| `WXT_WEB_BASE_URL`                                                                 | extension (bundle: update notice)                                                       | release yes                                        | `http://localhost:3001`          | extension `.env` | —                   |
 
 ## Secrets
 
 `AUTH_JWT_SECRET` (at least 32 characters) derives the keys for verification
-and reset links, and nothing else: it signs no access token. Identity and the
-monolith refuse to boot without it. No other split service reads it; one that
+and reset links, and nothing else: it signs no access token. Identity refuses
+to boot without it. No other split service reads it; one that
 is given it boots and logs a warning to remove it, and the Helm check refuses a
 release other than identity that sets it. Rotating it voids every outstanding
 verification and reset link.
 
 `AUTH_JWT_PRIVATE_KEY` is the Ed25519 key access tokens are signed with
-(EdDSA, the only algorithm). Only identity (and the monolith) holds it, and
+(EdDSA, the only algorithm). Only identity holds it, and
 refuses to boot without it; a split service verifies with the public half from
 identity's internal JWKS, so it never holds anything that could sign.
-Generate it straight into the env file and prove the line before recreating
-the container:
+Generate it straight into the env file and prove the line before rebuilding
+the Secrets from it:
 
 ```bash
 node apps/api/scripts/generate-jwt-keypair.mts >> prod.env
@@ -156,8 +159,10 @@ that user's earlier tokens and closes their open sockets.
 
 The web's canonical public origin, written once. Three consumers: the api builds
 every mailed link from it (verification, password reset, the "you already have
-an account" notice); the web resolves `og:image` and its icons against it; prod
-compose hands it to the web as `AUTH_URL`. The api allows exactly this origin
+an account" notice); the web resolves `og:image` and its icons against it; and
+web's `AUTH_URL` is the same value. On the cluster both are chart values in
+`deploy/helm/values/prod/<svc>.yaml`, not prod.env lines: the Secret builder
+does not carry `WEB_BASE_URL`. The api allows exactly this origin
 for CORS unless `CORS_ORIGIN` names more.
 
 It is **never** derived from a request's `Host` header. That would turn an
@@ -172,7 +177,7 @@ How many reverse proxies sit in front of the api. A **count**, never `true`.
 With 0 behind an ingress or CDN, every request looks like it came from the proxy,
 so the per-IP auth rate limit becomes one global bucket and one attacker's login
 attempts lock everyone out. `true` makes `X-Forwarded-For` attacker-controlled
-and removes the limit altogether. Prod compose pins it to 1. On the cluster
+and removes the limit altogether. On the cluster
 every API service sets `2` in its chart values (`deploy/helm/values/<svc>.yaml`):
 cloudflared, then Traefik. That count holds only because nothing but cloudflared
 can reach Traefik with a forwarded header; how the routing chart closes the
@@ -270,15 +275,16 @@ these before the web image is built.
 
 ## AUTH_URL derivation
 
-Auth.js reads `AUTH_URL` from the environment. Prod compose sets it on the web
-service from `WEB_BASE_URL`, so the domain is written once. It is required even
+Auth.js reads `AUTH_URL` from the environment. On the cluster it is a web chart
+value (`deploy/helm/values/prod/web.yaml`) equal to `WEB_BASE_URL`, so changing
+the domain means changing both there. It is required even
 with `trustHost: true`. The web container binds `HOSTNAME=0.0.0.0` and
 `PORT=3001`, and without `AUTH_URL` Auth.js derived its callback from those,
 sending Google `redirect_uri=https://0.0.0.0:3001/...`. Google rejects that as an
 OAuth policy violation (400 `invalid_request`), not as a redirect mismatch. That
 is what makes it confusing: the Cloud Console shows the correct URIs and sign-in
 still fails. It is a runtime value: changing `WEB_BASE_URL` needs a web restart,
-not a rebuild.
+not a rebuild: a web rollout.
 
 ## Mail
 
@@ -316,7 +322,9 @@ SSL covers the apex plus one label only. The same variable is read twice: the ap
 mints avatar URLs from it at runtime, and the web bakes it into the CSP `img-src`
 at build time. Changing it is therefore a web **rebuild**. A restart alone looks
 like it worked while the deployed CSP still forbids every URL the api mints. The
-deploy smoke asserts the served `img-src` against this value.
+prod web image takes it from the repository variable `PROD_R2_PUBLIC_BASE_URL`
+(`.github/workflows/images.yml`), which refuses a value that is not an origin
+before it builds.
 
 ## Billing rails
 
@@ -351,8 +359,9 @@ the token, the secret and, for Polar, the product ids together.
 
 **Production reads them from prod.env.** `prod.env.example` lists every billing key as
 optional (`# KEY=`), so `scripts/check-prod-env.mjs` accepts a prod.env with or without
-them, and the api reads them through compose's `env_file:`. Billing works on production
-only once they are set there; without them both rails report `unavailable`. Owner setup
+them, and `generate-prod-secrets.sh` carries them into `billing-env`. Billing works on
+production only once they are set there and the Secret is rebuilt; without them both
+rails report `unavailable`. Owner setup
 for each rail:
 [credits-and-billing.md → Owner setup](./architecture/credits-and-billing.md#owner-setup-polar-sandbox-and-sepay).
 
@@ -369,8 +378,10 @@ which its CSP `img-src` must allow.
 `NEXT_PUBLIC_API_BASE_URL` and `R2_PUBLIC_BASE_URL` are read when the web image
 is built (Next inlines the first; `next.config.ts` derives the CSP from both), so
 changing either is a rebuild. The api hostname is a sibling
-(`chatofy-api.<apex>`) for the same certificate reason as the CDN. Prod compose
-passes both as build args. Turbo hashes them into the web build's cache key
+(`chatofy-api.<apex>`) for the same certificate reason as the CDN. The prod web
+image gets both as build args from `.github/workflows/images.yml`
+(`PROD_API_BASE_URL`, `PROD_R2_PUBLIC_BASE_URL`, each falling back to the
+production origin). Turbo hashes them into the web build's cache key
 only when they are real environment variables (CI, Docker). A local `turbo run
 build` that takes them from the root `.env` does not see them in the hash, so
 after changing either one, rebuild with `--force` or a stale CSP can be
@@ -391,45 +402,40 @@ no env file to its containers. Postgres reads `POSTGRES_USER`, `POSTGRES_PASSWOR
 and `POSTGRES_DB` only when it initialises an empty data directory. Changing them
 against an existing volume silently does nothing and the healthcheck then fails,
 so run `docker compose down -v` first. Change the host ports only for a second
-checkout running its own stack, and mirror them in `DATABASE_URL`, `REDIS_URL`
-and `LOCAL_*_URL`. Measured on this machine, 8 sidecar threads (the physical core
-count) beat 16. Prod uses its own `PROD_`-prefixed knobs (default 4) because both
-stacks share the cores.
-
-In prod compose, `CHATOFY_ENV_FILE`, `STT_MODELS_DIR` and `TTS_MODELS_DIR` default
-under `$HOME`. Override them only with absolute paths: compose does not expand
-`~`, and a relative path resolves against the CD runner's empty checkout, so the
-sidecars come up with no weights.
+checkout running its own stack, and mirror them in the four `<SVC>_DATABASE_URL`,
+`REDIS_URL` and `LOCAL_*_URL`. Measured on this machine, 8 sidecar threads (the
+physical core count) beat 16. The prod sidecars set their own threads and lanes
+(4 each) in `deploy/helm/values/local-stt.yaml` and `local-tts.yaml`.
 
 ## Split services
 
 Keys that only a service running as its own process reads. Production runs the
-split services on k3s; the monolith (dev, e2e, the compose rollback store) binds
-every cross-service port in-process and reads none of them, so they are in
-neither template. In the cluster the non-secret ones are chart values in
+split services on k3s; `AppModule` (dev and e2e) composes all five in one
+process, binds every cross-service port in-process and reads none of them, so
+they are in neither template. The four `<SVC>_DATABASE_URL` are the exception:
+every service reads its own in both shapes, and the dev template carries them. In the cluster the non-secret ones are chart values in
 `deploy/helm/values/<svc>.yaml`, and the rest are in the service's Secret. They are read from the raw environment,
 not `envSchema`, and `requireSplitEnv(service)` in
 `apps/api/src/libs/common/config/require-split-env.ts` refuses to boot a split
 service that lacks one or leaves a selection on its in-process value.
 
-A split service needs no `DATABASE_URL`, so a split deployment's Secrets should
-not carry the monolith's whole-database URL. The env schema leaves it optional;
-the monolith's clients (`requireMonolithDatabaseUrl` in
-`apps/api/src/libs/common/prisma/service-database.ts`) and the credits CLI
-refuse to start without it. A split service that finds one in its environment
-still boots, ignores it, and logs a warning to remove it: refusing would break
-a deployment still carrying it from before. A repo-root `.env` is loaded after
-that check, so a local split run picks up its `DATABASE_URL` silently and
-still never reads it.
+No service reads `DATABASE_URL`, and the env schema no longer lists it: every
+client takes only its own `<SVC>_DATABASE_URL`
+(`apps/api/src/libs/common/prisma/service-database.ts`), with no fallback. A
+split service that finds `DATABASE_URL` in its environment still boots and logs
+a warning to remove it (`splitEnvWarnings` in `require-split-env.ts`), since it
+is a credential to every schema held by a process with no use for it. Only the
+database-backed e2e setup reads it, as the throwaway admin URL it migrates the
+four chains into.
 
-| Key                                       | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SERVICE_NAME`                            | Which service this process is: `identity`, `workspace`, `billing`, `conference` or `realtime-translate`. It names the caller on every internal request.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `IDENTITY_CLIENT`, `IDENTITY_SERVICE_URL` | `http` and identity's base URL (`http://identity.chatofy.svc:3000` in the cluster). Every split service except identity. The call timeout is not env: `IDENTITY_TIMEOUT_MS` in `libs/identity-client/http-identity-client.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `CREDIT_LEDGER`, `BILLING_SERVICE_URL`    | `http` and billing's base URL (`http://billing.chatofy.svc:3000`). Workspace, conference and realtime-translate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `INTERNAL_TOKEN_<CALLER>`                 | One random token of at least 32 characters per calling service (`WORKSPACE`, `BILLING`, `CONFERENCE`, `REALTIME_TRANSLATE`). A caller holds only its own; identity and billing hold the tokens of the callers they answer. Which caller may call which route is `apps/api/src/libs/internal-http/internal-route-allowlist.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `EVENT_TRANSPORT`                         | `redis-stream` in every split service. LLM usage and session revokes travel between services on Redis streams (`REDIS_URL`). The monolith ignores it and stays in-process.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `<SVC>_DATABASE_URL`                      | `IDENTITY_`, `WORKSPACE_`, `BILLING_`, `CONFERENCE_`: the service's own database role, with `?schema=<svc>`. `prisma <cmd> --config prisma/<svc>/prisma.config.ts` reads it to apply or diff that service's migration chain. A split service whose code has moved to its own client also connects with it at runtime (all four), and `requireSplitEnv` refuses to boot one without it. It never falls back to `DATABASE_URL`: only `AppModule` and the owner credits CLI put the clients on `DATABASE_URL`, by binding the monolith database mode, and the CLI refuses to run while `BILLING_DATABASE_URL` is set, since there it would write billing's rows into `public`. For `migrate diff` the config sets the same schema on `SHADOW_DATABASE_URL`, which must have `pg_trgm` and must not be the monolith's shadow. Roles and schemas: `deploy/db-split/01-roles-and-schemas.sql`. |
+| Key                                       | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SERVICE_NAME`                            | Which service this process is: `identity`, `workspace`, `billing`, `conference` or `realtime-translate`. It names the caller on every internal request.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `IDENTITY_CLIENT`, `IDENTITY_SERVICE_URL` | `http` and identity's base URL (`http://identity.chatofy.svc:3000` in the cluster). Every split service except identity. The call timeout is not env: `IDENTITY_TIMEOUT_MS` in `libs/identity-client/http-identity-client.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `CREDIT_LEDGER`, `BILLING_SERVICE_URL`    | `http` and billing's base URL (`http://billing.chatofy.svc:3000`). Workspace, conference and realtime-translate.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `INTERNAL_TOKEN_<CALLER>`                 | One random token of at least 32 characters per calling service (`WORKSPACE`, `BILLING`, `CONFERENCE`, `REALTIME_TRANSLATE`). A caller holds only its own; identity and billing hold the tokens of the callers they answer. Which caller may call which route is `apps/api/src/libs/internal-http/internal-route-allowlist.ts`.                                                                                                                                                                                                                                                                                                                                        |
+| `EVENT_TRANSPORT`                         | `redis-stream` in every split service. LLM usage and session revokes travel between services on Redis streams (`REDIS_URL`). `AppModule` ignores it and stays in-process.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `<SVC>_DATABASE_URL`                      | `IDENTITY_`, `WORKSPACE_`, `BILLING_`, `CONFERENCE_`: the service's own database role, with `?schema=<svc>`. `prisma <cmd> --config prisma/<svc>/prisma.config.ts` reads it to apply or diff that service's migration chain. Each service's client connects with it at runtime, split or composed in `AppModule`, and nothing falls back to another URL; `requireSplitEnv` refuses to boot a split service without it. The owner credits CLI connects with `BILLING_DATABASE_URL`. For `migrate diff` the config sets the same schema on `SHADOW_DATABASE_URL`, which must have `pg_trgm` in `public`. Roles and schemas: `deploy/db-split/01-roles-and-schemas.sql`. |
 
 **Pool size is not env.** Each client's pool is fixed in `POOL_SIZE`
 (`apps/api/src/libs/common/prisma/pool-budget.ts`), and the boot refuses a sum
@@ -454,6 +460,3 @@ kept outside the repo; the private key never enters the cluster.
   Code keys are the same values in the dev `.env` and in prod.env. A leaked dev
   file is a production compromise. Separating them was deferred on 2026-11-03.
   The first step is a second R2 token, scoped to the same bucket, for dev.
-- **Rollback across the env changes.** A deploy of a ref older than the
-  translation-default change needs `AI_TRANSLATION_PROVIDER=commandcode` added
-  back to prod.env, or it translates on that ref's default.

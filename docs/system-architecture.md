@@ -39,7 +39,7 @@ cluster across two sites joined over Tailscale. The diagram for the defence is
 
 **Ingress hairpin.** Every public request enters through Cloudflare and the cloud
 node's connector, then Traefik. A `/ws/translate` socket therefore goes Cloudflare →
-Singapore → desktop over Tailscale. Measured back to back against the monolith, this
+Singapore → desktop over Tailscale. Measured back to back against the single-process compose stack it replaced, this
 path adds about 35 ms, and first audio was no slower overall.
 
 ## Channels

@@ -157,7 +157,7 @@ the root layout, and it is the accepted price of one URL serving two languages �
 
 ## Env Files
 
-Development uses ONE `.env` at the repo root (template `.env.example`), read by Docker Compose, the api, the web, prisma and the benchmarks; mobile and extension keep their own `.env`. Production uses `~/.config/chatofy/prod.env` (template `prod.env.example`). Every key — who reads it, whether it is required, its default and the reasoning behind it — is in [environment-variables.md](./environment-variables.md). The authorities for types and defaults are `apps/api/src/config/env.schema.ts` and `apps/web/src/config/{env,server-env}.ts`; `env.schema.spec.ts` and `env-example.spec.ts` hold the templates to them.
+Development uses ONE `.env` at the repo root (template `.env.example`), read by Docker Compose, the api, the web, prisma and the benchmarks; mobile and extension keep their own `.env`. Production reads one Kubernetes Secret per service plus chart values; the Secrets are built from `~/.config/chatofy/prod.env` (template `prod.env.example`) by `deploy/k8s/cutover/generate-prod-secrets.sh`. Every key — who reads it, whether it is required, its default and the reasoning behind it — is in [environment-variables.md](./environment-variables.md). The authorities for types and defaults are `apps/api/src/libs/common/config/env.schema.ts` and `apps/web/src/config/{env,server-env}.ts`; `env.schema.spec.ts` and `env-example.spec.ts` hold the templates to them.
 
 ### Cascade only
 

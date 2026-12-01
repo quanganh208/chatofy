@@ -17,9 +17,10 @@ The services stay inside `apps/api`; they are folders, not packages.
   storage, Redis, and the shared config and bootstrap under `libs/common`.
 - `apps/api/prisma/<svc>/` holds each schema owner's Prisma schema, chain and config.
   realtime-translate owns no table.
-- `apps/api/src/app.module.ts` is the monolith: every service in one process, with the
-  cross-service ports bound to in-process adapters. Dev and the e2e suites run it.
-  Production does not, since the cutover.
+- `apps/api/src/app.module.ts` composes every service in one process, with the
+  cross-service ports bound to in-process adapters. Each service still uses its own
+  Prisma client on its own `<SVC>_DATABASE_URL` and schema, exactly as when split.
+  Dev and the e2e suites run it; production does not.
 
 **Why folders and not packages.** One lockfile, one Dockerfile and one test run keep
 the thesis-sized team fast. The boundary is enforced by two checks instead of a package
@@ -34,7 +35,7 @@ service. Two checks own the rule:
   Its `BOUNDARY_ALLOWLIST` is empty and is meant to stay so.
 - `apps/api/src/services/service-image-import-closure.spec.ts` walks each service's
   runtime imports and fails on one that leaves `services/<svc>` and `libs`, or loads the
-  monolith's Prisma client.
+  default generated Prisma client, which no schema produces any more.
 
 The built image is checked too: `apps/api/scripts/check-image-contents.sh`, described
 under [Per-service images](./modules-extension-ci.md#cicd).
@@ -42,7 +43,7 @@ under [Per-service images](./modules-extension-ci.md#cicd).
 ## Internal contracts
 
 A service reaches another only through a port with two adapters: in-process for the
-monolith, HTTP for the split.
+composed `AppModule`, HTTP for the split.
 
 - Zod contracts: `packages/types/src/internal/` (identity users and JWKS, identity auth
   state, the billing ledger, service events). The public contracts in `packages/types`
@@ -74,8 +75,8 @@ Two events travel on Redis streams, defined in
 | `user.sessions.revoke` | identity                                  | realtime-translate and conference, each as its own group | Identity holds no sockets. The stamp closes only sockets opened before it, so a late delivery is safe. |
 
 Publisher and consumer: `apps/api/src/libs/event-streams/`. Each service's root module
-names what it publishes and consumes. The monolith publishes nothing: it writes usage
-rows and closes sockets in-process.
+names what it publishes and consumes. The composed `AppModule` publishes nothing: it
+writes usage rows and closes sockets in-process.
 
 ## Database roles
 
@@ -84,9 +85,10 @@ One Postgres, one schema and one login role per schema owner: `identity_svc`,
 nothing else, and no foreign key crosses schemas.
 
 - Roles, schemas and `search_path`: `deploy/db-split/01-roles-and-schemas.sql`.
-- The one-time move from the monolith's `public` schema: `deploy/db-split/split-database.sh`,
-  described under [CI/CD](./modules-extension-ci.md#cicd). The reverse, for a full
-  rollback, is `deploy/db-split/reverse-split.sql`.
+- The one-time move from the retired single-schema chain's `public` tables:
+  `deploy/db-split/split-database.sh`. Production made it at the cutover; it remains for
+  a dev database still in `public`. Its reverse, `deploy/db-split/reverse-split.sql`,
+  served the full rollback to compose, which closed on 2026-12-01.
 - A split service connects with `<SVC>_DATABASE_URL` and no other URL; see
   [environment-variables.md](../environment-variables.md#split-services).
 - Only cloud pods may reach Postgres. realtime-translate, on the desktop, has no database
