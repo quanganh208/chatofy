@@ -1,0 +1,375 @@
+# Production cutover runbook: compose to k3s
+
+This runbook moves prod from the compose stack on the desktop to the k3s cluster in one
+announced window. Compose stays stopped but intact as the rollback. Times are ICT
+(Asia/Saigon). The commands run from the repo root of a checkout at the cutover SHA,
+on the desktop, under the admin kubeconfig (`~/.kube/chatofy-k3s.yaml`).
+
+The tools live in this directory:
+
+| Tool | Step |
+| --- | --- |
+| `stage-prod-tunnel-ingress.py` | T-1: add the prod hosts to the cluster tunnel, DNS untouched |
+| `generate-prod-secrets.sh` | T-1 build (owner), step 5 `--apply` |
+| `copy-redis-rdb.sh` | step 6 |
+| `flip-dns.py --to new\|old` | step 7, and both rollbacks |
+| `export-billing-since-cutover.sh`, `replay-billing-into-compose.sh` | fast rollback, T-1 rehearsal |
+| `../../db-split/reverse-split.sql` | full rollback |
+
+Set these once per shell. `SHA` is the cutover SHA, pinned at the rehearsal.
+
+```bash
+export KUBECONFIG=~/.kube/chatofy-k3s.yaml NAMESPACE=chatofy
+export SHA=<40-hex cutover sha>
+COMPOSE=(docker compose -f docker-compose.prod.yml --env-file ~/.config/chatofy/prod.env)
+APP=(identity workspace billing conference realtime-translate web)
+SPEECH=(local-stt local-tts)
+```
+
+## Preflight checklist
+
+Every box must be ticked before the window opens. "Owner" items need sudo or a
+credential only the owner holds.
+
+- [ ] **Cluster Redis pinned to compose's version.** Compose runs Redis 8.10.1
+  (`docker inspect chatofy_prod_redis`), and the chart still pins 8.8.4. The tooling
+  rehearsal proved that 8.8.4 refuses an 8.10.1 RDB with `Can't handle RDB format version 15`.
+  `copy-redis-rdb.sh` also refuses the pair until `images.redis.tag` is `8.10.1-alpine3.23`.
+- [ ] **Prod overlays merged.** These are `deploy/helm/values/prod/<svc>.yaml`, the routing
+  chart's prod hosts and the infra prod values (`mailSink.enabled: false`, the Redis pin and
+  a 6-hourly backup). `roll-out-release.sh` must take the overlay. Read its usage line
+  before the window.
+- [ ] **earlyoom avoid list (owner, desktop).** The VM process is `com.docker.sail`, not
+  `qemu-system-x86`. Fix `--avoid` in `/etc/default/earlyoom`, then run
+  `sudo systemctl restart earlyoom`. Check it with `systemctl status earlyoom | grep -o -- '--avoid [^ ]*'`.
+  Check that the k3s STT process is not the top victim:
+  `cat /proc/$(pgrep -f 'uvicorn' | head -1)/oom_score` must be lower than Chrome's. If it
+  is not, the owner accepts that in writing or the speech QoS change lands first.
+- [ ] **age key has an offline copy (owner).** Run `age-keygen -y ~/.config/chatofy/backup-age.key`.
+  It must print the recipient in the infra values, and the same key must be on offline
+  media.
+- [ ] **unattended-upgrades restricted (owner, cloud node).** Allow security origins only and
+  set `Unattended-Upgrade::Automatic-Reboot "false"`. needrestart must not restart
+  `tailscaled`, `k3s` or `containerd` (an `override_rc` entry for each). Turn off Tailscale
+  auto-update. Move the apt upgrade timer to about 03:00 ICT. Apply the same needrestart
+  rule on the desktop.
+- [ ] **6-hourly backup.** `kubectl -n chatofy get cronjob pg-backup -o jsonpath='{.spec.schedule}'`
+  must print `0 */6 * * *`, with keep 56. Move staging's dumps out of the top level of
+  `chatofy-db-backups`, so the newest dump there can never be a scrubbed staging one.
+- [ ] **Client IP from two source IPs.** Send one request from the company network and one
+  from a phone on LTE, through the staging host. Identity must log two different client
+  addresses (`kubectl -n chatofy logs deploy/identity | grep -i 'client'`). If both read
+  the same address, `TRUST_PROXY_HOPS=2` is wrong and every user shares one throttle bucket.
+- [ ] **Secrets built (owner).** First run `DRY_RUN=1 deploy/k8s/cutover/generate-prod-secrets.sh`.
+  Every REQUIRED key must read `set`, and the run must not fail on `SMTP_HOST`. Then run it
+  without `DRY_RUN`. The files land in `~/.config/chatofy/k8s-prod/` (0700). Nothing is
+  applied yet.
+- [ ] **Tunnel staged (T-1).** Run `deploy/k8s/cutover/stage-prod-tunnel-ingress.py --dry-run`, then
+  run it without `--dry-run`. Expected output:
+  `ingress: added chatofy.quanganh208.dev, chatofy-api.quanganh208.dev`, both
+  `dns ...: unchanged`, and `state: DNS before cutover recorded in ~/.config/chatofy/cutover/dns-before-cutover.json`.
+  Then `dig +short chatofy.quanganh208.dev` must still answer, and prod must still serve
+  from compose.
+- [ ] **Images published.** `ghcr.io/quanganh208/chatofy-web:prod-$SHA` and the service and
+  migrate images for `$SHA` must exist, on both architectures.
+- [ ] **`deploy.yml` guard merged.** The deploy job requires `vars.DEPLOY_TARGET != 'prod'`.
+  Record the variable's current value now: `gh variable get DEPLOY_TARGET`. The abort
+  and both rollbacks restore that value, written `<previous>` below.
+- [ ] **Rehearsal done (T-1, on staging).** Run steps 3 to 7 against staging, then the fast
+  rollback against a scratch compose-shaped DB on 127.0.0.1:5434.
+  `replay-billing-into-compose.sh --verify-only` must print `equal` on every line.
+  Write down the minutes per step next to the estimates below. Total downtime must stay
+  under 50 minutes.
+- [ ] **Freeze from the rehearsal.** No merge touches `apps/api/prisma` after the
+  rehearsal. `split-database.sh` requires the DB at the head of the chain this checkout
+  ships.
+- [ ] **24 quiet hours on staging.** No pod restarts since the last infrastructure change
+  (`kubectl -n chatofy get pods`, RESTARTS column).
+
+## The window
+
+Announce 60 minutes. The estimates come from the kongming prep review. Replace them with
+the rehearsal's numbers.
+
+### Step 1, T-0: announce and freeze
+
+Post the maintenance notice. Pause merges to main.
+
+### Step 2, T+0 (1 min): switch CD off both paths
+
+```bash
+gh variable set DEPLOY_TARGET --body prod
+gh variable get DEPLOY_TARGET        # prod
+```
+
+From here a merge cannot reach compose. `deploy.yml` skips while the target is `prod`, and
+`deploy-k8s.yml` exits early while `K8S_DEPLOYER_KUBECONFIG` is unset. Without this, a
+merge between steps 3 and 7 would restart compose and run `migrate deploy` on the
+rollback database.
+
+### Step 3, T+1 (1 min): stop writes and free memory
+
+```bash
+"${COMPOSE[@]}" stop api web local-stt local-tts
+"${COMPOSE[@]}" ps --format '{{.Service}} {{.State}}'   # postgres, redis running; the rest exited
+curl -s -o /dev/null -w '%{http_code}\n' https://chatofy.quanganh208.dev/login   # 502
+```
+
+Postgres and Redis stay up. k3s speech starts only after this.
+
+### Step 4, T+2 (3 min): final backup and the cutover timestamp
+
+```bash
+TS=$(date -u +%Y%m%dT%H%M%SZ); echo "$TS"          # write it down: the cutover timestamp
+DUMP=~/chatofy-backups/prod-cutover-$TS.dump
+"${COMPOSE[@]}" exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$DUMP"
+test -s "$DUMP" && ls -lh "$DUMP"
+RECIPIENT=$(age-keygen -y ~/.config/chatofy/backup-age.key)    # the public half: backup.ageRecipient in the infra values
+age -r "$RECIPIENT" -o "$DUMP.age" "$DUMP"
+rclone copyto "$DUMP.age" "r2:chatofy-db-backups/cutover/prod-cutover-$TS.dump.age"   # rclone env as in deploy/k3s/restore-drill.sh
+"${COMPOSE[@]}" exec -T postgres psql -U chatofy -d chatofy -At -c "
+  SELECT table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', table_name), false, true, '')))[1]
+  FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+    AND table_name <> '_prisma_migrations' ORDER BY 1" > ~/chatofy-backups/cutover-manifest-$TS.txt
+wc -l < ~/chatofy-backups/cutover-manifest-$TS.txt      # 27
+```
+
+Writes stopped in step 3, so the dump is the state at `$TS`. Every billing row the cluster
+holds with a later timestamp is new, and that is what the fast rollback replays.
+
+### Step 5, T+5 (8 min): reset the cluster DB and Redis, restore and split
+
+Reset by deleting the PVCs. A drop in place would keep staging's role and superuser
+passwords.
+
+```bash
+kubectl -n chatofy scale deploy "${APP[@]}" "${SPEECH[@]}" --replicas=0
+kubectl -n chatofy scale sts postgres redis --replicas=0
+kubectl -n chatofy wait --for=delete pod/postgres-0 pod/redis-0 --timeout=120s
+kubectl -n chatofy delete pvc data-postgres-0 data-redis-0
+deploy/k8s/cutover/generate-prod-secrets.sh --apply     # 9 Secrets "applied from scratch"
+helm upgrade chatofy-infra deploy/helm/chatofy-infra -n chatofy \
+  -f deploy/helm/chatofy-infra/values-prod.yaml -f <owner's infra values file>   # new PVCs, fresh initdb
+kubectl -n chatofy rollout status sts/postgres sts/redis --timeout=300s
+```
+
+Infra values must not re-enable the mail sink. Run `kubectl -n chatofy get deploy mailpit`;
+it must print NotFound.
+
+Restore, then split:
+
+```bash
+kubectl -n chatofy exec -i postgres-0 -c postgres -- \
+  pg_restore -U postgres -d chatofy --no-owner --no-acl --exit-on-error --single-transaction < "$DUMP"
+kubectl -n chatofy port-forward pod/postgres-0 15432:5432 >/dev/null & PF=$!   # stop it at the end of the step
+export PGPASSFILE=~/.config/chatofy/k8s-prod/pgpass
+( set -a; . ~/.config/chatofy/k8s-prod/db-roles.env; set +a
+  deploy/db-split/split-database.sh postgresql://postgres@127.0.0.1:15432/chatofy )
+```
+
+The split prints NOTICEs for each check and ends with `cross-role reads: 12 of 12 refused`.
+Then mark each baseline applied as its own role, from `apps/api` in a checkout with
+dependencies installed:
+
+```bash
+( set -a; . ~/.config/chatofy/k8s-prod/db-roles.env; set +a; cd apps/api
+  for s in identity workspace billing conference; do
+    S=${s^^}; pw_var=${S}_SVC_PASSWORD
+    env "${S}_DATABASE_URL=postgresql://${s}_svc:${!pw_var}@127.0.0.1:15432/chatofy?schema=$s" \
+      pnpm exec prisma migrate resolve --applied "0_init_$s" --config "prisma/$s/prisma.config.ts"
+  done )
+```
+
+Compare the cluster's counts with the compose manifest from step 4:
+
+```bash
+psql postgresql://postgres@127.0.0.1:15432/chatofy -At -c "
+  SELECT table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]
+  FROM information_schema.tables WHERE table_schema IN ('identity','workspace','billing','conference')
+    AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations' ORDER BY 1" \
+  | diff ~/chatofy-backups/cutover-manifest-$TS.txt - && echo "27 tables, counts equal"
+kill $PF
+```
+
+### Step 6, T+13 (5 min): Redis by RDB snapshot
+
+```bash
+deploy/k8s/cutover/copy-redis-rdb.sh --dry-run
+deploy/k8s/cutover/copy-redis-rdb.sh
+```
+
+Expected output, with real numbers:
+
+```
+load: RDB loaded, N keys
+load: AOF rewritten from the loaded data
+live keys compose / cluster  N / N
+cluster appendonly           yes
+TTL rt:xxxxxxxx...           2583412 s -> 2583409 s (3 s elapsed) ok     (x3)
+redis copied: N keys, AOF on; RDB kept at ~/chatofy-backups/cutover/redis-<stamp>.rdb
+```
+
+The counts are live keys (both sides counted right after a full SCAN, which reclaims
+expired keys), so they must be equal. If the script fails, the StatefulSet stays at 0 and
+the RDB is kept. Fix the cause and run it again, since it moves aside whatever the PVC
+holds. If the cause cannot be fixed before T+35, users sign in again; no data is lost.
+`MIGRATE ... COPY` is not scripted.
+
+### Step 7, T+18 (15-25 min): bring the services up, flip DNS, smoke
+
+Use `deploy/k8s/roll-out-release.sh` with the prod overlay `deploy/helm/values/prod/<svc>.yaml`.
+Check its current usage line, since the overlay argument is being added separately. The
+API services go first and the speech sidecars last, after compose speech stopped in step 3:
+
+```bash
+for svc in identity billing workspace conference realtime-translate; do
+  deploy/k8s/roll-out-release.sh "$svc" "$SHA" https://chatofy-api.quanganh208.dev || break
+done
+deploy/k8s/roll-out-release.sh web "prod-$SHA" https://chatofy.quanganh208.dev
+for svc in "${SPEECH[@]}"; do deploy/k8s/roll-out-release.sh "$svc" "$SHA" -; done   # the speech tags the rehearsal used
+helm upgrade chatofy-routing deploy/helm/chatofy-routing -n chatofy -f deploy/helm/chatofy-routing/values-prod.yaml
+kubectl -n chatofy get pods -o wide        # all Running, speech Ready after the model load (3-10 min)
+```
+
+The smoke origins are the prod hosts. Until the flip, `smoke-service.sh` cannot pass
+through them, because Traefik admits only the cloudflared pods. Pass `-` if the script's
+smoke step blocks before the flip, then run the smoke checks below after it.
+
+Flip DNS and smoke:
+
+```bash
+deploy/k8s/cutover/flip-dns.py --to new --dry-run
+deploy/k8s/cutover/flip-dns.py --to new
+#   dns chatofy.quanganh208.dev: tunnel chatofy -> tunnel chatofy-next: ok
+#   dns chatofy-api.quanganh208.dev: tunnel chatofy -> tunnel chatofy-next: ok
+curl -fsS --max-time 25 https://chatofy-api.quanganh208.dev/health
+curl -fsS --max-time 25 -o /dev/null https://chatofy.quanganh208.dev/login && echo login ok
+curl -fsSI --max-time 25 https://chatofy.quanganh208.dev/login | grep -io 'connect-src[^;]*' | grep -q chatofy-api.quanganh208.dev && echo "CSP ok"
+curl -fsSI --max-time 25 https://chatofy.quanganh208.dev/login | grep -io 'img-src[^;]*'   # names the R2 public origin
+for s in identity workspace billing conference realtime-translate; do deploy/k8s/smoke-service.sh "$s" https://chatofy-api.quanganh208.dev; done
+deploy/k8s/smoke-service.sh web https://chatofy.quanganh208.dev
+```
+
+By hand:
+
+- Sign in as the owner. An existing session must survive, which proves the RDB copy and the
+  carried signing keys.
+- Check history.
+- Run one short translate session and one conference.
+- Send the Polar and SePay test webhooks if the dashboards offer them. Otherwise, watch the
+  first real one: `kubectl -n chatofy logs deploy/billing -f`.
+
+### Abort decision at T+35
+
+If the services are not up and smoked by T+35, abort. If DNS was never flipped, nothing
+reached users and compose is untouched:
+
+```bash
+kubectl -n chatofy scale deploy "${SPEECH[@]}" --replicas=0     # speech first: frees the desktop
+kubectl -n chatofy scale deploy "${APP[@]}" --replicas=0
+deploy/k8s/cutover/flip-dns.py --to old                          # only if step 7 flipped it
+"${COMPOSE[@]}" start api web local-stt local-tts
+gh variable set DEPLOY_TARGET --body <previous>
+```
+
+If DNS was flipped and users have written, run the fast rollback instead.
+
+### Step 8, T+40: confirm CD and take a backup
+
+```bash
+gh variable get DEPLOY_TARGET                                    # prod (set in step 2)
+kubectl -n chatofy create job --from=cronjob/pg-backup pg-backup-after-cutover
+kubectl -n chatofy wait --for=condition=complete job/pg-backup-after-cutover --timeout=600s
+"${COMPOSE[@]}" ps                                               # api, web, local-stt, local-tts exited; volumes kept
+free -g                                                          # desktop headroom with only k3s speech
+```
+
+Close the announcement. Unfreeze main only once `deploy-k8s.yml` can target prod.
+
+### Step 9: the rollback window (14 days)
+
+Keep the compose volumes, the old host tunnel (`/etc/cloudflared`, untouched), the state
+file `~/.config/chatofy/cutover/dns-before-cutover.json` and the cutover dump. Check the
+first scheduled `pg-backup` run (the CronJob has never fired on schedule) and both
+payment dashboards for deliveries that failed during the window.
+
+## Fast rollback (inside the window)
+
+This takes about 15 minutes. It keeps every billing row written since `$TS` and loses
+other writes since then (history, glossaries, teams), which is the accepted trade-off.
+Everyone whose refresh token rotated after the cutover is signed out, because compose
+Redis holds the older families. Say so in the notice.
+
+```bash
+TS=<cutover timestamp from step 4>
+kubectl -n chatofy scale deploy "${SPEECH[@]}" --replicas=0       # 1. speech first, then every writer
+kubectl -n chatofy scale deploy "${APP[@]}" --replicas=0
+deploy/k8s/cutover/export-billing-since-cutover.sh "$TS"          # 2. per-table row counts
+"${COMPOSE[@]}" start postgres redis                              #    (they should still be up)
+deploy/k8s/cutover/replay-billing-into-compose.sh "$TS"           # 3. backup, one-transaction upsert, verify
+deploy/k8s/cutover/flip-dns.py --to old                           # 4. DNS back to the host tunnel
+"${COMPOSE[@]}" up -d --wait
+gh variable set DEPLOY_TARGET --body <previous>
+```
+
+The export reads from the cluster and writes CSVs plus a manifest to
+`~/chatofy-backups/cutover/billing-since-$TS/` (0700). The replay writes
+`~/chatofy-backups/prod-pre-billing-replay-<now>.dump` first. It then prints inserted and
+updated counts per table, and finally the verification table. Every row must read
+`equal`:
+
+```
+check                          cluster      compose      result
+since CreditEntry              3            3            equal
+...
+whole WebhookEvent             2            2            equal
+per-user balances              4 users                   equal
+verified: billing since ... is identical on both sides
+```
+
+To rerun only the comparison: `replay-billing-into-compose.sh --verify-only "$TS"`.
+
+## Full rollback
+
+Use this to bring back everything written on the cluster, after the window or when the
+fast rollback's losses are unacceptable. It refuses if any service migrated past its
+baseline since the cutover; that needs a hand-written reversal.
+
+```bash
+kubectl -n chatofy scale deploy "${SPEECH[@]}" --replicas=0
+kubectl -n chatofy scale deploy "${APP[@]}" --replicas=0
+NOW=$(date -u +%Y%m%dT%H%M%SZ)
+kubectl -n chatofy exec postgres-0 -c postgres -- pg_dump -Fc -U postgres chatofy > ~/chatofy-backups/cluster-$NOW.dump
+test -s ~/chatofy-backups/cluster-$NOW.dump
+# Scratch copy inside compose Postgres, reversed there:
+"${COMPOSE[@]}" exec -T postgres createdb -U chatofy chatofy_reverse
+"${COMPOSE[@]}" exec -T postgres pg_restore -U chatofy -d chatofy_reverse --no-owner --no-acl --exit-on-error < ~/chatofy-backups/cluster-$NOW.dump
+"${COMPOSE[@]}" exec -T postgres psql -U chatofy -d chatofy_reverse --no-psqlrc -v ON_ERROR_STOP=1 \
+  --single-transaction -f - < deploy/db-split/reverse-split.sql
+#   NOTICE: one line per table, then "tables: 27 back in public, row counts unchanged; monolith history head: ..."
+# Back up compose, then swap the databases (compose api is stopped, so nothing holds a connection):
+"${COMPOSE[@]}" exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > ~/chatofy-backups/prod-pre-full-rollback-$NOW.dump
+test -s ~/chatofy-backups/prod-pre-full-rollback-$NOW.dump
+"${COMPOSE[@]}" exec -T postgres psql -U chatofy -d postgres -v ON_ERROR_STOP=1 \
+  -c "ALTER DATABASE chatofy RENAME TO chatofy_pre_rollback_$NOW" -c "ALTER DATABASE chatofy_reverse RENAME TO chatofy"
+```
+
+Then copy Redis back. Use the same in-place loader the cutover uses, on the compose volume:
+
+```bash
+kubectl -n chatofy exec redis-0 -c redis -- redis-cli SAVE
+kubectl -n chatofy exec redis-0 -c redis -- cat /data/dump.rdb > ~/chatofy-backups/cluster-redis-$NOW.rdb
+VOL=$(docker inspect chatofy_prod_redis --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}')
+"${COMPOSE[@]}" stop redis
+docker run -d --name redis-rdb-load -u 999:999 -v "$VOL:/data" redis:8.10.1-alpine3.23 sleep 600
+docker exec -i redis-rdb-load sh -c 'cat > /data/incoming.rdb' < ~/chatofy-backups/cluster-redis-$NOW.rdb
+docker exec -i redis-rdb-load sh -s < deploy/k8s/cutover/load-rdb-into-redis-data-dir.sh    # ends with keys=N
+docker rm -f redis-rdb-load
+deploy/k8s/cutover/flip-dns.py --to old
+"${COMPOSE[@]}" up -d --wait
+gh variable set DEPLOY_TARGET --body <previous>
+```
+
+The reversal was proven on throwaway databases. A database built by the monolith chain,
+split, then reversed matches a fresh chain's `public` schema byte for byte (`pg_dump -s`).
+Its billing tables also match the fast-rollback result row for row.
