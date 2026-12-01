@@ -13,23 +13,24 @@ import { validateEnv } from '../../../libs/common/config/env.schema';
 import { CreditOwnerTools } from '../credits/credit-owner-tools.service';
 import { CreditsLedger } from '../credits/credits-ledger.service';
 import { PlanCatalog } from '../credits/plan-catalog';
-import { PrismaModule } from '../../../prisma/prisma.module';
-import { DatabaseModeModule } from '../../../libs/common/prisma/database-mode.module';
-import { BillingPrismaModule } from '../prisma/billing-prisma.module';
-import { PrismaService } from '../../../prisma/prisma.service';
+import { serviceDatabaseUrlKey } from '../../../libs/common/prisma/service-database';
 import { IDENTITY_CLIENT } from '../../../libs/identity-client/identity-client.port';
+import { BillingPrismaModule } from '../prisma/billing-prisma.module';
 import { cliIdentityClient } from './cli-identity-client';
 import {
   CliRefusal,
   guardDatabase,
-  refuseSplitBilling,
   type GuardInput,
   type GuardIo,
 } from './cli-prod-guard';
 
+/** The billing schema's URL, the one database this CLI reads and writes. */
+const BILLING_DATABASE_URL = serviceDatabaseUrlKey('billing');
+
 /**
- * Just what the credits CLI needs: config, Prisma, the ledger and the owner
- * tools. Not the credits module itself — that would start the reaper and the
+ * Just what the credits CLI needs: config, billing's own Prisma client, the
+ * ledger, the owner tools and identity over its internal API. It runs where
+ * billing runs (the billing pod in production) with billing's environment. Not the credits module itself — that would start the reaper and the
  * HTTP routes in a process that exists to run one command.
  *
  * Built only after the environment has been checked. The config module is the
@@ -46,26 +47,16 @@ function creditsCliModule(): Type {
         validate: validateEnv,
         cache: true,
       }),
-      // An operator tool against the monolith's database: billing's tables and
-      // the shared one's `User` both live in `public` there. Without this the
-      // billing client would read the mode as split and refuse to start. A
-      // split deployment is refused before this module is built
-      // (`refuseSplitBilling`), since there this binding would write to the
-      // wrong schema.
-      DatabaseModeModule.forRoot('monolith'),
+      // Billing's tables in the `billing` schema, on BILLING_DATABASE_URL.
       BillingPrismaModule,
-      // Only for the `User` lookup below, which has no billing-owned source.
-      PrismaModule,
     ],
     providers: [
       PlanCatalog,
       CreditsLedger,
       CreditOwnerTools,
-      {
-        provide: IDENTITY_CLIENT,
-        inject: [PrismaService],
-        useFactory: cliIdentityClient,
-      },
+      // An email resolves to an account only through identity: billing's role
+      // cannot read identity's schema.
+      { provide: IDENTITY_CLIENT, useFactory: () => cliIdentityClient() },
     ],
   })
   class CreditsCliModule {}
@@ -100,7 +91,7 @@ const terminalIo: GuardIo = {
 /**
  * The dev env file, resolved the way `AppConfigModule` resolves it (src/services/billing/cli and
  * src/libs/common/config sit at the same depth). Loaded here, before anything boots, so the
- * guard reads the same DATABASE_URL the app would connect to; real environment
+ * guard reads the same BILLING_DATABASE_URL the client would connect to; real environment
  * variables still win, and the images have no such file.
  */
 const REPO_ROOT_ENV = resolve(__dirname, '../../../../../..', '.env');
@@ -116,8 +107,8 @@ export interface CliCommand {
 
 /**
  * Runs one credits command and sets the exit code: 0 on success, 1 on a
- * refusal or a failure. Arguments, the split-deployment refusal and the
- * database guard are checked before the app boots, so a bad argument or an unconfirmed production database is
+ * refusal or a failure. Arguments and the database guard are checked before
+ * the app boots, so a bad argument or an unconfirmed production database is
  * refused without a connection ever being opened to it.
  */
 export function runCreditsCli(
@@ -137,9 +128,10 @@ export function runCreditsCli(
       const flags = values as CliContext['values'];
       const intent = command.describe(positionals, flags);
       loadEnv({ path: REPO_ROOT_ENV, quiet: true });
-      refuseSplitBilling(process.env);
-      const databaseUrl = process.env.DATABASE_URL;
-      if (!databaseUrl) throw new CliRefusal('DATABASE_URL is not set.');
+      const databaseUrl = process.env[BILLING_DATABASE_URL];
+      if (!databaseUrl) {
+        throw new CliRefusal(`${BILLING_DATABASE_URL} is not set.`);
+      }
       await guardDatabase(
         { ...intent, databaseUrl, prod: flags.prod === true },
         terminalIo,

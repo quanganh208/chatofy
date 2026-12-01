@@ -1,8 +1,9 @@
 // credits:grant <email> <credits> <reason> [--prod]
 //
 // Gives an account a never-expiring promo grant, with an audit entry carrying
-// the reason. Production:
-//   docker exec -it chatofy_prod_api node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
+// the reason. The email resolves to an account through identity's internal
+// API. Production, in the billing pod:
+//   kubectl -n chatofy exec -it deploy/billing -- node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
 import { randomUUID } from 'node:crypto';
 import { CREDIT_SECONDS_PER_CREDIT } from '@chatofy/types';
 import { normalizeEmail } from '../../../libs/auth-guard/normalize-email';
