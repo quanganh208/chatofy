@@ -4,10 +4,16 @@ generate-prod-secrets.sh; see that script for the operator view.
 
     prod-secret-builder.py build <env-file> <out-dir> <values-dir> [--dry-run]
     prod-secret-builder.py manifest <out-dir> <namespace>
+    prod-secret-builder.py check-live <out-dir> <api-container> <web-container>
 
 build
     Reads ONLY the key names listed in CARRIED from the env file (never
-    sources it; quotes stripped as compose does), generates the internal
+    sources it; quotes stripped as compose does). A value compose would
+    rewrite is not guessed at: `$` outside single quotes (compose
+    interpolates `$VAR` and `${VAR}`, and treats `$$` specially) or a
+    backslash inside double quotes (an escape) marks the key unreadable, to
+    be set by hand. Prints the names of the env-file keys no Secret carries,
+    so a key that should have gone somewhere is seen. Generates the internal
     credentials, and writes one KEY=VALUE file per Secret into <out-dir>
     (mode 0600), plus db-roles.env (the four role passwords split-database.sh
     reads) and pgpass (for a port-forward to the cluster Postgres).
@@ -20,15 +26,24 @@ build
 manifest
     Prints a v1 List of the Secrets in <out-dir>, for `kubectl create -f -`.
     Values reach kubectl through the pipe only.
+
+check-live
+    Proves each carried value equals what compose prod actually runs with:
+    compares the sha256 of every carried key in <out-dir> with the sha256 of
+    `docker exec <container> printenv <KEY>` (web-env keys against the web
+    container, the rest against the api container). Prints key names with
+    same/DIFFERENT/absent, never a value or a hash; exit 1 on any DIFFERENT.
 """
 
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
 import secrets
+import subprocess
 import sys
 from pathlib import Path
 
@@ -80,32 +95,42 @@ def token_key(caller: str) -> str:
     return "INTERNAL_TOKEN_" + caller.upper().replace("-", "_")
 
 
-def read_env(path: Path, wanted: set[str]) -> tuple[dict[str, str], set[str]]:
+def read_env(path: Path, wanted: set[str]) -> tuple[dict[str, str], set[str], set[str]]:
     """Values of the wanted keys only (last occurrence wins, as with compose).
-    Returns (values, keys whose line could not be read safely)."""
+    Returns (values, keys whose line could not be read safely, every key
+    name the file sets)."""
     found: dict[str, str] = {}
     unsafe: set[str] = set()
+    names: set[str] = set()
     with path.open(encoding="utf-8") as fh:
         for raw in fh:
             m = LINE.match(raw.rstrip("\n"))
-            if not m or m.group(1) not in wanted:
+            if not m:
+                continue
+            names.add(m.group(1))
+            if m.group(1) not in wanted:
                 continue
             key, v = m.group(1), m.group(2).strip()
-            if v[:1] in ("'", '"'):
-                quote = v[0]
+            quote = v[:1] if v[:1] in ("'", '"') else ""
+            if quote:
                 end = v.find(quote, 1)
                 if end < 0:  # a value spanning lines: not handled, not guessed
+                    found.pop(key, None)
                     unsafe.add(key)
                     continue
                 v = v[1:end]
             elif " #" in v:
                 v = v.split(" #", 1)[0].rstrip()
-            if "${" in v:  # compose would interpolate it; this does not
+            # Single quotes are literal. Anywhere else compose rewrites `$`
+            # (interpolation, `$$`), and inside double quotes a backslash
+            # (escapes): not handled, not guessed.
+            if quote != "'" and ("$" in v or (quote == '"' and "\\" in v)):
+                found.pop(key, None)
                 unsafe.add(key)
                 continue
             unsafe.discard(key)
             found[key] = v
-    return found, unsafe
+    return found, unsafe, names
 
 
 def read_kv(path: Path) -> dict[str, str]:
@@ -152,7 +177,7 @@ def required_keys(values_dir: Path) -> dict[str, set[str]]:
 
 def build(env_file: Path, out_dir: Path, values_dir: Path, dry_run: bool) -> int:
     wanted = {k for keys in CARRIED.values() for k in keys}
-    carried, unsafe = read_env(env_file, wanted)
+    carried, unsafe, names = read_env(env_file, wanted)
 
     # Generated: alphanumeric, so every value is safe inside a URL's userinfo
     # and in the redis config line the chart writes (A-Z a-z 0-9 . _ ~ + / = -).
@@ -188,7 +213,7 @@ def build(env_file: Path, out_dir: Path, values_dir: Path, dry_run: bool) -> int
         print(name)
         for key in keys:
             if key in unsafe:
-                print(f"  {key}: unreadable (multi-line or ${{...}} value; set it by hand)")
+                print(f"  {key}: unreadable (multi-line, `$` or a double-quoted escape; set it by hand)")
                 failed = failed or key in MUST_CARRY
             elif carried.get(key):
                 built[name][key] = carried[key]
@@ -201,6 +226,10 @@ def build(env_file: Path, out_dir: Path, values_dir: Path, dry_run: bool) -> int
             print(f"  generated: {', '.join(generated_here)}")
     print("postgres-superuser\n  generated: POSTGRES_PASSWORD")
     print("redis-auth\n  generated: REDIS_PASSWORD")
+    # Names only. Compose-only keys (its database and Redis URLs, build
+    # arguments) belong here; a key a service reads does not.
+    skipped = sorted(names - wanted)
+    print(f"not carried ({len(skipped)}): {', '.join(skipped) or '-'}")
 
     # The staging trap: a mail sink host carried into prod sends every mail
     # nowhere, with no error.
@@ -258,11 +287,48 @@ def manifest(out_dir: Path, namespace: str) -> int:
     return 0
 
 
+def check_live(out_dir: Path, api: str, web: str) -> int:
+    """sha256 of each carried value in <out-dir> against the running
+    container's environment. Nothing secret is printed or kept."""
+    def digest(value: str) -> str:
+        return hashlib.sha256(value.encode()).hexdigest()
+
+    different = 0
+    for name, keys in CARRIED.items():
+        data = read_kv(out_dir / f"{name}.env")
+        container = web if name == "web-env" else api
+        print(f"{name} (against {container})")
+        for key in keys:
+            if key not in data:
+                print(f"  {key}: not built")
+                continue
+            r = subprocess.run(["docker", "exec", container, "printenv", key],
+                               capture_output=True, text=True, check=False)
+            if r.returncode == 1 and not r.stdout:
+                print(f"  {key}: absent in {container}")
+                continue
+            if r.returncode != 0:
+                print(f"error: docker exec {container} failed: {r.stderr.strip()[:200]}", file=sys.stderr)
+                return 1
+            # printenv ends the value with one newline of its own.
+            live = r.stdout[:-1] if r.stdout.endswith("\n") else r.stdout
+            same = digest(live) == digest(data[key])
+            print(f"  {key}: {'same' if same else 'DIFFERENT'}")
+            different += 0 if same else 1
+    if different:
+        print(f"refused: {different} value(s) differ from what compose prod runs with", file=sys.stderr)
+        return 1
+    print("every built value equals the running compose value")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) >= 4 and argv[0] == "build":
         return build(Path(argv[1]), Path(argv[2]), Path(argv[3]), "--dry-run" in argv[4:])
     if len(argv) == 3 and argv[0] == "manifest":
         return manifest(Path(argv[1]), argv[2])
+    if len(argv) == 4 and argv[0] == "check-live":
+        return check_live(Path(argv[1]), argv[2], argv[3])
     print(__doc__, file=sys.stderr)
     return 2
 
