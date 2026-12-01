@@ -28,9 +28,9 @@
 # (inside each <SVC>_DATABASE_URL), the Redis password (inside each REDIS_URL)
 # and the four INTERNAL_TOKEN_*; each service gets the tokens
 # SPLIT_REQUIREMENTS gives it. The build refuses when a key the chart marks
-# required (secretEnv in deploy/helm/values/<svc>.yaml, and in
-# values/prod/<svc>.yaml once it exists) is not produced, when a key prod
-# cannot run without is missing, or when SMTP_HOST names an in-cluster sink.
+# required (secretEnv in deploy/helm/values/<svc>.yaml) is not produced, when
+# a key prod cannot run without is missing, or when SMTP_HOST names an
+# in-cluster sink.
 #
 # The env file is parsed by name, not by compose, so a value compose rewrites
 # (`$` outside single quotes, an escape inside double quotes) is reported
@@ -41,7 +41,7 @@
 # infra values) are the same Secrets prod keeps using.
 #
 # --apply deletes and recreates those nine Secrets from the files (from
-# scratch: no staging key survives). Run it only in the cutover window, with
+# scratch: no earlier key survives). Run it only in the cutover window, with
 # the cluster services, Postgres and Redis scaled to 0 (runbook step 5).
 #
 # Output is key names with set/missing/generated, never a value.

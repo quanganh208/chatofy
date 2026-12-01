@@ -1,6 +1,8 @@
+# The two public hostnames. The cloud tunnel's public hostnames must name the
+# same two hosts.
 hosts:
-  api: chatofy-next-api.quanganh208.dev
-  web: chatofy-next.quanganh208.dev
+  api: chatofy-api.quanganh208.dev
+  web: chatofy.quanganh208.dev
 
 # cloudflared reaches Traefik over plain HTTP inside the cluster; TLS ends at
 # Cloudflare's edge.

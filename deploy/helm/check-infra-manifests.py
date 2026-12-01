@@ -7,22 +7,17 @@ cloudflared (its label is what the routing chart admits to Traefik, its node
 is what Traefik trusts) and at the client labels Postgres and Redis admit, so
 some checks read both. Any failure exits 1 after listing every problem.
 
-    check-infra-manifests.py <rendered-dir> [--environment staging|prod]
+    check-infra-manifests.py <rendered-dir>
 
-Staging (the default) is a render with values-staging.yaml, so the mail sink
-is checked too. Prod is a render with values-prod.yaml: everything else holds
-the same, and no part of the mail sink may render. Needs PyYAML and openssl.
-Reads deploy/helm/values (which services carry chatofy.db-client) from the
-repo.
+The chart's values are prod's, and no part of a mail sink may render. Needs
+PyYAML. Reads deploy/helm/values (which services carry chatofy.db-client) and
+deploy/k3s/restore-drill.sh from the repo.
 """
 
 from __future__ import annotations
 
-import base64
 import re
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import yaml
@@ -33,9 +28,8 @@ REPO = HERE.parents[1]
 INFRA = "chatofy-infra"
 ROUTING = "chatofy-routing"
 BACKUP_BUCKET = "chatofy-db-backups"
-# Staging dumps nightly at 02:00 and keeps two weeks; prod dumps every six
-# hours and keeps the same two weeks (4 x 14).
-BACKUP_SCHEDULE = {"staging": ("0 2 * * *", 14), "prod": ("0 */6 * * *", 56)}
+# A dump every six hours, keeping two weeks of them (4 x 14).
+BACKUP_SCHEDULE = ("0 */6 * * *", 56)
 BACKUP_TIME_ZONE = "Asia/Ho_Chi_Minh"
 BACKUP_MEMORY_LIMIT = 256 * 2**20
 POSTGRES_MEMORY_LIMIT = 2**30
@@ -44,12 +38,11 @@ REDIS_MEMORY_LIMIT = 512 * 2**20
 CLOUDFLARED_LABEL = ("app.kubernetes.io/name", "cloudflared")
 SECRETISH = re.compile(r"(PASSWORD|TOKEN|SECRET|ACCESS_KEY)", re.IGNORECASE)
 WORKLOADS = ("Deployment", "StatefulSet", "Job", "CronJob", "DaemonSet")
-# The staging mail sink: its Service name is what SMTP_HOST names in
-# identity-env and workspace-env, its CA ConfigMap what their values mount.
+# The names of the retired staging mail sink (Mailpit, its TLS pair and its
+# CA ConfigMap), none of which may render again.
 MAIL_SINK = "mailpit"
 MAIL_SINK_TLS_SECRET = f"{MAIL_SINK}-tls"
 MAIL_SINK_CA = "mail-sink-ca"
-MAIL_SENDERS = ("identity", "workspace")
 
 problems: list[str] = []
 
@@ -88,11 +81,10 @@ def by_kind(docs: list[dict], kind: str) -> dict[str, dict]:
 
 
 def check_no_secrets_held(docs: list[dict]) -> None:
-    """Secrets by reference only, and nothing a cluster-wide chart owns. The one
-    exception is the mail sink's generated TLS pair (check_mail_sink)."""
+    """Secrets by reference only, and nothing a cluster-wide chart owns."""
     for doc in docs:
         kind, name = doc.get("kind"), doc["metadata"]["name"]
-        if kind == "Secret" and name != MAIL_SINK_TLS_SECRET:
+        if kind == "Secret":
             fail(f"renders Secret/{name}: secrets are created out of band, never by the chart")
         if kind == "HelmChartConfig":
             fail(f"renders HelmChartConfig/{name}: Traefik's config is the routing chart's alone")
@@ -238,8 +230,8 @@ def check_cloudflared(docs: list[dict], routing: list[dict]) -> None:
         fail("cloudflared's tunnel token is not read from a Secret")
 
 
-def check_backup(docs: list[dict], environment: str) -> None:
-    schedule, keep = BACKUP_SCHEDULE[environment]
+def check_backup(docs: list[dict]) -> None:
+    schedule, keep = BACKUP_SCHEDULE
     cron = by_kind(docs, "CronJob").get("pg-backup")
     if cron is None:
         fail("CronJob/pg-backup was not rendered")
@@ -322,102 +314,18 @@ def check_no_onprem_db_client() -> None:
             fail(f"{path.name}: an on-prem service carries chatofy.db-client")
 
 
-def check_mail_sink(docs: list[dict]) -> None:
-    """Mailpit: no relay, SMTP over TLS from identity and workspace only, and a
-    certificate the CA in mail-sink-ca verifies for the Service's name."""
-    deployment = by_kind(docs, "Deployment").get(MAIL_SINK)
-    if deployment is None:
-        fail(f"Deployment/{MAIL_SINK} was not rendered with mailSink.enabled")
-        return
-    (c,) = deployment["spec"]["template"]["spec"]["containers"]
-    env = {e["name"]: e.get("value") for e in c.get("env", [])}
-    relays = [k for k in env if k.startswith(("MP_SMTP_RELAY", "MP_SMTP_FORWARD"))]
-    if relays:
-        fail(f"the mail sink relays or forwards mail ({', '.join(relays)}); it must only catch it")
-    if env.get("MP_SMTP_REQUIRE_TLS") != "true":
-        fail("the mail sink accepts SMTP without TLS")
-    if c.get("securityContext", {}).get("readOnlyRootFilesystem") is not True:
-        fail("the mail sink's root filesystem is writable")
-
-    service = by_kind(docs, "Service").get(MAIL_SINK)
-    if service is None or service["spec"].get("type") != "ClusterIP":
-        fail(f"Service/{MAIL_SINK} must exist and be ClusterIP")
-    elif [p.get("port") for p in service["spec"].get("ports", [])] != [1025]:
-        fail(f"Service/{MAIL_SINK} exposes {service['spec'].get('ports')}, expected SMTP 1025 only (the UI is port-forward only)")
-
-    policies = [
-        p for p in by_kind(docs, "NetworkPolicy").values()
-        if p["spec"]["podSelector"].get("matchLabels", {}).get("app.kubernetes.io/name") == MAIL_SINK
-    ]
-    if len(policies) != 1:
-        fail(f"{len(policies)} NetworkPolicies select the mail sink, expected 1")
-    else:
-        rules = policies[0]["spec"].get("ingress", [])
-        expected = [
-            {"podSelector": {"matchLabels": {"app.kubernetes.io/name": s, "app.kubernetes.io/part-of": "chatofy"}}}
-            for s in MAIL_SENDERS
-        ]
-        if len(rules) != 1 or [p.get("port") for p in rules[0].get("ports", [])] != [1025]:
-            fail(f"the mail sink's policy opens {rules}, expected one rule on 1025")
-        elif rules[0].get("from") != expected:
-            fail(f"the mail sink admits {rules[0].get('from')}, expected only {', '.join(MAIL_SENDERS)}")
-
-    secret = by_kind(docs, "Secret").get(MAIL_SINK_TLS_SECRET)
-    ca = by_kind(docs, "ConfigMap").get(MAIL_SINK_CA, {}).get("data", {}).get("ca.crt")
-    if secret is None or secret.get("type") != "kubernetes.io/tls" or set(secret.get("data", {})) != {"tls.crt", "tls.key"}:
-        fail(f"Secret/{MAIL_SINK_TLS_SECRET} must be a kubernetes.io/tls Secret holding tls.crt and tls.key only")
-        return
-    if not ca or "PRIVATE KEY" in ca:
-        fail(f"ConfigMap/{MAIL_SINK_CA} must hold the CA certificate, and nothing private")
-        return
-    host = f"{MAIL_SINK}.chatofy.svc"
-    with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "ca.crt").write_text(ca)
-        (Path(tmp) / "tls.crt").write_bytes(base64.b64decode(secret["data"]["tls.crt"]))
-        verify = subprocess.run(
-            ["openssl", "verify", "-CAfile", f"{tmp}/ca.crt", "-verify_hostname", host, f"{tmp}/tls.crt"],
-            capture_output=True, text=True, check=False,
-        )
-    if verify.returncode != 0:
-        fail(f"the mail sink's certificate does not verify against {MAIL_SINK_CA} for {host}: {verify.stdout}{verify.stderr}".strip())
-
-
 def check_no_mail_sink(docs: list[dict]) -> None:
-    """Prod mails through the real relay: no Mailpit, no TLS pair, no CA."""
+    """Mail goes through the real relay: no Mailpit, no TLS pair, no CA."""
     for doc in docs:
         name = doc.get("metadata", {}).get("name")
         if name in (MAIL_SINK, MAIL_SINK_TLS_SECRET, MAIL_SINK_CA):
-            fail(f"{doc['kind']}/{name} renders in prod; the mail sink is staging's alone")
-
-
-def check_mail_senders_trust_the_sink() -> None:
-    """identity and workspace mount mail-sink-ca, optionally, and point
-    NODE_EXTRA_CA_CERTS at its ca.crt; otherwise their mail fails TLS."""
-    for svc in MAIL_SENDERS:
-        values = yaml.safe_load((HERE / "values" / f"{svc}.yaml").read_text()) or {}
-        volumes = {
-            v["name"]: v for v in values.get("volumes", [])
-            if v.get("configMap", {}).get("name") == MAIL_SINK_CA
-        }
-        if not volumes:
-            fail(f"values/{svc}.yaml does not mount ConfigMap/{MAIL_SINK_CA}")
-            continue
-        if not all(v["configMap"].get("optional") is True for v in volumes.values()):
-            fail(f"values/{svc}.yaml mounts {MAIL_SINK_CA} without optional: true, so a cluster without the sink cannot start it")
-        mounts = [m["mountPath"].rstrip("/") for m in values.get("volumeMounts", []) if m.get("name") in volumes]
-        wanted = (values.get("env") or {}).get("NODE_EXTRA_CA_CERTS", "")
-        if not any(wanted == f"{m}/ca.crt" for m in mounts):
-            fail(f"values/{svc}.yaml: NODE_EXTRA_CA_CERTS is {wanted!r}, not ca.crt under the {MAIL_SINK_CA} mount {mounts}")
+            fail(f"{doc['kind']}/{name} renders; the mail sink was retired with staging")
 
 
 def main() -> None:
     args = sys.argv[1:]
-    environment = "staging"
-    if len(args) == 3 and args[1] == "--environment":
-        environment = args.pop(2)
-        args.pop(1)
-    if len(args) != 1 or environment not in ("staging", "prod"):
-        sys.exit("usage: check-infra-manifests.py <rendered-dir> [--environment staging|prod]")
+    if len(args) != 1:
+        sys.exit("usage: check-infra-manifests.py <rendered-dir>")
     rendered = load(Path(args[0]))
     for release in (INFRA, ROUTING):
         if release not in rendered:
@@ -428,20 +336,16 @@ def main() -> None:
     check_postgres(docs)
     check_redis(docs)
     check_cloudflared(docs, rendered[ROUTING])
-    check_backup(docs, environment)
+    check_backup(docs)
     check_client_policies(docs)
     check_no_onprem_db_client()
-    if environment == "prod":
-        check_no_mail_sink(docs)
-    else:
-        check_mail_sink(docs)
-        check_mail_senders_trust_the_sink()
+    check_no_mail_sink(docs)
     if problems:
         print(f"{len(problems)} problem(s) in the rendered infra chart:")
         for problem in problems:
             print(f"  - {problem}")
         sys.exit(1)
-    print(f"rendered {environment} infra manifests OK ({len(docs)} objects)")
+    print(f"rendered infra manifests OK ({len(docs)} objects)")
 
 
 if __name__ == "__main__":

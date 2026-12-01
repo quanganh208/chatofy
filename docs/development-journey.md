@@ -2950,3 +2950,12 @@ The API was split into identity, workspace, billing, conference and realtime-tra
   - One voice-on attempt in three was refused with 503 at the socket upgrade ("Identity is unavailable") while identity logged nothing. The identity client's 1.5 s timeout is the suspect, not proven.
   - The translated copy to a second meeting participant was not checked on prod: it needs a second real account.
   - The owner credits CLI has no split-mode path, so it cannot run against production.
+
+## Staging is removed and the prod values become the Helm base (01/12/2026)
+
+Staging's releases became prod at the cutover, so its values, the prod overlays and the Mailpit mail sink were folded into one set: `deploy/helm/values/<svc>.yaml`, `chatofy-routing/values.yaml` and `chatofy-infra/values.yaml` now hold the prod settings, and nothing else is passed.
+
+- **The fold changed no rendered byte.** Every service release, the routing chart and the infra chart were rendered from the commit before the fold (base plus prod overlay) and from the folded values alone, and `diff -r` printed nothing.
+- **Kept for older commits.** `roll-out-release.sh` still requires `DEPLOY_TARGET=prod` and refuses anything else, and web keeps its `prod-<sha>` tag, so a dispatch of an older SHA runs the same contract.
+- **Kept as guards.** The rendered check still refuses any `chatofy-next` hostname, any mail-sink CA mount and any part of a mail sink, so none can return by copy-paste.
+- **The drill scripts** (desktop off, WAN blip, revoke latency, identity and credits outages, internal exposure, live DB roles, conference chat) were removed with staging. Their results stay in the entry above; the scripts are at commit `31043529` under `deploy/k8s/drills/`.

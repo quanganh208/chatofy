@@ -31,10 +31,6 @@ images:
   curl:
     repository: curlimages/curl
     tag: '8.23.0'
-  # The staging mail sink (mailSink below).
-  mailpit:
-    repository: axllent/mailpit
-    tag: v1.34.1
 imagePullPolicy: IfNotPresent
 
 postgres:
@@ -78,7 +74,7 @@ redis:
 
 cloudflared:
   # Two connectors of the same tunnel, so an upgrade or a crash never takes the
-  # staging hostnames down. Both on the cloud node (see the header).
+  # public hostnames down. Both on the cloud node (see the header).
   replicas: 2
   # A remotely-managed tunnel: its public hostnames and their origin
   # (http://traefik.kube-system.svc.cluster.local:80) are set in the
@@ -96,9 +92,11 @@ cloudflared:
 
 backup:
   enabled: true
-  # 02:00 in Asia/Ho_Chi_Minh (Vietnam), whatever the node's clock zone is.
-  # The canonical IANA name: the API server rejects the old Asia/Saigon alias.
-  schedule: '0 2 * * *'
+  # Every six hours (00:00, 06:00, 12:00 and 18:00 in Asia/Ho_Chi_Minh,
+  # Vietnam, whatever the node's clock zone is), so a restore loses at most six
+  # hours of data. The canonical IANA name: the API server rejects the old
+  # Asia/Saigon alias.
+  schedule: '0 */6 * * *'
   timeZone: Asia/Ho_Chi_Minh
   # The age PUBLIC key (`age1...`) the dumps are encrypted to. Required. Its
   # private key lives only on the operator's desktop
@@ -120,7 +118,8 @@ backup:
   # R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY of that token.
   r2SecretName: pg-backup-r2
   # How many dumps to keep; older ones are deleted after a successful upload.
-  keep: 14
+  # 56 six-hourly dumps are two weeks.
+  keep: 56
   # Scratch space for the encrypted dump between the dump and upload steps.
   # The plaintext dump is never written: pg_dump streams straight into age.
   workDirSizeLimit: 10Gi
@@ -133,19 +132,3 @@ backup:
     limits:
       cpu: 500m
       memory: 256Mi
-
-# A mail sink for staging: Mailpit, with no relay, so a registration's mail is
-# caught instead of sent. Off by default; values-staging.yaml turns it on.
-# Only identity and workspace reach its SMTP port; its UI is reached by
-# port-forward only. See templates/mail-sink.yaml for the TLS it serves and how
-# identity and workspace come to trust it.
-mailSink:
-  enabled: false
-  maxMessages: 500
-  resources:
-    requests:
-      cpu: 10m
-      memory: 32Mi
-    limits:
-      cpu: 200m
-      memory: 128Mi

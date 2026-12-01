@@ -160,7 +160,7 @@ The web's canonical public origin, written once. Three consumers: the api builds
 every mailed link from it (verification, password reset, the "you already have
 an account" notice); the web resolves `og:image` and its icons against it; and
 web's `AUTH_URL` is the same value. On the cluster both are chart values in
-`deploy/helm/values/prod/<svc>.yaml`, not prod.env lines: the Secret builder
+`deploy/helm/values/<svc>.yaml`, not prod.env lines: the Secret builder
 does not carry `WEB_BASE_URL`. The api allows exactly this origin
 for CORS unless `CORS_ORIGIN` names more.
 
@@ -275,7 +275,7 @@ these before the web image is built.
 ## AUTH_URL derivation
 
 Auth.js reads `AUTH_URL` from the environment. On the cluster it is a web chart
-value (`deploy/helm/values/prod/web.yaml`) equal to `WEB_BASE_URL`, so changing
+value (`deploy/helm/values/web.yaml`) equal to `WEB_BASE_URL`, so changing
 the domain means changing both there. It is required even
 with `trustHost: true`. The web container binds `HOSTNAME=0.0.0.0` and
 `PORT=3001`, and without `AUTH_URL` Auth.js derived its callback from those,

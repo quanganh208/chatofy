@@ -20,11 +20,10 @@
 # (600 s here), each helm call <= 3 x 10 min (hook, rollout, rollback on
 # failure), rollout status <= 2 min, smoke <= SMOKE_TIMEOUT_S (120 s).
 #
-# Values: values/<svc>.yaml always; for DEPLOY_TARGET=prod, values/prod/<svc>.yaml
-# after it (prod hostnames, no mail-sink CA, speech at 1 replica with
-# Guaranteed QoS). The target is required, never defaulted: a prod release
-# upgraded with staging values alone would switch to the staging hostnames
-# and scale prod speech to 0.
+# Values: values/<svc>.yaml, which holds the prod settings (prod hostnames,
+# speech at 1 replica with Guaranteed QoS). DEPLOY_TARGET must be prod, the
+# only environment; it stays required so a caller that still passes it keeps
+# working and anything else is refused.
 #
 # Smoke: SMOKE=external (the default, what CD runs) smokes <smoke-origin> as
 # above. SMOKE=in-cluster is for an operator at the prod cutover, before DNS
@@ -37,12 +36,12 @@
 # mode checks for it before anything is changed. The speech sidecars stay
 # readiness-only in both modes.
 #
-# Environment: DEPLOY_TARGET (staging or prod, required), SMOKE
+# Environment: DEPLOY_TARGET (prod, required), SMOKE
 # [external|in-cluster], KUBECONFIG, NAMESPACE [chatofy]. HELM_DRIVER is set to
 # configmap here. Needs helm 4, kubectl, jq and curl. Run from the repo root.
 set -euo pipefail
 
-usage() { echo "usage: DEPLOY_TARGET=<staging|prod> [SMOKE=<external|in-cluster>] $0 <svc> <tag> <smoke-origin|->" >&2; exit 2; }
+usage() { echo "usage: DEPLOY_TARGET=prod [SMOKE=<external|in-cluster>] $0 <svc> <tag> <smoke-origin|->" >&2; exit 2; }
 [[ $# -eq 3 ]] || usage
 svc=$1 tag=$2 origin=$3
 target=${DEPLOY_TARGET:-}
@@ -52,8 +51,8 @@ case $svc in
   *) usage ;;
 esac
 case $target in
-  staging | prod) ;;
-  *) echo "DEPLOY_TARGET must be staging or prod, got '$target'" >&2; usage ;;
+  prod) ;;
+  *) echo "DEPLOY_TARGET must be prod (the only environment), got '$target'" >&2; usage ;;
 esac
 case $smoke in
   external) ;;
@@ -63,9 +62,9 @@ case $smoke in
   *) echo "SMOKE must be external or in-cluster, got '$smoke'" >&2; usage ;;
 esac
 [[ $tag =~ ^([a-z]+-)?[0-9a-f]{40}$ ]] || { echo "tag must be <sha> or <env>-<sha>, got '$tag'" >&2; exit 2; }
-# Web's API and media origins are baked into its image per environment, so
-# prod must run a prod-<sha> image: a staging one would call the staging API.
-if [[ $target == prod && $svc == web && $tag != prod-* ]]; then
+# Web's API and media origins are baked into its image, so web must run the
+# prod-<sha> image images.yml builds with the prod origins.
+if [[ $svc == web && $tag != prod-* ]]; then
   echo "prod web must run a prod-<sha> image, got '$tag'" >&2
   exit 2
 fi
@@ -76,11 +75,6 @@ namespace=${NAMESPACE:-chatofy}
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 chart="$here/../helm/chatofy-service"
 values=(-f "$here/../helm/values/$svc.yaml")
-if [[ $target == prod ]]; then
-  overlay="$here/../helm/values/prod/$svc.yaml"
-  [[ -f $overlay ]] || { echo "missing prod overlay $overlay" >&2; exit 2; }
-  values+=(-f "$overlay")
-fi
 
 # Refuse before the backup and the upgrade, not after: a smoke that cannot
 # start would otherwise roll back a release that may be fine.

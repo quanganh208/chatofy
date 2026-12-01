@@ -298,11 +298,11 @@ resampled to mono 16 kHz because both models are trained at that rate.
 
 ## Configuration
 
-| Env                           | Default | Purpose                                                                                                                   |
-| ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `LOCAL_STT_THREADS`           | `8`     | Threads per engine. 8 (physical cores) beat 16 (hyperthreads) on this machine                                             |
-| `LOCAL_STT_MAX_AUDIO_SECONDS` | `300`   | Longest utterance accepted; longer audio returns `413` instead of decoding it                                             |
-| `LOCAL_STT_LID`               | `on`    | Language identification for `candidates`; `off` skips its weights and refuses `candidates` (prod compose defaults it off) |
+| Env                           | Default | Purpose                                                                                    |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------------------ |
+| `LOCAL_STT_THREADS`           | `8`     | Threads per engine. 8 (physical cores) beat 16 (hyperthreads) on this machine              |
+| `LOCAL_STT_MAX_AUDIO_SECONDS` | `300`   | Longest utterance accepted; longer audio returns `413` instead of decoding it              |
+| `LOCAL_STT_LID`               | `on`    | Language identification for `candidates`; `off` skips its weights and refuses `candidates` |
 
 ## Test
 

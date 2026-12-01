@@ -19,7 +19,7 @@ build
     Generated values already in <out-dir>/generated.env are reused, so a
     second run never rotates a password a database was already built with.
     Checks every key the chart marks required (secretEnv in
-    <values-dir>/<svc>.yaml, and in <values-dir>/prod/<svc>.yaml when present)
+    <values-dir>/<svc>.yaml)
     is produced. Prints key names with set/missing only.
 
 manifest
@@ -157,15 +157,11 @@ def required_keys(values_dir: Path) -> dict[str, set[str]]:
         raise SystemExit("python3 yaml (PyYAML) is required to read the chart values")
     out: dict[str, set[str]] = {}
     for svc in ["identity", "workspace", "billing", "conference", "realtime-translate", "web"]:
-        keys: set[str] = set()
-        secret = None
-        for f in (values_dir / f"{svc}.yaml", values_dir / "prod" / f"{svc}.yaml"):
-            if f.exists():
-                doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
-                keys.update(doc.get("secretEnv") or [])
-                secret = doc.get("envSecretName") or secret
+        f = values_dir / f"{svc}.yaml"
+        doc = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.exists() else {}
+        secret = doc.get("envSecretName")
         if secret:
-            out[secret] = keys
+            out[secret] = set(doc.get("secretEnv") or [])
     return out
 
 

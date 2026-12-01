@@ -66,9 +66,9 @@ def ensure_bpe_vocab(model_dir: Path = MODEL_DIR) -> Path:
     upstream repository ships only `bpe.model`.
 
     Written to a temporary directory rather than beside the weights, and that is
-    not a tidiness choice: `docker-compose.prod.yml` bind-mounts the model
-    directory `:ro`, so a write there is an `OSError` at load and the sidecar
-    never reaches /healthz. Regenerating on each start costs a few milliseconds
+    not a tidiness choice: the model directory is mounted read-only (the
+    PersistentVolume in `deploy/k8s/speech-model-volumes.yaml`), so a write
+    there is an `OSError` at load and the sidecar never reaches /healthz. Regenerating on each start costs a few milliseconds
     for 2,000 pieces, which is cheaper than a second place the file can be
     missing from.
     """

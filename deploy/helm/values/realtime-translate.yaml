@@ -41,7 +41,7 @@ env:
   BILLING_SERVICE_URL: http://billing.chatofy.svc.cluster.local.:3000
   LOCAL_STT_URL: http://local-stt.chatofy.svc.cluster.local.:8002
   LOCAL_TTS_URL: http://local-tts.chatofy.svc.cluster.local.:8003
-  WEB_BASE_URL: https://chatofy-next.quanganh208.dev
+  WEB_BASE_URL: https://chatofy.quanganh208.dev
   TRUST_PROXY_HOPS: '2'
 
 resources:

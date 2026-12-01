@@ -30,7 +30,8 @@ env:
   EVENT_TRANSPORT: redis-stream
   IDENTITY_CLIENT: http
   IDENTITY_SERVICE_URL: http://identity.chatofy.svc:3000
-  WEB_BASE_URL: https://chatofy-next.quanganh208.dev
+  # Checkout return URLs and the CORS origin derive from it.
+  WEB_BASE_URL: https://chatofy.quanganh208.dev
   TRUST_PROXY_HOPS: '2'
 
 resources:

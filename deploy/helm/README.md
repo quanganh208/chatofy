@@ -4,23 +4,21 @@ Charts for running the split API on k3s, which is how production runs since
 the cutover on 2026-12-01. `.github/workflows/deploy-k8s.yml` rolls them out;
 CI (`.github/workflows/helm.yml`) lints, renders and validates them.
 
-| Path                          | What it is                                                                                                                                           |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chatofy-service/`            | One service: a Deployment, its ClusterIP Service and, for a schema owner, a migrate hook Job. Installed once per service.                            |
-| `values/<svc>.yaml`           | Per-service values: identity, workspace, billing, conference, realtime-translate, web, local-stt, local-tts.                                         |
-| `values/prod/<svc>.yaml`      | Prod overlays, passed after `values/<svc>.yaml`: only what prod changes. See "Prod overlays" below.                                                  |
-| `chatofy-routing/`            | Traefik IngressRoutes and Middleware, the ingress NetworkPolicies, and the HelmChartConfig that sets Traefik's trusted proxies.                      |
-| `check-rendered-manifests.sh` | Renders everything and asserts the invariants below; also proves the charts' own guards refuse bad values.                                           |
-| `chatofy-infra/`              | Postgres, Redis, the cloudflared connector, the nightly encrypted backup to R2, the Postgres/Redis NetworkPolicies, and staging's Mailpit mail sink. |
-| `check-infra-manifests.sh`    | Renders the infra chart with the routing chart and asserts the invariants in "The infra chart" below.                                                |
-| `*.py`                        | The check's assertions, including the comparison with the API's split-env and internal-route tables.                                                 |
+| Path                          | What it is                                                                                                                                         |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chatofy-service/`            | One service: a Deployment, its ClusterIP Service and, for a schema owner, a migrate hook Job. Installed once per service.                          |
+| `values/<svc>.yaml`           | Per-service values, which are prod's: identity, workspace, billing, conference, realtime-translate, web, local-stt, local-tts. See "Values" below. |
+| `chatofy-routing/`            | Traefik IngressRoutes and Middleware, the ingress NetworkPolicies, and the HelmChartConfig that sets Traefik's trusted proxies.                    |
+| `check-rendered-manifests.sh` | Renders everything and asserts the invariants below; also proves the charts' own guards refuse bad values.                                         |
+| `chatofy-infra/`              | Postgres, Redis, the cloudflared connector, the six-hourly encrypted backup to R2, and the Postgres/Redis NetworkPolicies.                         |
+| `check-infra-manifests.sh`    | Renders the infra chart with the routing chart and asserts the invariants in "The infra chart" below.                                              |
+| `*.py`                        | The check's assertions, including the comparison with the API's split-env and internal-route tables.                                               |
 
 ## The infra chart
 
-`chatofy-infra` is installed once, before the services, with
-`chatofy-infra/values-staging.yaml` (prod: `chatofy-infra/values-prod.yaml`,
-no mail sink) and a values file kept outside the repo (`backup.ageRecipient`
-at least). Pass both on every upgrade; the workflows never upgrade this chart. The k3s bootstrap that comes
+`chatofy-infra` is installed once, before the services, with a values file
+kept outside the repo (`backup.ageRecipient` at least). Pass it on every
+upgrade; the workflows never upgrade this chart. The k3s bootstrap that comes
 before it is in [`../k3s/README.md`](../k3s/README.md).
 
 - **Cloud node only.** Every pod selects `site=cloud` and tolerates nothing.
@@ -36,36 +34,16 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
   512 MiB, password from a Secret) admits only `chatofy.redis-client` pods.
   Redis was pinned to the retired compose stack's version (8.10.1) so the RDB copied at the
   cutover would load.
-- **Backup.** At 02:00 Asia/Ho_Chi_Minh (prod: every six hours), `pg_dump -Fc`
-  streams into `age -r` and the ciphertext goes to the private
-  `chatofy-db-backups` bucket with a bucket-scoped token; the newest 14 are
-  kept (prod: 56, the same two weeks). The decrypting key exists only
+- **Backup.** Every six hours (Asia/Ho_Chi_Minh), `pg_dump -Fc` streams into
+  `age -r` and the ciphertext goes to the private `chatofy-db-backups` bucket
+  with a bucket-scoped token; the newest 56 (two weeks) are kept. The decrypting key exists only
   on the operator's desktop (`deploy/k3s/restore-drill.sh`).
-- **Secrets by reference.** The chart renders no Secret but the mail sink's
-  generated TLS pair (below). Helm stores rendered manifests in its release
-  record, and in `chatofy` that record is a ConfigMap (`HELM_DRIVER=configmap`),
-  so the sink's leaf key is also readable by anyone who can read ConfigMaps,
-  the deployer included. It is a staging sink key usable only in-cluster; never
-  render a real secret from this chart.
+- **Secrets by reference.** The chart renders no Secret. Helm stores rendered
+  manifests in its release record, and in `chatofy` that record is a ConfigMap
+  (`HELM_DRIVER=configmap`), readable by anyone who can read ConfigMaps, the
+  deployer included; never render a secret from this chart.
   [`chatofy-infra/secrets.example.yaml`](chatofy-infra/secrets.example.yaml)
   lists the four it reads, keys only.
-- **Mail sink (staging).** `mailSink.enabled` (off by default, on in
-  `values-staging.yaml`) runs Mailpit, so a registration's verification mail
-  is caught and the flow can finish. No relay is configured, so nothing
-  reaches a real mailbox. Its Service carries SMTP 1025 only, and a
-  NetworkPolicy admits identity and workspace alone. Read mail with
-  `kubectl -n chatofy port-forward deploy/mailpit 8025:8025`. Their
-  `<svc>-env` set `SMTP_HOST=mailpit.chatofy.svc`, `SMTP_PORT=1025`, any
-  `SMTP_USER`/`SMTP_PASS` and a `MAIL_FROM`.
-  The API's SMTP transport always uses implicit TLS and verifies the server.
-  The chart generates a CA, signs Mailpit's certificate with it and drops the
-  CA key. The certificate and key go in the Secret `mailpit-tls`, the CA
-  certificate in the ConfigMap `mail-sink-ca`. identity's and workspace's repo
-  values mount that ConfigMap (`optional`, so a cluster without the sink still
-  starts them) and point `NODE_EXTRA_CA_CERTS` at it, so a CD upgrade keeps
-  the trust. Upgrades look both objects up and keep them. To rotate, delete
-  both, upgrade the chart, then restart identity and workspace: Node reads the
-  extra CA only at start.
 
 ## Install
 
@@ -133,10 +111,9 @@ so it needs cluster-admin. For a namespace-scoped install, set both
   Docker `HEALTHCHECK`. Every container has CPU and memory requests and limits,
   except that the speech sidecars (local-stt, local-tts) may carry a CPU limit
   only as Guaranteed QoS, with requests equal to limits for CPU and memory.
-  Staging runs them with no CPU limit, as prod compose did, because a 4-CPU
-  CFS quota throttled their onnx threads (`values/local-stt.yaml`). Prod sets
-  the Guaranteed pair (see "Prod overlays"). A lone CPU limit is refused, and
-  their memory limit stays.
+  A 4-CPU CFS quota throttled their onnx threads (`values/local-stt.yaml`), so
+  the values set the Guaranteed pair (see "Speech QoS in prod"). A lone CPU
+  limit is refused, and their memory limit stays.
 - **Placement.** Nodes carry `site=cloud` or `site=onprem`, and the desktop
   is tainted `site=onprem:NoSchedule`. Cloud services select `site=cloud`.
   realtime-translate and the speech sidecars select `site=onprem` and tolerate
@@ -163,7 +140,7 @@ so it needs cluster-admin. For a namespace-scoped install, set both
   Pods carry `chatofy.db-client` (the four schema owners and their migrate
   jobs) and `chatofy.redis-client` (the five API services) for the infra
   chart's Postgres and Redis policies. Any other pod added to the namespace
-  needs its own allow policy, as the infra chart's mail sink has. The check compares each
+  needs its own allow policy. The check compares each
   policy's callers with `INTERNAL_ROUTES` in
   `apps/api/src/libs/internal-http/internal-route-allowlist.ts`.
 - **Kubelet probes under default-deny.** k3s enforces NetworkPolicy with
@@ -226,26 +203,14 @@ value everywhere it appears. Key meanings are in
 Every `<SVC>_DATABASE_URL` carries `?schema=<svc>`. The migrate job's Prisma
 config refuses a URL without it.
 
-Staging sets no `R2_*`. Its database is scrubbed from prod and still names
-prod object keys, so pointing staging at the prod media bucket would let a
-staging delete remove a prod object. With `R2_*` unset the API boots with one
-warning and refuses avatar and conversation-audio uploads; everything else
-works. Staging gets media storage once it has its own bucket and token.
-
 ## Before the first install
 
 - `TRUST_PROXY_HOPS` is `2` in the values (cloudflared, then Traefik). Measure
   it from two distinct source IPs before relying on it. A wrong count puts every
   client in identity's single auth-throttle bucket.
 - The `chatofy-migrate` and `chatofy-web` images must be published before
-  their releases can pull them. `chatofy-web:staging-<sha>` is built only
-  while the repository variables `STAGING_API_BASE_URL`
-  (`https://chatofy-next-api.quanganh208.dev`) and
-  `STAGING_R2_PUBLIC_BASE_URL` are set. The latter is
-  `https://chatofy-next-cdn.quanganh208.dev`, a hostname reserved for a
-  staging bucket that does not exist yet: the web uses it only for its CSP
-  `img-src`, and it must never be the prod media origin. Install web with
-  `--set image.tag=staging-<sha>`.
+  their releases can pull them. Install web with
+  `--set image.tag=prod-<sha>`: its API and media origins are baked in.
 - The namespace comes from `deploy/k8s/namespace.yaml`, which enforces Pod
   Security `restricted`; every chart pod meets it (`helm.yml` checks the
   rendered charts with `deploy/k8s/check-pod-security.py`). For the same
@@ -258,38 +223,34 @@ works. Staging gets media storage once it has its own bucket and token.
   cloudflared pod carries `app.kubernetes.io/name=cloudflared`, and that
   Traefik's `web` entrypoint listens on container port 8000.
 
-## Prod overlays
+## Values
 
-Prod reuses the `chatofy` namespace; staging is retired at the cutover and its
-values stay in the repo so it can be rebuilt. A prod release is rendered with
-`-f values/<svc>.yaml -f values/prod/<svc>.yaml`, which
-[`deploy/k8s/roll-out-release.sh`](../k8s/roll-out-release.sh) does when
-`DEPLOY_TARGET=prod` (the variable is required, never defaulted). The overlays
-hold only the differences:
+There is one environment, prod, in the `chatofy` namespace. Staging ran on the
+same cluster until the cutover on 2026-12-01, when its releases became prod;
+its values and the prod overlays were then folded into one set. A release is
+rendered with `-f values/<svc>.yaml` alone, which
+[`deploy/k8s/roll-out-release.sh`](../k8s/roll-out-release.sh) does (it still
+requires `DEPLOY_TARGET=prod` and refuses anything else). The values hold:
 
 - `WEB_BASE_URL` is `https://chatofy.quanganh208.dev` on the five API services
   and web, and so is web's `AUTH_URL`. CORS, mailed links, checkout return URLs
   and Auth.js redirects all derive from them. The API origin and the media
   origin in web's CSP are baked into the `prod-<sha>` web image, which the
-  script requires for prod.
-- identity and workspace drop `NODE_EXTRA_CA_CERTS` and the `mail-sink-ca`
-  mount: prod mails through the real relay. An env value of `null` in an
-  overlay deletes the key (the chart skips null env values).
+  script requires.
+- Mail goes through the real relay, so no service mounts an extra CA.
 - local-stt and local-tts run 1 replica with Guaranteed QoS (below).
-- Routing: `chatofy-routing/values-prod.yaml` names the two prod hosts.
-  Infra: `chatofy-infra/values-prod.yaml` turns the mail sink off.
+- Routing: `chatofy-routing/values.yaml` names the two prod hosts.
 
-Nothing secret is in an overlay. The prod `<svc>-env` Secrets carry what
-the retired compose stack read from `prod.env`, built fresh and never patched from
-staging's (staging's `SMTP_HOST` names the sink). That includes
-`R2_PUBLIC_BASE_URL` and the other `R2_*` keys in identity-env and
-workspace-env, which staging leaves unset.
+Nothing secret is in the values. The `<svc>-env` Secrets carry what the
+retired compose stack read from `prod.env`, built fresh at the cutover,
+including `R2_PUBLIC_BASE_URL` and the other `R2_*` keys in identity-env and
+workspace-env.
 
 **Speech QoS in prod.** On the desktop, earlyoom kills by kernel badness, and
 a Burstable pod scores above 1000, so prod speech would die before a browser.
-A Guaranteed pod scores lowest, at the price of a CPU limit. The prod overlays
-set local-stt to 10000m and local-tts to 4250m, with memory
-at the staging limits (5120Mi, 4Gi). The desktop reserves 1 CPU for the
+A Guaranteed pod scores lowest, at the price of a CPU limit. The values set
+local-stt to 10000m and local-tts to 4250m, with memory at the limits measured
+before the cutover (5120Mi, 4Gi). The desktop reserves 1 CPU for the
 system (`deploy/k3s/install-agent.sh`), so its allocatable is 14500m; with
 realtime-translate's 250m request the pair takes all 14500m of it and 9.5 GiB
 of its 12.2 GiB. The rows below were measured on staging on 2026-12-01: one
@@ -318,10 +279,8 @@ deploy/helm/check-rendered-manifests.sh            # needs helm, python3 + PyYAM
 deploy/helm/check-infra-manifests.sh               # same tools
 ```
 
-Both scripts also render the prod set (overlays, `values-prod.yaml`) into
-`<output-dir>/prod` and check it: no staging hostname, no mail-sink CA, prod
-speech at one Guaranteed replica, and no part of the mail sink. CI runs the
-same checks, `helm lint --strict` per values file and per prod overlay,
-Pod Security and kubeconform over both environments, and shellcheck over
-`deploy/k3s/*.sh`.
+Both scripts also check the prod rules on the render: no staging hostname, no
+mail sink CA, speech at one Guaranteed replica, and no part of a mail sink. CI
+runs the same checks, `helm lint --strict` per values file, Pod Security and
+kubeconform over the renders, and shellcheck over `deploy/k3s/*.sh`.
 It pins the tool versions and the CRD schema commit in `.github/workflows/helm.yml`.

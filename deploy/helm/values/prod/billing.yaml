@@ -1,5 +1,0 @@
-# Prod overlay for billing: only what differs from values/billing.yaml.
-# Always passed after it (deploy/k8s/roll-out-release.sh, DEPLOY_TARGET=prod).
-env:
-  # Checkout return URLs and the CORS origin derive from it.
-  WEB_BASE_URL: https://chatofy.quanganh208.dev

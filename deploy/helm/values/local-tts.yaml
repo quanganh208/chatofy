@@ -1,12 +1,10 @@
 # local-tts: the text-to-speech sidecar, on the on-prem desktop, reading the
-# weights compose already seeded under ~/chatofy/models/tts (read-only).
-#
-# 0 replicas by default, for the same memory reason as local-stt.
+# weights already seeded under ~/chatofy/models/tts (read-only).
 name: local-tts
 image:
   repository: ghcr.io/quanganh208/chatofy-local-tts
 
-replicas: 0
+replicas: 1
 strategy: Recreate
 port: 8003
 
@@ -40,17 +38,14 @@ probes:
     timeoutSeconds: 5
     failureThreshold: 3
 
-# No CPU limit, for the reason given in local-stt.yaml. Prod compose runs
-# this sidecar unlimited, and a 4-CPU CFS quota throttles its onnx threads
-# in bursts. CPU is compressible; memory is the real constraint on this host
-# and keeps its limit.
+# Guaranteed QoS, for the reason given in local-stt.yaml: requests equal
+# limits, CPU sized from the throttling measurement taken before the cutover.
 resources:
   requests:
-    cpu: 4000m
-    memory: 2Gi
+    cpu: 4250m
+    memory: 4Gi
   limits:
-    # null deletes the chart default (1000m); leaving the key out keeps it.
-    cpu: null
+    cpu: 4250m
     memory: 4Gi
 
 volumes:
