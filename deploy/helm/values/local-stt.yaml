@@ -45,12 +45,19 @@ probes:
     timeoutSeconds: 5
     failureThreshold: 3
 
+# No CPU limit, on purpose. Prod compose runs this sidecar unlimited. A
+# 4-CPU CFS quota throttles it: 4 lanes x 4 onnx intra-op threads, plus the
+# alternate recognizer pool, the restorer and the embedder, is 16+ busy
+# threads, and under that quota recognition ran about 3x slower than prod.
+# CPU is compressible; memory is what this host runs short of, so memory
+# keeps its limit. The request reserves the 4 CPUs the lanes need.
 resources:
   requests:
-    cpu: 1000m
+    cpu: 4000m
     memory: 3Gi
   limits:
-    cpu: 4000m
+    # null deletes the chart default (1000m); leaving the key out keeps it.
+    cpu: null
     # Compose's measured ceiling (docker-compose.prod.yml local-stt).
     memory: 5120Mi
 

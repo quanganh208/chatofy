@@ -40,12 +40,17 @@ probes:
     timeoutSeconds: 5
     failureThreshold: 3
 
+# No CPU limit, for the reason given in local-stt.yaml. Prod compose runs
+# this sidecar unlimited, and a 4-CPU CFS quota throttles its onnx threads
+# in bursts. CPU is compressible; memory is the real constraint on this host
+# and keeps its limit.
 resources:
   requests:
-    cpu: 500m
+    cpu: 4000m
     memory: 2Gi
   limits:
-    cpu: 4000m
+    # null deletes the chart default (1000m); leaving the key out keeps it.
+    cpu: null
     memory: 4Gi
 
 volumes:

@@ -29,6 +29,12 @@ REPO = Path(__file__).resolve().parents[2]
 API_HOST = "chatofy-next-api.quanganh208.dev"
 SOCKET_SERVICES = {"conference", "realtime-translate"}
 ONPREM_SERVICES = {"realtime-translate", "local-stt", "local-tts"}
+# The speech sidecars run with a CPU request and no CPU limit, as prod compose
+# runs them. A CFS quota throttles their 16+ onnx threads and slowed
+# recognition about 3x on staging. CPU is compressible and memory is the host's
+# real constraint, so their memory limit stays required. A CPU limit here is
+# refused, so the throttle cannot come back by accident.
+UNCAPPED_CPU_SERVICES = {"local-stt", "local-tts"}
 SIGNING_SECRET = "identity-jwt-signing"
 SIGNING_KEYS = {"AUTH_JWT_PRIVATE_KEY", "AUTH_JWT_SECRET"}
 BLOCK_MIDDLEWARE = "internal-path-blocked"
@@ -230,8 +236,13 @@ def check_workloads(rendered: dict[str, list[dict]]) -> None:
                 if env_names & SIGNING_KEYS and not (is_deployment and owner == "identity"):
                     fail(f"{where}: sets {sorted(env_names & SIGNING_KEYS)}")
                 res = c.get("resources", {})
+                uncapped = is_deployment and owner in UNCAPPED_CPU_SERVICES
                 for section in ("requests", "limits"):
                     for key in ("cpu", "memory"):
+                        if section == "limits" and key == "cpu" and uncapped:
+                            if key in res.get(section, {}):
+                                fail(f"{where}: resources.limits.cpu throttles the speech sidecar")
+                            continue
                         if key not in res.get(section, {}):
                             fail(f"{where}: no resources.{section}.{key}")
                 if is_deployment:

@@ -126,7 +126,10 @@ so it needs cluster-admin. For a namespace-scoped install, set both
   event to one consumer, so a second pod would keep sockets open after a revoke.
 - **Probes and limits.** Startup, liveness and readiness probes on `/health`
   (`/login` for web, `/healthz` for speech); Kubernetes ignores the images'
-  Docker `HEALTHCHECK`. Every container has CPU and memory requests and limits.
+  Docker `HEALTHCHECK`. Every container has CPU and memory requests and limits,
+  except that the speech sidecars (local-stt, local-tts) must have no CPU
+  limit. Prod compose runs them unlimited, and a CFS quota throttles their
+  onnx threads (`values/local-stt.yaml`). Their memory limit stays.
 - **Placement.** Nodes carry `site=cloud` or `site=onprem`, and the desktop
   is tainted `site=onprem:NoSchedule`. Cloud services select `site=cloud`.
   realtime-translate and the speech sidecars select `site=onprem` and tolerate
