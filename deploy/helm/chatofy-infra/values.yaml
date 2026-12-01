@@ -89,9 +89,10 @@ cloudflared:
 
 backup:
   enabled: true
-  # 02:00 in Asia/Saigon, whatever the node's clock zone is.
+  # 02:00 in Asia/Ho_Chi_Minh (Vietnam), whatever the node's clock zone is.
+  # The canonical IANA name: the API server rejects the old Asia/Saigon alias.
   schedule: '0 2 * * *'
-  timeZone: Asia/Saigon
+  timeZone: Asia/Ho_Chi_Minh
   # The age PUBLIC key (`age1...`) the dumps are encrypted to. Required. Its
   # private key lives only on the operator's desktop
   # (~/.config/chatofy/backup-age.key, mode 0600), never in the cluster, so
