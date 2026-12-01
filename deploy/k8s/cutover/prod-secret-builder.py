@@ -66,9 +66,10 @@ CARRIED: dict[str, list[str]] = {
     "realtime-translate-env": [*LLM],
     "web-env": ["AUTH_SECRET", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"],
 }
-# Without these prod cannot keep its sessions or sign anyone in: refuse.
+# Without these prod cannot keep its sessions, sign anyone in, send a
+# verification or reset mail, or accept a paid order's webhook: refuse.
 MUST_CARRY = {"AUTH_JWT_PRIVATE_KEY", "AUTH_JWT_SECRET", "AUTH_SECRET", "AUTH_GOOGLE_ID",
-              "AUTH_GOOGLE_SECRET"}
+              "AUTH_GOOGLE_SECRET", "SMTP_HOST", "POLAR_WEBHOOK_SECRET"}
 
 SCHEMA_SERVICES = ["identity", "workspace", "billing", "conference"]
 CALLERS = ["workspace", "billing", "conference", "realtime-translate"]
