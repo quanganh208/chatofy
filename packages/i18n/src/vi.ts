@@ -66,7 +66,6 @@ export const vi: Messages = {
     'Giao diện, ngôn ngữ, giọng đọc, cách hiển thị và cài đặt cuộc họp sẽ về mặc định trên mọi thiết bị của bạn. Ngữ cảnh AI, bảng thuật ngữ và lịch sử vẫn giữ nguyên.',
   'common.preferences.resetFailed': 'Chưa đặt lại được. Bạn kiểm tra kết nối rồi thử lại nhé.',
   'common.preferences.resetDone': 'Đã đặt lại tuỳ chọn',
-  'common.audio.title': 'Cài đặt âm thanh',
   'common.audio.echoCancellation': 'Khử vọng',
   'common.audio.noiseSuppression': 'Lọc tiếng ồn',
   'common.audio.autoGainControl': 'Tự chỉnh âm lượng micro',
@@ -90,15 +89,10 @@ export const vi: Messages = {
   'common.auth.password': 'Mật khẩu',
 
   // ---- common.conference ----
-  'common.conference.lobbyTitle': 'Cuộc họp video',
   'common.conference.create': 'Cuộc họp mới',
-  'common.conference.join': 'Vào cuộc họp',
   'common.conference.yourName': 'Tên của bạn',
   'common.conference.yourNamePlaceholder': 'Tên mọi người sẽ thấy',
-  'common.conference.roomId': 'Mã cuộc họp',
-  'common.conference.roomIdPlaceholder': 'Nhập mã cuộc họp',
   'common.conference.sourceLanguage': 'Ngôn ngữ của bạn',
-  'common.conference.start': 'Bắt đầu',
   'common.conference.leave': 'Rời họp',
   'common.conference.waiting': 'Đang chờ mọi người vào…',
   'common.conference.connecting': 'Đang kết nối…',
@@ -223,7 +217,6 @@ export const vi: Messages = {
   'common.transcript': 'Bản chép lời',
 
   'web.chrome.skipToContent': 'Tới nội dung chính',
-  'web.chrome.productNav': 'Sản phẩm',
   'web.chrome.navTranslate': 'Dịch một chiều',
   'web.chrome.navTranslateTwoWay': 'Dịch hai chiều',
   'web.chrome.navHistory': 'Lịch sử',
@@ -678,12 +671,6 @@ export const vi: Messages = {
   'web.preferences.aiContext.keywordsTooMany':
     'Bạn đang có {count} thuật ngữ, tối đa là {max}. Bạn bớt vài từ trước khi lưu nhé.',
   'web.preferences.aiContext.glossary': 'Cách dịch mong muốn',
-  'web.preferences.aiContext.glossaryHint':
-    'Cách bạn muốn dịch một thuật ngữ. Viết thuật ngữ bằng ít nhất hai thứ tiếng. Chatofy dùng đúng hai thứ tiếng của cuộc trò chuyện, theo chiều nào cũng được, và chỉ khi có người nói đến thuật ngữ đó.',
-  'web.preferences.aiContext.glossaryTooLong':
-    'Mỗi cách dịch chỉ nên là một từ hoặc cụm ngắn, tối đa {max} chữ. Bạn rút gọn hoặc xoá cặp này nhé.',
-  'web.preferences.aiContext.glossaryAdd': 'Thêm cặp',
-  'web.preferences.aiContext.glossaryRemove': 'Xoá cặp này',
   'web.preferences.aiContext.glossaryLink': 'Bảng thuật ngữ',
   'web.preferences.aiContext.glossaryLinkNone': 'Không dùng',
   'web.preferences.aiContext.glossaryLinkHint': 'Chatofy dịch theo các thuật ngữ trong bảng này.',
@@ -1115,7 +1102,6 @@ export const vi: Messages = {
   // ---- web.conference ----
   'web.conference.joining': 'Đang vào…',
   // ---- web.conference: in-call control bar ----
-  'web.conference.muted': 'Đã tắt micro',
   'web.conference.showRoster': 'Hiện người tham gia',
   // ---- web.conference: trạng thái ngoại lệ ----
   'web.conference.permissionDeniedHint':
@@ -1314,13 +1300,9 @@ export const vi: Messages = {
   'mobile.auth.missingFields': 'Nhập email và mật khẩu.',
   'mobile.auth.invalidCredentials': 'Email hoặc mật khẩu chưa đúng.',
   'mobile.auth.signInFailed': 'Chưa đăng nhập được. Bạn kiểm tra kết nối rồi thử lại nhé.',
-  'mobile.settings.signedInAs': 'Đang đăng nhập: {email}',
-  'mobile.settings.signedOut': 'Bạn chưa đăng nhập.',
   'mobile.settings.audio.voiceProcessingHint':
     'Bật hoặc tắt bộ xử lý giọng nói của điện thoại. Khi tắt, micro tạm dừng lúc bản dịch đang phát. Âm thanh cuộc họp không bị ảnh hưởng.',
   'mobile.settings.audio.lockedHint': 'Điện thoại bật hoặc tắt mục này cùng với khử vọng.',
-
-  'mobile.settings.buyOnWeb': 'Mua điểm trên web',
 
   'mobile.settings.sync.note': 'Cài đặt dịch của bạn đồng bộ trên mọi thiết bị.',
   'mobile.settings.sync.error': 'Chưa lưu được cài đặt. Đang thử lại…',
@@ -1338,7 +1320,6 @@ export const vi: Messages = {
   'mobile.home.greetingAfternoon': 'Chào buổi chiều',
   'mobile.home.greetingEvening': 'Chào buổi tối',
   'mobile.home.startTitle': 'Bắt đầu',
-  'mobile.home.translateHint': 'Nói và nghe bản dịch khi trò chuyện trực tiếp.',
   'mobile.home.meetingHint': 'Gọi video, mỗi người nghe bằng ngôn ngữ của mình.',
   'mobile.home.libraryHint': 'Đọc lại các hội thoại và biên bản đã lưu.',
   'mobile.home.recentTitle': 'Gần đây',
@@ -1705,7 +1686,6 @@ export const vi: Messages = {
   'extension.overlay.collapseLabel': 'Thu gọn Chatofy',
   'extension.overlay.voice': 'Giọng đọc',
   'extension.overlay.voiceFemale': 'Giọng nữ',
-  'extension.overlay.voiceMale': 'Giọng nam',
   'extension.overlay.pillLive': 'Chatofy đang ghi âm cuộc gọi này. Mở ra để dừng',
   'extension.overlay.pillIdle': 'Mở Chatofy',
   'extension.overlay.firstTimeShortcut':

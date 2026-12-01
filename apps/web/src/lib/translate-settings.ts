@@ -24,7 +24,7 @@ import {
   DEFAULT_VOICE_GENDER,
   LANGUAGE_CODES,
   canAutoDetectInto,
-  canIdentify,
+  canRunTwoWay,
   representablePair,
   voiceGenderSchema,
   type LanguageCode,
@@ -481,16 +481,7 @@ export function parseMicProcessing(raw: unknown): MicProcessing {
  * every one-way surface offers auto-detect for exactly the same targets;
  * re-exported here because web reads every pair rule from this module.
  */
-export { canAutoDetectInto, representablePair };
-
-/**
- * Whether a conversation in `pair` can be run two-way at all: a named source,
- * and two languages the shipped identification can tell apart. Where it cannot,
- * the one-way / two-way choice is not offered.
- */
-export function canRunTwoWay(pair: SessionLanguagePair): boolean {
-  return pair.source !== AUTO_DETECT && canIdentify(pair, true);
-}
+export { canAutoDetectInto, canRunTwoWay, representablePair };
 
 /**
  * Whether a conversation started in `pair` asks the server to run it two-way.

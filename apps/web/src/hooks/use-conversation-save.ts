@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AUTO_DETECT,
-  detectConversationLanguages,
-  pairLanguages,
+  storedLanguages,
   type ConversationTurn,
   type LanguageCode,
   type SessionLanguagePair,
@@ -391,18 +389,4 @@ function signatureOf(turns: readonly ConversationTurn[]): string {
         `${turn.speakerLabel ?? ''}|${turn.displayText ?? turn.sourceText}|${JSON.stringify(turn.translations)}`,
     )
     .join('\0');
-}
-
-/**
- * The languages a conversation is stored in.
- *
- * Auto-detected, through the SAME helper the server uses — target first, then
- * every other registry language — because "more than two" is what marks the
- * conversation as auto-detected when it is read back; no extra field says so.
- * Declared or two-way, the pair source first, as every stored row always was.
- */
-function storedLanguages(pair: SessionLanguagePair): LanguageCode[] {
-  return pair.source === AUTO_DETECT
-    ? detectConversationLanguages(pair.target)
-    : pairLanguages({ source: pair.source, target: pair.target });
 }

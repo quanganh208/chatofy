@@ -13,12 +13,15 @@ import {
   AUTO_DETECT,
   LANGUAGE_CODES,
   canIdentify,
+  canRunTwoWay,
   defaultTargetFor,
-  detectConversationLanguages,
-  pairLanguages,
+  storedLanguages,
   type LanguageCode,
   type SessionLanguagePair,
 } from '@chatofy/types';
+
+// Pair rules shared with web through `@chatofy/types`, re-exported for this app's callers.
+export { canRunTwoWay, storedLanguages };
 
 export type SourceChoice = LanguageCode | typeof AUTO_DETECT;
 
@@ -39,11 +42,6 @@ export function isValidPair(pair: SessionLanguagePair): boolean {
  * other language would still lose its short turns to it.
  */
 export type ConversationMode = 'one-way' | 'two-way';
-
-/** Whether `pair` can run two-way at all: named, and a pair the server can tell apart. */
-export function canRunTwoWay(pair: SessionLanguagePair): boolean {
-  return pair.source !== AUTO_DETECT && canIdentify(pair, true);
-}
 
 /**
  * The sources offered for a target. One-way: every other language, then Auto-detect
@@ -124,11 +122,4 @@ export function normalizePair(pair: SessionLanguagePair): SessionLanguagePair {
         defaultTargetFor(pair.target))
       : pair.source;
   return { source, target: pair.target };
-}
-
-/** The languages a conversation in `pair` is stored under, declared source first. */
-export function storedLanguages(pair: SessionLanguagePair): LanguageCode[] {
-  return pair.source === AUTO_DETECT
-    ? detectConversationLanguages(pair.target)
-    : pairLanguages({ source: pair.source, target: pair.target });
 }

@@ -8,6 +8,7 @@ import {
   allLanguagePairs,
   canAutoDetectInto,
   canIdentify,
+  canRunTwoWay,
   representablePair,
   detectConversationLanguages,
   isAutoDetectConversation,
@@ -22,6 +23,7 @@ import {
   samePair,
   sourceLanguagesSchema,
   speakerRoleFor,
+  storedLanguages,
   toLanguageCode,
   translationMapSchema,
   translationTargets,
@@ -239,6 +241,29 @@ describe('canIdentify', () => {
 
   it('an undeclared source decides between the identifiable languages', () => {
     expect(canIdentify({ source: AUTO_DETECT, target: 'zh' }, false)).toBe(true);
+  });
+});
+
+describe('canRunTwoWay', () => {
+  it('a named pair of identifiable languages can run two-way', () => {
+    expect(canRunTwoWay({ source: 'vi', target: 'en' })).toBe(true);
+  });
+
+  it('an undeclared source or a pair with Chinese cannot', () => {
+    expect(canRunTwoWay({ source: AUTO_DETECT, target: 'en' })).toBe(false);
+    expect(canRunTwoWay({ source: 'vi', target: 'zh' })).toBe(false);
+  });
+});
+
+describe('storedLanguages', () => {
+  it('a declared pair is stored source first', () => {
+    expect(storedLanguages({ source: 'vi', target: 'en' })).toEqual(['vi', 'en']);
+  });
+
+  it('an auto-detected pair is stored target first, with more than two languages', () => {
+    const stored = storedLanguages({ source: AUTO_DETECT, target: 'en' });
+    expect(stored[0]).toBe('en');
+    expect(stored.length).toBeGreaterThan(2);
   });
 });
 

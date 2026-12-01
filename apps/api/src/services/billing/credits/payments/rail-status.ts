@@ -46,10 +46,6 @@ export function railStatus(env: BillingEnv, rail: PaymentRail): RailStatus {
     : 'unavailable';
 }
 
-export function railStatuses(env: BillingEnv): Record<PaymentRail, RailStatus> {
-  return { polar: railStatus(env, 'polar'), sepay: railStatus(env, 'sepay') };
-}
-
 /**
  * `POLAR_PRODUCT_IDS` as plan code → product id. The schema has already
  * checked the `code=id,code=id` shape, so this only splits it.

@@ -55,7 +55,6 @@ export const zh: Messages = {
   'common.preferences.resetFailed': '没能恢复默认，请检查网络后重试。',
   'common.preferences.resetDone': '设置已恢复默认',
   // Mic processing: named as Saydi names them, because that is what people compare.
-  'common.audio.title': '音频设置',
   'common.audio.echoCancellation': '回声消除',
   'common.audio.noiseSuppression': '降噪',
   'common.audio.autoGainControl': '自动增益',
@@ -78,15 +77,10 @@ export const zh: Messages = {
   'common.auth.password': '密码',
 
   // ---- common.conference: the meeting words web and mobile both show ----
-  'common.conference.lobbyTitle': '会议',
   'common.conference.create': '新建会议',
-  'common.conference.join': '加入会议',
   'common.conference.yourName': '你的名字',
   'common.conference.yourNamePlaceholder': '别人看到的名字',
-  'common.conference.roomId': '会议号',
-  'common.conference.roomIdPlaceholder': '输入会议号',
   'common.conference.sourceLanguage': '你说的语言',
-  'common.conference.start': '开始',
   'common.conference.leave': '离开',
   'common.conference.waiting': '等其他人加入…',
   'common.conference.connecting': '正在连接…',
@@ -225,7 +219,6 @@ export const zh: Messages = {
 
   // ---- web.chrome: the shell every route renders inside ----
   'web.chrome.skipToContent': '跳到主要内容',
-  'web.chrome.productNav': '产品',
   // Two items, one per conversation mode: each is its own page.
   'web.chrome.navTranslate': '单向翻译',
   'web.chrome.navTranslateTwoWay': '双向翻译',
@@ -659,12 +652,6 @@ export const zh: Messages = {
   'web.preferences.aiContext.keywordsTooMany':
     '现在有 {count} 条术语，最多 {max} 条。保存前请删掉一些。',
   'web.preferences.aiContext.glossary': '指定译法',
-  'web.preferences.aiContext.glossaryHint':
-    '指定某个术语怎么译，至少写两种语言。翻译只用这段对话的两种语言，双向都适用，而且只在真的说到这个术语时才用。',
-  'web.preferences.aiContext.glossaryTooLong':
-    '每一项只写一个词或短语，最多 {max} 个词。请缩短这一组，或者删掉它。',
-  'web.preferences.aiContext.glossaryAdd': '添加一组',
-  'web.preferences.aiContext.glossaryRemove': '删除这一组',
   'web.preferences.aiContext.glossaryLink': '术语表',
   'web.preferences.aiContext.glossaryLinkNone': '无',
   'web.preferences.aiContext.glossaryLinkHint': '翻译时会参考这个术语表里的术语。',
@@ -1067,7 +1054,6 @@ export const zh: Messages = {
   // ---- web.conference: video conferencing lobby + in-call screen ----
   'web.conference.joining': '正在加入…',
   // ---- web.conference: in-call control bar ----
-  'web.conference.muted': '已静音',
   'web.conference.showRoster': '显示参会者',
   // ---- web.conference: edge-case states ----
   'web.conference.permissionDeniedHint':
@@ -1255,14 +1241,11 @@ export const zh: Messages = {
   'mobile.auth.missingFields': '请输入邮箱和密码。',
   'mobile.auth.invalidCredentials': '邮箱或密码不对。',
   'mobile.auth.signInFailed': '没能登录，请检查网络后重试。',
-  'mobile.settings.signedInAs': '已登录：{email}',
-  'mobile.settings.signedOut': '你还没有登录。',
   'mobile.settings.audio.voiceProcessingHint':
     '打开或关闭手机的语音处理。关闭后，播放译文时麦克风会暂停。会议音频不受影响。',
   'mobile.settings.audio.lockedHint': '手机会把这一项和回声消除一起打开或关闭。',
 
   // Buying happens on the web; the phone only links there.
-  'mobile.settings.buyOnWeb': '在网页上购买点数',
 
   // Account preferences on the phone's Settings.
   'mobile.settings.sync.note': '你的翻译设置会在所有设备间同步。',
@@ -1279,7 +1262,6 @@ export const zh: Messages = {
   'mobile.home.greetingAfternoon': '下午好',
   'mobile.home.greetingEvening': '晚上好',
   'mobile.home.startTitle': '开始',
-  'mobile.home.translateHint': '面对面交谈时，说话并收听译文。',
   'mobile.home.meetingHint': '视频通话，每个人都用自己的语言收听。',
   'mobile.home.libraryHint': '查看以往的对话及其纪要。',
   'mobile.home.recentTitle': '最近',
@@ -1625,7 +1607,6 @@ export const zh: Messages = {
   'extension.overlay.collapseLabel': '收起 Chatofy',
   'extension.overlay.voice': '音色',
   'extension.overlay.voiceFemale': '女声',
-  'extension.overlay.voiceMale': '男声',
   'extension.overlay.pillLive': 'Chatofy 正在录制这次通话的声音，打开可停止',
   'extension.overlay.pillIdle': '打开 Chatofy',
   'extension.overlay.firstTimeShortcut':
