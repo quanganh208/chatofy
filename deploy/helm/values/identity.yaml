@@ -38,6 +38,22 @@ env:
   # address this yields; confirm it from two distinct source IPs before relying
   # on it (a wrong count puts every client in one bucket).
   TRUST_PROXY_HOPS: '2'
+  # Trust the staging mail sink's CA (chatofy-infra mailSink) on top of the
+  # system roots: the API's SMTP transport always verifies the server. When
+  # the ConfigMap is absent the file is too, and Node only logs a warning.
+  NODE_EXTRA_CA_CERTS: /etc/chatofy-mail-sink-ca/ca.crt
+
+# The mail sink's CA certificate (public), optional so a cluster without the
+# sink still starts this pod.
+volumes:
+  - name: mail-sink-ca
+    configMap:
+      name: mail-sink-ca
+      optional: true
+volumeMounts:
+  - name: mail-sink-ca
+    mountPath: /etc/chatofy-mail-sink-ca
+    readOnly: true
 
 resources:
   requests:

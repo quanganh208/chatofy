@@ -6,7 +6,8 @@ name: Helm
 # cannot see (no catch-all route, /internal never routed, the signing key on
 # identity alone, socket services single-replica, probes, limits, pinned
 # images), and check-infra-manifests.sh for the infra chart (cloud placement,
-# cloudflared's label, no Secret rendered, private encrypted backups).
+# cloudflared's label, no Secret rendered but the staging mail sink's TLS
+# pair, private encrypted backups, the mail sink relaying nothing).
 # shellcheck covers the k3s node scripts under deploy/k3s and the rollout
 # scripts under deploy/k8s, whose manifests kubeconform validates, whose
 # change map has its own test, and whose Pod Security check the rendered
@@ -105,6 +106,7 @@ jobs:
           done
           helm lint --strict deploy/helm/chatofy-routing
           helm lint --strict deploy/helm/chatofy-infra -f deploy/helm/chatofy-infra/ci/render-values.yaml
+          helm lint --strict deploy/helm/chatofy-infra -f deploy/helm/chatofy-infra/ci/render-values.yaml -f deploy/helm/chatofy-infra/values-staging.yaml
 
       - name: Check rendered manifests
         run: deploy/helm/check-rendered-manifests.sh "$RUNNER_TEMP/rendered"

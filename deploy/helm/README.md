@@ -4,20 +4,22 @@ Charts for running the split API on k3s. Nothing here is deployed yet: prod
 still runs the monolith on compose, and CI (`.github/workflows/helm.yml`) only
 lints, renders and validates these charts.
 
-| Path                          | What it is                                                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `chatofy-service/`            | One service: a Deployment, its ClusterIP Service and, for a schema owner, a migrate hook Job. Installed once per service.       |
-| `values/<svc>.yaml`           | Per-service values: identity, workspace, billing, conference, realtime-translate, web, local-stt, local-tts.                    |
-| `chatofy-routing/`            | Traefik IngressRoutes and Middleware, the ingress NetworkPolicies, and the HelmChartConfig that sets Traefik's trusted proxies. |
-| `check-rendered-manifests.sh` | Renders everything and asserts the invariants below; also proves the charts' own guards refuse bad values.                      |
-| `chatofy-infra/`              | Postgres, Redis, the cloudflared connector, the nightly encrypted backup to R2, and the Postgres/Redis NetworkPolicies.         |
-| `check-infra-manifests.sh`    | Renders the infra chart with the routing chart and asserts the invariants in "The infra chart" below.                           |
-| `*.py`                        | The check's assertions, including the comparison with the API's split-env and internal-route tables.                            |
+| Path                          | What it is                                                                                                                                           |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chatofy-service/`            | One service: a Deployment, its ClusterIP Service and, for a schema owner, a migrate hook Job. Installed once per service.                            |
+| `values/<svc>.yaml`           | Per-service values: identity, workspace, billing, conference, realtime-translate, web, local-stt, local-tts.                                         |
+| `chatofy-routing/`            | Traefik IngressRoutes and Middleware, the ingress NetworkPolicies, and the HelmChartConfig that sets Traefik's trusted proxies.                      |
+| `check-rendered-manifests.sh` | Renders everything and asserts the invariants below; also proves the charts' own guards refuse bad values.                                           |
+| `chatofy-infra/`              | Postgres, Redis, the cloudflared connector, the nightly encrypted backup to R2, the Postgres/Redis NetworkPolicies, and staging's Mailpit mail sink. |
+| `check-infra-manifests.sh`    | Renders the infra chart with the routing chart and asserts the invariants in "The infra chart" below.                                                |
+| `*.py`                        | The check's assertions, including the comparison with the API's split-env and internal-route tables.                                                 |
 
 ## The infra chart
 
-`chatofy-infra` is installed once, before the services, with a values file kept
-outside the repo (`backup.ageRecipient` at least). The k3s bootstrap that comes
+`chatofy-infra` is installed once, before the services, with
+`chatofy-infra/values-staging.yaml` and a values file kept outside the repo
+(`backup.ageRecipient` at least). Pass both on every upgrade; the workflows
+never upgrade this chart. The k3s bootstrap that comes
 before it is in [`../k3s/README.md`](../k3s/README.md).
 
 - **Cloud node only.** Every pod selects `site=cloud` and tolerates nothing.
@@ -35,9 +37,27 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
   ciphertext goes to the private `chatofy-db-backups` bucket with a
   bucket-scoped token; the newest 14 are kept. The decrypting key exists only
   on the operator's desktop (`deploy/k3s/restore-drill.sh`).
-- **Secrets by reference.** The chart renders no Secret.
+- **Secrets by reference.** The chart renders no Secret but the mail sink's
+  generated TLS pair (below).
   [`chatofy-infra/secrets.example.yaml`](chatofy-infra/secrets.example.yaml)
   lists the four it reads, keys only.
+- **Mail sink (staging).** `mailSink.enabled` (off by default, on in
+  `values-staging.yaml`) runs Mailpit, so a registration's verification mail
+  is caught and the flow can finish. No relay is configured, so nothing
+  reaches a real mailbox. Its Service carries SMTP 1025 only, and a
+  NetworkPolicy admits identity and workspace alone. Read mail with
+  `kubectl -n chatofy port-forward deploy/mailpit 8025:8025`. Their
+  `<svc>-env` set `SMTP_HOST=mailpit.chatofy.svc`, `SMTP_PORT=1025`, any
+  `SMTP_USER`/`SMTP_PASS` and a `MAIL_FROM`.
+  The API's SMTP transport always uses implicit TLS and verifies the server.
+  The chart generates a CA, signs Mailpit's certificate with it and drops the
+  CA key. The certificate and key go in the Secret `mailpit-tls`, the CA
+  certificate in the ConfigMap `mail-sink-ca`. identity's and workspace's repo
+  values mount that ConfigMap (`optional`, so a cluster without the sink still
+  starts them) and point `NODE_EXTRA_CA_CERTS` at it, so a CD upgrade keeps
+  the trust. Upgrades look both objects up and keep them. To rotate, delete
+  both, upgrade the chart, then restart identity and workspace: Node reads the
+  extra CA only at start.
 
 ## Install
 
@@ -129,7 +149,7 @@ so it needs cluster-admin. For a namespace-scoped install, set both
   Pods carry `chatofy.db-client` (the four schema owners and their migrate
   jobs) and `chatofy.redis-client` (the five API services) for the infra
   chart's Postgres and Redis policies. Any other pod added to the namespace
-  (Mailpit, for example) needs its own allow policy. The check compares each
+  needs its own allow policy, as the infra chart's mail sink has. The check compares each
   policy's callers with `INTERNAL_ROUTES` in
   `apps/api/src/libs/internal-http/internal-route-allowlist.ts`.
 - **Kubelet probes under default-deny.** k3s enforces NetworkPolicy with
@@ -192,13 +212,26 @@ value everywhere it appears. Key meanings are in
 Every `<SVC>_DATABASE_URL` carries `?schema=<svc>`. The migrate job's Prisma
 config refuses a URL without it.
 
+Staging sets no `R2_*`. Its database is scrubbed from prod and still names
+prod object keys, so pointing staging at the prod media bucket would let a
+staging delete remove a prod object. With `R2_*` unset the API boots with one
+warning and refuses avatar and conversation-audio uploads; everything else
+works. Staging gets media storage once it has its own bucket and token.
+
 ## Before the first install
 
 - `TRUST_PROXY_HOPS` is `2` in the values (cloudflared, then Traefik). Measure
   it from two distinct source IPs before relying on it. A wrong count puts every
   client in identity's single auth-throttle bucket.
 - The `chatofy-migrate` and `chatofy-web` images must be published before
-  their releases can pull them.
+  their releases can pull them. `chatofy-web:staging-<sha>` is built only
+  while the repository variables `STAGING_API_BASE_URL`
+  (`https://chatofy-next-api.quanganh208.dev`) and
+  `STAGING_R2_PUBLIC_BASE_URL` are set. The latter is
+  `https://chatofy-next-cdn.quanganh208.dev`, a hostname reserved for a
+  staging bucket that does not exist yet: the web uses it only for its CSP
+  `img-src`, and it must never be the prod media origin. Install web with
+  `--set image.tag=staging-<sha>`.
 - The namespace comes from `deploy/k8s/namespace.yaml`, which enforces Pod
   Security `restricted`; every chart pod meets it (`helm.yml` checks the
   rendered charts with `deploy/k8s/check-pod-security.py`). For the same
