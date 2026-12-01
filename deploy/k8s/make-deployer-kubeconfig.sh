@@ -50,6 +50,11 @@ require_commands kubectl realpath
 
 k() { kubectl --request-timeout=20s "$@"; }
 
+# The account's bounds rest on the namespace's Pod Security (namespace.yaml):
+# no credential is minted for a namespace that does not enforce it.
+enforce=$(k get namespace "$NAMESPACE" -o 'jsonpath={.metadata.labels.pod-security\.kubernetes\.io/enforce}')
+[[ $enforce == restricted ]] ||
+  die "namespace $NAMESPACE enforces Pod Security '${enforce:-nothing}', not restricted: kubectl apply -f deploy/k8s/namespace.yaml first"
 k -n "$NAMESPACE" get serviceaccount "$ACCOUNT" -o name >/dev/null ||
   die "ServiceAccount $NAMESPACE/$ACCOUNT not found: kubectl apply -f deploy/k8s/deployer-rbac.yaml first"
 

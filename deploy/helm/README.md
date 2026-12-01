@@ -198,6 +198,12 @@ config refuses a URL without it.
   boot without one until the schema makes them optional for split mains.
 - The `chatofy-migrate` and `chatofy-web` images must be published before
   their releases can pull them.
+- The namespace comes from `deploy/k8s/namespace.yaml`, which enforces Pod
+  Security `restricted`; every chart pod meets it (`helm.yml` checks the
+  rendered charts with `deploy/k8s/check-pod-security.py`). For the same
+  reason the speech sidecars mount their model directories through PVCs bound
+  to the local PVs in `deploy/k8s/speech-model-volumes.yaml`, not hostPath;
+  apply that file before installing local-stt or local-tts.
 - Confirm that pods pass their probes with the default-deny policy applied
   (see "Kubelet probes under default-deny" above). Confirm that the
   cloud node's `spec.podCIDR` matches `traefik.trustedIPs`, that the

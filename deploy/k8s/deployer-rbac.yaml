@@ -1,9 +1,10 @@
 # The identity .github/workflows/deploy-k8s.yml acts as: ServiceAccount
 # `deployer` in `chatofy`, bound to a Role in that namespace only. No
-# ClusterRole and no ClusterRoleBinding, so it cannot read or change anything
-# outside `chatofy` (kube-system, nodes, CRDs, other namespaces).
+# ClusterRole and no ClusterRoleBinding, so it has no API rights outside
+# `chatofy` (kube-system, nodes, CRDs, other namespaces). That it cannot reach
+# them through a pod depends on the namespace's Pod Security (below).
 #
-# Applied once by the operator with the admin kubeconfig:
+# Applied once by the operator with the admin kubeconfig, after namespace.yaml:
 #   kubectl apply -f deploy/k8s/deployer-rbac.yaml
 # then deploy/k8s/make-deployer-kubeconfig.sh mints a time-bound token for it.
 #
@@ -28,6 +29,15 @@
 # (the chatofy-routing chart is installed by the operator, it needs
 # cluster-admin), the infra chart's StatefulSets, exec, port-forward, and
 # Secrets.
+#
+#   - configmaps also hold `deploy-holds` (deploy/k8s/deploy-hold.sh).
+#
+# These bounds hold only together with Pod Security `restricted` on the
+# namespace (namespace.yaml). Without it, a Deployment this account creates
+# could run privileged or mount a host path on a node, and from the server
+# node read the k3s token: the whole cluster. With it, its pods are non-root,
+# unprivileged, with every capability dropped and no host volumes. Never
+# apply this Role to a namespace without that label.
 #
 # Residual power, stated plainly: whoever can create a Deployment or a Job in
 # a namespace can start a pod that mounts any Secret there. This Role cannot

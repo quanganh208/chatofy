@@ -129,7 +129,9 @@ Wait for the OCI cost gate first: no k3s install before it has passed.
    The recipient for the chart is `age-keygen -y ~/.config/chatofy/backup-age.key`.
    The private key never leaves the desktop; back it up offline, or the dumps
    are unreadable.
-9. **Namespace, Secrets and infra**: `kubectl create namespace chatofy`, then
+9. **Namespace, Secrets and infra**: `kubectl apply -f deploy/k8s/namespace.yaml`
+   (the namespace, with Pod Security `restricted` enforced; never a bare
+   `kubectl create namespace`, which would leave it unenforced), then
    create the four Secrets in
    [`../helm/chatofy-infra/secrets.example.yaml`](../helm/chatofy-infra/secrets.example.yaml)
    from env files outside the repo, then
@@ -140,7 +142,10 @@ Wait for the OCI cost gate first: no k3s install before it has passed.
    ```
 
    That values file holds `backup.ageRecipient` (public, but per cluster).
-   Install `chatofy-routing` after it (see `deploy/helm/README.md`).
+   Install `chatofy-routing` after it (see `deploy/helm/README.md`). Before
+   the speech sidecars, `kubectl apply -f deploy/k8s/speech-model-volumes.yaml`;
+   before CD, `deploy/k8s/deployer-rbac.yaml` and its kubeconfig
+   (`docs/deployment-guide.md`, "Per-service rollouts").
 
 10. **Backup and restore**:
     `kubectl -n chatofy create job --from=cronjob/pg-backup pg-backup-manual`,

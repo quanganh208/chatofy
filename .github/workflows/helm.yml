@@ -8,8 +8,9 @@ name: Helm
 # images), and check-infra-manifests.sh for the infra chart (cloud placement,
 # cloudflared's label, no Secret rendered, private encrypted backups).
 # shellcheck covers the k3s node scripts under deploy/k3s and the rollout
-# scripts under deploy/k8s, whose deployer RBAC kubeconform validates and
-# whose change map has its own test. Nothing here deploys or installs k3s.
+# scripts under deploy/k8s, whose manifests kubeconform validates, whose
+# change map has its own test, and whose Pod Security check the rendered
+# charts must pass. Nothing here deploys or installs k3s.
 
 on:
   pull_request:
@@ -112,6 +113,11 @@ jobs:
       - name: Check rendered infra manifests
         run: deploy/helm/check-infra-manifests.sh "$RUNNER_TEMP/rendered-infra"
 
+      # The namespace enforces Pod Security restricted (deploy/k8s/namespace.yaml),
+      # so a chart pod that drifts past it would be refused at install time.
+      - name: Check Pod Security
+        run: python deploy/k8s/check-pod-security.py restricted "$RUNNER_TEMP"/rendered/*.yaml "$RUNNER_TEMP"/rendered-infra/*.yaml
+
       - name: Shellcheck
         run: shellcheck -x deploy/k3s/*.sh deploy/helm/*.sh deploy/k8s/*.sh
 
@@ -127,4 +133,4 @@ jobs:
             "$RUNNER_TEMP"/rendered/*.yaml \
             "$RUNNER_TEMP"/rendered-infra/*.yaml \
             deploy/helm/chatofy-infra/secrets.example.yaml \
-            deploy/k8s/deployer-rbac.yaml
+            deploy/k8s/*.yaml

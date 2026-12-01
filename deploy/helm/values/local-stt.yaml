@@ -55,10 +55,13 @@ resources:
     memory: 5120Mi
 
 volumes:
+  # A PVC bound to a local PV on the desktop's ~/chatofy/models/stt, which the
+  # operator creates (deploy/k8s/speech-model-volumes.yaml). Not a hostPath:
+  # the namespace enforces Pod Security restricted, which refuses one.
   - name: models
-    hostPath:
-      path: /home/quanganh208/chatofy/models/stt
-      type: Directory
+    persistentVolumeClaim:
+      claimName: local-stt-models
+      readOnly: true
 volumeMounts:
   - name: models
     mountPath: /app/models
