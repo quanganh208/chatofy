@@ -82,15 +82,22 @@ write_if_changed() {
 # other site's pod subnet until k3s itself restarts. Pods on one site then
 # cannot reach the other: realtime-translate on the desktop loses Redis and
 # Postgres on the cloud. Restarting k3s leaves running pods alone.
+# PartOf carries a stop and a restart, but not a start: after
+# `systemctl stop tailscaled` and a later start, k3s would stay down. The
+# second drop-in makes starting tailscaled start k3s too.
 follow_tailscaled() {
-  local unit="$1"
-  if write_if_changed "/etc/systemd/system/$unit.service.d/10-follow-tailscaled.conf" \
+  local unit="$1" changed=false
+  write_if_changed "/etc/systemd/system/$unit.service.d/10-follow-tailscaled.conf" \
 "[Unit]
 After=tailscaled.service
 Wants=tailscaled.service
-PartOf=tailscaled.service"; then
+PartOf=tailscaled.service" && changed=true
+  write_if_changed "/etc/systemd/system/tailscaled.service.d/10-start-$unit.conf" \
+"[Unit]
+Wants=$unit.service" && changed=true
+  if $changed; then
     systemctl daemon-reload
-    log "$unit now restarts with tailscaled"
+    log "$unit now stops, starts and restarts with tailscaled"
   fi
 }
 
