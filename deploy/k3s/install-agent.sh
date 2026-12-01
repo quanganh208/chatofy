@@ -38,6 +38,11 @@ readonly AGENT_UNINSTALL=/usr/local/bin/k3s-agent-uninstall.sh
 # (about 7 GiB measured with the desktop session open). Reasoning and the
 # resulting allocatable are in deploy/k3s/README.md (Desktop memory).
 readonly DESKTOP_SYSTEM_RESERVED_MEMORY=17Gi
+# CPU held back from the scheduler. A reservation only shapes allocatable; it
+# is not enforced on the Docker VM, while every on-prem pod that matters is
+# capped by its own limit (Guaranteed QoS in prod). One CPU keeps the host
+# responsive and leaves 14.5 for the speech pods, which throttled at 11.5.
+readonly DESKTOP_SYSTEM_RESERVED_CPU=1
 
 usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "$0"; }
 
@@ -86,7 +91,7 @@ node-taint:
   - site=onprem:NoSchedule
 kubelet-arg:
   - \"address=$ts_ip\"
-  - \"system-reserved=cpu=4,memory=$DESKTOP_SYSTEM_RESERVED_MEMORY\"
+  - \"system-reserved=cpu=$DESKTOP_SYSTEM_RESERVED_CPU,memory=$DESKTOP_SYSTEM_RESERVED_MEMORY\"
   - \"kube-reserved=cpu=500m,memory=1Gi\"
   - \"eviction-hard=memory.available<1Gi,nodefs.available<10%,imagefs.available<15%\"
   - \"eviction-soft=memory.available<2Gi\"

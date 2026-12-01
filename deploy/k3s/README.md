@@ -42,7 +42,7 @@ promises pods memory the host is already using:
 
 | Setting           | Value                                         | Why                                                   |
 | ----------------- | --------------------------------------------- | ----------------------------------------------------- |
-| `system-reserved` | `memory=17Gi`, `cpu=4`                        | Docker Desktop VM 9.7 GiB + host about 7 GiB          |
+| `system-reserved` | `memory=17Gi`, `cpu=1`                        | Docker Desktop VM 9.7 GiB + host about 7 GiB; CPU is not enforced, and the speech pods need it (allocatable 14.5) |
 | `kube-reserved`   | `memory=1Gi`, `cpu=500m`                      | k3s agent, containerd, flannel                        |
 | `eviction-hard`   | `memory.available<1Gi`, disk 10% / images 15% | last line before the kernel OOM killer picks a victim |
 | `eviction-soft`   | `memory.available<2Gi` for 90 s               | evict pods first, before the VM and prod feel it      |

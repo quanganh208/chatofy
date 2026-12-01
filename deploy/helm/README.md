@@ -36,9 +36,10 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
   from a Secret) admits only `chatofy.redis-client` pods. Redis is pinned to
   the version compose prod runs (8.10.1), so an RDB copied either way at the
   cutover or a full rollback loads.
-- **Backup.** At 02:00 Asia/Ho_Chi_Minh, `pg_dump -Fc` streams into `age -r` and the
-  ciphertext goes to the private `chatofy-db-backups` bucket with a
-  bucket-scoped token; the newest 14 are kept. The decrypting key exists only
+- **Backup.** At 02:00 Asia/Ho_Chi_Minh (prod: every six hours), `pg_dump -Fc`
+  streams into `age -r` and the ciphertext goes to the private
+  `chatofy-db-backups` bucket with a bucket-scoped token; the newest 14 are
+  kept (prod: 56, the same two weeks). The decrypting key exists only
   on the operator's desktop (`deploy/k3s/restore-drill.sh`).
 - **Secrets by reference.** The chart renders no Secret but the mail sink's
   generated TLS pair (below). Helm stores rendered manifests in its release
@@ -287,22 +288,25 @@ workspace-env, which staging leaves unset.
 **Speech QoS in prod.** On the desktop, earlyoom kills by kernel badness, and
 a Burstable pod scores above 1000, so prod speech would die before a browser.
 A Guaranteed pod scores lowest, at the price of a CPU limit. The prod overlays
-set local-stt to 7000m and local-tts to 4250m, with memory
-at the staging limits (5120Mi, 4Gi). With realtime-translate's 250m request
-that is all 11500m of the node's 11500m and 9.5 GiB of its 12.2 GiB.
-It is the largest pair that fits, and it still throttles. Measured on staging
-on 2026-12-01: one 155 s baseline recording, replayed with voice on, with
-`cpu.stat` read before and after.
+set local-stt to 10000m and local-tts to 4250m, with memory
+at the staging limits (5120Mi, 4Gi). The desktop reserves 1 CPU for the
+system (`deploy/k3s/install-agent.sh`), so its allocatable is 14500m; with
+realtime-translate's 250m request the pair takes all 14500m of it and 9.5 GiB
+of its 12.2 GiB. The rows below were measured on staging on 2026-12-01, when
+4 CPUs were reserved and the node had 11500m: one 155 s baseline recording,
+replayed with voice on, with `cpu.stat` read before and after.
 
-| CPU limits (STT / TTS)  | Throttled periods (STT / TTS) | First audio p50 / p90 |
-| ----------------------- | ----------------------------- | --------------------- |
-| none (staging shape)    | 0 / 0                         | 2550 / 3544 ms        |
-| 6000m / 3000m           | 40% / 71%                     | 3184 / 4904 ms        |
-| 7000m / 4250m (shipped) | 27% / 7%                      | 2674 / 3833 ms        |
+| CPU limits (STT / TTS)    | Throttled periods (STT / TTS) | First audio p50 / p90 |
+| ------------------------- | ----------------------------- | --------------------- |
+| none (staging shape)      | 0 / 0                         | 2550 / 3544 ms        |
+| 6000m / 3000m             | 40% / 71%                     | 3184 / 4904 ms        |
+| 7000m / 4250m             | 27% / 7%                      | 2674 / 3833 ms        |
+| 10000m / 4250m (shipped)  | measurement pending           | measurement pending   |
 
-The <5% target is out of reach on this node while local-stt runs 4 lanes x 4
-onnx threads. One run per row, so read the latency columns as about +120 ms
-p50 for the shipped pair, not as exact figures.
+At 11500m the <5% target was out of reach while local-stt runs 4 lanes x 4
+onnx threads; 7000m cost about +120 ms p50 (one run per row, so read the
+latency columns as indicative). The shipped 10000m pair has not been measured
+yet.
 
 ## Checking locally
 
