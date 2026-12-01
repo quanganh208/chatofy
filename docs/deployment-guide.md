@@ -883,7 +883,11 @@ person can tell a killed rollout from one still running.
 [`DEPLOY_TARGET=<staging|prod> deploy/k8s/roll-out-release.sh <svc> <tag> <origin>`](../deploy/k8s/roll-out-release.sh),
 stopping at the first failure. The target is required. A by-hand prod rollout
 (the cutover) uses the same command under the admin kubeconfig; prod web takes
-only a `prod-<sha>` tag.
+only a `prod-<sha>` tag. Before DNS points the prod hostnames at the cluster,
+the cutover passes `SMOKE=in-cluster` and `-` as the origin: the same smoke
+checks run through `kubectl port-forward` to the new pods, skipping Traefik and
+the tunnel, so the external smoke still runs after the DNS flip. CD never sets
+it, and its deployer cannot port-forward.
 
 1. Schema owners (identity, workspace, billing, conference):
    [`deploy/k8s/backup-schema.sh <svc>`](../deploy/k8s/backup-schema.sh). It
