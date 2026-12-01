@@ -49,7 +49,6 @@ export const en = {
   'common.preferences.resetFailed': 'Couldn’t reset. Check your connection and try again.',
   'common.preferences.resetDone': 'Preferences reset',
   // Mic processing: named as Saydi names them, because that is what people compare.
-  'common.audio.title': 'Audio settings',
   'common.audio.echoCancellation': 'Echo cancellation',
   'common.audio.noiseSuppression': 'Noise suppression',
   'common.audio.autoGainControl': 'Automatic gain control',
@@ -86,15 +85,10 @@ export const en = {
   // permission hint points at a browser on one and the Settings app on the other.
   // `i18n-shared-keys.spec.ts` fails when a web key and a mobile key say the same
   // thing again.
-  'common.conference.lobbyTitle': 'Video meetings',
   'common.conference.create': 'New meeting',
-  'common.conference.join': 'Join meeting',
   'common.conference.yourName': 'Your name',
   'common.conference.yourNamePlaceholder': 'How others see you',
-  'common.conference.roomId': 'Meeting code',
-  'common.conference.roomIdPlaceholder': 'Enter a meeting code',
   'common.conference.sourceLanguage': 'Your language',
-  'common.conference.start': 'Start',
   'common.conference.leave': 'Leave',
   'common.conference.waiting': 'Waiting for others to join…',
   'common.conference.connecting': 'Connecting…',
@@ -251,7 +245,6 @@ export const en = {
   // languages; putting it here would invite a translator to render it and buy
   // nothing in return.
   'web.chrome.skipToContent': 'Skip to content',
-  'web.chrome.productNav': 'Product',
   // Two items, one per conversation mode: each is its own page.
   'web.chrome.navTranslate': 'One-way translation',
   'web.chrome.navTranslateTwoWay': 'Two-way translation',
@@ -846,12 +839,6 @@ export const en = {
   'web.preferences.aiContext.glossary': 'Preferred translations',
   // Says what a pair IS and what it is not, because the second half is the part
   // people get wrong: a pair is not a find-and-replace.
-  'web.preferences.aiContext.glossaryHint':
-    'How a term should be translated. Write it in at least two languages. The translator uses the two languages of the conversation, in either direction, and only when the term is actually said.',
-  'web.preferences.aiContext.glossaryTooLong':
-    'Keep each one to a word or short phrase, up to {max} words. Shorten this pair, or remove it.',
-  'web.preferences.aiContext.glossaryAdd': 'Add pair',
-  'web.preferences.aiContext.glossaryRemove': 'Remove this pair',
   'web.preferences.aiContext.glossaryLink': 'Glossary',
   'web.preferences.aiContext.glossaryLinkNone': 'None',
   'web.preferences.aiContext.glossaryLinkHint': 'Terms from this glossary guide the translation.',
@@ -1393,7 +1380,6 @@ export const en = {
   // ---- web.conference: video conferencing lobby + in-call screen ----
   'web.conference.joining': 'Joining…',
   // ---- web.conference: in-call control bar ----
-  'web.conference.muted': 'Muted',
   'web.conference.showRoster': 'Show participants',
   // ---- web.conference: edge-case states (Phase 5) ----
   'web.conference.permissionDeniedHint':
@@ -1604,15 +1590,12 @@ export const en = {
   'mobile.auth.missingFields': 'Enter your email and password.',
   'mobile.auth.invalidCredentials': 'Wrong email or password.',
   'mobile.auth.signInFailed': 'Couldn’t sign in. Check your connection and try again.',
-  'mobile.settings.signedInAs': 'Signed in as {email}',
-  'mobile.settings.signedOut': 'You’re not signed in.',
   'mobile.settings.audio.voiceProcessingHint':
     'Turns the phone’s voice processing on or off. When off, the microphone pauses while a translation plays. Meeting audio isn’t affected.',
   'mobile.settings.audio.lockedHint':
     'The phone turns this on and off together with echo cancellation.',
 
   // Buying happens on the web; the phone only links there.
-  'mobile.settings.buyOnWeb': 'Buy credits on the web',
 
   // Account preferences on the phone's Settings.
   'mobile.settings.sync.note': 'Your translation settings sync across your devices.',
@@ -1631,7 +1614,6 @@ export const en = {
   'mobile.home.greetingAfternoon': 'Good afternoon',
   'mobile.home.greetingEvening': 'Good evening',
   'mobile.home.startTitle': 'Start',
-  'mobile.home.translateHint': 'Speak and hear the translation, face to face.',
   'mobile.home.meetingHint': 'Video calls where everyone hears their own language.',
   'mobile.home.libraryHint': 'Read past conversations and their minutes.',
   'mobile.home.recentTitle': 'Recent',
@@ -2067,7 +2049,6 @@ export const en = {
   'extension.overlay.collapseLabel': 'Collapse Chatofy',
   'extension.overlay.voice': 'Voice',
   'extension.overlay.voiceFemale': 'Female voice',
-  'extension.overlay.voiceMale': 'Male voice',
   'extension.overlay.pillLive': 'Chatofy is recording this call’s audio. Open to stop',
   'extension.overlay.pillIdle': 'Open Chatofy',
   'extension.overlay.firstTimeShortcut':

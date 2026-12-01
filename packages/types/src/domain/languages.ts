@@ -217,6 +217,28 @@ export function pairLanguages(pair: LanguagePair): [LanguageCode, LanguageCode] 
 }
 
 /**
+ * Whether a conversation in `pair` can be run two-way at all: a named source,
+ * and two languages the shipped identification can tell apart. Where it cannot,
+ * the one-way / two-way choice is not offered.
+ */
+export function canRunTwoWay(pair: SessionLanguagePair): boolean {
+  return pair.source !== AUTO_DETECT && canIdentify(pair, true);
+}
+
+/**
+ * The languages a conversation in `pair` is stored under. Auto-detected, the
+ * target first and then every other registry language (see
+ * {@link detectConversationLanguages}), because "more than two" is what marks
+ * the conversation as auto-detected when it is read back. Declared or two-way,
+ * the pair, source first.
+ */
+export function storedLanguages(pair: SessionLanguagePair): LanguageCode[] {
+  return pair.source === AUTO_DETECT
+    ? detectConversationLanguages(pair.target)
+    : pairLanguages({ source: pair.source, target: pair.target });
+}
+
+/**
  * The languages a turn should be translated INTO.
  *
  * A single-language turn goes to every other language of the conversation. A
