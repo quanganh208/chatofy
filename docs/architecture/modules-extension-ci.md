@@ -6,8 +6,17 @@ Part of the [system architecture](../system-architecture.md).
 
 **API:**
 
-- `common/` — shared interceptors, filters, middleware, the global `JwtAuthGuard` and `@Public()`, exceptions, Swagger setup, types
-- `modules/` — feature modules:
+The feature modules below live under the service that owns them,
+`apps/api/src/services/<svc>/<module>/`, or under `apps/api/src/libs/` when
+several services need them: `translate/` in realtime-translate; `conversations/`,
+`minutes/`, `translation-contexts/`, `glossaries/` and `teams/` in workspace;
+`auth/`, `users/` and `preferences/` in identity; credits in billing;
+`conference/` in conference; `mail/`, `storage/`, `redis/`, `health/` and the
+provider registry in `libs`. How the services are cut and what keeps them apart:
+[Microservices on k3s](./microservices-and-k3s.md).
+
+- `libs/common/` — shared interceptors, filters, middleware, config, bootstrap, exceptions, Swagger setup, types; the global `JwtAuthGuard` and `@Public()` are in `libs/auth-guard/`
+- feature modules:
   - `translate/` — `POST /translate` and `/ws/translate` (voice translation between registered languages; REST behind the global `JwtAuthGuard`, WS checked at upgrade by `ws-auth.ts`)
     - `translate.controller.ts` — HTTP handler
     - `translate.gateway.ts` — WebSocket transport: validates against the shared contract, delegates
@@ -416,7 +425,7 @@ the split deployment will migrate:
    - the monolith chain must refuse to deploy over the result;
    - each service marks its baseline applied as its own role, then `migrate status` must be clean and the drift check must pass again.
 
-Until the cutover the monolith chain stays authoritative.
+Production has run on the four per-service chains since the cutover. The monolith chain is kept, with its drift check, until the rollback window closes, because the compose rollback store is built from it.
 
 **Moving the data at cutover.** `deploy/db-split/split-database.sh <admin-url>` (the four `<SVC>_SVC_PASSWORD` variables set, the application stopped) runs `01-roles-and-schemas.sql` through `04-verify.sql` in one transaction. A failed check therefore undoes the whole split.
 
@@ -465,11 +474,11 @@ Each service then runs `prisma migrate resolve --applied 0_init_<svc>` with its 
 - Suites without a database replace every client through `test/utils/database-client-stubs.ts`.
 - The `api-image` job builds the production image and loads each service's client inside it: the clients are compiled into the build output, not `node_modules`, so a missing one would only fail at boot.
 
-**Per-service images.** `apps/api/Dockerfile` takes `--build-arg SERVICE=<svc>` (identity, workspace, billing, conference, realtime-translate). Without it the build is the monolith image, file for file as before, which is what `deploy.yml` and `docker-compose.prod.yml` still run. A service image holds `dist/services/<svc>` (with its own generated client, if it owns a schema), `dist/libs`, the deployed `node_modules` and `package.json`, and runs `node $SERVICE_MAIN` (`dist/services/<svc>/main.js`). It leaves out the other services, `app.module`, the legacy `src/prisma`, the monolith's `.prisma` client and the credits CLI, which binds the monolith's database and runs from the monolith image.
+**Per-service images.** `apps/api/Dockerfile` takes `--build-arg SERVICE=<svc>` (identity, workspace, billing, conference, realtime-translate). Without it the build is the monolith image, file for file as before, which only `deploy.yml` and `docker-compose.prod.yml` still build, for the compose rollback store. A service image holds `dist/services/<svc>` (with its own generated client, if it owns a schema), `dist/libs`, the deployed `node_modules` and `package.json`, and runs `node $SERVICE_MAIN` (`dist/services/<svc>/main.js`). It leaves out the other services, `app.module`, the legacy `src/prisma`, the monolith's `.prisma` client and the credits CLI, which binds the monolith's database and runs from the monolith image.
 
 - `src/services/service-image-import-closure.spec.ts` walks each service's runtime imports in source and fails on any that leave `services/<svc>` and `libs`, or that load the monolith's `@prisma/client`. Shared code a service needs therefore lives under `libs`; `serialization-retry` moved to `libs/common/prisma` for this reason.
 - `apps/api/scripts/check-image-contents.sh <image> <svc>` checks a built image: only `<svc>` under `dist/services`, only its own generated client, the client loads, and the image's CMD run with no split configuration stops at `requireSplitEnv`'s refusal. `main.js` loads its whole module graph before that check, so the refusal proves every file it imports resolves inside the image. For identity it also hashes and verifies with `argon2`, the native dependency on the auth path.
-- `.github/workflows/images.yml` builds each image on native `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64) runners and checks it on both. A pull request builds without pushing, and only the image families its diff reaches (a `changes` job: API and migrate for `apps/api` and `deploy/db-split`, web for `apps/web`, all of them for the packages, the lockfile and the workflow). Every push to `main` builds everything, pushes each architecture by digest and publishes two-platform manifest lists (`scripts/publish-image-manifest.sh` asserts both platforms are listed). The speech sidecars `local-stt` and `local-tts` are built for amd64 only, tagged `<sha>`; a pull request rebuilds one only when its directory changed. Nothing deploys these images yet.
+- `.github/workflows/images.yml` builds each image on native `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64) runners and checks it on both. A pull request builds without pushing, and only the image families its diff reaches (a `changes` job: API and migrate for `apps/api` and `deploy/db-split`, web for `apps/web`, all of them for the packages, the lockfile and the workflow). Every push to `main` builds everything, pushes each architecture by digest and publishes two-platform manifest lists (`scripts/publish-image-manifest.sh` asserts both platforms are listed). The speech sidecars `local-stt` and `local-tts` are built for amd64 only, tagged `<sha>`; a pull request rebuilds one only when its directory changed. `deploy-k8s.yml` deploys these images to production; see [deployment-guide.md](../deployment-guide.md#per-service-rollouts-deploy-k8syml).
 
 | Image                                                                                          | Tag                           | Built from                                                         | Checked by                                 |
 | ---------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------ | ------------------------------------------ |
@@ -483,13 +492,11 @@ Each service then runs `prisma migrate resolve --applied 0_init_<svc>` with its 
 
 Deployed to production with `NODE_ENV=production` (disables Swagger `/docs`).
 
-Production itself is a second Docker stack on the maintainer's machine, running
-beside the dev stack and sharing nothing with it — separate compose project,
-ports and volumes — published through a Cloudflare Tunnel at
-`chatofy.quanganh208.dev` (web) and `chatofy-api.quanganh208.dev` (api). A
-GitHub Actions self-hosted runner on that same host deploys it, triggered by
-`workflow_run` on CI rather than by push, so the deploy follows CI instead of
-racing it — and only for a successful run that came from a push to this
-repository's own `main`, since `workflow_run` is reachable from a fork's pull
-request. Full detail, including the values that are forced rather than chosen
-and the rollback paths: [`deployment-guide.md`](../deployment-guide.md).
+Production runs these images on a two-node k3s cluster, published through a
+Cloudflare Tunnel whose connector runs in the cluster, at
+`chatofy.quanganh208.dev` (web) and `chatofy-api.quanganh208.dev` (api).
+`deploy-k8s.yml` deploys only the releases a merge changed, from a self-hosted
+runner on the desktop, triggered by `workflow_run` on CI and Images, and only
+for runs that came from a push to this repository's own `main`. The former
+compose stack and its `deploy.yml` stand down as the rollback store. Full
+detail: [`deployment-guide.md`](../deployment-guide.md#production-on-k3s).

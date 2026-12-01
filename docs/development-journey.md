@@ -1737,7 +1737,7 @@ intelligibility.
 
 The next step in the product, independent of any engine swap: have
 `services/local-tts` call `infer_stream`, seed that call, and revisit the clause
-splitter in `apps/api/src/modules/translate/audio/clause-splitter.ts` — it exists to
+splitter in `apps/api/src/services/realtime-translate/translate/audio/clause-splitter.ts` — it exists to
 work around exactly the streaming API the engine already has.
 
 The full report was removed from the repo together with the `plans/` tree. The
@@ -2504,7 +2504,7 @@ Measured as old against new ITN, line by line, every changed line read by hand:
 
 The first version changed 31 vicappunc lines and nearly all were wrong, which is what shaped the guards: a letter glued to a numeral is a unit (`15h`, `4d`); a lone `một`, `năm` or `ba` with a word after it is the article or the year (`vitamin c một thời gian`, `viêm gan c năm ngoái`); a classifier after the number is a count (`b hai tháng`); runs of consonants are abbreviations (`đc`, `bs`, `ml`, and the recognizer's own `kg`). A code review then found four more by hand, none in any corpus: a closing `không` folded in as a zero reversed the sentence (`phòng a hai không có ai` → `phòng A20 có ai`), a closing `năm` became a digit (`trại giam a hai mươi năm` → `A25`), the verbs `bê` and `xê` read as a trailing letter (`lên tầng hai bê đồ` → `2B đồ`), and a marker vouched across a full stop (`ở tầng. Mờ hai hôm nay` → `M2`). Each now has a spec. The one left is `acid folic m hai`, a chat abbreviation the recognizer does not write. What it costs: `F0` (indistinguishable from `phòng a không có ai`), `f một rất hấp dẫn` (the article guard), and multi-letter spellings like `vê tê vê ba`.
 
-Reproduce: the specs in `apps/api/src/modules/translate/providers/vietnamese-inverse-normalize.spec.ts`; `node benchmarks/stt/scripts/itn_holdout_check.mjs`; `node benchmarks/stt/scripts/itn_roundtrip_recall.mjs`.
+Reproduce: the specs in `apps/api/src/services/realtime-translate/translate/providers/vietnamese-inverse-normalize.spec.ts`; `node benchmarks/stt/scripts/itn_holdout_check.mjs`; `node benchmarks/stt/scripts/itn_roundtrip_recall.mjs`.
 
 ## Video conferencing: a mediasoup PoC, then a flagged build (05/10–25/10/2026)
 
@@ -2926,3 +2926,27 @@ The entry above blamed the ceiling cut for "since hoping?". Replaying the record
 - **The banded rule passed two of three bars and failed the third.** Decoding its 13 changed turns piece by piece with the prod models cost no words (21 vs 23 errors over 242 words), and its 4 new wordless pieces decoded empty. But the cosines it admits sit on the bar: 5 of 14 at 0.18–0.19, against a rejected minimum of 0.204, and two of those five are on Scribe-confirmed single-speaker recordings, which avoid a phantom only because the Silero gate drops the piece. The bar was also picked on the same recordings. Not shipped.
 - **Bigger attribution losses are in the clusterer.** One recording loses 202 words at every floor to an early merge of its two voices that never recovers, and the two-cluster cap costs about 80 words on the two three-speaker recordings.
 - **Spend:** none. CAM++ and the STT models ran locally from the host model folder; nothing touched the prod sidecars.
+
+## Production moves to five services on k3s across two sites (30/11–01/12/2026)
+
+The API was split into identity, workspace, billing, conference and realtime-translate, and production moved from the compose monolith to a k3s cluster: an OCI A1 node in Singapore (arm64, 4 OCPU / 24 GB) and the desktop (amd64), joined over Tailscale. The cutover ran 15:54–16:06 ICT on 01/12, about 12 minutes of downtime. Design: [system-architecture.md](./system-architecture.md#services-and-sites).
+
+- **Latency: the split is not slower.** The gate was first-audio p50 at most +100 ms against the monolith, measured from the client.
+  - The first split run failed at +869 ms. Nearly all of it was STT: the staging local-stt pod had a 4-CPU limit and was throttled in 68% of its CFS periods. Without the limit STT matched the monolith, but the run still read +376 ms.
+  - The remaining gap was the baseline's age. MT first token moved 275 ms between two monolith runs 25 minutes apart, so a days-old baseline could not judge the split.
+  - Run back to back in ABBA order (mono, split, split, mono; 5 recordings, 81 turns each, voice on), split won every pairing by 67–137 ms. Pooled: **split 2410 / 4367 ms against mono 2522 / 5293 ms (p50 / p95)**.
+  - The one cost the split adds by structure is the network: client minus server time rose from about 100 to about 135 ms, **+35 ms** for the Cloudflare → Singapore → desktop hairpin.
+- **Tailscale path.** Direct, not DERP, at an interface MTU of 1280, so flannel's VXLAN gives pods 1230. Two traps followed from it:
+  - cloudflared's QUIC dials timed out at that MTU and looped in restarts; pinning it to http2 fixed it.
+  - An unattended libc upgrade restarted `tailscaled`, which recreated `flannel.1`, and flannel never restored the route to the desktop's pod subnet. realtime-translate lost Postgres and Redis. The k3s units now stop, start and restart with `tailscaled`; after that a `tailscaled` restart brought the route back in 4 s.
+- **Drills on staging, all passed before the cutover.** Desktop off: everything but `/ws/translate` worked, and the socket was refused with 503 within 1 s. A 10 s Tailscale drop: a live turn rode through it. Revoke: both sockets closed with 1008 in 0.3–1.1 s. Identity outage: 503, never 1008. 32 of 32 internal-exposure checks passed: every `/internal` spelling refused from outside, and a wrong or missing caller token refused inside.
+- **Cost gate.** `check-a1-cost.sh --since 2026-11-30` found 8 usage rows and no SKU above $0; both A1 lines are metered at $0.
+- **Speech CPU on the desktop.** Prod speech runs with Guaranteed QoS at 10000m (STT) and 4250m (TTS), all of the node's allocatable after realtime-translate. They are throttled 7.9% and 8.8% of periods, against a target under 5%, with no first-audio regression (p50 2528 against 2550 ms unlimited). Accepted.
+- **Memory, 01/12 after the cutover** (`kubectl top`): the cloud node uses 2.8 GiB of 24 GB. identity 165 MiB, workspace 104, conference 104, billing 100, web 80, Postgres 38, Redis 5. On the desktop local-stt holds 3.4 GiB, local-tts 1.9 GiB and realtime-translate 92 MiB. The cloud pods' memory limits sum to 4 GiB, so the 2 / 12 fallback fits.
+- **Image sizes** (compressed, as the kubelet reports them): each API service about 185 MB, realtime-translate 181 MB, `chatofy-migrate` 140 MB, web 84 MB, local-stt 276 MB, local-tts 576 MB.
+- **Rehearsal and cutover.** On staging the restore, split, Redis copy and rollouts took about 4 minutes, and the fast rollback's scripts under 20 s. The rehearsal caught two script bugs: a pod whose process is `cat` gets 0 bytes through `kubectl exec -i` (the Redis snapshot now goes by `kubectl cp`), and a payment order that expired after the cutover was missed by the billing export (it now exports every order).
+- **After the cutover.** Owner reads, voice-off and voice-on translate replays, a conference echo and the web routes passed, with no pod restarts and no ERROR lines. Server first audio on the voice-on replay: p50 2557 ms over 11 turns.
+- **Open:**
+  - One voice-on attempt in three was refused with 503 at the socket upgrade ("Identity is unavailable") while identity logged nothing. The identity client's 1.5 s timeout is the suspect, not proven.
+  - The translated copy to a second meeting participant was not checked on prod: it needs a second real account.
+  - The owner credits CLI has no split-mode path, so it cannot run against production.

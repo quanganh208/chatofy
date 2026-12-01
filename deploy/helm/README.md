@@ -78,7 +78,7 @@ ConfigMaps, so the CD deployer (`deploy/k8s/deployer-rbac.yaml`) needs no
 access to Secrets. A release installed with the default driver is invisible to
 `.github/workflows/deploy-k8s.yml`. Rollouts after the first install and the
 rollback runbook are in
-[`docs/deployment-guide.md`](../../docs/deployment-guide.md#per-service-rollouts-deploy-k8syml-off-until-enabled).
+[`docs/deployment-guide.md`](../../docs/deployment-guide.md#per-service-rollouts-deploy-k8syml).
 
 ```bash
 export HELM_DRIVER=configmap
