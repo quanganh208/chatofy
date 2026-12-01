@@ -3,7 +3,7 @@ import type { LanguageCode } from '@chatofy/types';
 import type { PipelineTranslatorService } from '../services/pipeline-translator.service';
 import type { EventChannel } from './event-channel';
 import type { SourcePrior } from './turn-language-decision';
-import { LIVE_TRANSLATION_MODELS } from './translation-model-policy';
+
 import type { TurnSession } from './turn-session';
 
 /** True while the turn this work started on is still the socket's turn. */
@@ -238,7 +238,6 @@ export class LivePreview {
         // speaks aloud — never every target a fan-out turn eventually
         // translates into (see `docs/system-architecture.md`).
         target,
-        models: LIVE_TRANSLATION_MODELS,
         purpose: 'live',
         onChunk: (delta, restart) => {
           // Behind the same opt-in as the settled transcript, and for the same

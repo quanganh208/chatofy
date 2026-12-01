@@ -10,7 +10,7 @@ import type {
 } from './finished-segments';
 import { wordsLostAtSeam } from './seam-word-repair';
 import type { StreamSocket } from './stream-socket';
-import { FINAL_MODELS } from './translation-model-policy';
+import { TRANSLATION_BUDGET_KEY } from './translation-model-policy';
 import type { TranslationMap } from './turn-language-plan';
 import type { ScriptRetry } from '../../../../libs/text-translation/foreign-script-retry';
 
@@ -264,7 +264,7 @@ export class BlockRetranslator {
     if (!asked) {
       return this.refuse(socket, segmentIds, 'segments not all known here');
     }
-    const model = FINAL_MODELS[0] ?? '';
+    const model = TRANSLATION_BUDGET_KEY;
     if (!this.budget.canSpend(userId, model)) {
       this.warnBudgetSpent();
       return this.refuse(socket, segmentIds, 'budget spent');
@@ -298,7 +298,6 @@ export class BlockRetranslator {
         text: block.sourceText,
         source: block.recognition,
         targets: block.targets,
-        models: FINAL_MODELS,
         purpose: 'block',
         hints: block.hints,
         // A block is a final translation: it gets the one retry a turn's final

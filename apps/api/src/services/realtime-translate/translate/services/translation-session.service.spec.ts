@@ -799,11 +799,9 @@ describe('TranslationSessionService', () => {
       expect(transcribeAndTranslate).toHaveBeenCalledTimes(2);
     });
 
-    // Measured before the ladders were split: speculative traffic pushed the
-    // shared one past its per-minute ceiling and two live turns fell through to
-    // a model that took ten and eighteen seconds. Guesses and endings must not
-    // compete for the same model's quota, and neither may reach the slow one.
-    it('keeps guesses off the model the ending depends on, and both off the slow one', async () => {
+    // The host picks its own model from its row in the provider table; a list
+    // pinned here would only be intersected away by a host that does not serve it.
+    it('leaves the model of guesses and endings to the translation host', async () => {
       const { service, transcribeAndTranslate } = makeService();
       const socket = new FakeSocket();
       const sessionId = open(service, socket);
@@ -813,14 +811,11 @@ describe('TranslationSessionService', () => {
       service.pushFrame(socket, frame({ sessionId, sequence: 1 }));
       await service.end(socket);
 
-      const [guess, ending] = (
+      const requests = (
         transcribeAndTranslate.mock.calls as Array<[{ models?: string[] }]>
       ).map(([input]) => input.models);
-      expect(guess?.[0]).not.toBe(ending?.[0]);
-      for (const ladder of [guess, ending]) {
-        expect(ladder?.length).toBeGreaterThan(0);
-        expect(ladder?.some((model) => model.includes('gemma'))).toBe(false);
-      }
+      expect(requests.length).toBeGreaterThanOrEqual(2);
+      expect(requests.every((models) => models === undefined)).toBe(true);
     });
 
     it('does not spend a second request on audio that has not changed', () => {
@@ -1442,7 +1437,7 @@ describe('TranslationSessionService', () => {
       expect(socket.ofType('server.translation.partial')).toHaveLength(0);
     });
 
-    it('keeps guesses off the model the ending depends on', async () => {
+    it('leaves the live preview model to the translation host', async () => {
       const { service, translate } = makeService({
         transcribe: vi
           .fn()
@@ -1453,7 +1448,7 @@ describe('TranslationSessionService', () => {
       await openTurnWithTwoReads(service, socket);
 
       const [request] = translate.mock.calls[0] as [{ models?: string[] }];
-      expect(request.models).toEqual(['gemini-3.5-flash-lite']);
+      expect(request.models).toBeUndefined();
     });
   });
 

@@ -263,7 +263,7 @@ Same pipeline, different transport. Message bodies follow `clientEventSchema` /
      display group of two or more pieces, and again each time it grows. The
      server joins the transcripts it produced itself for that socket
      (`session/finished-segments.ts`, last 24 segments; no client text reaches
-     the model), translates them once with `FINAL_MODELS`, and answers
+     the model), translates them once on the host's own model, and answers
      `server.block.translated` (`session/block-retranslator.ts`). Every request
      is answered while the socket is open; a refusal (unknown segment, mixed
      plans, full queue, superseded, spent budget, failed call) is answered with

@@ -176,7 +176,7 @@ export const translationHintsSchema = z.object({
    * keeps the ceiling it already had.
    *
    * That cost is paid up to FIVE times per turn — `MAX_SPECULATIONS_PER_TURN`
-   * speculative passes (`translation-model-policy.ts`) plus the final one
+   * speculative passes (`session/translation-model-policy.ts`) plus the final one
    * (`translation-session.service.ts`) — and once more on the live preview
    * (`session/live-preview.ts`), which passes `session.hints` wholesale so the
    * preview and the spoken translation cannot disagree on a proper noun.
