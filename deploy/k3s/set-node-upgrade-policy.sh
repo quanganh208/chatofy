@@ -15,6 +15,11 @@
 #   - Unattended upgrades never reboot the node; a pending kernel is applied
 #     by a planned reboot.
 # Security-only origins are Ubuntu's default and are left as they are.
+#
+# The cost: deferred restarts and Tailscale updates wait for a person. Once a
+# month (within a week for a critical CVE), on each node: `needrestart -r l`,
+# upgrade tailscale, restart tailscaled (k3s follows it), and reboot if
+# /var/run/reboot-required exists.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -60,5 +65,11 @@ write_if_changed /etc/apt/apt.conf.d/52chatofy-no-reboot "$reboot_conf" &&
   log "unattended upgrades never reboot the node"
 tailscale set --auto-update=false
 log "tailscale auto-update off"
+
+# write_if_changed makes files 0600; apt, systemd and needrestart read these
+# as other users too, and none of them holds a secret.
+chmod 0644 /etc/needrestart/conf.d/50-chatofy-k3s.conf \
+  /etc/systemd/system/apt-daily-upgrade.timer.d/10-chatofy-night.conf \
+  /etc/apt/apt.conf.d/52chatofy-no-reboot
 
 log "next upgrade run: $(systemctl show apt-daily-upgrade.timer -p NextElapseUSecRealtime --value)"
