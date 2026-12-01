@@ -213,7 +213,11 @@ EOF
 k wait --for=condition=Ready "pod/$pod" --timeout=180s >/dev/null || die "$pod did not become Ready"
 
 # --- 4. Load -----------------------------------------------------------------
-k exec -i "$pod" -- sh -c 'umask 077 && cat > /data/incoming.rdb' <"$rdb"
+# kubectl cp, not `kubectl exec -i ... cat > file`: on this cluster an exec
+# whose own process is the cat (or dd) that reads stdin receives 0 bytes,
+# every time, over WebSocket and SPDY alike; the rehearsal caught it. cp
+# keeps the file's 0600 mode, and the sha256 below is still the guard.
+k cp "$rdb" "$pod:/data/incoming.rdb" >/dev/null
 remote_sum=$(k exec "$pod" -- sha256sum /data/incoming.rdb | cut -d' ' -f1)
 [[ $remote_sum == "$sum" ]] || die "the RDB arrived corrupted (sha256 differs)"
 out=$(k exec -i "$pod" -- env MAXMEMORY="$maxmemory" MAXMEMORY_POLICY=noeviction sh -s <"$CORE") ||
