@@ -10,9 +10,9 @@
  * names it: `GenerateRequestsPerMinutePerProjectPerModel`. A single total would
  * make a turn metric about live-translation headroom rise when a minutes pass
  * was throttled on `gemini-3.5-flash`, which spends a different bucket
- * entirely. It must still rise when a minutes pass is throttled on
- * `gemini-3.5-flash-lite`, because that IS the live translator's bucket — so
- * the split is by model and not by which provider hit the limit.
+ * entirely. Translation no longer runs on Gemini, so every cooldown recorded
+ * here now comes from minutes; the split by model keeps each bucket's pressure
+ * readable on its own.
  *
  * Observation only. The response to a rate limit belongs to the provider, which
  * already rotates keys and cools the pair that answered; a second reaction here

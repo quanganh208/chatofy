@@ -41,9 +41,9 @@ export const MAX_SPECULATIONS_PER_TURN = 4;
 /**
  * Translation models a live turn may use, fastest first.
  *
- * Deliberately shorter than the Gemini provider's own ladder, which ends in a
- * model measured at 6.9s and observed here at 10s and 18s. That model is a reasonable
- * last resort for `POST /translate`, where a slow answer still beats none. In a
+ * Deliberately leaves out slow last-resort models: one measured at 6.9s and
+ * observed here at 10s and 18s was once a reasonable last resort for
+ * `POST /translate`, where a slow answer still beats none. In a
  * conversation it is not an answer at all — the speaker has moved on. A live
  * turn would rather fail and say so.
  *
