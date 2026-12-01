@@ -27,6 +27,18 @@ if [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then
   drill_home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
 fi
 export KUBECONFIG=${KUBECONFIG:-$drill_home/.kube/chatofy-k3s.yaml}
+
+# sudo's secure_path drops the owner's nvm Node, which the TypeScript helpers
+# need. Put the owner's newest nvm Node back on PATH (DRILL_NODE_BIN overrides).
+if [[ $drill_home != "$HOME" || -z $(command -v npx) ]]; then
+  drill_node_bin=${DRILL_NODE_BIN:-}
+  if [[ -z $drill_node_bin ]]; then
+    for d in "$drill_home"/.nvm/versions/node/*/bin; do
+      [[ -x $d/npx ]] && drill_node_bin=$d
+    done
+  fi
+  [[ -n $drill_node_bin ]] && PATH=$drill_node_bin:$PATH && export PATH
+fi
 export HELM_DRIVER=${HELM_DRIVER:-configmap}
 
 drill_log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
@@ -65,8 +77,13 @@ drill_require_cluster() {
 
 k() { kubectl -n "$DRILL_NS" "$@"; }
 
+# Only a directory this script created is deleted at the end; a DRILL_DIR the
+# caller supplies (sudo -E carries it over) is kept, so cleanup as root can
+# never remove a directory it did not make.
+drill_dir_owned=
 if [[ -z ${DRILL_DIR:-} ]]; then
   DRILL_DIR=$(mktemp -d -t chatofy-drill.XXXXXX)
+  drill_dir_owned=1
 fi
 chmod 700 "$DRILL_DIR"
 export DRILL_DIR
@@ -147,7 +164,7 @@ drill_scale_to_zero() { # <deployment>
 # delete the scratch dir, which holds the throwaway account's tokens.
 drill_cleanup() {
   drill_restore_all
-  [[ -n ${DRILL_KEEP:-} ]] || rm -rf "$DRILL_DIR"
+  [[ -n ${DRILL_KEEP:-} || -z $drill_dir_owned ]] || rm -rf "$DRILL_DIR"
 }
 
 # For the drills that act on the desktop node itself: they must run as root
