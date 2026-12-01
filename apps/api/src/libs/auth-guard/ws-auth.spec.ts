@@ -96,6 +96,31 @@ describe('verifyClient', () => {
     ]);
   });
 
+  it('logs why the check could not run, down the cause chain, without the token', async () => {
+    const timeout = new DOMException(
+      'The operation was aborted due to timeout',
+      'TimeoutError',
+    );
+    const transport = new Error('GET /internal/x failed: TimeoutError', {
+      cause: timeout,
+    });
+    const err = new ServiceUnavailableException('Identity is unavailable', {
+      cause: transport,
+    });
+    const warn = vi.fn();
+    await new Promise<void>((resolve) => {
+      createVerifyClient(() => Promise.reject(err), { warn } as never)(
+        infoWith(`${WS_SUBPROTOCOL}, secret.token.value`),
+        () => resolve(),
+      );
+    });
+    const line = String(warn.mock.calls[0]?.[0]);
+    expect(line).toContain('Identity is unavailable');
+    expect(line).toContain('GET /internal/x failed');
+    expect(line).toContain('TimeoutError: The operation was aborted');
+    expect(line).not.toContain('secret.token.value');
+  });
+
   it('does not let a REJECTED verify escape as a floating rejection', async () => {
     // The failure this guards against kills the process: Node 24 defaults to
     // --unhandled-rejections=throw, so a verifier rejection that is not handled

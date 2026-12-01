@@ -98,4 +98,82 @@ describe('HttpIdentityClient', () => {
     await expect(client(fetchImpl).profilesByIds([])).resolves.toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  describe('a call that gets no answer', () => {
+    const timeout = () =>
+      Promise.reject(new DOMException('timed out', 'TimeoutError'));
+    const reset = () =>
+      Promise.reject(
+        new TypeError('fetch failed', {
+          cause: Object.assign(new Error('other side closed'), {
+            code: 'UND_ERR_SOCKET',
+          }),
+        }),
+      );
+
+    // One lost DNS packet costs a cross-site lookup musl's 2.5 s resend; the
+    // next lookup takes ~140 ms. A second attempt is what saves the upgrade.
+    it('is tried once more after a timeout, and the answer is used', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockImplementationOnce(timeout)
+        .mockResolvedValueOnce(answer(200, null));
+      await expect(client(fetchImpl).authState('u1')).resolves.toBeNull();
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('is tried once more after a reset socket', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockImplementationOnce(reset)
+        .mockResolvedValueOnce(answer(200, { keys: [] }));
+      await expect(client(fetchImpl).jwks()).resolves.toEqual({ keys: [] });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives each attempt its own timeout signal', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockImplementationOnce(timeout)
+        .mockResolvedValueOnce(answer(200, null));
+      await client(fetchImpl).authState('u1');
+      const signals = fetchImpl.mock.calls.map(
+        (call) => (call[1] as RequestInit).signal,
+      );
+      expect(signals[0]).toBeInstanceOf(AbortSignal);
+      expect(signals[1]).toBeInstanceOf(AbortSignal);
+      expect(signals[0]).not.toBe(signals[1]);
+    });
+
+    it('retries a lookup with the same body', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockImplementationOnce(timeout)
+        .mockResolvedValueOnce(answer(200, { users: [] }));
+      await expect(client(fetchImpl).profileByEmail('a@b.c')).resolves.toBe(
+        null,
+      );
+      const bodies = fetchImpl.mock.calls.map((call): unknown =>
+        JSON.parse((call[1] as RequestInit).body as string),
+      );
+      expect(bodies).toEqual([{ email: 'a@b.c' }, { email: 'a@b.c' }]);
+    });
+
+    it('is identity being unavailable after two, and is not tried a third time', async () => {
+      const fetchImpl = vi.fn().mockImplementation(timeout);
+      const err = await client(fetchImpl)
+        .authState('u1')
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(IdentityUnavailableError);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not retry an answer, even a 5xx', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(answer(503));
+      await expect(client(fetchImpl).authState('u1')).rejects.toBeInstanceOf(
+        IdentityUnavailableError,
+      );
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+  });
 });
