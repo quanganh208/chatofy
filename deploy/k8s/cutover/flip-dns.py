@@ -90,7 +90,9 @@ def main(argv: list[str]) -> int:
             say(f"{label}: already there")
             continue
         if args.dry_run:
-            say(f"{label}: would change")
+            # The raw target too: if the API refuses the edit in the window,
+            # this is what to paste into the dashboard.
+            say(f"{label}: would change (CNAME target {want})")
             continue
         api.ok("PATCH", f"/zones/{api.zone}/dns_records/{rec['id']}",
                {"type": "CNAME", "name": host, "content": want, "proxied": True}, what=f"update {host}")

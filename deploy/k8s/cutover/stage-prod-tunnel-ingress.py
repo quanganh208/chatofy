@@ -7,7 +7,9 @@ cutover, WITHOUT touching DNS. Run at T-1.
 The cluster tunnel (`chatofy-next`) is remotely managed: its ingress lives in
 Cloudflare's tunnel configuration. This adds one rule per prod hostname with
 the same origin (and originRequest) as the tunnel's existing rules, before the
-catch-all, through the configurations API. That API edits the tunnel's routing
+catch-all, through the configurations API. That PUT replaces the whole
+configuration, so it sends back everything it read (a config-level
+originRequest, warp-routing) with only `ingress` changed. That API edits the tunnel's routing
 only; the dashboard's "public hostname" form would also try to create a DNS
 record, which it refuses while the prod CNAMEs exist. Until DNS is flipped no
 request for the prod hostnames reaches this tunnel, so staging is unaffected.
@@ -56,7 +58,10 @@ def main(argv: list[str]) -> int:
     if tunnel.get("config_src") != "cloudflare":
         fail(f"{CLUSTER_TUNNEL} is not remotely managed; its ingress is not set through the API")
 
-    ingress = api.tunnel_ingress(tid)
+    config = api.tunnel_config(tid)
+    ingress = config.get("ingress") or []
+    kept = sorted(k for k in config if k != "ingress")
+    say(f"config besides ingress (sent back unchanged): {', '.join(kept) or 'none'}")
     rules = [r for r in ingress if r.get("hostname")]
     catch_all = [r for r in ingress if not r.get("hostname")]
     if len(catch_all) != 1 or ingress[-1] is not catch_all[0]:
@@ -95,12 +100,15 @@ def main(argv: list[str]) -> int:
             if template.get("originRequest"):
                 rule["originRequest"] = template["originRequest"]
             new_rules.append(rule)
-        body = {"config": {"ingress": rules + new_rules + catch_all}}
+        body = {"config": {**config, "ingress": rules + new_rules + catch_all}}
         api.ok("PUT", f"/accounts/{api.account}/cfd_tunnel/{tid}/configurations", body,
                what="update tunnel ingress")
-        after_ingress = {r.get("hostname") for r in api.tunnel_ingress(tid)}
-        if not set(PROD_HOSTS) <= after_ingress:
+        stored = api.tunnel_config(tid)
+        if not set(PROD_HOSTS) <= {r.get("hostname") for r in stored.get("ingress") or []}:
             fail("the ingress update did not take")
+        lost = sorted(k for k in config if k != "ingress" and stored.get(k) != config[k])
+        if lost:
+            fail(f"the update changed tunnel settings it should have kept: {', '.join(lost)}")
         say(f"ingress: added {', '.join(missing)}")
     else:
         say("ingress: nothing to add")
