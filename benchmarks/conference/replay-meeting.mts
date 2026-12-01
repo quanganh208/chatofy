@@ -304,7 +304,13 @@ function watchProdMemory(onOverLimit: () => void): () => void {
       'kubectl',
       ['-n', 'chatofy', 'top', 'pod', '-l', 'app.kubernetes.io/name=local-stt', '--no-headers'],
       (error, stdout) => {
-        if (error) return;
+        // A guard that cannot read memory is no guard: an unset KUBECONFIG or a
+        // missing metrics-server would otherwise let the run continue unwatched.
+        if (error) {
+          console.error(`--watch-prod cannot read local-stt memory: ${error.message}`);
+          onOverLimit();
+          return;
+        }
         const bytes = parseMemUsage(stdout);
         if (bytes !== null && bytes > ABORT_STT_BYTES) onOverLimit();
       },

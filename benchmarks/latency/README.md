@@ -70,7 +70,7 @@ No line carries transcript text, and neither do the rows or the report.
    export KUBECONFIG=~/.kube/chatofy-k3s.yaml
    for svc in realtime-translate workspace conference; do
      kubectl -n chatofy logs deploy/$svc --since-time=<window-start> --timestamps
-   done | sort -s -k1,1 | awk -v end=<window-end> '$1 < end' \
+   done | node benchmarks/utc-log-timestamps.mjs | sort -s -k1,1 | awk -v end=<window-end> '$1 < end' \
      > benchmarks/latency/results/<run-tag>/api.log
    ```
 

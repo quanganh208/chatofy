@@ -34,7 +34,7 @@ export KUBECONFIG=~/.kube/chatofy-k3s.yaml
 start=2026-11-02T03:00:00Z end=2026-11-02T03:20:00Z
 for svc in realtime-translate workspace conference; do
   kubectl -n chatofy logs deploy/$svc --since-time=$start --timestamps
-done | sort -s -k1,1 | awk -v end=$end '$1 < end' \
+done | node benchmarks/utc-log-timestamps.mjs | sort -s -k1,1 | awk -v end=$end '$1 < end' \
   | node benchmarks/call-budget/analyze.mjs > benchmarks/call-budget/results/<tag>/summary.md
 
 node --test benchmarks/call-budget/analyze.test.mjs
