@@ -178,6 +178,7 @@ DUMP=~/chatofy-backups/prod-cutover-$TS.dump
 test -s "$DUMP" && ls -lh "$DUMP"
 RECIPIENT=$(age-keygen -y ~/.config/chatofy/backup-age.key)    # the public half: backup.ageRecipient in the infra values
 age -r "$RECIPIENT" -o "$DUMP.age" "$DUMP"
+export RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true   # the backup token is scoped to one bucket: without this rclone tries CreateBucket and gets 403
 rclone copyto "$DUMP.age" "r2:chatofy-db-backups/cutover/prod-cutover-$TS.dump.age"   # rclone env as in deploy/k3s/restore-drill.sh
 "${COMPOSE[@]}" exec -T postgres psql -U chatofy -d chatofy -At -c "
   SELECT table_name || ' ' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', table_name), false, true, '')))[1]
