@@ -7,8 +7,11 @@ cloudflared (its label is what the routing chart admits to Traefik, its node
 is what Traefik trusts) and at the client labels Postgres and Redis admit, so
 some checks read both. Any failure exits 1 after listing every problem.
 
-The infra chart is rendered with values-staging.yaml, so the mail sink is
-checked too. Needs PyYAML and openssl. Reads docker-compose.prod.yml (the Redis limits to match) and
+    check-infra-manifests.py <rendered-dir> [--environment staging|prod]
+
+Staging (the default) is a render with values-staging.yaml, so the mail sink
+is checked too. Prod is a render with values-prod.yaml: everything else holds
+the same, and no part of the mail sink may render. Needs PyYAML and openssl. Reads docker-compose.prod.yml (the Redis limits to match) and
 deploy/helm/values (which services carry chatofy.db-client) from the repo.
 """
 
@@ -29,7 +32,9 @@ REPO = HERE.parents[1]
 INFRA = "chatofy-infra"
 ROUTING = "chatofy-routing"
 BACKUP_BUCKET = "chatofy-db-backups"
-BACKUP_SCHEDULE = "0 2 * * *"
+# Staging dumps nightly at 02:00 and keeps two weeks; prod dumps every six
+# hours and keeps the same two weeks (4 x 14).
+BACKUP_SCHEDULE = {"staging": ("0 2 * * *", 14), "prod": ("0 */6 * * *", 56)}
 BACKUP_TIME_ZONE = "Asia/Ho_Chi_Minh"
 BACKUP_MEMORY_LIMIT = 256 * 2**20
 POSTGRES_MEMORY_LIMIT = 2**30
@@ -238,13 +243,14 @@ def check_cloudflared(docs: list[dict], routing: list[dict]) -> None:
         fail("cloudflared's tunnel token is not read from a Secret")
 
 
-def check_backup(docs: list[dict]) -> None:
+def check_backup(docs: list[dict], environment: str) -> None:
+    schedule, keep = BACKUP_SCHEDULE[environment]
     cron = by_kind(docs, "CronJob").get("pg-backup")
     if cron is None:
         fail("CronJob/pg-backup was not rendered")
         return
-    if cron["spec"].get("schedule") != BACKUP_SCHEDULE or cron["spec"].get("timeZone") != BACKUP_TIME_ZONE:
-        fail(f"backup runs at {cron['spec'].get('schedule')!r} {cron['spec'].get('timeZone')}, expected 02:00 {BACKUP_TIME_ZONE}")
+    if cron["spec"].get("schedule") != schedule or cron["spec"].get("timeZone") != BACKUP_TIME_ZONE:
+        fail(f"backup runs at {cron['spec'].get('schedule')!r} {cron['spec'].get('timeZone')}, expected {schedule!r} {BACKUP_TIME_ZONE}")
     if cron["spec"].get("concurrencyPolicy") != "Forbid":
         fail("two backups may run at once")
     if cron["spec"].get("failedJobsHistoryLimit", 1) < 1:
@@ -273,8 +279,8 @@ def check_backup(docs: list[dict]) -> None:
         fail(f"backups go to {env.get('BUCKET', {}).get('value')!r}, not the private {BACKUP_BUCKET}")
     if env.get("RCLONE_CONFIG_R2_ACL", {}).get("value") != "private":
         fail("backups are not uploaded with the private ACL")
-    if int(env.get("KEEP", {}).get("value", 0)) != 14:
-        fail(f"backups keep {env.get('KEEP', {}).get('value')} dumps, expected 14")
+    if int(env.get("KEEP", {}).get("value", 0)) != keep:
+        fail(f"backups keep {env.get('KEEP', {}).get('value')} dumps, expected {keep}")
     for key in ("R2_ACCOUNT_ID", "RCLONE_CONFIG_R2_ACCESS_KEY_ID", "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY"):
         if "secretKeyRef" not in env.get(key, {}).get("valueFrom", {}):
             fail(f"backup {key} is not read from a Secret")
@@ -381,6 +387,14 @@ def check_mail_sink(docs: list[dict]) -> None:
         fail(f"the mail sink's certificate does not verify against {MAIL_SINK_CA} for {host}: {verify.stdout}{verify.stderr}".strip())
 
 
+def check_no_mail_sink(docs: list[dict]) -> None:
+    """Prod mails through the real relay: no Mailpit, no TLS pair, no CA."""
+    for doc in docs:
+        name = doc.get("metadata", {}).get("name")
+        if name in (MAIL_SINK, MAIL_SINK_TLS_SECRET, MAIL_SINK_CA):
+            fail(f"{doc['kind']}/{name} renders in prod; the mail sink is staging's alone")
+
+
 def check_mail_senders_trust_the_sink() -> None:
     """identity and workspace mount mail-sink-ca, optionally, and point
     NODE_EXTRA_CA_CERTS at its ca.crt; otherwise their mail fails TLS."""
@@ -402,29 +416,37 @@ def check_mail_senders_trust_the_sink() -> None:
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        sys.exit("usage: check-infra-manifests.py <rendered-dir>")
-    rendered = load(Path(sys.argv[1]))
+    args = sys.argv[1:]
+    environment = "staging"
+    if len(args) == 3 and args[1] == "--environment":
+        environment = args.pop(2)
+        args.pop(1)
+    if len(args) != 1 or environment not in ("staging", "prod"):
+        sys.exit("usage: check-infra-manifests.py <rendered-dir> [--environment staging|prod]")
+    rendered = load(Path(args[0]))
     for release in (INFRA, ROUTING):
         if release not in rendered:
-            sys.exit(f"{release}.yaml is missing from {sys.argv[1]}")
+            sys.exit(f"{release}.yaml is missing from {args[0]}")
     docs = rendered[INFRA]
     check_no_secrets_held(docs)
     check_workloads(docs)
     check_postgres(docs)
     check_redis(docs)
     check_cloudflared(docs, rendered[ROUTING])
-    check_backup(docs)
+    check_backup(docs, environment)
     check_client_policies(docs)
     check_no_onprem_db_client()
-    check_mail_sink(docs)
-    check_mail_senders_trust_the_sink()
+    if environment == "prod":
+        check_no_mail_sink(docs)
+    else:
+        check_mail_sink(docs)
+        check_mail_senders_trust_the_sink()
     if problems:
         print(f"{len(problems)} problem(s) in the rendered infra chart:")
         for problem in problems:
             print(f"  - {problem}")
         sys.exit(1)
-    print(f"rendered infra manifests OK ({len(docs)} objects)")
+    print(f"rendered {environment} infra manifests OK ({len(docs)} objects)")
 
 
 if __name__ == "__main__":

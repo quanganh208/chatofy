@@ -7,6 +7,12 @@ exits 1 after listing every problem found.
 
 Needs PyYAML. Reads the API source (the split-env and internal-route tables)
 from the repository this file lives in.
+
+    check-rendered-manifests.py <rendered-dir> [--environment staging|prod]
+
+`--environment prod` checks a render made with the prod overlays
+(values/prod/<svc>.yaml, chatofy-routing/values-prod.yaml): routing is probed
+on the prod API host, and the prod-only rules in check_prod_environment hold.
 """
 
 from __future__ import annotations
@@ -22,19 +28,20 @@ from rendered_contract_checks import (
     check_split_env,
     check_traefik_config,
 )
+from rendered_prod_checks import HOSTS, SPEECH_SERVICES, check_prod_environment, is_guaranteed
 from split_service_contract import SourceChanged
 
 REPO = Path(__file__).resolve().parents[2]
 
-API_HOST = "chatofy-next-api.quanganh208.dev"
 SOCKET_SERVICES = {"conference", "realtime-translate"}
 ONPREM_SERVICES = {"realtime-translate", "local-stt", "local-tts"}
-# The speech sidecars run with a CPU request and no CPU limit, as prod compose
-# runs them. A CFS quota throttles their 16+ onnx threads and slowed
-# recognition about 3x on staging. CPU is compressible and memory is the host's
-# real constraint, so their memory limit stays required. A CPU limit here is
-# refused, so the throttle cannot come back by accident.
-UNCAPPED_CPU_SERVICES = {"local-stt", "local-tts"}
+# The speech sidecars (SPEECH_SERVICES). On staging they run with a CPU
+# request and no CPU limit: a 4-CPU CFS quota throttled their 16+ onnx threads
+# and slowed recognition about 3x. A CPU limit on them is accepted only as
+# part of Guaranteed QoS (requests equal limits for CPU and memory), which
+# prod needs so earlyoom on the desktop does not pick prod speech first; its
+# size comes from a throttling measurement. A lone CPU limit is refused, so
+# the throttle cannot come back by accident. Memory limits stay required.
 SIGNING_SECRET = "identity-jwt-signing"
 SIGNING_KEYS = {"AUTH_JWT_PRIVATE_KEY", "AUTH_JWT_SECRET"}
 BLOCK_MIDDLEWARE = "internal-path-blocked"
@@ -80,6 +87,7 @@ UNROUTED_PROBES = ["/no-such-prefix", "/docs", "/metrics", "/admin"]
 MATCHER = re.compile(r"(Host|Path|PathPrefix|PathRegexp)\(`([^`]*)`\)")
 
 problems: list[str] = []
+
 
 
 def fail(message: str) -> None:
@@ -135,7 +143,7 @@ def route_for(rules: list[Rule], host: str, path: str) -> Rule | None:
     return max(candidates, key=lambda r: r.priority) if candidates else None
 
 
-def check_routing(rendered: dict[str, list[dict]]) -> None:
+def check_routing(rendered: dict[str, list[dict]], api_host: str) -> None:
     rules = [
         Rule(route)
         for docs in rendered.values()
@@ -167,16 +175,16 @@ def check_routing(rendered: dict[str, list[dict]]) -> None:
         fail(f"expected one internal block rule, found {len(block)}")
 
     for path in INTERNAL_PROBES:
-        hit = route_for(rules, API_HOST, path)
+        hit = route_for(rules, api_host, path)
         if hit is not None and not hit.blocks:
             fail(f"{path} reaches {hit.services} via {hit.raw}")
     for path, service in PUBLIC_PROBES.items():
-        hit = route_for(rules, API_HOST, path)
+        hit = route_for(rules, api_host, path)
         if hit is None or hit.blocks or hit.services != [service]:
             got = "nothing" if hit is None else f"{hit.services} via {hit.raw}"
             fail(f"public {path} should reach {service}, got {got}")
     for path in UNROUTED_PROBES:
-        hit = route_for(rules, API_HOST, path)
+        hit = route_for(rules, api_host, path)
         if hit is not None and not hit.blocks:
             fail(f"{path} should be unrouted (404), reaches {hit.services}")
 
@@ -236,12 +244,15 @@ def check_workloads(rendered: dict[str, list[dict]]) -> None:
                 if env_names & SIGNING_KEYS and not (is_deployment and owner == "identity"):
                     fail(f"{where}: sets {sorted(env_names & SIGNING_KEYS)}")
                 res = c.get("resources", {})
-                uncapped = is_deployment and owner in UNCAPPED_CPU_SERVICES
+                speech = is_deployment and owner in SPEECH_SERVICES
                 for section in ("requests", "limits"):
                     for key in ("cpu", "memory"):
-                        if section == "limits" and key == "cpu" and uncapped:
-                            if key in res.get(section, {}):
-                                fail(f"{where}: resources.limits.cpu throttles the speech sidecar")
+                        if section == "limits" and key == "cpu" and speech:
+                            if key in res.get(section, {}) and not is_guaranteed(res):
+                                fail(
+                                    f"{where}: resources.limits.cpu without Guaranteed QoS (requests == limits) "
+                                    "throttles the speech sidecar"
+                                )
                             continue
                         if key not in res.get(section, {}):
                             fail(f"{where}: no resources.{section}.{key}")
@@ -278,11 +289,18 @@ def check_workloads(rendered: dict[str, list[dict]]) -> None:
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        sys.exit("usage: check-rendered-manifests.py <rendered-dir>")
-    rendered = load(Path(sys.argv[1]))
-    check_routing(rendered)
+    args = sys.argv[1:]
+    environment = "staging"
+    if len(args) == 3 and args[1] == "--environment":
+        environment = args.pop(2)
+        args.pop(1)
+    if len(args) != 1 or environment not in HOSTS:
+        sys.exit("usage: check-rendered-manifests.py <rendered-dir> [--environment staging|prod]")
+    rendered = load(Path(args[0]))
+    check_routing(rendered, HOSTS[environment]["api"])
     check_workloads(rendered)
+    if environment == "prod":
+        problems.extend(check_prod_environment(rendered))
     try:
         problems.extend(check_split_env(rendered, REPO))
         problems.extend(check_network_policies(rendered, REPO))
@@ -294,7 +312,7 @@ def main() -> None:
         for problem in problems:
             print(f"  - {problem}")
         sys.exit(1)
-    print(f"rendered manifests OK ({len(rendered)} releases)")
+    print(f"rendered {environment} manifests OK ({len(rendered)} releases)")
 
 
 if __name__ == "__main__":

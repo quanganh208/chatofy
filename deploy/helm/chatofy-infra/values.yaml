@@ -14,9 +14,14 @@ images:
   postgres:
     repository: postgres
     tag: 16.16-alpine3.24
+  # The same Redis version compose prod runs (its `redis:8-alpine` resolves to
+  # 8.10.1 on Alpine 3.23), so the cutover's RDB copy loads in either
+  # direction: an older Redis may refuse an RDB a newer one wrote. Re-check
+  # with `docker exec chatofy_prod_redis redis-server --version` before a
+  # cutover or a full rollback.
   redis:
     repository: redis
-    tag: 8.8.4-alpine3.23
+    tag: 8.10.1-alpine3.23
   cloudflared:
     repository: cloudflare/cloudflared
     tag: '2026.11.2'

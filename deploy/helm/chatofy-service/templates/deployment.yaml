@@ -102,9 +102,14 @@ spec:
           env:
             - name: PORT
               value: {{ .Values.port | quote }}
+            {{- /* A null value removes the key: an overlay (values/prod/<svc>.yaml)
+                   deletes what the base values set. Helm keeps a user-supplied null
+                   when the chart defaults lack the key, so it is skipped here. */}}
             {{- range $key, $value := .Values.env }}
+            {{- if not (kindIs "invalid" $value) }}
             - name: {{ $key }}
               value: {{ $value | toString | quote }}
+            {{- end }}
             {{- end }}
             {{- range .Values.secretEnv }}
             - name: {{ . }}

@@ -84,12 +84,22 @@ jobs:
     # still be handed a fork's SHA, since a PR head is fetchable here by SHA.
     # That is a maintainer choosing to run someone else's code on this host, not
     # an outsider reaching it.
+    #
+    # And never once prod has moved to the cluster: the repository variable
+    # DEPLOY_TARGET=prod hands prod to deploy-k8s.yml. A compose deploy after
+    # that would restart compose api, web and speech beside the cluster's and
+    # run `migrate deploy` on the database kept for rollback. The cutover sets
+    # it when merges freeze; an abort sets it back to staging. A by-hand
+    # dispatch is refused too: compose prod is the rollback, started by hand.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      vars.DEPLOY_TARGET != 'prod' &&
       (
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.head_branch == 'main'
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.head_branch == 'main'
+        )
       )
 
     steps:
