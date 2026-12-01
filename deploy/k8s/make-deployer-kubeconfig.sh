@@ -11,9 +11,14 @@
 # be what it claims: it may deploy in `chatofy`, and may not read Secrets,
 # create cluster-wide bindings, or see kube-system. Any other answer deletes it.
 #
-# Usage: deploy/k8s/make-deployer-kubeconfig.sh [--duration <hours>h] [--out <path>]
+# Usage: deploy/k8s/make-deployer-kubeconfig.sh [--duration <hours>h | --no-expiry] [--out <path>]
 #   --duration  token lifetime, whole hours [720h, i.e. 30 days]. Mint a new
 #               one and update the secret before it runs out.
+#   --no-expiry a token that never expires, held in the Secret
+#               chatofy/deployer-token (kubernetes.io/service-account-token).
+#               It stays valid until that Secret is deleted, which is how it is
+#               revoked: kubectl -n chatofy delete secret deployer-token.
+#               Re-running reuses the same Secret, so the token does not change.
 #   --out       where to write it [~/.kube/chatofy-deployer.yaml]
 # Environment:
 #   KUBECONFIG  the ADMIN kubeconfig [~/.kube/chatofy-k3s.yaml]
@@ -29,12 +34,14 @@ readonly ACCOUNT=deployer
 readonly CONTEXT=chatofy-deployer
 
 duration=720h
+no_expiry=0
 out="$HOME/.kube/chatofy-deployer.yaml"
 while [[ $# -gt 0 ]]; do
   case $1 in
     --duration) [[ $# -ge 2 ]] || die "--duration needs a value"; duration=$2; shift 2 ;;
+    --no-expiry) no_expiry=1; shift ;;
     --out) [[ $# -ge 2 ]] || die "--out needs a value"; out=$2; shift 2 ;;
-    *) die "usage: $0 [--duration <hours>h] [--out <path>]" ;;
+    *) die "usage: $0 [--duration <hours>h | --no-expiry] [--out <path>]" ;;
   esac
 done
 # Whole hours, 1 to 2160 (90 days): long enough to be practical, short enough
@@ -65,7 +72,32 @@ ca_data=$(k config view --minify --raw -o 'jsonpath={.clusters[0].cluster.certif
 [[ ! $server =~ ^https://127\. ]] ||
   die "the admin context points at $server, which the CI runner cannot reach; use the server's Tailscale address"
 
-token=$(k -n "$NAMESPACE" create token "$ACCOUNT" --duration "$duration")
+readonly TOKEN_SECRET=deployer-token
+if ((no_expiry)); then
+  # The token controller fills .data.token in a Secret of this type; it is
+  # read into a variable only, never printed.
+  k apply -f - >/dev/null <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: $TOKEN_SECRET
+  namespace: $NAMESPACE
+  labels:
+    app.kubernetes.io/name: deployer
+    app.kubernetes.io/part-of: chatofy
+  annotations:
+    kubernetes.io/service-account.name: $ACCOUNT
+type: kubernetes.io/service-account-token
+EOF
+  token=""
+  for _ in $(seq 1 30); do
+    token=$(k -n "$NAMESPACE" get secret "$TOKEN_SECRET" -o 'jsonpath={.data.token}' | base64 -d)
+    [[ -n $token ]] && break
+    sleep 1
+  done
+else
+  token=$(k -n "$NAMESPACE" create token "$ACCOUNT" --duration "$duration")
+fi
 [[ $token =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]] || die "kubectl create token did not return a token"
 
 umask 077
@@ -117,6 +149,10 @@ expect no create deployments -n default
 
 mv -f "$tmp" "$out"
 trap - EXIT
-expires=$(date -u -d "+${duration%h} hours" +%Y-%m-%dT%H:%MZ)
-log "wrote $out (0600): namespace $NAMESPACE only, token valid until about $expires"
+if ((no_expiry)); then
+  log "wrote $out (0600): namespace $NAMESPACE only, token never expires; revoke with: kubectl -n $NAMESPACE delete secret $TOKEN_SECRET"
+else
+  expires=$(date -u -d "+${duration%h} hours" +%Y-%m-%dT%H:%MZ)
+  log "wrote $out (0600): namespace $NAMESPACE only, token valid until about $expires"
+fi
 log "store it for the workflow with: gh secret set K8S_DEPLOYER_KUBECONFIG < $out"

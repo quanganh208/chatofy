@@ -6,7 +6,8 @@
 #
 # Applied once by the operator with the admin kubeconfig, after namespace.yaml:
 #   kubectl apply -f deploy/k8s/deployer-rbac.yaml
-# then deploy/k8s/make-deployer-kubeconfig.sh mints a time-bound token for it.
+# then deploy/k8s/make-deployer-kubeconfig.sh mints a token for it: time-bound,
+# or with --no-expiry one held in the Secret deployer-token until it is deleted.
 #
 # What each rule is for:
 #   - deployments, services, jobs: the kinds the chatofy-service chart renders
@@ -51,8 +52,9 @@ metadata:
   labels:
     app.kubernetes.io/name: deployer
     app.kubernetes.io/part-of: chatofy
-# Its token is minted on demand with `kubectl create token --duration`; no pod
-# runs as this account, so none gets a token mounted.
+# Its token is minted on demand (`kubectl create token --duration`, or the
+# Secret deployer-token with --no-expiry); no pod runs as this account, so
+# none gets a token mounted.
 automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
