@@ -15,9 +15,10 @@ import { serviceSchemaUrl } from './utils/service-schema';
  * missing service container into an obscure connection error several seconds
  * into the run. It fails here instead, saying what is missing.
  *
- * The hint uses host port 5434 on purpose: the production compose stack binds
- * its Postgres to 127.0.0.1:5433 (docs/deployment-guide.md), so a test database
- * on 5433 either fails to start or, worse, points the suite at production data.
+ * The hint uses host port 5434 on purpose: 5433 is the production Postgres's
+ * port on the deploy host (docs/architecture/credits-and-billing.md), so a
+ * test database on 5433 either fails to start or, worse, points the suite at
+ * production data.
  * Redis is listed because the app needs it at boot; without it requests answer
  * 500 and the failures look like a regression rather than a missing service.
  */

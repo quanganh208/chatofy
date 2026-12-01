@@ -8,11 +8,10 @@ exits 1 after listing every problem found.
 Needs PyYAML. Reads the API source (the split-env and internal-route tables)
 from the repository this file lives in.
 
-    check-rendered-manifests.py <rendered-dir> [--environment staging|prod]
+    check-rendered-manifests.py <rendered-dir>
 
-`--environment prod` checks a render made with the prod overlays
-(values/prod/<svc>.yaml, chatofy-routing/values-prod.yaml): routing is probed
-on the prod API host, and the prod-only rules in check_prod_environment hold.
+The values files are prod's, so routing is probed on the prod API host and the
+prod rules in check_prod_environment always hold.
 """
 
 from __future__ import annotations
@@ -35,13 +34,13 @@ REPO = Path(__file__).resolve().parents[2]
 
 SOCKET_SERVICES = {"conference", "realtime-translate"}
 ONPREM_SERVICES = {"realtime-translate", "local-stt", "local-tts"}
-# The speech sidecars (SPEECH_SERVICES). On staging they run with a CPU
-# request and no CPU limit: a 4-CPU CFS quota throttled their 16+ onnx threads
-# and slowed recognition about 3x. A CPU limit on them is accepted only as
-# part of Guaranteed QoS (requests equal limits for CPU and memory), which
-# prod needs so earlyoom on the desktop does not pick prod speech first; its
-# size comes from a throttling measurement. A lone CPU limit is refused, so
-# the throttle cannot come back by accident. Memory limits stay required.
+# The speech sidecars (SPEECH_SERVICES). A 4-CPU CFS quota throttled their
+# 16+ onnx threads and slowed recognition about 3x, so a CPU limit on them is
+# accepted only as part of Guaranteed QoS (requests equal limits for CPU and
+# memory), which prod needs so earlyoom on the desktop does not pick prod
+# speech first; its size comes from a throttling measurement. A lone CPU
+# limit is refused, so the throttle cannot come back by accident. Memory
+# limits stay required.
 SIGNING_SECRET = "identity-jwt-signing"
 SIGNING_KEYS = {"AUTH_JWT_PRIVATE_KEY", "AUTH_JWT_SECRET"}
 BLOCK_MIDDLEWARE = "internal-path-blocked"
@@ -290,17 +289,12 @@ def check_workloads(rendered: dict[str, list[dict]]) -> None:
 
 def main() -> None:
     args = sys.argv[1:]
-    environment = "staging"
-    if len(args) == 3 and args[1] == "--environment":
-        environment = args.pop(2)
-        args.pop(1)
-    if len(args) != 1 or environment not in HOSTS:
-        sys.exit("usage: check-rendered-manifests.py <rendered-dir> [--environment staging|prod]")
+    if len(args) != 1:
+        sys.exit("usage: check-rendered-manifests.py <rendered-dir>")
     rendered = load(Path(args[0]))
-    check_routing(rendered, HOSTS[environment]["api"])
+    check_routing(rendered, HOSTS["api"])
     check_workloads(rendered)
-    if environment == "prod":
-        problems.extend(check_prod_environment(rendered))
+    problems.extend(check_prod_environment(rendered))
     try:
         problems.extend(check_split_env(rendered, REPO))
         problems.extend(check_network_policies(rendered, REPO))
@@ -312,7 +306,7 @@ def main() -> None:
         for problem in problems:
             print(f"  - {problem}")
         sys.exit(1)
-    print(f"rendered {environment} manifests OK ({len(rendered)} releases)")
+    print(f"rendered manifests OK ({len(rendered)} releases)")
 
 
 if __name__ == "__main__":

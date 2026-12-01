@@ -18,10 +18,8 @@
 # succeed must carry every change since what actually runs.
 #
 # Inputs per release, from what images.yml builds each image from and what the
-# chart renders it with. Every release reads deploy/helm/chatofy-service, its
-# own deploy/helm/values/<svc>.yaml and its prod overlay
-# deploy/helm/values/prod/<svc>.yaml (for either target: a staging rollout of
-# a prod-only change is harmless, and a missed prod one is not). Beyond that:
+# chart renders it with. Every release reads deploy/helm/chatofy-service and
+# its own deploy/helm/values/<svc>.yaml. Beyond that:
 #   API service <svc>  all of apps/api except the other services' own source
 #                      (apps/api/src/services/<other>) and Prisma chains
 #                      (apps/api/prisma/<other>), so a shared lib, the
@@ -52,7 +50,7 @@ usage() {
 [[ $# -eq 3 ]] || usage
 svc=$1 deployed=$2 target=$3
 
-common=(deploy/helm/chatofy-service "deploy/helm/values/$svc.yaml" "deploy/helm/values/prod/$svc.yaml")
+common=(deploy/helm/chatofy-service "deploy/helm/values/$svc.yaml")
 case $svc in
   identity | workspace | billing | conference | realtime-translate)
     paths=("${common[@]}" "${SHARED[@]}" "${API_PACKAGES[@]}" apps/api)

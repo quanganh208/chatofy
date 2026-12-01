@@ -22,13 +22,10 @@
 #     single node's pod CIDR;
 #   - the speech sidecars carry a CPU limit only as Guaranteed QoS (requests
 #     equal limits), never a lone one;
-#   - the charts themselves refuse the misconfigurations above.
-#
-# Then the same again for prod: every release rendered with its overlay
-# (values/<svc>.yaml, then values/prod/<svc>.yaml) and the routing chart with
-# values-prod.yaml, into <output-dir>/prod, checked on the prod API host and
-# for no staging hostname, no mail-sink CA, and speech at one Guaranteed
-# replica.
+#   - the charts themselves refuse the misconfigurations above;
+#   - the values are prod's: routing is checked on the prod API host, and no
+#     release names a staging hostname or mounts a mail sink CA, and speech
+#     runs at one Guaranteed replica.
 #
 # Usage: deploy/helm/check-rendered-manifests.sh [output-dir]
 # With an output dir, the rendered manifests are kept there (for kubeconform);
@@ -57,22 +54,6 @@ for values in "$here"/values/*.yaml; do
 done
 helm template chatofy-routing "$routing_chart" --namespace "$namespace" \
   >"$out/chatofy-routing.yaml"
-
-# Prod: each release with its overlay. Every release must have one, so a new
-# release cannot reach prod on staging values by omission.
-mkdir -p "$out/prod"
-for values in "$here"/values/*.yaml; do
-  service="$(basename "$values" .yaml)"
-  overlay="$here/values/prod/$service.yaml"
-  [[ -f $overlay ]] || { echo "values/prod/$service.yaml is missing"; exit 1; }
-  helm template "$service" "$service_chart" --namespace "$namespace" \
-    -f "$values" -f "$overlay" --set image.tag="$tag" >"$out/prod/$service.yaml"
-done
-for overlay in "$here"/values/prod/*.yaml; do
-  [[ -f "$here/values/$(basename "$overlay")" ]] || { echo "values/prod/$(basename "$overlay") has no base values file"; exit 1; }
-done
-helm template chatofy-routing "$routing_chart" --namespace "$namespace" \
-  -f "$routing_chart/values-prod.yaml" >"$out/prod/chatofy-routing.yaml"
 
 # The charts' own guards: each of these renders must FAIL, with the reason.
 refusals=0
@@ -122,19 +103,18 @@ echo "chart guards OK"
 
 # -B: write no bytecode cache into the repo.
 python3 -B "$here/check-rendered-manifests.py" "$out"
-python3 -B "$here/check-rendered-manifests.py" "$out/prod" --environment prod
 
 # The checker's own rules: each of these renders must FAIL the check, with the
 # reason. Each swaps one release's render in a copy of the checked set.
 mistakes=0
 must_fail_check() {
-  local why="$1" expected="$2" environment="$3" release="$4"
-  shift 4
+  local why="$1" expected="$2" release="$3"
+  shift 3
   local scratch output
   scratch="$(mktemp -d)"
-  if [[ $environment == prod ]]; then cp "$out"/prod/*.yaml "$scratch/"; else cp "$out"/*.yaml "$scratch/"; fi
+  cp "$out"/*.yaml "$scratch/"
   helm template "$release" "$@" --namespace "$namespace" >"$scratch/$release.yaml"
-  if output="$(python3 -B "$here/check-rendered-manifests.py" "$scratch" --environment "$environment" 2>&1)"; then
+  if output="$(python3 -B "$here/check-rendered-manifests.py" "$scratch" 2>&1)"; then
     echo "check accepted: $why"
     mistakes=$((mistakes + 1))
   elif ! grep -qF -- "$expected" <<<"$output"; then
@@ -143,21 +123,23 @@ must_fail_check() {
   fi
   rm -rf "$scratch"
 }
-must_fail_check "lone CPU limit on a speech sidecar" "without Guaranteed QoS" staging \
+must_fail_check "CPU limit below the request on a speech sidecar" "without Guaranteed QoS" \
   local-stt "$service_chart" -f "$values/local-stt.yaml" --set image.tag="$tag" \
   --set resources.limits.cpu=4000m
-must_fail_check "CPU limit equal to the request but memory not" "without Guaranteed QoS" staging \
+must_fail_check "CPU limit without matching requests" "without Guaranteed QoS" \
   local-tts "$service_chart" -f "$values/local-tts.yaml" --set image.tag="$tag" \
-  --set resources.limits.cpu=4000m
-must_fail_check "no CPU limit on an API service" "no resources.limits.cpu" staging \
+  --set resources.limits.cpu=4000m --set resources.requests.cpu=2000m
+must_fail_check "no CPU limit on an API service" "no resources.limits.cpu" \
   billing "$service_chart" -f "$values/billing.yaml" --set image.tag="$tag" \
   --set resources.limits.cpu=null
-must_fail_check "prod release without its overlay" "names a staging host" prod \
-  identity "$service_chart" -f "$values/identity.yaml" --set image.tag="$tag"
-must_fail_check "prod speech without its overlay" "prod speech runs 1 replica" prod \
-  local-stt "$service_chart" -f "$values/local-stt.yaml" --set image.tag="$tag"
-must_fail_check "prod routing on staging hosts" "names a staging host" prod \
-  chatofy-routing "$routing_chart"
+must_fail_check "release on a staging host" "names a staging host" \
+  identity "$service_chart" -f "$values/identity.yaml" --set image.tag="$tag" \
+  --set env.WEB_BASE_URL=https://chatofy-next.quanganh208.dev
+must_fail_check "speech scaled to 0" "prod speech runs 1 replica" \
+  local-stt "$service_chart" -f "$values/local-stt.yaml" --set image.tag="$tag" \
+  --set replicas=0
+must_fail_check "routing on a staging host" "names a staging host" \
+  chatofy-routing "$routing_chart" --set hosts.web=chatofy-next.quanganh208.dev
 if [[ $mistakes -gt 0 ]]; then
   echo "$mistakes checker rule(s) did not hold"
   exit 1

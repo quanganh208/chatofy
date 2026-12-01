@@ -2,7 +2,7 @@ name: Images
 
 # Container images for the split stack, for linux/amd64 and linux/arm64: one
 # per API service, the migrate image that runs their Prisma chains, and the web
-# app once per environment. Plus the amd64-only speech sidecars.
+# app with the prod origins baked in. Plus the amd64-only speech sidecars.
 #
 # A pull request builds the images its diff can reach and checks each on both
 # architectures, and pushes nothing. A push to main builds every image and
@@ -11,7 +11,7 @@ name: Images
 #   ghcr.io/<owner>/chatofy-<svc>:<sha>       identity, workspace, billing,
 #                                             conference, realtime-translate
 #   ghcr.io/<owner>/chatofy-migrate:<sha>
-#   ghcr.io/<owner>/chatofy-web:<env>-<sha>   env: staging, prod
+#   ghcr.io/<owner>/chatofy-web:prod-<sha>
 #
 # Nothing here deploys: deploy-k8s.yml rolls these tags out once this workflow
 # and CI have both passed for the commit.
@@ -332,9 +332,11 @@ jobs:
           SHA: ${{ github.sha }}
         run: scripts/publish-image-manifest.sh "$RUNNER_TEMP/digests" "ghcr.io/${OWNER,,}/chatofy-${IMAGE}" "$SHA"
 
-  # The web app, once per environment. Next inlines NEXT_PUBLIC_API_BASE_URL
-  # into the client bundle and next.config.ts derives the CSP from it at build
-  # time, so an environment is a separate image, never a runtime setting.
+  # The web app. Next inlines NEXT_PUBLIC_API_BASE_URL into the client bundle
+  # and next.config.ts derives the CSP from it at build time, so the origins are
+  # baked into the image, never a runtime setting. The matrix keeps its one
+  # environment so the cache scopes, artifact names and the prod-<sha> tag
+  # stay what deploy-k8s.yml and earlier runs expect.
   web:
     name: Web ${{ matrix.env }} (${{ matrix.arch }})
     needs: changes
@@ -347,55 +349,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [staging, prod]
+        env: [prod]
         arch: [amd64, arm64]
     steps:
-      # Repository variables, when set, override everything here. Prod falls
-      # back to the origins prod.env carries (docs/deployment-guide.md), so it
-      # always builds. Staging has no fallback: a staging image is only worth
-      # building with its real origin, so while STAGING_API_BASE_URL is unset
-      # the staging legs skip every later step and pass, on pull requests and
-      # on main alike. A built environment must also have its R2 public origin
-      # (prod falls back to the documented one): an image without it ships a
-      # CSP that blocks every avatar, so an enabled staging with
-      # STAGING_R2_PUBLIC_BASE_URL unset fails here, before it builds.
+      # Repository variables, when set, override everything here; otherwise the
+      # origins are the documented prod ones (docs/deployment-guide.md). The R2
+      # public origin is required too: an image without it ships a CSP that
+      # blocks every avatar.
       - name: Origins
         id: origins
         env:
           ENV_NAME: ${{ matrix.env }}
-          STAGING_API: ${{ vars.STAGING_API_BASE_URL }}
-          STAGING_R2: ${{ vars.STAGING_R2_PUBLIC_BASE_URL }}
           PROD_API: ${{ vars.PROD_API_BASE_URL || 'https://chatofy-api.quanganh208.dev' }}
           PROD_R2: ${{ vars.PROD_R2_PUBLIC_BASE_URL || 'https://chatofy-cdn.quanganh208.dev' }}
         run: |
           set -euo pipefail
           case $ENV_NAME in
-            staging) api=$STAGING_API r2=$STAGING_R2 ;;
             prod) api=$PROD_API r2=$PROD_R2 ;;
             *) echo "::error::unknown environment $ENV_NAME"; exit 1 ;;
           esac
-          if [[ -z $api ]]; then
-            echo "::notice::staging web is not built or published until the repository variable STAGING_API_BASE_URL is set (gh variable set STAGING_API_BASE_URL --body https://<staging-api-host>)"
-            echo "build=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           # An origin, nothing more: a path or trailing slash would break the
           # CSP source expression next.config.ts builds from it.
           origin='^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
           [[ $api =~ $origin ]] || { echo "::error::$ENV_NAME API origin must look like https://host[:port], got '$api'"; exit 1; }
           [[ $r2 =~ $origin ]] || { echo "::error::$ENV_NAME R2 public origin must be set and look like https://host[:port], got '$r2' (repository variable ${ENV_NAME^^}_R2_PUBLIC_BASE_URL)"; exit 1; }
-          { echo "build=true"; echo "api=$api"; echo "r2=$r2"; } >> "$GITHUB_OUTPUT"
+          { echo "api=$api"; echo "r2=$r2"; } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
-        if: steps.origins.outputs.build == 'true'
 
       - uses: docker/setup-buildx-action@v4
-        if: steps.origins.outputs.build == 'true'
 
       # mode=min for the same reason as the migrate image: the builder layers
       # are rebuilt per commit, and four scopes of them would crowd the cache.
       - name: Build
-        if: steps.origins.outputs.build == 'true'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -411,14 +397,13 @@ jobs:
           cache-to: type=gha,mode=min,scope=web-${{ matrix.env }}-${{ matrix.arch }}
 
       - name: Check the baked origins
-        if: steps.origins.outputs.build == 'true'
         env:
           API: ${{ steps.origins.outputs.api }}
           R2: ${{ steps.origins.outputs.r2 }}
         run: apps/web/scripts/check-web-image.sh chatofy-web:check "$API" "$R2"
 
       - name: Log in to GHCR
-        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        if: github.event_name == 'push'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -427,14 +412,14 @@ jobs:
 
       - name: Image name
         id: name
-        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        if: github.event_name == 'push'
         env:
           OWNER: ${{ github.repository_owner }}
         run: echo "image=ghcr.io/${OWNER,,}/chatofy-web" >> "$GITHUB_OUTPUT"
 
       - name: Push by digest
         id: push
-        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        if: github.event_name == 'push'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -448,7 +433,7 @@ jobs:
           cache-from: type=gha,scope=web-${{ matrix.env }}-${{ matrix.arch }}
 
       - name: Record digest
-        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        if: github.event_name == 'push'
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
@@ -456,17 +441,16 @@ jobs:
           touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
 
       - uses: actions/upload-artifact@v7
-        if: steps.origins.outputs.build == 'true' && github.event_name == 'push'
+        if: github.event_name == 'push'
         with:
           name: digests-web-${{ matrix.env }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1
 
-  # Each environment publishes from its own two legs' digests, so a failed or
-  # skipped staging leg never holds back prod: the job runs whatever the web
-  # legs concluded, and the publish script fails an environment unless both of
-  # its architectures pushed a digest.
+  # Publishes from the two web legs' digests: the job runs whatever the legs
+  # concluded, and the publish script fails unless both architectures pushed
+  # a digest.
   web-manifest:
     name: Web ${{ matrix.env }} manifest
     if: ${{ !cancelled() && github.event_name == 'push' }}
@@ -479,47 +463,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [staging, prod]
+        env: [prod]
     steps:
-      # The same rule as the build legs: no staging origin, nothing to publish.
-      - name: Enabled
-        id: enabled
-        env:
-          ENV_NAME: ${{ matrix.env }}
-          STAGING_API: ${{ vars.STAGING_API_BASE_URL }}
-        run: |
-          if [[ $ENV_NAME == staging && -z $STAGING_API ]]; then
-            echo "::notice::staging web is not published until the repository variable STAGING_API_BASE_URL is set"
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/checkout@v7
-        if: steps.enabled.outputs.publish == 'true'
         with:
           sparse-checkout: scripts/publish-image-manifest.sh
           sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v8
-        if: steps.enabled.outputs.publish == 'true'
         with:
           pattern: digests-web-${{ matrix.env }}-*
           path: ${{ runner.temp }}/digests
           merge-multiple: true
 
       - uses: docker/setup-buildx-action@v4
-        if: steps.enabled.outputs.publish == 'true'
 
       - uses: docker/login-action@v4
-        if: steps.enabled.outputs.publish == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish chatofy-web:${{ matrix.env }}-${{ github.sha }}
-        if: steps.enabled.outputs.publish == 'true'
         env:
           OWNER: ${{ github.repository_owner }}
           ENV_NAME: ${{ matrix.env }}

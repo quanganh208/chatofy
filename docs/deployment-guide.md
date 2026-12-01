@@ -60,18 +60,18 @@ at the cutover. There is no single-key update path yet.
 
 ### Values that are not free choices
 
-| Key                        | Constraint                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                 | Not in prod.env — the images and the chart values set `production`. The schema is a strict enum with no `staging`, and any other value also flips the web CSP onto its `unsafe-eval` dev branch.                                                                                                                                                                                                                                                                    |
-| `WEB_BASE_URL`             | The public origin, read three ways: mailed links, the web's `metadataBase` (and with it every absolute URL crawlers read — canonical, `robots.txt`, `sitemap.xml`, JSON-LD, `/index.md`, `/llms.txt`), and `AUTH_URL` below. The API refuses to boot in production while this is the default. On the cluster it is a chart value in each `deploy/helm/values/prod/<svc>.yaml` (the five API services and web); the Secret builder does not carry the prod.env line. |
-| `AUTH_URL`                 | Web only, in `deploy/helm/values/prod/web.yaml`, equal to `WEB_BASE_URL`; changing the domain means changing both. It is still required despite `trustHost: true`: without it Auth.js builds OAuth callbacks from the container's bind address (`0.0.0.0:3001`), which Google rejects as a policy violation — the Cloud Console looks correct while sign-in fails.                                                                                                  |
-| `NEXT_PUBLIC_API_BASE_URL` | Read at **build** time. It is inlined into the bundle _and_ generates the CSP `connect-src`, including the `wss://` origin. The prod web image takes it from the repository variable `PROD_API_BASE_URL` (`.github/workflows/images.yml`). Changing it is a new web image, never a restart.                                                                                                                                                                         |
-| `CORS_ORIGIN`              | Optional and normally unset: unset means the origin of `WEB_BASE_URL`. Set it only to allow extra origins (comma-separated) — never `*` in production, since credentials mode is enabled only when it is not the wildcard.                                                                                                                                                                                                                                          |
-| `SMTP_USER` / `SMTP_PASS`  | Both required: production refuses to boot without them (loud); a blank value is treated as absent for the same reason. Host and port default to Gmail SMTPS (`SMTP_HOST`/`SMTP_PORT` are overrides only); From falls back to `SMTP_USER` unless `MAIL_FROM` is set.                                                                                                                                                                                                 |
-| `TRUST_PROXY_HOPS`         | **Not set by hand** — `2` in every API service's chart values: cloudflared, then Traefik. Wrong values fail silently by collapsing the per-IP auth rate limit into one shared bucket.                                                                                                                                                                                                                                                                               |
-| `R2_*`                     | All five (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL`) or none. A partial set disables avatars **and conversation recordings** rather than half-working. Unlike `SMTP_*`, this does **not** refuse to boot — it warns, and the two avatar routes plus the two recording routes answer 409. See _Object storage_ below.                                                                                           |
-| `R2_PUBLIC_BASE_URL`       | Read by **both** services — at runtime by the API (from its Secret), at **build** time by web, which bakes it into the CSP `img-src` from the repository variable `PROD_R2_PUBLIC_BASE_URL`. Changing the origin is therefore a **web rebuild**, not only an API rollout.                                                                                                                                                                                           |
-| Speech model directories   | Fixed in `deploy/k8s/speech-model-volumes.yaml` as local PersistentVolumes on the desktop (`~/chatofy/models/{stt,tts}`), mounted read-only. Only a cluster admin can point them elsewhere. See _Model weights_ below.                                                                                                                                                                                                                                              |
+| Key                        | Constraint                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                 | Not in prod.env — the images and the chart values set `production`. The schema is a strict enum with no `staging`, and any other value also flips the web CSP onto its `unsafe-eval` dev branch.                                                                                                                                                                                                                                                               |
+| `WEB_BASE_URL`             | The public origin, read three ways: mailed links, the web's `metadataBase` (and with it every absolute URL crawlers read — canonical, `robots.txt`, `sitemap.xml`, JSON-LD, `/index.md`, `/llms.txt`), and `AUTH_URL` below. The API refuses to boot in production while this is the default. On the cluster it is a chart value in each `deploy/helm/values/<svc>.yaml` (the five API services and web); the Secret builder does not carry the prod.env line. |
+| `AUTH_URL`                 | Web only, in `deploy/helm/values/web.yaml`, equal to `WEB_BASE_URL`; changing the domain means changing both. It is still required despite `trustHost: true`: without it Auth.js builds OAuth callbacks from the container's bind address (`0.0.0.0:3001`), which Google rejects as a policy violation — the Cloud Console looks correct while sign-in fails.                                                                                                  |
+| `NEXT_PUBLIC_API_BASE_URL` | Read at **build** time. It is inlined into the bundle _and_ generates the CSP `connect-src`, including the `wss://` origin. The prod web image takes it from the repository variable `PROD_API_BASE_URL` (`.github/workflows/images.yml`). Changing it is a new web image, never a restart.                                                                                                                                                                    |
+| `CORS_ORIGIN`              | Optional and normally unset: unset means the origin of `WEB_BASE_URL`. Set it only to allow extra origins (comma-separated) — never `*` in production, since credentials mode is enabled only when it is not the wildcard.                                                                                                                                                                                                                                     |
+| `SMTP_USER` / `SMTP_PASS`  | Both required: production refuses to boot without them (loud); a blank value is treated as absent for the same reason. Host and port default to Gmail SMTPS (`SMTP_HOST`/`SMTP_PORT` are overrides only); From falls back to `SMTP_USER` unless `MAIL_FROM` is set.                                                                                                                                                                                            |
+| `TRUST_PROXY_HOPS`         | **Not set by hand** — `2` in every API service's chart values: cloudflared, then Traefik. Wrong values fail silently by collapsing the per-IP auth rate limit into one shared bucket.                                                                                                                                                                                                                                                                          |
+| `R2_*`                     | All five (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL`) or none. A partial set disables avatars **and conversation recordings** rather than half-working. Unlike `SMTP_*`, this does **not** refuse to boot — it warns, and the two avatar routes plus the two recording routes answer 409. See _Object storage_ below.                                                                                      |
+| `R2_PUBLIC_BASE_URL`       | Read by **both** services — at runtime by the API (from its Secret), at **build** time by web, which bakes it into the CSP `img-src` from the repository variable `PROD_R2_PUBLIC_BASE_URL`. Changing the origin is therefore a **web rebuild**, not only an API rollout.                                                                                                                                                                                      |
+| Speech model directories   | Fixed in `deploy/k8s/speech-model-volumes.yaml` as local PersistentVolumes on the desktop (`~/chatofy/models/{stt,tts}`), mounted read-only. Only a cluster admin can point them elsewhere. See _Model weights_ below.                                                                                                                                                                                                                                         |
 
 ## Migrations that are not zero-downtime
 
@@ -621,11 +621,8 @@ kubectl -n chatofy exec postgres-0 -- psql -U postgres -d chatofy \
   the cloudflared connector of the cluster tunnel (which now carries the prod
   hostnames), and a scheduled `pg_dump -Fc` encrypted with `age` on the way out
   and uploaded to the private R2 bucket `chatofy-db-backups` (never the public
-  media bucket). Prod (`values-prod.yaml`) dumps every 6 hours and keeps 56;
-  the chart default is nightly. On staging (`values-staging.yaml`) it also runs
-  a Mailpit mail sink with no relay, so registration mail is caught; prod turns
-  it off. Every pod is pinned to the cloud node, and the chart renders no
-  Secret but that sink's TLS pair.
+  media bucket). It dumps every 6 hours and keeps 56. Every pod is pinned to
+  the cloud node, and the chart renders no Secret.
 - `.github/workflows/helm.yml` lints, renders and validates the three charts
   on every change, runs `deploy/helm/check-rendered-manifests.sh` and
   `check-infra-manifests.sh` without a cluster, and shellchecks
@@ -654,9 +651,10 @@ the restore drill and the rollback.
 `.github/workflows/deploy-k8s.yml` rolls out only the releases whose inputs
 changed. It does nothing while the repository secret `K8S_DEPLOYER_KUBECONFIG`
 is absent: each run stops on a GitHub-hosted runner with a notice, and the
-self-hosted runner is never allocated. The variable `DEPLOY_TARGET` picks the
-environment, and is `prod`: every release is rendered with its prod overlay
-(`deploy/helm/values/prod/<svc>.yaml`) and smoked on the prod hosts. This is
+self-hosted runner is never allocated. The variable `DEPLOY_TARGET` must be
+`prod`, the only environment: every release is rendered with its values
+(`deploy/helm/values/<svc>.yaml`, which hold the prod settings) and smoked on
+the prod hosts. This is
 the only path that deploys prod; the compose deploy (`deploy.yml`) was removed
 when the rollback window closed.
 
@@ -697,10 +695,10 @@ recorded tag never ran. If it is `pending-install`, `pending-upgrade` or
 person can tell a killed rollout from one still running.
 
 **Per release, in the README's release order**, by
-[`DEPLOY_TARGET=<staging|prod> deploy/k8s/roll-out-release.sh <svc> <tag> <origin>`](../deploy/k8s/roll-out-release.sh),
-stopping at the first failure. The target is required. A by-hand prod rollout
-(the cutover) uses the same command under the admin kubeconfig; prod web takes
-only a `prod-<sha>` tag. Before DNS points the prod hostnames at the cluster,
+[`DEPLOY_TARGET=prod deploy/k8s/roll-out-release.sh <svc> <tag> <origin>`](../deploy/k8s/roll-out-release.sh),
+stopping at the first failure. The target is required, and anything but `prod`
+is refused. A by-hand prod rollout (the cutover) uses the same command under
+the admin kubeconfig; web takes only a `prod-<sha>` tag. Before DNS points the prod hostnames at the cluster,
 the cutover passes `SMOKE=in-cluster` and `-` as the origin: the same smoke
 checks run through `kubectl port-forward` to the new pods, skipping Traefik and
 the tunnel, so the external smoke still runs after the DNS flip. CD never sets
@@ -743,11 +741,10 @@ group of its own, so an automatic run never cancels a queued dispatch.
 
 **Settings.**
 
-| Name                                           | Kind      | What                                                                                                                                                    |
-| ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `K8S_DEPLOYER_KUBECONFIG`                      | secret    | The namespace-scoped deployer kubeconfig. Unset means the workflow is off.                                                                              |
-| `DEPLOY_TARGET`                                | variable  | `staging` or `prod`. Picks the values overlay, the web image tag and the smoke origins.                                                                 |
-| `STAGING_API_BASE_URL`, `STAGING_WEB_BASE_URL` | variables | Staging origins, both required. Refused if either is a prod host, so a staging smoke test never reaches prod. Prod's origins are fixed in the workflow. |
+| Name                      | Kind     | What                                                                                                                                                     |
+| ------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `K8S_DEPLOYER_KUBECONFIG` | secret   | The namespace-scoped deployer kubeconfig. Unset means the workflow is off.                                                                               |
+| `DEPLOY_TARGET`           | variable | Only `prod` is accepted; anything else stops the run. The web image tag (`prod-<sha>`) derives from it, and the smoke origins are fixed in the workflow. |
 
 **Namespace, Pod Security and the deployer credential.** In this order, with
 the admin kubeconfig:

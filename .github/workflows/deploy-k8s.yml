@@ -10,9 +10,9 @@ name: Deploy k8s
 # OFF until the repository secret K8S_DEPLOYER_KUBECONFIG exists: without it
 # every run stops in the guard job with a notice, on a GitHub-hosted runner,
 # and nothing reaches the self-hosted one. The repository variable
-# DEPLOY_TARGET picks the environment: staging, or prod, which renders each
-# release with deploy/helm/values/prod/<svc>.yaml on top of its values and
-# smokes the prod hosts. This is the only deploy path: the compose deploy
+# DEPLOY_TARGET must be prod, the only environment: each release renders with
+# its deploy/helm/values/<svc>.yaml, which holds the prod settings, and smokes
+# the prod hosts. This is the only deploy path: the compose deploy
 # (deploy.yml) was retired when the rollback window closed on 2026-12-01.
 #
 # Trigger. A commit deploys only when BOTH CI and Images concluded success for
@@ -116,15 +116,10 @@ jobs:
       # The switch. The secret's value is only compared with empty here; it is
       # read again, and written to disk, only on the deploy runner.
       #
-      # Staging's smoke origins come only from its own variables, with no
-      # defaults, and may never be the prod hosts: a staging smoke test that
-      # reached prod would pass whatever the cluster did.
-      #
       # Prod (DEPLOY_TARGET=prod since the 2026-12-01 cutover) smokes the
-      # prod hosts, which are fixed: the prod overlays
-      # (deploy/helm/values/prod/) and chatofy-routing/values-prod.yaml name
-      # them, so the origins are constants here, not variables. Turn this
-      # workflow on for prod only after the DNS points at the cluster tunnel.
+      # prod hosts, which are fixed: the values (deploy/helm/values/ and
+      # chatofy-routing/values.yaml) name them, so the origins are constants
+      # here, not variables.
       - name: Enabled
         id: enabled
         env:
@@ -132,8 +127,6 @@ jobs:
           TARGET: ${{ vars.DEPLOY_TARGET }}
           RELEASE_HOLD: ${{ inputs.release_hold || false }}
           SERVICE: ${{ inputs.service || 'auto' }}
-          STAGING_API: ${{ vars.STAGING_API_BASE_URL }}
-          STAGING_WEB: ${{ vars.STAGING_WEB_BASE_URL }}
         run: |
           set -euo pipefail
           if [[ $HAS_KUBECONFIG != true ]]; then
@@ -144,21 +137,9 @@ jobs:
           prod_api=https://chatofy-api.quanganh208.dev
           prod_web=https://chatofy.quanganh208.dev
           case $TARGET in
-            staging) api=$STAGING_API web=$STAGING_WEB ;;
             prod) api=$prod_api web=$prod_web ;;
-            *) echo "::error::repository variable DEPLOY_TARGET must be staging or prod, got '$TARGET' (gh variable set DEPLOY_TARGET --body staging)"; exit 1 ;;
+            *) echo "::error::repository variable DEPLOY_TARGET must be prod, the only environment, got '$TARGET' (gh variable set DEPLOY_TARGET --body prod)"; exit 1 ;;
           esac
-          origin='^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
-          [[ $api =~ $origin ]] || { echo "::error::$TARGET API origin must look like https://host[:port], got '$api' (repository variable ${TARGET^^}_API_BASE_URL)"; exit 1; }
-          [[ $web =~ $origin ]] || { echo "::error::$TARGET web origin must look like https://host[:port], got '$web' (repository variable ${TARGET^^}_WEB_BASE_URL)"; exit 1; }
-          if [[ $TARGET == staging ]]; then
-            for o in "$api" "$web"; do
-              case ${o#https://} in
-                chatofy.quanganh208.dev* | chatofy-api.quanganh208.dev*)
-                  echo "::error::$o is a prod host; a staging smoke test must never reach it"; exit 1 ;;
-              esac
-            done
-          fi
           if [[ $RELEASE_HOLD == true && $SERVICE == auto ]]; then
             echo "::error::release_hold needs a named service, not auto"; exit 1
           fi
@@ -326,7 +307,7 @@ jobs:
       HELM_DRIVER: configmap
       SHA: ${{ needs.guard.outputs.sha }}
       TARGET: ${{ needs.guard.outputs.target }}
-      # roll-out-release.sh adds the prod overlay for prod and refuses to guess.
+      # roll-out-release.sh refuses anything but prod rather than guess.
       DEPLOY_TARGET: ${{ needs.guard.outputs.target }}
     steps:
       - name: Checkout the validated commit

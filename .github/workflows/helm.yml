@@ -1,14 +1,14 @@
 name: Helm
 
 # Lints and validates the k3s charts under deploy/helm without a cluster:
-# `helm lint` per chart and values file (staging, and prod with the prod
-# overlays), the checks below and kubeconform over both environments' renders, kubeconform against the Kubernetes and
+# `helm lint` per chart and values file (the values are prod's), the checks
+# below and kubeconform over the renders, kubeconform against the Kubernetes and
 # Traefik/k3s CRD schemas, check-rendered-manifests.sh for what a schema
 # cannot see (no catch-all route, /internal never routed, the signing key on
 # identity alone, socket services single-replica, probes, limits, pinned
 # images), and check-infra-manifests.sh for the infra chart (cloud placement,
-# cloudflared's label, no Secret rendered but the staging mail sink's TLS
-# pair, private encrypted backups, the mail sink relaying nothing).
+# cloudflared's label, no Secret rendered, private encrypted backups, no mail
+# sink).
 # shellcheck covers the k3s node scripts under deploy/k3s and the rollout
 # and cutover scripts under deploy/k8s, whose manifests kubeconform validates, whose
 # change map has its own test, and whose Pod Security check the rendered
@@ -99,15 +99,10 @@ jobs:
           for values in deploy/helm/values/*.yaml; do
             echo "::group::chatofy-service with $values"
             helm lint --strict deploy/helm/chatofy-service -f "$values" --set image.tag="$RENDER_TAG"
-            overlay="deploy/helm/values/prod/$(basename "$values")"
-            helm lint --strict deploy/helm/chatofy-service -f "$values" -f "$overlay" --set image.tag="$RENDER_TAG"
             echo "::endgroup::"
           done
           helm lint --strict deploy/helm/chatofy-routing
-          helm lint --strict deploy/helm/chatofy-routing -f deploy/helm/chatofy-routing/values-prod.yaml
           helm lint --strict deploy/helm/chatofy-infra -f deploy/helm/chatofy-infra/ci/render-values.yaml
-          helm lint --strict deploy/helm/chatofy-infra -f deploy/helm/chatofy-infra/ci/render-values.yaml -f deploy/helm/chatofy-infra/values-staging.yaml
-          helm lint --strict deploy/helm/chatofy-infra -f deploy/helm/chatofy-infra/ci/render-values.yaml -f deploy/helm/chatofy-infra/values-prod.yaml
 
       - name: Check rendered manifests
         run: deploy/helm/check-rendered-manifests.sh "$RUNNER_TEMP/rendered"
@@ -121,8 +116,7 @@ jobs:
       - name: Check Pod Security
         run: >-
           python deploy/k8s/check-pod-security.py restricted
-          "$RUNNER_TEMP"/rendered/*.yaml "$RUNNER_TEMP"/rendered/prod/*.yaml
-          "$RUNNER_TEMP"/rendered-infra/*.yaml "$RUNNER_TEMP"/rendered-infra/prod/*.yaml
+          "$RUNNER_TEMP"/rendered/*.yaml "$RUNNER_TEMP"/rendered-infra/*.yaml
 
       - name: Shellcheck
         run: |
@@ -139,8 +133,6 @@ jobs:
             -schema-location default \
             -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRDS_CATALOG_REF}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
             "$RUNNER_TEMP"/rendered/*.yaml \
-            "$RUNNER_TEMP"/rendered/prod/*.yaml \
             "$RUNNER_TEMP"/rendered-infra/*.yaml \
-            "$RUNNER_TEMP"/rendered-infra/prod/*.yaml \
             deploy/helm/chatofy-infra/secrets.example.yaml \
             deploy/k8s/*.yaml

@@ -1,4 +1,0 @@
-# Prod overlay for conference: only what differs from values/conference.yaml.
-# Always passed after it (deploy/k8s/roll-out-release.sh, DEPLOY_TARGET=prod).
-env:
-  WEB_BASE_URL: https://chatofy.quanganh208.dev

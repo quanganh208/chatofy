@@ -1,11 +1,11 @@
-"""Checks of a render made with the prod overlays, and the resource helpers the
-speech QoS rule shares with check-rendered-manifests.py.
+"""Checks of the prod render, and the resource helpers the speech QoS rule
+shares with check-rendered-manifests.py.
 
-The prod overlays (values/prod/<svc>.yaml) exist so that a release upgraded
-for prod names the prod hostnames, trusts no staging mail sink and runs prod
-speech at one Guaranteed replica. A release rendered without its overlay
-would carry the staging hosts and leave prod speech at 0 replicas, and nothing
-would fail until users noticed, so the render is checked for each of those.
+The values files (values/<svc>.yaml) are prod's: every release names the prod
+hostnames, trusts no mail sink and runs prod speech at one Guaranteed replica.
+A values edit that broke one of those would fail nothing until users noticed,
+so the render is checked for each of them. The retired staging hostnames are
+refused outright, so none can come back by copy-paste.
 
 check_prod_environment returns the problems it found, as sentences; an empty
 list means the check held.
@@ -15,12 +15,9 @@ from __future__ import annotations
 
 import yaml
 
-# The API and web hosts each environment's values name.
-HOSTS = {
-    "staging": {"api": "chatofy-next-api.quanganh208.dev", "web": "chatofy-next.quanganh208.dev"},
-    "prod": {"api": "chatofy-api.quanganh208.dev", "web": "chatofy.quanganh208.dev"},
-}
-# Every staging hostname starts with this; none of prod's does.
+# The API and web hosts the values name.
+HOSTS = {"api": "chatofy-api.quanganh208.dev", "web": "chatofy.quanganh208.dev"}
+# Every retired staging hostname started with this; none of prod's does.
 STAGING_HOST_MARK = "chatofy-next"
 SPEECH_SERVICES = {"local-stt", "local-tts"}
 # The releases whose WEB_BASE_URL (and web's AUTH_URL) must be the web origin:
@@ -72,7 +69,7 @@ def _plain_env(container: dict) -> dict[str, str]:
 def check_prod_environment(rendered: dict[str, list[dict]]) -> list[str]:
     """Prod hostnames everywhere, no mail-sink trust, speech at one Guaranteed replica."""
     problems: list[str] = []
-    web_origin = f"https://{HOSTS['prod']['web']}"
+    web_origin = f"https://{HOSTS['web']}"
     for release, docs in rendered.items():
         if STAGING_HOST_MARK in yaml.safe_dump_all(docs):
             problems.append(f"{release}: names a staging host ({STAGING_HOST_MARK}*) in prod")
@@ -84,7 +81,7 @@ def check_prod_environment(rendered: dict[str, list[dict]]) -> list[str]:
             spec = doc["spec"]["template"]["spec"]
             for volume in spec.get("volumes", []):
                 if volume.get("configMap", {}).get("name") == MAIL_SINK_CA:
-                    problems.append(f"{release} {label}: mounts the staging mail sink's CA ({MAIL_SINK_CA})")
+                    problems.append(f"{release} {label}: mounts the mail sink's CA ({MAIL_SINK_CA})")
             for c in spec.get("containers", []) + spec.get("initContainers", []):
                 env = _plain_env(c)
                 if "NODE_EXTRA_CA_CERTS" in env:
@@ -101,5 +98,5 @@ def check_prod_environment(rendered: dict[str, list[dict]]) -> list[str]:
                     problems.append(f"{label}: prod speech must be Guaranteed QoS (requests == limits for cpu and memory)")
     for name in sorted(WEB_ORIGIN_SERVICES | SPEECH_SERVICES):
         if name not in rendered:
-            problems.append(f"{name} was not rendered with its prod overlay")
+            problems.append(f"{name} was not rendered")
     return problems

@@ -31,7 +31,7 @@ env:
   IDENTITY_SERVICE_URL: http://identity.chatofy.svc:3000
   CREDIT_LEDGER: http
   BILLING_SERVICE_URL: http://billing.chatofy.svc:3000
-  WEB_BASE_URL: https://chatofy-next.quanganh208.dev
+  WEB_BASE_URL: https://chatofy.quanganh208.dev
   TRUST_PROXY_HOPS: '2'
 
 resources:

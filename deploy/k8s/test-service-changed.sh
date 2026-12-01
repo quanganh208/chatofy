@@ -42,7 +42,7 @@ commit docs-only docs/x.md README.md
 commit stt-only services/local-stt/app.py
 commit chart deploy/helm/chatofy-service/templates/deployment.yaml
 commit conference-values deploy/helm/values/conference.yaml
-commit stt-prod-values deploy/helm/values/prod/local-stt.yaml
+commit stt-values deploy/helm/values/local-stt.yaml
 commit db-split deploy/db-split/01.sql
 commit deploy-workflow .github/workflows/deploy-k8s.yml deploy/k8s/smoke-service.sh
 git checkout -q -b side "${at[base]}"
@@ -105,13 +105,13 @@ for s in "${all[@]}"; do
   want=unchanged; [[ $s == local-stt ]] && want=changed
   expect "$want" "$s" "$(one stt-only)" "${at[stt-only]}" "services/local-stt"
 done
-# The chart reaches every release; a values file or prod overlay only its own.
+# The chart reaches every release; a values file only its own.
 for s in "${all[@]}"; do
   expect changed "$s" "$(one chart)" "${at[chart]}" "chart"
   want=unchanged; [[ $s == conference ]] && want=changed
   expect "$want" "$s" "$(one conference-values)" "${at[conference-values]}" "conference values"
   want=unchanged; [[ $s == local-stt ]] && want=changed
-  expect "$want" "$s" "$(one stt-prod-values)" "${at[stt-prod-values]}" "local-stt prod overlay"
+  expect "$want" "$s" "$(one stt-values)" "${at[stt-values]}" "local-stt values"
 done
 # A range of several commits: the deployed commit, not the target's parent.
 head=$(git rev-parse HEAD)

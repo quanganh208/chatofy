@@ -1,5 +1,5 @@
 {{- /*
-The staging tunnel's connector. Two facts outside this chart depend on how it
+The public tunnel's connector. Two facts outside this chart depend on how it
 is placed and labelled, so neither is a value:
 
 - app.kubernetes.io/name=cloudflared is the only label the routing chart's

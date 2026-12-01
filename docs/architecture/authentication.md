@@ -511,7 +511,8 @@ The choice is `closeCodeForFailedRecheck` in `apps/api/src/libs/auth-guard/ws-au
 At the upgrade itself the same split is 401 against 503. `/ws/conference` also
 uses 1011, but for a media restart (`conference-sfu-signaling.service.ts`), not
 for auth. In the drills a revoke closed both sockets within about 1 s, and an
-identity outage produced 503 and never 1008.
+identity outage produced 503 and never 1008. The drill scripts were removed with
+staging; they are at commit `31043529`.
 
 **Shortening the access token changed nothing about a LIVE socket.** No frame
 re-authenticates and a socket has no maximum lifetime, so one already open stays

@@ -10,7 +10,7 @@
 # <svc> defaults to all four schema owners (identity workspace billing
 # conference). Each one runs as a one-shot Job in the cluster, built from the
 # chart's own migrate hook Job (`helm template --show-only
-# templates/migrate-job.yaml` with values/<svc>.yaml and values/prod/<svc>.yaml),
+# templates/migrate-job.yaml` with values/<svc>.yaml),
 # so it uses the same chatofy-migrate:<sha> image, the same <SVC>_DATABASE_URL
 # from the service's Secret (its own role, its own ?schema=), the same
 # placement, hardening and chatofy.db-client label. Only these differ: the
@@ -101,10 +101,7 @@ yaml.safe_dump(job, sys.stdout, sort_keys=False)
 
 render_job() {
   local svc=$1 name=$2
-  local -a values=(-f "$VALUES/$svc.yaml")
-  [[ -f $VALUES/prod/$svc.yaml ]] || die "missing prod overlay $VALUES/prod/$svc.yaml"
-  values+=(-f "$VALUES/prod/$svc.yaml")
-  helm template "$svc" "$CHART" -n "$NS" "${values[@]}" --set "image.tag=$sha" \
+  helm template "$svc" "$CHART" -n "$NS" -f "$VALUES/$svc.yaml" --set "image.tag=$sha" \
     --show-only templates/migrate-job.yaml |
     python3 -c "$transform" "$name" "$svc" "$timeout_s"
 }

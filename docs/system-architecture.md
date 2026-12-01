@@ -73,7 +73,8 @@ already holds the refresh tokens.
 | Desktop                           | `/ws/translate` is refused; sign-in, history, glossaries, teams, meetings and the web keep working.                                                                |
 
 The desktop-off and WAN-blip cases were drilled on staging before the cutover. A 10 s
-Tailscale drop did not end a live turn.
+Tailscale drop did not end a live turn. The drill scripts were removed with staging; they
+are at commit `31043529`.
 
 Video meetings are on `main` and always loaded; the design and its open decisions are in
 [`video-conferencing-architecture.md`](./video-conferencing-architecture.md), meeting
