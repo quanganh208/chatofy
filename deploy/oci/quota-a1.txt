@@ -1,0 +1,4 @@
+set compute-core quota standard-a1-core-count to 4 in tenancy
+set compute-core quota standard-a1-core-regional-count to 4 in tenancy
+set compute-memory quota standard-a1-memory-count to 24 in tenancy
+set compute-memory quota standard-a1-memory-regional-count to 24 in tenancy

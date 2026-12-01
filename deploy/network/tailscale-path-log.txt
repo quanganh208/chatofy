@@ -1,0 +1,30 @@
+== 2026-11-30T13:29:09Z <desktop> -> chatofy-cloud
+-- netcheck
+	* UDP: true
+	* IPv4: yes, <public-ip>
+	* MappingVariesByDestIP: false
+	* PortMapping: 
+	* Nearest DERP: Hong Kong
+-- path (tailscale ping)
+pong from chatofy-cloud (100.97.100.48) via <public-ip> in 45ms
+pong from chatofy-cloud (100.97.100.48) via <public-ip> in 46ms
+pong from chatofy-cloud (100.97.100.48) via <public-ip> in 45ms
+-- RTT over 200 pings (ICMP over the tailnet)
+replies 195/200  p50 45.4 ms  p95 46.3 ms  max 47.8 ms
+-- largest don't-fragment payload
+payload 1252 bytes -> path MTU 1280
+== 2026-11-30T17:00:10Z <desktop> -> chatofy-cloud
+-- netcheck
+	* UDP: true
+	* IPv4: yes, <public-ip>
+	* MappingVariesByDestIP: false
+	* PortMapping: 
+	* Nearest DERP: Hong Kong
+-- path (tailscale ping)
+pong from chatofy-cloud (100.97.100.48) via <public-ip> in 44ms
+pong from chatofy-cloud (100.97.100.48) via <public-ip> in 44ms
+pong from chatofy-cloud (100.97.100.48) via <public-ip> in 44ms
+-- RTT over 200 pings (ICMP over the tailnet)
+replies 200/200  p50 44.4 ms  p95 45.0 ms  max 90.6 ms
+-- largest don't-fragment payload
+payload 1252 bytes -> path MTU 1280
