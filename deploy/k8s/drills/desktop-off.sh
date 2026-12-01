@@ -40,7 +40,9 @@ onprem=$(as_user kubectl get nodes -l site=onprem -o jsonpath='{.items[0].metada
 agent_back() {
   systemctl start k3s-agent || drill_log "systemctl start k3s-agent failed; start it by hand"
   as_user kubectl wait --for=condition=Ready "node/$onprem" --timeout=300s >/dev/null || drill_log "node $onprem is not Ready after 300 s"
-  as_user kubectl -n "$DRILL_NS" rollout status deploy/realtime-translate --timeout=300s >/dev/null || drill_log "realtime-translate is not Ready after 300 s"
+  # `rollout status` returns at once here: the rollout finished long ago, and
+  # the pod is the same one. Wait for the pod itself to report Ready again.
+  as_user kubectl -n "$DRILL_NS" wait --for=condition=Ready pod -l app.kubernetes.io/name=realtime-translate --timeout=300s >/dev/null || drill_log "realtime-translate is not Ready after 300 s"
 }
 # shellcheck disable=SC2034 # read by the EXIT trap
 stopped=0
@@ -86,7 +88,14 @@ drill_log "starting k3s-agent"
 agent_back
 # shellcheck disable=SC2034 # read by the EXIT trap
 stopped=0
-drill_expect "after: /ws/translate upgrade" 101 "$(drill_ws_upgrade_status /ws/translate "$account")"
+# Traefik picks the endpoint up a few seconds after the pod turns Ready.
+got=
+for _ in $(seq 1 12); do
+  got=$(drill_ws_upgrade_status /ws/translate "$account")
+  [[ $got == 101 ]] && break
+  sleep 5
+done
+drill_expect "after: /ws/translate upgrade (within 60 s)" 101 "$got"
 drill_note "manual: a conference with text-chat translation, in two browsers, while the agent is stopped"
 
 drill_finish

@@ -164,6 +164,7 @@ elif $config_changed || ! systemctl is-active --quiet k3s-agent; then
 else
   log "k3s agent $K3S_VERSION already installed with this config"
 fi
+follow_tailscaled k3s-agent
 
 check_flannel_mtu
 

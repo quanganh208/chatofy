@@ -52,9 +52,15 @@ spec:
           # A remotely-managed tunnel: `run` with TUNNEL_TOKEN takes its
           # ingress rules from the Cloudflare dashboard. The metrics server
           # answers /ready once a connection to the edge is up.
+          # http2, not the default QUIC: pods get the flannel MTU of 1230 (it
+          # rides Tailscale), and QUIC's first packets are larger, so every
+          # QUIC dial times out. A connector that has not fallen back to http2
+          # before the startup probe gives up is restarted, again and again.
           args:
             - tunnel
             - --no-autoupdate
+            - --protocol
+            - http2
             - --metrics
             - 0.0.0.0:2000
             - run
