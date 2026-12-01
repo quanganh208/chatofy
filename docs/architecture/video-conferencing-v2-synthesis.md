@@ -17,7 +17,7 @@
 ### Decision 1 — SFU: Cloudflare Realtime SFU (replaced mediasoup from #207)
 
 Meeting media runs on Cloudflare Realtime SFU, driven by the API's conference module
-(`apps/api/src/modules/conference/`) over outbound HTTPS; owner decision 2026-10-25, the
+(`apps/api/src/services/conference/conference/`) over outbound HTTPS; owner decision 2026-10-25, the
 reasons in
 [Decision 1 of the architecture document](../video-conferencing-architecture.md#1-media-server-sfu--resolved-cloudflare-realtime-sfu-issue-208-2026-10-25).
 Each participant has one SFU session to publish on and one to receive on, and the client

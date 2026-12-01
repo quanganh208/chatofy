@@ -1120,7 +1120,7 @@ architecture words and language codes are shared; the pipeline vocabulary is lis
 locale in a `Record<Locale, …>`, so a locale added without a list fails `tsc`.
 
 **Mail copy is not in this dictionary**, and that is deliberate:
-`apps/api/src/modules/mail/interfaces/mail-sender.interface.ts` owns all four templates
+`apps/api/src/libs/mail/interfaces/mail-sender.interface.ts` owns all four templates
 in every locale, keyed purpose-first so `tsc` names a purpose added in one locale
 only. Nothing there is ever rendered in a browser, and putting it in the web app's
 dictionary would put mail copy on a surface that does not send mail.

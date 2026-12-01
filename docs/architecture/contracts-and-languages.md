@@ -300,7 +300,7 @@ different axis entirely, see below.
 
 ### What a turn decides, and in what order
 
-**`TurnLanguagePlan`** (`apps/api/src/modules/translate/session/turn-language-plan.ts`) is what one turn does, language-wise: the conversation's full language set, what the turn was
+**`TurnLanguagePlan`** (`apps/api/src/services/realtime-translate/translate/session/turn-language-plan.ts`) is what one turn does, language-wise: the conversation's full language set, what the turn was
 actually spoken in (`sourceLanguages`), every language it must be translated
 into (`targets`), which one its audio is recognised in (`recognition`, today
 always `sourceLanguages[0]` — one STT engine per language cannot read a mixed
@@ -351,7 +351,7 @@ any language the turn may turn out to be in is one the engines serve. The
 speaker role follows the decided language (`speakerRoleFor` on
 `plan.recognition`), not the voice.
 
-**`LanguageIdentifier`** (`apps/api/src/modules/translate/session/language-identifier.ts`) is the DI seam `planForPair` asks which language(s) a
+**`LanguageIdentifier`** (`apps/api/src/services/realtime-translate/translate/session/language-identifier.ts`) is the DI seam `planForPair` asks which language(s) a
 declared turn was spoken in, with the language the CLIENT declared, not with
 audio. `DeclaredLanguageIdentifier` is still the only implementation, bound to
 `LANGUAGE_IDENTIFIER` in `translate.module.ts` and used as `TurnSession`'s
@@ -570,7 +570,7 @@ outside the registry separately (`unknown`) rather than trusting
 sidecar-reported text as a language code; `SpeechLanguageSupport` logs those,
 and only when the served set changes.
 
-**`SpeechLanguageSupport`** (`apps/api/src/modules/translate/providers/speech-language-support.ts`) is the class with real state in this design: it probes
+**`SpeechLanguageSupport`** (`apps/api/src/services/realtime-translate/translate/providers/speech-language-support.ts`) is the class with real state in this design: it probes
 both configured providers' `supportedLanguages()` at boot (never awaited —
 a slow or absent sidecar cannot hold the API from starting) and re-probes at
 most once every 60 seconds, caching the answer between turns.

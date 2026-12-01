@@ -435,9 +435,9 @@ one runs.
 
 **The block is built up to five times per turn**, plus once more on the live
 preview: four speculative passes
-(`apps/api/src/modules/translate/session/translation-model-policy.ts`) plus the
+(`apps/api/src/services/realtime-translate/translate/session/translation-model-policy.ts`) plus the
 final one (`translation-session.service.ts`), and
-`apps/api/src/modules/translate/session/live-preview.ts` passes `session.hints`
+`apps/api/src/services/realtime-translate/translate/session/live-preview.ts` passes `session.hints`
 wholesale. The preview is hinted on purpose — an unhinted preview and a hinted
 spoken translation would disagree on a proper noun for the length of a turn,
 which reads as the system changing its mind rather than as one of them being
@@ -520,7 +520,7 @@ account, read and written by web, mobile and the extension alike.
   in a patch removes a voice token; the stored document never holds null.
   `reading` is a web-owned object, whitelisted by web.
 - **API:** `GET`, `PATCH`, `DELETE /me/preferences`
-  (`apps/api/src/modules/preferences/`). No row means the defaults for the
+  (`apps/api/src/services/identity/preferences/`). No row means the defaults for the
   account's `locale` (`defaultUserPreferences`: every surface translates into
   that language; theme follows the system). PATCH reads, merges and writes under
   a `FOR NO KEY UPDATE` lock on the `User` row, so two devices saving different
@@ -582,8 +582,8 @@ both ─▶ conference.translation.broadcast ─▶ ConferenceTranslationRelay (
 Entry points: `packages/realtime-client/src/conference/conference-cascade-leg.ts` (the
 leg), `apps/web/src/conference/conference-cascade-leg-web.ts` and
 `apps/mobile/src/conference/conference-cascade-leg-native.ts` (platform wiring),
-`apps/api/src/modules/conference/services/` (relay and router), and
-`apps/api/src/modules/translate/session/multi-language-speech.ts` (speaking one turn in
+`apps/api/src/services/conference/conference/services/` (relay and router), and
+`apps/api/src/services/realtime-translate/translate/session/multi-language-speech.ts` (speaking one turn in
 several languages, primary first; an extra that fails is dropped without failing the
 turn).
 
