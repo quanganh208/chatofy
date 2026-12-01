@@ -31,7 +31,7 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
 - **Postgres 16** (1 GiB, 20 GiB local-path) admits only `chatofy.db-client`
   pods; **Redis 8** (append-only, compose prod's `maxmemory`, 512 MiB, password
   from a Secret) admits only `chatofy.redis-client` pods.
-- **Backup.** At 02:00 Asia/Saigon, `pg_dump -Fc` streams into `age -r` and the
+- **Backup.** At 02:00 Asia/Ho_Chi_Minh, `pg_dump -Fc` streams into `age -r` and the
   ciphertext goes to the private `chatofy-db-backups` bucket with a
   bucket-scoped token; the newest 14 are kept. The decrypting key exists only
   on the operator's desktop (`deploy/k3s/restore-drill.sh`).

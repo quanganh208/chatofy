@@ -13,7 +13,7 @@
 #     Secret and not on its command line;
 #   - Postgres admits only chatofy.db-client pods, Redis only
 #     chatofy.redis-client ones, and no on-prem service is a db client;
-#   - the backup runs at 02:00 Asia/Saigon, pipes pg_dump -Fc into age, checks
+#   - the backup runs at 02:00 Asia/Ho_Chi_Minh, pipes pg_dump -Fc into age, checks
 #     the age binary's digest, uploads privately to chatofy-db-backups, keeps
 #     14 and stays under 256 MiB per container;
 #   - the chart itself refuses the misconfigurations below.
