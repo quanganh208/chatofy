@@ -17,6 +17,11 @@
 #      INSERT ... ON CONFLICT (id) DO UPDATE. Any error leaves compose as it was;
 #   3. runs the verification below.
 #
+# The export decides the scope: rows since <ts>, or every billing row when it
+# was taken with --all (the repair for a whole-table DIFFERENT; move the first
+# export aside, export again with --all, replay again). The replay is the
+# same either way: a re-written unchanged row is a no-op.
+#
 # Verification (alone with --verify-only; exit 1 on any difference):
 #   - per billing table, the rows dated since <ts>: count and content hash
 #     equal on the cluster and in compose;
@@ -50,6 +55,8 @@ replay() {
   manifest="$dir/manifest.tsv"
   [[ -f $manifest ]] || die "no export at $dir: run export-billing-since-cutover.sh $CUTOVER_STAMP first"
   [[ "$(cat "$dir/cutover-ts")" == "$CUTOVER_SQL_TS" ]] || die "$dir was exported for another timestamp"
+  # An export older than the scope file was a since-<ts> export.
+  log "export scope: $(cat "$dir/scope" 2>/dev/null || echo since)"
   require_compose_api_stopped
 
   backup="$BACKUP_DIR/prod-pre-billing-replay-$(date -u +%Y%m%dT%H%M%SZ).dump"
