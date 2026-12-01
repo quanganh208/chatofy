@@ -1,7 +1,6 @@
-// The workspace service's models, cut from ../schema.prisma, which stays the
-// authoritative monolith chain until cutover. The CI drift check
-// (scripts/check-service-schemas-match-monolith.mts) proves the four service
-// schemas together equal it, model for model.
+// The workspace service's models and the one migration chain for its schema
+// (./migrations). Dev, CI and every deployment migrate it with
+// `prisma migrate deploy --config prisma/workspace/prisma.config.ts`.
 //
 // The client compiles with the service (nest build) instead of living in
 // node_modules, so each service image ships only its own.

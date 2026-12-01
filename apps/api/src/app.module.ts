@@ -5,7 +5,6 @@ import { AppConfigModule } from './libs/common/config/app-config.module';
 import { HealthModule } from './libs/health/health.module';
 import { MetaModule } from './libs/health/meta/meta.module';
 import { StorageModule } from './libs/storage/storage.module';
-import { DatabaseModeModule } from './libs/common/prisma/database-mode.module';
 import { BillingServiceModule } from './services/billing/billing-service.module';
 import { InProcessCreditLedgerClientModule } from './services/billing/credits/in-process-credit-ledger-client.module';
 import { ConferenceServiceModule } from './services/conference/conference-service.module';
@@ -16,16 +15,16 @@ import { RealtimeTranslateServiceModule } from './services/realtime-translate/re
 import { WorkspaceServiceModule } from './services/workspace/workspace-service.module';
 
 /**
- * The monolith: all five services composed in one process, talking in-process.
- * Imports only — no controllers or providers registered here.
- * AppConfigModule is @Global so feature modules need not re-import it. Each
- * service brings its own Prisma client; none here reaches every table.
+ * All five services composed in one process, talking in-process: the dev
+ * server and the e2e suites. Production runs each service from its own
+ * entrypoint instead. Imports only — no controllers or providers registered
+ * here. AppConfigModule is @Global so feature modules need not re-import it.
+ * Each service brings its own Prisma client on its own `<SVC>_DATABASE_URL`
+ * and schema, exactly as it does split; none here reaches every table.
  */
 @Module({
   imports: [
     AppConfigModule,
-    // Every service's Prisma client on DATABASE_URL, tables in `public`.
-    DatabaseModeModule.forRoot('monolith'),
     CommonModule,
     // The global guard and the throttler root, verifying through identity's
     // AUTH_ADAPTER binding. Once per composition root.

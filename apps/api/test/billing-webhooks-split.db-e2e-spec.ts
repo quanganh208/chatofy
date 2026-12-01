@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 // The payment rails with billing running as its own process: checkout, a SePay
 // transfer and a Polar order, each posted to the split billing root exactly as
-// the provider would, must land in the `billing` schema and leave the
-// monolith's `public` copies of the same tables untouched. The rules each rail
-// applies are the monolith suite's (billing-webhooks.db-e2e-spec.ts); this one
-// proves only where the rows go once the database is split.
+// the provider would, must land in the `billing` schema, the only copy of
+// those tables. The rules each rail applies are the composed app's suite
+// (billing-webhooks.db-e2e-spec.ts); this one proves only where the rows go
+// when billing runs on its own.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
@@ -26,11 +26,7 @@ import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { orderPaid, transfer } from './utils/payment-webhook-fixtures';
 import { polarHeaders, sepayHeaders } from './utils/payment-webhook-signing';
 import { successBody } from './utils/response-body';
-import {
-  deployServiceSchema,
-  dropServiceSchema,
-  serviceSchemaUrl,
-} from './utils/service-schema';
+import { serviceSchemaUrl } from './utils/service-schema';
 
 // The billing env is validated when the config module is imported, so it is
 // set before any import runs. Only the allowlisted address may buy.
@@ -90,7 +86,7 @@ async function boot(root: unknown): Promise<Booted> {
   return { app, url: `http://127.0.0.1:${port}` };
 }
 
-type Schema = 'billing' | 'public';
+type Schema = 'billing';
 
 describe('billing webhooks and checkout, split (db-e2e)', () => {
   const saved: Record<string, string | undefined> = {};
@@ -120,14 +116,19 @@ describe('billing webhooks and checkout, split (db-e2e)', () => {
     return rows[0]?.n ?? 0;
   }
 
-  /** One row in `billing`, none in `public`. */
+  /** One row in `billing`, and no `public` copy of the table to hold another. */
   async function expectOnlyInBilling(
     table: Parameters<typeof count>[1],
     column: Parameters<typeof count>[2],
     value: string,
   ) {
     expect(await count('billing', table, column, value)).toBe(1);
-    expect(await count('public', table, column, value)).toBe(0);
+    const [row] = await billing.app
+      .get(BillingPrismaService)
+      .$queryRawUnsafe<{ inPublic: string | null }[]>(
+        `SELECT to_regclass('public."${table}"')::text AS "inPublic"`,
+      );
+    expect(row?.inPublic).toBeNull();
   }
 
   beforeAll(async () => {
@@ -135,9 +136,9 @@ describe('billing webhooks and checkout, split (db-e2e)', () => {
       saved[key] = process.env[key];
       process.env[key] = value;
     }
-    // Each split root reads only its own schema, built here by its own chain.
+    // Each split root reads only its own schema, migrated by its own chain in
+    // the suite's global setup.
     for (const service of SPLIT_SCHEMAS) {
-      deployServiceSchema(service);
       const key = serviceDatabaseUrlKey(service);
       saved[key] = process.env[key];
       process.env[key] = serviceSchemaUrl(service);
@@ -152,13 +153,9 @@ describe('billing webhooks and checkout, split (db-e2e)', () => {
   afterAll(async () => {
     await billing?.app.close();
     await identity?.app.close();
-    try {
-      for (const service of SPLIT_SCHEMAS) dropServiceSchema(service);
-    } finally {
-      for (const [key, value] of Object.entries(saved)) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
   });
 

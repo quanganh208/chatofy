@@ -25,27 +25,12 @@ describe('servicePrismaAdapter', () => {
     },
   );
 
-  it('refuses a split URL that sets its own options', () => {
-    const saved = process.env.IDENTITY_DATABASE_URL;
-    process.env.IDENTITY_DATABASE_URL =
-      'postgresql://identity_svc@db/chatofy?options=-c%20search_path%3Dpublic';
-    try {
-      expect(() =>
-        servicePrismaAdapter('identity', 'split', 'postgresql://app@db/x'),
-      ).toThrow(/must not set options/);
-    } finally {
-      if (saved === undefined) delete process.env.IDENTITY_DATABASE_URL;
-      else process.env.IDENTITY_DATABASE_URL = saved;
-    }
-  });
-
-  it('leaves a monolith URL alone, options included', () => {
+  it('refuses a URL that sets its own options', () => {
     expect(() =>
-      servicePrismaAdapter(
-        'identity',
-        'monolith',
-        'postgresql://app@db/x?options=-c%20statement_timeout%3D5000',
-      ),
-    ).not.toThrow();
+      servicePrismaAdapter('identity', {
+        IDENTITY_DATABASE_URL:
+          'postgresql://identity_svc@db/chatofy?options=-c%20search_path%3Dpublic',
+      }),
+    ).toThrow(/must not set options/);
   });
 });

@@ -21,11 +21,7 @@ import { StreamPublisher } from '../src/libs/event-streams/stream-publisher';
 import { StreamLlmCallSink } from '../src/libs/llm-usage/stream-llm-call-sink';
 import { serviceDatabaseUrlKey } from '../src/libs/common/prisma/service-database';
 import { BillingPrismaService } from '../src/services/billing/prisma/billing-prisma.service';
-import {
-  deployServiceSchema,
-  dropServiceSchema,
-  serviceSchemaUrl,
-} from './utils/service-schema';
+import { serviceSchemaUrl } from './utils/service-schema';
 import { IdentityAppModule } from '../src/services/identity/identity-app.module';
 import {
   registerAndLogin,
@@ -59,7 +55,7 @@ async function boot(
     imports: [root as never],
   }).compile();
   const app = moduleRef.createNestApplication<INestApplication<Server>>();
-  // The monolith's socket gateways need a driver; the split roots have none.
+  // The composed app's socket gateways need a driver; the split roots have none.
   app.useWebSocketAdapter(new WsAdapter(app));
   applyServiceEdge(app);
   await app.listen(0, '127.0.0.1');
@@ -92,9 +88,9 @@ describe('split identity and billing (db-e2e)', () => {
       saved[key] = process.env[key];
       process.env[key] = value;
     }
-    // Each split root reads only its own schema, built here by its own chain.
+    // Each split root reads only its own schema, migrated by its own chain in
+    // the suite's global setup.
     for (const service of SPLIT_SCHEMAS) {
-      deployServiceSchema(service);
       const key = serviceDatabaseUrlKey(service);
       saved[key] = process.env[key];
       process.env[key] = serviceSchemaUrl(service);
@@ -113,15 +109,11 @@ describe('split identity and billing (db-e2e)', () => {
   afterAll(async () => {
     await billing?.app.close();
     await identity?.app.close();
-    try {
-      for (const service of SPLIT_SCHEMAS) dropServiceSchema(service);
-    } finally {
-      for (const [key, value] of Object.entries(saved)) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-      delete process.env.IDENTITY_SERVICE_URL;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
+    delete process.env.IDENTITY_SERVICE_URL;
   });
 
   describe("identity's internal API", () => {
@@ -260,7 +252,7 @@ describe('split identity and billing (db-e2e)', () => {
     });
   });
 
-  it('mounts no internal route in the monolith', async () => {
+  it('mounts no internal route in the composed app', async () => {
     const mono = await boot(AppModule);
     try {
       const res = await fetch(

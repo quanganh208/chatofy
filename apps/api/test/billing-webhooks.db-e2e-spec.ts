@@ -22,7 +22,6 @@ import { AppModule } from '../src/app.module';
 import { registerNarrowBodyLimits } from '../src/libs/common/middleware/narrow-body-limits';
 import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { CreditOwnerTools } from '../src/services/billing/credits/credit-owner-tools.service';
-import type { PrismaClient } from '@prisma/client';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import {
   newPolarSecret,
@@ -31,7 +30,10 @@ import {
 } from './utils/payment-webhook-signing';
 import { orderPaid, transfer } from './utils/payment-webhook-fixtures';
 import { errorBody, successBody } from './utils/response-body';
-import { openWholeDatabaseClient } from './utils/whole-database-client';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 // The billing env is read when AppModule is imported, so it is set before any
 // import runs. Only the two allowlisted addresses may buy.
@@ -64,7 +66,7 @@ const credits = (n: number) => n * CREDIT_SECONDS_PER_CREDIT;
 
 describe('billing webhooks and checkout (db-e2e)', () => {
   let app: NestExpressApplication;
-  let prisma: PrismaClient;
+  let prisma: WholeDatabaseClient;
   let admin: CreditOwnerTools;
   let buyer: Identity;
   let buyer2: Identity;
@@ -176,7 +178,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.$executeRawUnsafe(
+    await prisma.$clients.billing.$executeRawUnsafe(
       'ALTER TABLE "CreditGrant" DROP CONSTRAINT IF EXISTS "billing_e2e_refuse"',
     );
     const txRefs = [...posted.sepay].map((id) => `sepay:tx:${id}`);
@@ -447,7 +449,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
     it('a grant that fails inside the transaction leaves no dedup row, and the retry grants', async () => {
       const orderId = `ord_fail_${run}`;
       const id = `evt_fail_${run}`;
-      await prisma.$executeRawUnsafe(
+      await prisma.$clients.billing.$executeRawUnsafe(
         `ALTER TABLE "CreditGrant" ADD CONSTRAINT "billing_e2e_refuse" CHECK ("externalRef" <> 'polar:order:${orderId}')`,
       );
       const payload = orderPaid({
@@ -458,7 +460,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
       const failed = await postPolar(payload, { id });
       expect(failed.status).toBe(500);
       expect(await events(id)).toHaveLength(0);
-      await prisma.$executeRawUnsafe(
+      await prisma.$clients.billing.$executeRawUnsafe(
         'ALTER TABLE "CreditGrant" DROP CONSTRAINT "billing_e2e_refuse"',
       );
       const retried = await postPolar(payload, { id });

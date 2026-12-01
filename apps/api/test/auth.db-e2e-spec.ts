@@ -21,7 +21,6 @@ import {
 import * as argon2 from 'argon2';
 import { OAuth2Client } from 'google-auth-library';
 import { AppModule } from '../src/app.module';
-import type { PrismaClient } from '@prisma/client';
 import {
   USER_REPOSITORY,
   UserAlreadyExistsError,
@@ -41,7 +40,10 @@ import {
   type AuthAdapter,
 } from '../src/libs/auth-guard/auth-adapter.interface';
 import { errorBody, successBody } from './utils/response-body';
-import { openWholeDatabaseClient } from './utils/whole-database-client';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /**
  * Auth against a REAL Postgres.
@@ -55,7 +57,7 @@ import { openWholeDatabaseClient } from './utils/whole-database-client';
  */
 describe('Auth against Postgres (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaClient;
+  let prisma: WholeDatabaseClient;
   let users: UserRepository;
   let tokens: PurposeTokenService;
 

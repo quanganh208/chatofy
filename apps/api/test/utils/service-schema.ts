@@ -48,6 +48,20 @@ function prisma(service: DatabaseService, args: string[], input?: string) {
   }
 }
 
+/**
+ * pg_trgm in `public`, which workspace's trigram index needs and its chain
+ * does not create: in a deployment the admin bootstrap
+ * (deploy/db-split/01-roles-and-schemas.sql) does, since a service role
+ * cannot. The suite connects as the database owner, so it creates it here.
+ */
+export function ensureTrigramExtension(): void {
+  prisma(
+    'workspace',
+    ['db', 'execute', '--stdin'],
+    'CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public',
+  );
+}
+
 export function dropServiceSchema(service: DatabaseService): void {
   prisma(
     service,
@@ -58,8 +72,8 @@ export function dropServiceSchema(service: DatabaseService): void {
 
 /**
  * Builds the service's schema from scratch with its own migration chain, as a
- * new split environment would, so a split root under test reads the tables its
- * baseline actually creates rather than a copy of the monolith's.
+ * new environment would, so the app under test reads the tables its chain
+ * actually creates.
  */
 export function deployServiceSchema(service: DatabaseService): void {
   dropServiceSchema(service);

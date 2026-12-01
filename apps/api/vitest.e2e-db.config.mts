@@ -26,6 +26,7 @@ export default defineConfig({
     environment: 'node',
     root: './test',
     include: ['**/*.db-e2e-spec.ts'],
+    globalSetup: ['./global-setup-db.ts'],
     setupFiles: ['./setup-env-db.ts'],
     fileParallelism: false,
   },

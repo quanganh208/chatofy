@@ -32,10 +32,12 @@ import {
   CreditUsageReader,
   USAGE_PAGE_SIZE,
 } from '../src/services/billing/credits/credit-usage.reader';
-import type { PrismaClient } from '@prisma/client';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
-import { openWholeDatabaseClient } from './utils/whole-database-client';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 const FREE = 120 * CREDIT_SECONDS_PER_CREDIT;
@@ -44,7 +46,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('credit ledger (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaClient;
+  let prisma: WholeDatabaseClient;
   let ledger: CreditLedgerPort;
   let admin: CreditOwnerTools;
   let reaper: CreditLeaseReaper;
@@ -273,7 +275,7 @@ describe('credit ledger (db-e2e)', () => {
     await topup(userId, 10);
     let locked!: () => void;
     const lockTaken = new Promise<void>((resolve) => (locked = resolve));
-    const holder = prisma.$transaction(
+    const holder = prisma.$clients.billing.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
         locked();
