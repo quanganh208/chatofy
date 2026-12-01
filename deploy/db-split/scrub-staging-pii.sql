@@ -7,7 +7,22 @@
 --
 -- It is its own transaction, run right after the restore finishes: a
 -- pg_restore cannot carry another file into its transaction, and nothing reads
--- the restore until the services start, after the scrub.
+-- the restore until the services start, after the scrub. The runner then runs
+-- VACUUM (FULL, ANALYZE), so neither dead row versions nor the planner's
+-- statistics keep any original value.
+--
+-- THE GUARD THAT MATTERS is a marker on the database itself. The restore
+-- procedure creates an empty database and marks it before restoring into it:
+--
+--   CREATE DATABASE chatofy;
+--   COMMENT ON DATABASE chatofy IS 'chatofy-staging-restore';
+--   pg_restore --no-owner -d <that database> <dump>     (no --create)
+--
+-- Production's database carries no such comment, and a dump restored without
+-- --create brings none, so this file refuses any database without it, however
+-- the connection was made. It also refuses while another client is connected
+-- to the database, since then a service may already be reading it. The URL
+-- checks in the runner are a cheap first line only.
 --
 -- What it does, table by table:
 --   - User: email becomes `user-<id>@scrubbed.invalid`; name, googleSub and
@@ -22,18 +37,28 @@
 --     change. Arrays keep their length.
 --   - Conversation recordings: audioKey and its two timings become null, so no
 --     staging row points at a recording in the production bucket.
---   - Payment rails: Subscription.externalId, Polar/SePay grant references,
---     the ledger keys derived from them and webhook ids become
---     `scrubbed:<row id>`; PaymentOrder.orderCode and externalRef become null.
---     Free-month and promo references stay: they hold no provider id, and the
---     free one is what stops a second grant for the same month.
+--   - Action items' dueDate is free text the model copied from the
+--     conversation, so it is scrubbed like the description.
+--   - Payment rails: Subscription.externalId, Polar/SePay grant references
+--     and webhook ids become `scrubbed:<row id>`; PaymentOrder.orderCode and
+--     externalRef become null. Free-month and promo references stay: they hold
+--     no provider id, and the free one is what stops a second grant for the
+--     same month.
+--   - Ledger keys built from a provider id (`grant:polar:order:<id>`, and its
+--     `#2`, `#3`... parts) become `scrubbed:<id of the first part>` with the
+--     `#` suffix kept, so the usage report still groups the parts together.
+--   - CreditEntry.reason is scrubbed unless the code wrote it: the usage
+--     report filters on `overshoot_uncovered`, and `polar <reason>`,
+--     `sepay <plan>` and a bare `resolve-payment <plan>` name no one. An
+--     owner's free text (a grant or void reason, a resolve note) is scrubbed.
 -- Ids, timestamps, languages, statuses, settings and credit amounts are kept,
 -- so the row counts, the history screens and the ledger still add up.
 --
 -- Every write is a pure function of the row, so a second run changes nothing.
--- The checks at the end raise if any value is still unscrubbed, and every text
--- or JSON column in `public` must be listed below as scrubbed or kept on
--- purpose: a column added later fails the run until someone decides which.
+-- The checks at the end raise if any value is still unscrubbed, and every
+-- column in `public` whose type could hold personal data (anything but a
+-- number, boolean, timestamp, date, enum or uuid) must be listed below as scrubbed or
+-- kept on purpose: a column added later fails the run until someone decides.
 
 \set ON_ERROR_STOP on
 
@@ -62,6 +87,16 @@ BEGIN
   IF current_setting('scrub.in_transaction', true) IS DISTINCT FROM 'on' THEN
     RAISE EXCEPTION 'run through scrub-staging-pii.sh: the scrub needs one transaction';
   END IF;
+  IF shobj_description((SELECT oid FROM pg_database WHERE datname = current_database()),
+                       'pg_database') IS DISTINCT FROM 'chatofy-staging-restore' THEN
+    RAISE EXCEPTION 'database % is not marked as a staging restore (COMMENT ON DATABASE ... IS ''chatofy-staging-restore'' before restoring into it)',
+      current_database();
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_stat_activity
+             WHERE datname = current_database() AND pid <> pg_backend_pid()
+               AND backend_type = 'client backend') THEN
+    RAISE EXCEPTION 'other clients are connected to %: stop them before scrubbing', current_database();
+  END IF;
   -- The production Postgres is published on the deploy host at 5433. The
   -- runner refuses that URL before connecting; this catches a direct psql run.
   IF inet_server_port() = 5433 THEN
@@ -77,16 +112,28 @@ BEGIN
     RAISE EXCEPTION 'no monolith tables in public: scrub the restore before splitting it';
   END IF;
 
-  -- Every text, JSON and array column in public, scrubbed below or kept because
-  -- it holds no personal data. Kept columns are ids, enums, language codes,
-  -- model names, statuses and hashes the application derives itself.
-  SELECT string_agg(c.table_name || '.' || c.column_name, ', ' ORDER BY 1) INTO unreviewed
-  FROM information_schema.columns c
-  WHERE c.table_schema = 'public'
-    AND c.table_name <> '_prisma_migrations'
-    AND c.data_type IN ('text', 'character varying', 'character', 'json', 'jsonb', 'ARRAY')
-    AND c.column_name NOT IN ('id')
-    AND (c.table_name || '.' || c.column_name) NOT IN (
+  -- Every column in public whose type is not one that cannot hold personal
+  -- data, scrubbed below or kept because it holds none. Kept columns are ids,
+  -- language codes, model names, statuses and hashes the application derives
+  -- itself. A text primary key named `id` is a generated cuid. Prisma's own
+  -- migration history holds migration names and logs only.
+  SELECT string_agg(c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod),
+                    ', ' ORDER BY c.relname, a.attname) INTO unreviewed
+  FROM pg_attribute a
+  JOIN pg_class c ON c.oid = a.attrelid
+  JOIN pg_type t ON t.oid = a.atttypid
+  WHERE c.relnamespace = 'public'::regnamespace
+    AND c.relkind IN ('r', 'p')
+    AND c.relname <> '_prisma_migrations'
+    AND a.attnum > 0 AND NOT a.attisdropped
+    AND NOT (t.typtype = 'e'
+             OR a.atttypid IN ('smallint'::regtype, 'integer'::regtype, 'bigint'::regtype,
+                               'numeric'::regtype, 'real'::regtype, 'double precision'::regtype,
+                               'boolean'::regtype, 'date'::regtype, 'uuid'::regtype,
+                               'timestamp without time zone'::regtype,
+                               'timestamp with time zone'::regtype))
+    AND NOT (a.attname = 'id' AND a.atttypid = 'text'::regtype)
+    AND (c.relname || '.' || a.attname) NOT IN (
       -- scrubbed
       'User.email', 'User.name', 'User.passwordHash', 'User.googleSub', 'User.avatarKey',
       'TeamInvite.email', 'TeamInvite.tokenHash', 'Team.name',
@@ -95,7 +142,7 @@ BEGIN
       'ConversationTurn.displayText', 'ConversationTurn.translations',
       'ConversationTurn.searchText',
       'MeetingMinutes.summary', 'MeetingMinutes.keyPoints', 'MeetingMinutes.decisions',
-      'MinutesActionItem.description', 'MinutesActionItem.owner',
+      'MinutesActionItem.description', 'MinutesActionItem.owner', 'MinutesActionItem.dueDate',
       'TranslationContext.name', 'TranslationContext.topic', 'TranslationContext.hotwords',
       'GlossaryTerm.terms',
       'Glossary.name', 'Glossary.description',
@@ -104,6 +151,7 @@ BEGIN
       'ConferenceTurn.sourceText', 'ConferenceTurn.translations', 'ConferenceMessage.text',
       'ConferenceMinutes.summary', 'ConferenceMinutes.keyPoints', 'ConferenceMinutes.decisions',
       'ConferenceMinutesActionItem.description', 'ConferenceMinutesActionItem.owner',
+      'ConferenceMinutesActionItem.dueDate',
       'Subscription.externalId', 'CreditGrant.externalRef', 'CreditEntry.idempotencyKey',
       'CreditEntry.reason', 'PaymentOrder.orderCode', 'PaymentOrder.externalRef',
       'PaymentOrder.resolvedNote', 'WebhookEvent.eventId', 'WebhookEvent.objectId',
@@ -114,7 +162,7 @@ BEGIN
       'ConversationTurn.conversationId', 'ConversationTurn.speakerRole',
       'ConversationTurn.sourceLanguages',
       'MeetingMinutes.conversationId', 'MeetingMinutes.status', 'MeetingMinutes.model',
-      'MinutesActionItem.minutesId', 'MinutesActionItem.dueDate',
+      'MinutesActionItem.minutesId',
       'TranslationContext.ownerId', 'TranslationContext.clientId', 'TranslationContext.style',
       'TranslationContext.glossaryId', 'TranslationContext.teamId',
       'GlossaryTerm.contextId',
@@ -130,7 +178,7 @@ BEGIN
       'ConferenceMessage.conferenceId', 'ConferenceMessage.participantId',
       'ConferenceMessage.sourceLanguage',
       'ConferenceMinutes.conferenceId', 'ConferenceMinutes.status', 'ConferenceMinutes.model',
-      'ConferenceMinutesActionItem.minutesId', 'ConferenceMinutesActionItem.dueDate',
+      'ConferenceMinutesActionItem.minutesId',
       'LlmCallRecord.userId', 'LlmCallRecord.sessionId', 'LlmCallRecord.kind',
       'LlmCallRecord.purpose', 'LlmCallRecord.host', 'LlmCallRecord.model',
       'LlmCallRecord.promptHash',
@@ -166,6 +214,12 @@ LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN a IS NULL THEN NULL ELSE
     array(SELECT pg_temp.scrub_text(x) FROM unnest(a) WITH ORDINALITY AS u(x, i) ORDER BY i)
   END
+$$;
+
+-- A CreditEntry.reason the code wrote, which names no one; see the header.
+CREATE FUNCTION pg_temp.machine_reason(r text) RETURNS boolean
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT r = 'overshoot_uncovered' OR r ~ '^(polar|sepay|resolve-payment) [a-z0-9_.-]+$'
 $$;
 
 -- Every string in a JSON document, at any depth; keys, numbers and shape stay.
@@ -222,7 +276,8 @@ UPDATE public."MeetingMinutes" SET
 
 UPDATE public."MinutesActionItem" SET
   description = pg_temp.scrub_text(description),
-  owner = pg_temp.scrub_text(owner);
+  owner = pg_temp.scrub_text(owner),
+  "dueDate" = pg_temp.scrub_text("dueDate");
 
 -- AI Contexts and glossaries.
 UPDATE public."TranslationContext" SET
@@ -259,21 +314,31 @@ UPDATE public."ConferenceMinutes" SET
 
 UPDATE public."ConferenceMinutesActionItem" SET
   description = pg_temp.scrub_text(description),
-  owner = pg_temp.scrub_text(owner);
+  owner = pg_temp.scrub_text(owner),
+  "dueDate" = pg_temp.scrub_text("dueDate");
 
 -- Payment rails. Grant references are `free:<userId>:<month>`, `promo:<uuid>`
 -- or a provider's id (`polar:...`, `sepay:...`); only the last kind is scrubbed.
--- A grant's ledger entry is keyed `grant:<externalRef>`, so it follows.
 UPDATE public."Subscription" SET "externalId" = 'scrubbed:' || id;
 
 UPDATE public."CreditGrant" SET "externalRef" = 'scrubbed:' || id
 WHERE "externalRef" NOT LIKE 'free:%' AND "externalRef" NOT LIKE 'promo:%';
 
-UPDATE public."CreditEntry" SET "idempotencyKey" = 'scrubbed:' || id
-WHERE "idempotencyKey" ~ '(polar|sepay):';
+-- A grant's ledger entries are keyed `grant:<externalRef>`, then `#2`, `#3`...
+-- for its later parts. The part before `#` is what the usage report groups
+-- by, so every part of one key gets the same replacement, its suffix kept.
+UPDATE public."CreditEntry" e SET "idempotencyKey" = 'scrubbed:' || k.first_id || k.suffix
+FROM (
+  SELECT id,
+         min(id) OVER (PARTITION BY split_part("idempotencyKey", '#', 1)) AS first_id,
+         substr("idempotencyKey", length(split_part("idempotencyKey", '#', 1)) + 1) AS suffix
+  FROM public."CreditEntry"
+  WHERE "idempotencyKey" ~ '(polar|sepay):'
+) k
+WHERE e.id = k.id;
 
--- Free-text reasons can carry an owner's note about a person.
-UPDATE public."CreditEntry" SET reason = pg_temp.scrub_text(reason);
+UPDATE public."CreditEntry" SET reason = pg_temp.scrub_text(reason)
+WHERE NOT pg_temp.machine_reason(reason);
 
 UPDATE public."PaymentOrder" SET
   "orderCode" = NULL,
@@ -315,6 +380,7 @@ BEGIN
     UNION ALL SELECT 'MinutesActionItem', count(*) FROM public."MinutesActionItem"
     WHERE description IS DISTINCT FROM pg_temp.scrub_text(description)
        OR owner IS DISTINCT FROM pg_temp.scrub_text(owner)
+       OR "dueDate" IS DISTINCT FROM pg_temp.scrub_text("dueDate")
     UNION ALL SELECT 'TranslationContext', count(*) FROM public."TranslationContext"
     WHERE name IS DISTINCT FROM pg_temp.scrub_text(name)
        OR topic IS DISTINCT FROM pg_temp.scrub_text(topic)
@@ -344,6 +410,7 @@ BEGIN
     UNION ALL SELECT 'ConferenceMinutesActionItem', count(*) FROM public."ConferenceMinutesActionItem"
     WHERE description IS DISTINCT FROM pg_temp.scrub_text(description)
        OR owner IS DISTINCT FROM pg_temp.scrub_text(owner)
+       OR "dueDate" IS DISTINCT FROM pg_temp.scrub_text("dueDate")
     UNION ALL SELECT 'Subscription', count(*) FROM public."Subscription"
     WHERE "externalId" <> 'scrubbed:' || id
     UNION ALL SELECT 'CreditGrant', count(*) FROM public."CreditGrant"
@@ -351,7 +418,7 @@ BEGIN
       AND "externalRef" <> 'scrubbed:' || id
     UNION ALL SELECT 'CreditEntry', count(*) FROM public."CreditEntry"
     WHERE "idempotencyKey" ~ '(polar|sepay):'
-       OR reason IS DISTINCT FROM pg_temp.scrub_text(reason)
+       OR (NOT pg_temp.machine_reason(reason) AND reason IS DISTINCT FROM pg_temp.scrub_text(reason))
     UNION ALL SELECT 'PaymentOrder', count(*) FROM public."PaymentOrder"
     WHERE "orderCode" IS NOT NULL OR "externalRef" IS NOT NULL
        OR "resolvedNote" IS DISTINCT FROM pg_temp.scrub_text("resolvedNote")

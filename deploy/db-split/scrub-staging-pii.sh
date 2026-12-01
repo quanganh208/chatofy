@@ -10,12 +10,20 @@
 # ONE transaction: a failed check leaves the restore exactly as it was. A second
 # run changes nothing and passes the same checks.
 #
-# It refuses, BEFORE connecting, any URL that could reach the production
-# database: port 5433 (where the deploy host publishes it), the production
-# container's name, or the bare `postgres` host the production compose network
-# resolves. A URL that leaves its host or port to libpq's environment
-# defaults, or overrides them in its query string, is refused too, since then
-# the URL alone does not say where it connects.
+# The authoritative guard is in the SQL: it refuses any database that is not
+# marked `COMMENT ON DATABASE <db> IS 'chatofy-staging-restore'`, which the
+# restore procedure sets on the empty database before restoring into it, and
+# production's never has. Afterwards this runs VACUUM (FULL, ANALYZE) on the
+# scrubbed tables, outside the transaction, so dead row versions and the
+# planner's statistics keep no original value.
+#
+# What this script checks before connecting is a convenience, not the guard. It
+# drops every PG* variable except PGPASSWORD, so neither the environment nor a
+# service file can redirect libpq, and it accepts only a plain URL that names
+# one host, a decimal port and a database, with no query string. It refuses
+# port 5433, where the deploy host publishes production, and host names that
+# point at production's compose network (`postgres`, `postgres.<network>`,
+# anything with `prod`).
 set -euo pipefail
 
 refuse() {
@@ -29,39 +37,31 @@ if [[ $# -ne 1 ]]; then
 fi
 url=$1
 
-case $url in
-  postgres://* | postgresql://*) ;;
-  *) refuse "give a postgresql:// URL, so its target can be checked before connecting" ;;
-esac
-rest=${url#*://}
-authority=${rest%%/*}
-hostport=${authority##*@}
-after=${rest#"$authority"}
-path=${after%%\?*}
-query=
-[[ $after == *\?* ]] && query=${after#*\?}
-query_lower=$(printf '%s' "$query" | tr '[:upper:]' '[:lower:]')
+while IFS= read -r name; do
+  [[ $name == PGPASSWORD ]] || unset "$name"
+done < <(compgen -e | grep '^PG' || true)
 
-[[ $hostport != *,* ]] || refuse "the URL lists more than one host"
-if [[ "&$query_lower" =~ \&(host|hostaddr|port|service|dbname)= ]]; then
-  refuse "the URL overrides ${BASH_REMATCH[1]} in its query string"
-fi
-if [[ $hostport =~ ^(\[[^]]+\]|[^:]+):([0-9]+)$ ]]; then
-  host=${BASH_REMATCH[1]}
-  port=${BASH_REMATCH[2]}
-else
-  refuse "the URL must name its host and port (host:port)"
-fi
-db=${path#/}
-[[ -n $db ]] || refuse "the URL must name its database"
+[[ $url =~ ^postgres(ql)?://([^@/?#]+@)?([A-Za-z0-9._-]+):([0-9]{1,5})/([A-Za-z0-9_-]+)$ ]] ||
+  refuse "give postgresql://[user[:password]@]host:port/database, with no query string"
+host=${BASH_REMATCH[3]}
+# libpq reads the port as a number, so `05433` is 5433: compare it as one.
+port=$((10#${BASH_REMATCH[4]}))
+db=${BASH_REMATCH[5]}
 
 host_lower=$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]')
-[[ $port != 5433 ]] || refuse "port 5433 is the production database on the deploy host"
-case $host_lower in
-  chatofy_prod_postgres | postgres)
-    refuse "host $host is the production database on the production compose network" ;;
-esac
+(( port != 5433 )) || refuse "port 5433 is the production database on the deploy host"
+if [[ $host_lower == postgres || $host_lower == postgres.* || $host_lower == *prod* ]]; then
+  refuse "host $host is the production database on the production compose network"
+fi
 
 dir=$(cd "$(dirname "$0")" && pwd)
 psql "$url" --no-psqlrc -v ON_ERROR_STOP=1 -v scrub_database="$db" \
   --single-transaction -f "$dir/scrub-staging-pii.sql"
+# Only reached when the scrub committed, so the marker check has passed.
+scrubbed_tables='"User", "TeamInvite", "Team", "Conversation", "ConversationTurn",
+  "MeetingMinutes", "MinutesActionItem", "TranslationContext", "GlossaryTerm",
+  "Glossary", "GlossaryItem", "Conference", "ConferenceParticipant",
+  "ConferenceTurn", "ConferenceMessage", "ConferenceMinutes",
+  "ConferenceMinutesActionItem", "Subscription", "CreditGrant", "CreditEntry",
+  "PaymentOrder", "WebhookEvent"'
+psql "$url" --no-psqlrc -v ON_ERROR_STOP=1 -c "VACUUM (FULL, ANALYZE) $scrubbed_tables"

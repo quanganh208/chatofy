@@ -400,7 +400,13 @@ jobs:
           DATABASE_URL=$admin pnpm --filter api exec prisma migrate deploy
           q "INSERT INTO \"User\" (id, email, \"updatedAt\") VALUES ('ci-split', 'split@ci.test', now())"
           # The staging restore is scrubbed before it is split. This also fails
-          # when a migration adds a text column the scrub has not reviewed.
+          # when a migration adds a column the scrub has not reviewed. Only a
+          # database marked as a staging restore may be scrubbed.
+          if deploy/db-split/scrub-staging-pii.sh "$admin" 2>unmarked-run.log; then
+            echo "an unmarked database was scrubbed" >&2; exit 1
+          fi
+          grep -q 'not marked as a staging restore' unmarked-run.log || { cat unmarked-run.log; exit 1; }
+          q "COMMENT ON DATABASE chatofy_split IS 'chatofy-staging-restore'"
           deploy/db-split/scrub-staging-pii.sh "$admin"
           deploy/db-split/scrub-staging-pii.sh "$admin"
           test "$(q "SELECT email || ' ' || \"passwordHash\" FROM \"User\"")" = \
