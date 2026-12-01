@@ -75,6 +75,32 @@ write_if_changed() {
   return 0
 }
 
+# Makes the k3s unit ($1: k3s or k3s-agent) restart whenever tailscaled does.
+# Flannel's VXLAN device sits on tailscale0. When tailscaled restarts (an
+# unattended upgrade of libc runs needrestart, which restarts it), tailscale0
+# and flannel.1 are recreated, and flannel does not put back the route to the
+# other site's pod subnet until k3s itself restarts. Pods on one site then
+# cannot reach the other: realtime-translate on the desktop loses Redis and
+# Postgres on the cloud. Restarting k3s leaves running pods alone.
+# PartOf carries a stop and a restart, but not a start: after
+# `systemctl stop tailscaled` and a later start, k3s would stay down. The
+# second drop-in makes starting tailscaled start k3s too.
+follow_tailscaled() {
+  local unit="$1" changed=false
+  write_if_changed "/etc/systemd/system/$unit.service.d/10-follow-tailscaled.conf" \
+"[Unit]
+After=tailscaled.service
+Wants=tailscaled.service
+PartOf=tailscaled.service" && changed=true
+  write_if_changed "/etc/systemd/system/tailscaled.service.d/10-start-$unit.conf" \
+"[Unit]
+Wants=$unit.service" && changed=true
+  if $changed; then
+    systemctl daemon-reload
+    log "$unit now stops, starts and restarts with tailscaled"
+  fi
+}
+
 # Downloads the pinned install.sh and runs it with the given INSTALL_K3S_EXEC.
 # The installer reads $K3S_CONFIG itself; no flags are passed on its command
 # line, so none end up in the systemd unit or the process list.

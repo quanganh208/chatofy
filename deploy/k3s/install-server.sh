@@ -164,6 +164,7 @@ elif $config_changed || ! systemctl is-active --quiet k3s; then
 else
   log "k3s $K3S_VERSION already installed with this config"
 fi
+follow_tailscaled k3s
 
 log "waiting for node $node_name to be Ready"
 for i in $(seq 1 60); do
