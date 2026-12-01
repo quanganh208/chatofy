@@ -3,8 +3,8 @@
 //   node benchmarks/conversation-context/export-turns.mjs --owner <userId> --conv <clientId,clientId>
 //   node benchmarks/conversation-context/export-turns.mjs --owner <userId> --conv <ids> --force
 //
-// Reads the prod database READ-ONLY through `docker exec chatofy_prod_postgres
-// psql` and writes `data/corpus.jsonl` and `data/conversations.jsonl`, nothing
+// Reads the prod database READ-ONLY through `kubectl -n chatofy exec
+// postgres-0 -c postgres -- psql` (KUBECONFIG must point at the cluster) and writes `data/corpus.jsonl` and `data/conversations.jsonl`, nothing
 // else. Every row leaves here with `reference: null`, every suggested term
 // with `mustMatch: null` and `target: null`, every conversation with
 // `domain: null`: those are the user's to write.
@@ -45,20 +45,35 @@ function queryTurns(owner, convs) {
     SELECT coalesce(json_agg(x ORDER BY x.conv, x.position), '[]'::json) FROM (
       SELECT c."clientId" AS conv, c.languages, t.position, t."sourceText", t."displayText",
              t."sourceLanguages", t.translations
-      FROM "Conversation" c JOIN "ConversationTurn" t ON t."conversationId" = c.id
+      FROM workspace."Conversation" c
+      JOIN workspace."ConversationTurn" t ON t."conversationId" = c.id
       WHERE c."ownerId" = '${owner}' AND c."clientId" IN (${list})
     ) x;`;
+  // The query goes in as one -c argument, not on stdin: kubectl exec with
+  // stdin attached can reset the stream once its input hits EOF.
   const run = spawnSync(
-    'docker',
+    'kubectl',
     [
+      '-n',
+      'chatofy',
       'exec',
-      '-i',
-      'chatofy_prod_postgres',
-      'sh',
+      'postgres-0',
       '-c',
-      'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1 -f -',
+      'postgres',
+      '--',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'chatofy',
+      '--no-psqlrc',
+      '-At',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      sql,
     ],
-    { input: sql, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   if (run.status !== 0) throw new Error(`psql failed: ${run.stderr.trim()}`);
   return JSON.parse(run.stdout.trim());

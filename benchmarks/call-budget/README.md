@@ -24,11 +24,17 @@ llm kind=translate purpose=speculation host=commandcode model=deepseek/deepseek-
 
 ## Running it
 
-Always bound the window. An unbounded `docker logs` streams the whole file, and
-rotated json-file logs can silently return an older file.
+Always bound the window. The calls are logged by three services:
+`realtime-translate` (translation, polish, homophones), `workspace` and
+`conference` (minutes). Merge their logs, sort by timestamp, and cut at the
+window's end, because `kubectl logs` has `--since-time` but no `--until`:
 
 ```bash
-docker logs chatofy_prod_api --since 2026-11-02T03:00:00Z --until 2026-11-02T03:20:00Z 2>&1 \
+export KUBECONFIG=~/.kube/chatofy-k3s.yaml
+start=2026-11-02T03:00:00Z end=2026-11-02T03:20:00Z
+for svc in realtime-translate workspace conference; do
+  kubectl -n chatofy logs deploy/$svc --since-time=$start --timestamps
+done | node benchmarks/utc-log-timestamps.mjs | sort -s -k1,1 | awk -v end=$end '$1 < end' \
   | node benchmarks/call-budget/analyze.mjs > benchmarks/call-budget/results/<tag>/summary.md
 
 node --test benchmarks/call-budget/analyze.test.mjs

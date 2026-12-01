@@ -61,11 +61,16 @@ No line carries transcript text, and neither do the rows or the report.
    `results/<run-tag>/window.json`, and prints `window-start=` and
    `window-end=` in UTC.
 
-2. Save the API log for that window beside the rows. Always bound the window:
-   an unbounded `docker logs` streams the whole file.
+2. Save the service logs for that window beside the rows: `realtime-translate`
+   (translation, polish, homophones), `workspace` and `conference` (minutes),
+   merged and sorted by timestamp. Always bound the window; `kubectl logs` has
+   `--since-time` but no `--until`, so awk cuts the end.
 
    ```bash
-   docker logs chatofy_prod_api --since <window-start> --until <window-end> 2>&1 \
+   export KUBECONFIG=~/.kube/chatofy-k3s.yaml
+   for svc in realtime-translate workspace conference; do
+     kubectl -n chatofy logs deploy/$svc --since-time=<window-start> --timestamps
+   done | node benchmarks/utc-log-timestamps.mjs | sort -s -k1,1 | awk -v end=<window-end> '$1 < end' \
      > benchmarks/latency/results/<run-tag>/api.log
    ```
 

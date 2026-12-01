@@ -1,10 +1,10 @@
 # Production cutover runbook: compose to k3s
 
-> **History, not a procedure.** The cutover ran on 2026-12-01 (15:54 to 16:06 ICT), and
+> **History, not a procedure.** History of the 2026-12-01 cutover (15:54 to 16:06 ICT):
 > the rollback window closed the same day. `docker-compose.prod.yml` and `deploy.yml`
-> were removed from the repository, along with the single-schema migration chain, so
-> the fast and full rollbacks below no longer apply: there is no compose stack to return
-> to. The scripts in this directory stay as the record of how the move was made.
+> were removed from the repository, along with the single-schema migration chain: there
+> is no compose stack to return to. Rollback tooling was removed afterwards;
+> `git show 31043529:<path>` recovers any script named here.
 > `generate-prod-secrets.sh` is still how the owner builds the cluster Secrets. The
 > compose Postgres and Redis volumes are kept 30 more days as cold history, not as a
 > rollback path. Operating production now: [deployment-guide.md](../../../docs/deployment-guide.md#production-on-k3s).
@@ -16,15 +16,13 @@ on the desktop, under the admin kubeconfig (`~/.kube/chatofy-k3s.yaml`).
 
 The tools live in this directory:
 
-| Tool                                                                | Step                                                         |
-| ------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `stage-prod-tunnel-ingress.py`                                      | T-1: add the prod hosts to the cluster tunnel, DNS untouched |
-| `generate-prod-secrets.sh`                                          | T-1 build (owner), step 5 `--apply`                          |
-| `resolve-baselines.sh`                                              | step 5, after the split                                      |
-| `copy-redis-rdb.sh`                                                 | step 6                                                       |
-| `flip-dns.py --to new\|old`                                         | step 7, and both rollbacks                                   |
-| `export-billing-since-cutover.sh`, `replay-billing-into-compose.sh` | fast rollback, T-1 rehearsal                                 |
-| `../../db-split/reverse-split.sql`                                  | full rollback                                                |
+| Tool                           | Step                                                         |
+| ------------------------------ | ------------------------------------------------------------ |
+| `stage-prod-tunnel-ingress.py` | T-1: add the prod hosts to the cluster tunnel, DNS untouched |
+| `generate-prod-secrets.sh`     | T-1 build (owner), step 5 `--apply`                          |
+| `resolve-baselines.sh`         | step 5, after the split                                      |
+| `copy-redis-rdb.sh`            | step 6                                                       |
+| `flip-dns.py --to new\|old`    | step 7, and both rollbacks                                   |
 
 Set these once per shell. `SHA` is the cutover SHA, pinned at the rehearsal. The
 `COMPOSE` array reads the prod env file, so only the owner's shell uses it.
@@ -87,9 +85,7 @@ credential only the owner holds.
       reported `unreadable` holds `$` outside single quotes or an escape inside double quotes,
       which compose rewrites; set it by hand in its file. Read the `not carried` line: every
       name on it must be compose-only (its database and Redis URLs, build arguments). Then run
-      it without `DRY_RUN`, and prove the values against the running compose with
-      `deploy/k8s/cutover/generate-prod-secrets.sh --check-live`: every key must read `same`
-      (`absent` is fine for a key compose does not set). The files land in
+      it without `DRY_RUN`. The files land in
       `~/.config/chatofy/k8s-prod/` (0700). Nothing is
       applied yet.
 - [ ] **Tunnel staged (T-1).** Run `deploy/k8s/cutover/stage-prod-tunnel-ingress.py --dry-run`, then
@@ -118,13 +114,9 @@ credential only the owner holds.
 - [ ] **No CD path to the cluster yet.** `gh secret list | grep -c K8S_DEPLOYER_KUBECONFIG`
       must print `0`. Step 2 relies on it: with `DEPLOY_TARGET=prod` and that secret present,
       the next green main would deploy to the cluster in the middle of the window.
-- [ ] **Rehearsal done (T-1, on staging).** Run steps 3 to 7 against staging, then the fast
-      rollback against a scratch compose-shaped DB on 127.0.0.1:5434.
-      `replay-billing-into-compose.sh --verify-only` must print `equal` on every line.
+- [ ] **Rehearsal done (T-1, on staging).** Run steps 3 to 7 against staging.
       Write down the minutes per step next to the estimates below. Total downtime must stay
-      under 50 minutes. Staging keeps its own Secrets (its SMTP host is the mail sink) and gets
-      only a PII-scrubbed copy of prod (`deploy/db-split/scrub-staging-pii.sh` on a throwaway
-      database, then dumped): the real Secrets and an unscrubbed dump never reach staging.
+      under 50 minutes.
 - [ ] **Freeze from the rehearsal.** No merge touches `apps/api/prisma` after the
       rehearsal. `split-database.sh` requires the DB at the head of the chain this checkout
       ships.
@@ -346,12 +338,8 @@ reached users and compose is untouched:
 ```bash
 kubectl -n chatofy scale deploy "${SPEECH[@]}" --replicas=0     # speech first: frees the desktop
 kubectl -n chatofy scale deploy "${APP[@]}" --replicas=0
-deploy/k8s/cutover/flip-dns.py --to old                          # only if step 7 flipped it
-"${COMPOSE[@]}" start api web local-stt local-tts
 gh variable delete DEPLOY_TARGET                                 # back to unset (preflight)
 ```
-
-If DNS was flipped and users have written, run the fast rollback instead.
 
 ### Step 8, T+40: confirm CD and take a backup
 
@@ -373,102 +361,3 @@ Keep the compose volumes, the old host tunnel (`/etc/cloudflared`, untouched), t
 file `~/.config/chatofy/cutover/dns-before-cutover.json` and the cutover dump. Check the
 first scheduled `pg-backup` run (the CronJob has never fired on schedule) and both
 payment dashboards for deliveries that failed during the window.
-
-## Fast rollback (inside the window)
-
-This takes about 15 minutes. It keeps every billing row written since `$TS` and loses
-other writes since then (history, glossaries, teams), which is the accepted trade-off.
-Everyone whose refresh token rotated after the cutover is signed out, because compose
-Redis holds the older families. Say so in the notice.
-
-```bash
-TS=<cutover timestamp from step 4>
-kubectl -n chatofy scale deploy "${SPEECH[@]}" --replicas=0       # 1. speech first, then every writer
-kubectl -n chatofy scale deploy "${APP[@]}" --replicas=0
-deploy/k8s/cutover/export-billing-since-cutover.sh "$TS"          # 2. per-table row counts
-"${COMPOSE[@]}" start postgres redis                              #    (they should still be up)
-deploy/k8s/cutover/replay-billing-into-compose.sh "$TS"           # 3. backup, one-transaction upsert, verify
-deploy/k8s/cutover/flip-dns.py --to old                           # 4. DNS back to the host tunnel
-"${COMPOSE[@]}" up -d --wait
-gh variable delete DEPLOY_TARGET                                 # back to unset (preflight)
-```
-
-The export reads from the cluster and writes CSVs plus a manifest to
-`~/chatofy-backups/cutover/billing-since-$TS/` (0700). The replay writes
-`~/chatofy-backups/prod-pre-billing-replay-<now>.dump` first. It then prints inserted and
-updated counts per table, and finally the verification table. Every row must read
-`equal`:
-
-```
-check                          cluster      compose      result
-since CreditEntry              3            3            equal
-...
-whole WebhookEvent             2            2            equal
-per-user balances              4 users                   equal
-verified: billing since ... is identical on both sides
-```
-
-To rerun only the comparison: `replay-billing-into-compose.sh --verify-only "$TS"`.
-
-A `whole <table> ... DIFFERENT` line means a row changed on the cluster by a path the
-since-`$TS` selection does not foresee. The export already takes every `PaymentOrder`,
-because the credits reaper flips an order that was pending at `$TS` but past its expiry to
-`expired` without stamping any column; the rehearsal staged exactly that and the earlier
-selection missed it. For anything else, replay whole tables (they are small) and verify
-again. Do this before `compose up`: the upsert is cluster-wins on every column, so after
-compose has taken writes it would revert them. The replay refuses in that case, since a
-compose row dated after `$TS` that the export lacks means compose wrote.
-
-```bash
-mv ~/chatofy-backups/cutover/billing-since-<stamp> ~/chatofy-backups/cutover/billing-since-<stamp>.first
-deploy/k8s/cutover/export-billing-since-cutover.sh --all "$TS"    # every billing row
-deploy/k8s/cutover/replay-billing-into-compose.sh "$TS"           # "export scope: all", then equal
-```
-
-Upserts never delete: a row deleted on the cluster stays DIFFERENT and is removed from
-compose by hand.
-
-## Full rollback
-
-Use this to bring back everything written on the cluster, after the window or when the
-fast rollback's losses are unacceptable. It refuses if any service migrated past its
-baseline since the cutover; that needs a hand-written reversal.
-
-```bash
-kubectl -n chatofy scale deploy "${SPEECH[@]}" --replicas=0
-kubectl -n chatofy scale deploy "${APP[@]}" --replicas=0
-NOW=$(date -u +%Y%m%dT%H%M%SZ)
-kubectl -n chatofy exec postgres-0 -c postgres -- pg_dump -Fc -U postgres chatofy > ~/chatofy-backups/cluster-$NOW.dump
-test -s ~/chatofy-backups/cluster-$NOW.dump
-# Scratch copy inside compose Postgres, reversed there:
-"${COMPOSE[@]}" exec -T postgres createdb -U chatofy chatofy_reverse
-"${COMPOSE[@]}" exec -T postgres pg_restore -U chatofy -d chatofy_reverse --no-owner --no-acl --exit-on-error < ~/chatofy-backups/cluster-$NOW.dump
-"${COMPOSE[@]}" exec -T postgres psql -U chatofy -d chatofy_reverse --no-psqlrc -v ON_ERROR_STOP=1 \
-  --single-transaction -f - < deploy/db-split/reverse-split.sql
-#   NOTICE: one line per table, then "tables: 27 back in public, row counts unchanged; monolith history head: ..."
-# Back up compose, then swap the databases (compose api is stopped, so nothing holds a connection):
-"${COMPOSE[@]}" exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > ~/chatofy-backups/prod-pre-full-rollback-$NOW.dump
-test -s ~/chatofy-backups/prod-pre-full-rollback-$NOW.dump
-"${COMPOSE[@]}" exec -T postgres psql -U chatofy -d postgres -v ON_ERROR_STOP=1 \
-  -c "ALTER DATABASE chatofy RENAME TO chatofy_pre_rollback_$NOW" -c "ALTER DATABASE chatofy_reverse RENAME TO chatofy"
-```
-
-Then copy Redis back. Use the same in-place loader the cutover uses, on the compose volume:
-
-```bash
-kubectl -n chatofy exec redis-0 -c redis -- redis-cli SAVE
-kubectl -n chatofy exec redis-0 -c redis -- cat /data/dump.rdb > ~/chatofy-backups/cluster-redis-$NOW.rdb
-VOL=$(docker inspect chatofy_prod_redis --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}')
-"${COMPOSE[@]}" stop redis
-docker run -d --name redis-rdb-load -u 999:999 -v "$VOL:/data" redis:8.10.1-alpine3.23 sleep 600
-docker exec -i redis-rdb-load sh -c 'cat > /data/incoming.rdb' < ~/chatofy-backups/cluster-redis-$NOW.rdb
-docker exec -i redis-rdb-load sh -s < deploy/k8s/cutover/load-rdb-into-redis-data-dir.sh    # ends with keys=N
-docker rm -f redis-rdb-load
-deploy/k8s/cutover/flip-dns.py --to old
-"${COMPOSE[@]}" up -d --wait
-gh variable delete DEPLOY_TARGET                                 # back to unset (preflight)
-```
-
-The reversal was proven on throwaway databases. A database built by the monolith chain,
-split, then reversed matches a fresh chain's `public` schema byte for byte (`pg_dump -s`).
-Its billing tables also match the fast-rollback result row for row.

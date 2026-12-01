@@ -90,8 +90,6 @@ first audio was faster: p50 2410 against 2522 ms, p95 4367 against 5293 ms.
 
 | What remains                                    | Status                                                                                              |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Rollback window                                 | Open for 14 days from the cutover; the compose stack is the rollback store                          |
-| Remove the compose prod path and monolith chain | After the window, each in its own change; dev and e2e keep the monolith composition                 |
 | Owner credits CLI on the split deployment       | Not built: the CLI runs only against the monolith database                                          |
 | Translated copy to a second meeting participant | Not checked on production yet: needs a second real account                                          |
 | Occasional 503 at the translate socket upgrade  | Seen once in three attempts after the cutover; the identity call's timeout is the suspect, unproven |
@@ -110,8 +108,7 @@ code change, not a doc edit.
   not (a docs-only pass): contrast figures in `packages/ui/src/tokens.ts` and
   `apps/web/src/design/contrast-floors.spec.ts`; the 1 MB limit in
   `narrow-body-limits.ts`; "three of four" mail purposes in `mail-sender.interface.ts`;
-  the 0.38–0.58 "entirely below 0.50" line in `auto-attribution.ts`; the
-  `docker-compose.prod.yml` header saying missing values expand to empty; the R2 boot
+  the 0.38–0.58 "entirely below 0.50" line in `auto-attribution.ts`; the R2 boot
   warning in `apps/api/src/libs/common/bootstrap/create-service-app.ts` naming avatars only.
 - **Speaker-attribution seed-perturbation minimum** — the architecture doc says 96/94
   exact, `auto-attribution.ts` says 90/89. Needs a re-run to settle.

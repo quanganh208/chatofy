@@ -2,8 +2,8 @@
 //
 //   node benchmarks/translation-judge/export-conversations.mjs --owner <userId> [--conv <clientId,…>]
 //
-// Reads the prod database READ-ONLY through `docker exec chatofy_prod_postgres
-// psql`, and downloads each recording from the public R2 URL. Without
+// Reads the prod database READ-ONLY through `kubectl -n chatofy exec
+// postgres-0 -c postgres -- psql` (KUBECONFIG must point at the cluster), and downloads each recording from the public R2 URL. Without
 // `--conv` it takes every conversation of the owner that has a recording.
 //
 // Writes, all under the gitignored `data/`:
@@ -45,17 +45,31 @@ function parseArgs(argv) {
 }
 
 function psqlJson(sql) {
+  // The query goes in as one -c argument, not on stdin: kubectl exec with
+  // stdin attached can reset the stream once its input hits EOF.
   const run = spawnSync(
-    'docker',
+    'kubectl',
     [
+      '-n',
+      'chatofy',
       'exec',
-      '-i',
-      'chatofy_prod_postgres',
-      'sh',
+      'postgres-0',
       '-c',
-      'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1 -f -',
+      'postgres',
+      '--',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'chatofy',
+      '--no-psqlrc',
+      '-At',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      sql,
     ],
-    { input: sql, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   if (run.status !== 0) throw new Error(`psql failed: ${run.stderr.trim()}`);
   return JSON.parse(run.stdout.trim());
@@ -69,7 +83,8 @@ function queryRecorded(owner, convs) {
     SELECT coalesce(json_agg(x ORDER BY x.conv, x.position), '[]'::json) FROM (
       SELECT c."clientId" AS conv, c.languages, c."audioKey", c."audioOffsetMs", c."audioDurationMs",
              t.position, t."sourceText", t."displayText", t."sourceLanguages", t.translations, t."offsetMs"
-      FROM "Conversation" c JOIN "ConversationTurn" t ON t."conversationId" = c.id
+      FROM workspace."Conversation" c
+      JOIN workspace."ConversationTurn" t ON t."conversationId" = c.id
       WHERE c."ownerId" = '${owner}' AND c."audioKey" IS NOT NULL ${only}
     ) x;`);
 }
@@ -130,12 +145,14 @@ function recordingsOf(turns) {
 }
 
 function r2Base() {
-  const run = spawnSync('docker', ['exec', 'chatofy_prod_api', 'printenv', 'R2_PUBLIC_BASE_URL'], {
-    encoding: 'utf8',
-  });
+  const run = spawnSync(
+    'kubectl',
+    ['-n', 'chatofy', 'exec', 'deploy/workspace', '--', 'printenv', 'R2_PUBLIC_BASE_URL'],
+    { encoding: 'utf8' },
+  );
   const base = run.stdout.trim();
   if (run.status !== 0 || !base)
-    throw new Error('R2_PUBLIC_BASE_URL is not set on chatofy_prod_api');
+    throw new Error('R2_PUBLIC_BASE_URL is not set on deploy/workspace');
   return base.replace(/\/+$/, '');
 }
 

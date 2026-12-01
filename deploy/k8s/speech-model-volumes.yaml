@@ -9,7 +9,7 @@
 # directory, but only a cluster admin can create one, so the path is fixed
 # here and no release can choose another.
 #
-# The directories are the ones compose prod seeds (docs/deployment-guide.md,
+# The directories are the ones the retired compose stack seeded (docs/deployment-guide.md,
 # "Model weights"); nothing here writes to them. The pods mount the claims
 # read-only. `capacity` is required by the API and not enforced for local
 # volumes. Retain: deleting a claim never touches the weights.

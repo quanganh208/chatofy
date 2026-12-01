@@ -188,7 +188,7 @@ Measured dimensions: eres2netv2 **192**, campplus **192**, wespeaker_en **512**.
 
 ## What the latency bench found
 
-`run_latency.py`, run inside `chatofy_prod-local-stt` with production's thread environment
+`run_latency.py`, run inside the image production's `local-stt` Deployment runs, with production's thread environment
 (`REPS=50`, warm-up discarded, p95 by nearest rank). Gate cells are extractor `num_threads=2`,
 turns <=3s, against the 723ms Gemini translation window.
 
@@ -217,9 +217,11 @@ Reproduce (the host run is a smoke check only — the container run is the autho
 they diverged 57% on one contended cell):
 
 ```bash
+# The image the cluster runs (KUBECONFIG=~/.kube/chatofy-k3s.yaml):
+image=$(kubectl -n chatofy get deploy local-stt -o jsonpath='{.spec.template.spec.containers[0].image}')
 docker run --rm -e LOCAL_STT_THREADS=4 -e OMP_NUM_THREADS=4 -e MKL_NUM_THREADS=4 \
   -v "$PWD:/bench" -v "$PWD/../../services/local-stt/models:/stt-models:ro" \
-  chatofy_prod-local-stt /app/.venv/bin/python /bench/run_latency.py \
+  "$image" /app/.venv/bin/python /bench/run_latency.py \
   --models-dir /bench/models --stt-models-dir /stt-models \
   --stt-instances 2 --out /bench/results/latency-container-2decode.csv
 ```

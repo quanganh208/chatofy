@@ -32,9 +32,9 @@ before it is in [`../k3s/README.md`](../k3s/README.md).
   `http://traefik.kube-system.svc.cluster.local:80`. The infra chart never
   writes Traefik's HelmChartConfig; the routing chart owns it.
 - **Postgres 16** (1 GiB, 20 GiB local-path) admits only `chatofy.db-client`
-  pods; **Redis 8** (append-only, the `maxmemory` compose prod ran with,
+  pods; **Redis 8** (append-only, the `maxmemory` the retired compose stack ran with,
   512 MiB, password from a Secret) admits only `chatofy.redis-client` pods.
-  Redis was pinned to compose prod's version (8.10.1) so the RDB copied at the
+  Redis was pinned to the retired compose stack's version (8.10.1) so the RDB copied at the
   cutover would load.
 - **Backup.** At 02:00 Asia/Ho_Chi_Minh (prod: every six hours), `pg_dump -Fc`
   streams into `age -r` and the ciphertext goes to the private
@@ -280,7 +280,7 @@ hold only the differences:
   Infra: `chatofy-infra/values-prod.yaml` turns the mail sink off.
 
 Nothing secret is in an overlay. The prod `<svc>-env` Secrets carry what
-compose prod read from `prod.env`, built fresh and never patched from
+the retired compose stack read from `prod.env`, built fresh and never patched from
 staging's (staging's `SMTP_HOST` names the sink). That includes
 `R2_PUBLIC_BASE_URL` and the other `R2_*` keys in identity-env and
 workspace-env, which staging leaves unset.

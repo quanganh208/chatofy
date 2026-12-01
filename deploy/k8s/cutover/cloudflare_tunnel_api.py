@@ -21,10 +21,6 @@ from pathlib import Path
 # The two prod hostnames (docs/deployment-guide.md) and the cluster tunnel.
 PROD_HOSTS = ["chatofy.quanganh208.dev", "chatofy-api.quanganh208.dev"]
 CLUSTER_TUNNEL = "chatofy-next"
-# The DNS records as they were before any flip, written by the stage step:
-# what `flip-dns.py --to old` restores.
-STATE_FILE = Path(os.environ.get(
-    "CUTOVER_DNS_STATE", Path.home() / ".config/chatofy/cutover/dns-before-cutover.json"))
 TUNNEL_SUFFIX = ".cfargotunnel.com"
 
 

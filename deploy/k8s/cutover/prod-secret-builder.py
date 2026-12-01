@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Builds the prod cluster Secrets from the compose prod env file. Called by
+"""Builds the prod cluster Secrets from the prod env file. Called by
 generate-prod-secrets.sh; see that script for the operator view.
 
     prod-secret-builder.py build <env-file> <out-dir> <values-dir> [--dry-run]
     prod-secret-builder.py manifest <out-dir> <namespace>
-    prod-secret-builder.py check-live <out-dir> <api-container> <web-container>
 
 build
     Reads ONLY the key names listed in CARRIED from the env file (never
@@ -26,24 +25,15 @@ build
 manifest
     Prints a v1 List of the Secrets in <out-dir>, for `kubectl create -f -`.
     Values reach kubectl through the pipe only.
-
-check-live
-    Proves each carried value equals what compose prod actually runs with:
-    compares the sha256 of every carried key in <out-dir> with the sha256 of
-    `docker exec <container> printenv <KEY>` (web-env keys against the web
-    container, the rest against the api container). Prints key names with
-    same/DIFFERENT/absent, never a value or a hash; exit 1 on any DIFFERENT.
 """
 
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import os
 import re
 import secrets
-import subprocess
 import sys
 from pathlib import Path
 
@@ -52,7 +42,7 @@ LLM = ["AI_TRANSLATION_PROVIDER", "AI_SUMMARIZATION_PROVIDER", "COMMAND_CODE_API
 SMTP = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "MAIL_FROM"]
 R2 = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_BASE_URL"]
 
-# Carried over unchanged from compose prod, per Secret (deploy/helm/README.md,
+# Carried over unchanged from the prod env file, per Secret (deploy/helm/README.md,
 # "Secrets"). The signing pair goes to identity's own Secret and nowhere else.
 CARRIED: dict[str, list[str]] = {
     "identity-jwt-signing": ["AUTH_JWT_PRIVATE_KEY", "AUTH_JWT_SECRET"],
@@ -69,7 +59,7 @@ CARRIED: dict[str, list[str]] = {
 # Without these prod cannot keep its sessions, sign anyone in, send a
 # verification or reset mail, or accept a paid order's webhook: refuse.
 # SMTP_HOST and SMTP_PORT have schema defaults (env.schema.ts: smtp.gmail.com,
-# 465) and compose prod relies on them; the credentials have none, and
+# 465) and prod relies on them; the credentials have none, and
 # without them MailModule silently falls back to a no-op sender.
 MUST_CARRY = {"AUTH_JWT_PRIVATE_KEY", "AUTH_JWT_SECRET", "AUTH_SECRET", "AUTH_GOOGLE_ID",
               "AUTH_GOOGLE_SECRET", "SMTP_USER", "SMTP_PASS", "POLAR_WEBHOOK_SECRET"}
@@ -291,57 +281,11 @@ def manifest(out_dir: Path, namespace: str) -> int:
     return 0
 
 
-def check_live(out_dir: Path, api: str, web: str) -> int:
-    """sha256 of each carried value in <out-dir> against the running
-    container's environment. Nothing secret is printed or kept."""
-    def digest(value: str) -> str:
-        return hashlib.sha256(value.encode()).hexdigest()
-
-    # A stopped or misnamed container makes every printenv exit 1 with no
-    # output, which would read as "absent" for every key and pass.
-    for container in (api, web):
-        r = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", container],
-                           capture_output=True, text=True, check=False)
-        if r.stdout.strip() != "true":
-            print(f"error: {container} is not running; nothing to compare against", file=sys.stderr)
-            return 1
-
-    different = 0
-    for name, keys in CARRIED.items():
-        data = read_kv(out_dir / f"{name}.env")
-        container = web if name == "web-env" else api
-        print(f"{name} (against {container})")
-        for key in keys:
-            if key not in data:
-                print(f"  {key}: not built")
-                continue
-            r = subprocess.run(["docker", "exec", container, "printenv", key],
-                               capture_output=True, text=True, check=False)
-            if r.returncode == 1 and not r.stdout:
-                print(f"  {key}: absent in {container}")
-                continue
-            if r.returncode != 0:
-                print(f"error: docker exec {container} failed: {r.stderr.strip()[:200]}", file=sys.stderr)
-                return 1
-            # printenv ends the value with one newline of its own.
-            live = r.stdout[:-1] if r.stdout.endswith("\n") else r.stdout
-            same = digest(live) == digest(data[key])
-            print(f"  {key}: {'same' if same else 'DIFFERENT'}")
-            different += 0 if same else 1
-    if different:
-        print(f"refused: {different} value(s) differ from what compose prod runs with", file=sys.stderr)
-        return 1
-    print("every built value equals the running compose value")
-    return 0
-
-
 def main(argv: list[str]) -> int:
     if len(argv) >= 4 and argv[0] == "build":
         return build(Path(argv[1]), Path(argv[2]), Path(argv[3]), "--dry-run" in argv[4:])
     if len(argv) == 3 and argv[0] == "manifest":
         return manifest(Path(argv[1]), argv[2])
-    if len(argv) == 4 and argv[0] == "check-live":
-        return check_live(Path(argv[1]), argv[2], argv[3])
     print(__doc__, file=sys.stderr)
     return 2
 
