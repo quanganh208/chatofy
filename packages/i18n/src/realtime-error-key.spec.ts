@@ -8,7 +8,6 @@ describe('realtimeErrorKey', () => {
     expect(realtimeErrorKey({ code: 'connection_failed' })).toBe('common.realtime.unreachable');
     expect(realtimeErrorKey({ code: 'connection_lost' })).toBe('common.realtime.connectionLost');
     expect(realtimeErrorKey({ code: 'connection_closed' })).toBe('common.realtime.connectionLost');
-    expect(realtimeErrorKey({ code: 'client_outdated' })).toBe('common.realtime.outdated');
     expect(realtimeErrorKey({ code: 'credits_exhausted' })).toBe('common.billing.exhausted');
     expect(realtimeErrorKey({ code: 'credits_low' })).toBe('common.billing.lowUnknown');
   });

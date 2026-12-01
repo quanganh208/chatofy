@@ -1,8 +1,7 @@
 // Does the shipped translator still refuse to be talked to?
 //
-// Run manually. This spends real quota — on the free Gemini tier, 15 requests
-// per minute per model — so it paces itself and is never wired into `pnpm test`
-// or CI. How fast it may ask belongs to the host and comes from the preset in
+// Run manually. This spends real quota, so it paces itself and is never wired
+// into `pnpm test` or CI. How fast it may ask belongs to the host and comes from the preset in
 // `../translation-providers.mjs`.
 //
 // It drives the shipped provider itself rather than re-declaring the prompt.
@@ -16,17 +15,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { makeTranslationProvider, takeProviderArgs } from '../translation-providers.mjs';
 import { CASES } from './corpus.mjs';
-
-/**
- * Models a live turn can actually reach, for the host this corpus was built
- * against.
- *
- * Only meaningful for `--provider gemini`, which is why it is no longer the
- * bare default: every other host names its own models, and a ladder from one
- * vendor handed to another fails at the first request with a message about a
- * model rather than about the mistake.
- */
-const GEMINI_LIVE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 /**
  * Arguments, validated rather than coerced.
@@ -176,12 +164,9 @@ async function runModel(provider, model, repeats, gapMs, cases) {
 
 const { provider: providerArgs, rest: ownArgs } = takeProviderArgs(process.argv.slice(2));
 const args = parseArgs(ownArgs);
-const preset = providerArgs.preset ?? 'gemini';
 const { provider, models, gapMs } = makeTranslationProvider({
   ...providerArgs,
-  // The Gemini ladder is this corpus's historical baseline and stays the
-  // default for that host alone; every other one falls through to its preset.
-  models: args.models ?? (preset === 'gemini' ? GEMINI_LIVE_MODELS : undefined),
+  models: args.models,
   gapMs: args.gapMs,
 });
 const all = [];

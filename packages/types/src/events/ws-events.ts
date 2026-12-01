@@ -410,13 +410,9 @@ export const sessionOptionsSchema = z.object({
    * after the turn is already answered — it can never delay audio, and a failed
    * one simply never arrives.
    *
-   * Opt-in for the identical reason as {@link embedSpeaker} above, and that
-   * reason is the whole version-coupling story for `server.transcript.display`:
-   * `apps/api` and `apps/web` do not deploy atomically, and a client parses
-   * server events against a strict discriminated union. A tab loaded before this
-   * event existed would turn every repaired turn into "Unexpected event shape
-   * from the server" — once per turn, each one also firing an auth probe. A
-   * client that never asks is never sent one, so no such tab can be reached.
+   * Opt-in for the identical reason as {@link embedSpeaker} above: the rendering
+   * rides on `server.transcript.final`'s optional `display` field, and a client
+   * that never asks is never sent one.
    *
    * Applies to whichever language is being SPOKEN, not to Vietnamese: on
    * en→vi the thing repaired is the English transcript.
@@ -961,31 +957,6 @@ const serverTurnEmbeddingSchema = z.object({
 });
 
 /**
- * A readable rendering of one finished turn's SOURCE text, for display only.
- *
- * **DEAD SURFACE — the server no longer emits this.** The rendering now rides on
- * `server.transcript.final`'s optional `display` field, because two events are
- * two frames and the words-form was visible in the first one. See that field for
- * the reasoning.
- *
- * Kept DECLARED on purpose, and removing it is a breaking change this work
- * deliberately did not take: a client build from before the change still handles
- * this event, and a tab left open across a deploy must not meet a schema that
- * has forgotten a message it knows. When every client in the wild has been
- * replaced, this and the `repairDisplay` opt-in flag can go together.
- *
- * What it meant while it was live: sent only to a client that asked
- * (`repairDisplay`), only after that turn's `server.transcript.final`, and at
- * most once per turn. It never replaced `segment.sourceText`.
- */
-const serverTranscriptDisplaySchema = z.object({
-  type: z.literal('server.transcript.display'),
-  /** Which finished turn this renders, matching every other routing field here. */
-  sessionId: z.string(),
-  text: z.string(),
-});
-
-/**
  * One translation of a whole block, answering `client.block.retranslate`.
  *
  * Sent only to a client that asked, so a tab from before this event existed is
@@ -1079,8 +1050,6 @@ export type CreditErrorCode = z.infer<typeof creditErrorCodeSchema>;
  */
 export const SERVER_ERROR_CODES = [
   ...CREDIT_ERROR_CODES,
-  /** The start used a field this server removed; the page has to reload. */
-  'client_outdated',
   /** A concurrency ceiling refused the start: per connection, account, meeting or server. */
   'too_many_turns',
   /** The language pair, or the voice for it, cannot be served; `detail` may say why. */
@@ -1174,7 +1143,6 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   serverTranslationPartialSchema,
   serverTranslationDeltaSchema,
   serverTranscriptFinalSchema,
-  serverTranscriptDisplaySchema,
   serverBlockTranslatedSchema,
   serverTranslationPolishedSchema,
   serverTurnEmbeddingSchema,

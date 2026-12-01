@@ -278,16 +278,4 @@ describe('a signed-in reader', () => {
     expect(readCachedTheme()).toBe('dark');
     expect(accountPreferencesCache('user-a').read()).toBeNull();
   });
-
-  it('removes the per-setting keys preferences used to live in', async () => {
-    localStorage.setItem('chatofy.theme', 'dark');
-    localStorage.setItem('chatofy.translate-mode', '/translate/two-way');
-    signedInAs('user-a');
-    render();
-    await settle();
-    expect(localStorage.getItem('chatofy.theme')).toBeNull();
-    expect(localStorage.getItem('chatofy.translate-mode')).toBeNull();
-    // Not imported: the account's own choice stands.
-    expect(latest.preferences.theme).toBe('system');
-  });
 });

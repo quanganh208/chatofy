@@ -515,31 +515,6 @@ describe('TranslateGateway', () => {
       expect(sessions.start).not.toHaveBeenCalled();
     });
 
-    // A tab built before the language pair replaced `direction` still sends the
-    // old field. No wire compat is kept, but the refusal is EMITTED: a thrown
-    // one reaches the client as silence and the stale page never learns to
-    // reload.
-    it('answers a turn start carrying the legacy direction with client_outdated', async () => {
-      await gateway.handleSessionStart(
-        {
-          type: 'client.session.start',
-          direction: 'vi_to_en',
-          turnId: 'stale-turn',
-        },
-        socket,
-      );
-      expect(sessions.start).not.toHaveBeenCalled();
-      expect(
-        JSON.parse(
-          (socket.send as Mock<(data: string) => void>).mock.lastCall![0],
-        ),
-      ).toMatchObject({
-        type: 'server.error',
-        code: 'client_outdated',
-        turnId: 'stale-turn',
-      });
-    });
-
     it('forwards twoWay and a detect source on a turn start, for the session to decide', async () => {
       await gateway.handleSessionStart(
         {
@@ -559,18 +534,6 @@ describe('TranslateGateway', () => {
         't1',
         undefined,
       );
-    });
-
-    it('refuses direction even beside a valid language pair, like REST', async () => {
-      await gateway.handleSessionStart(
-        {
-          type: 'client.session.start',
-          direction: 'vi_to_en',
-          languagePair: { source: 'vi', target: 'en' },
-        },
-        socket,
-      );
-      expect(sessions.start).not.toHaveBeenCalled();
     });
 
     it('rejects an event whose type does not match the subscribed handler', () => {

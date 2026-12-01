@@ -11,8 +11,8 @@ import {
   withVoicePatch,
 } from '../preferences-mapping';
 import { createExtensionPreferences } from '../preferences-store';
-import { dropLegacySyncedSettings, loadSettings } from '../settings';
-import { applyTheme, dropLegacyTheme, loadTheme, type ThemeChoice } from '../theme';
+import { loadSettings } from '../settings';
+import { applyTheme, loadTheme, type ThemeChoice } from '../theme';
 import { listTranslationContexts } from '../translation-contexts';
 import { useLatestState } from '../use-latest-state';
 import { followCachedPreferences, followLocalSettings } from './storage-follow';
@@ -94,9 +94,6 @@ export function useAccountSettings(signedIn: boolean | undefined) {
     // The worker writes the pair and the voice into the cache from its own context.
     const stopCache = followCachedPreferences(store);
 
-    // Old per-browser values are forgotten, not carried over.
-    void dropLegacyTheme();
-    void dropLegacySyncedSettings();
     // Not held while a capture runs, unlike the popup's store: nothing on this page
     // is the running capture, which read its pair, voice and context when it opened
     // and is reopened only through the worker's `settings` message.

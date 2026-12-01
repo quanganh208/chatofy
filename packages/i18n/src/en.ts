@@ -169,7 +169,6 @@ export const en = {
   'common.realtime.languageUnavailable':
     'This language isn’t available right now. Choose another one.',
   // The page was built for an older server and has to reload.
-  'common.realtime.outdated': 'Chatofy has been updated. Reload to keep translating.',
   // Any code without its own sentence, including ones added after this build.
   'common.realtime.generic': 'Translation ran into a problem. Try again.',
 

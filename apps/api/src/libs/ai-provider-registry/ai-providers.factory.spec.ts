@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 // Verifies the factory memoizes the provider trio per translation selection so
-// the GoogleGenAI client + its connection pool persist across requests (no
+// a provider's client and its connection pool persist across requests (no
 // per-request `new`), and still rebuilds when the selection changes.
 // A function expression rather than an arrow: the factory reaches this through
 // `new GoogleGenAI(...)`, and an arrow cannot be constructed.
@@ -23,8 +23,12 @@ import { AiProvidersFactory } from './ai-providers.factory';
 import { registerDefaultProviders } from './register-default-providers';
 
 const DEFAULT_ENV: Record<string, unknown> = {
-  AI_TRANSLATION_PROVIDER: 'gemini',
-  GEMINI_API_KEY: 'gemini-key',
+  // What production runs: Command Code, with DeepSeek behind it. The
+  // commandcode translation builds its DeepSeek secondary up front, so the
+  // trio needs both keys; a test about a missing one removes it explicitly.
+  AI_TRANSLATION_PROVIDER: 'commandcode',
+  COMMAND_CODE_API_KEY: 'cc-key',
+  OPENAI_COMPATIBLE_API_KEY: 'deepseek-key',
   LOCAL_STT_URL: 'http://localhost:8002',
   LOCAL_TTS_URL: 'http://localhost:8003',
 };
@@ -65,23 +69,10 @@ describe('AiProvidersFactory (memoization)', () => {
     expect(b.tts).toBe(a.tts);
   });
 
-  it('builds the GoogleGenAI client once for an unchanged selection', () => {
-    const factory = makeFactory();
-    factory.makeProviders();
-    factory.makeProviders();
-    factory.makeProviders();
-
-    // Three requests on one selection → exactly one client construction.
-    expect(GoogleGenAI).toHaveBeenCalledTimes(1);
-  });
-
   it('rebuilds the trio when the translation selection changes', () => {
     // The cache is keyed by the selected translation host, so a selection
     // change must not be served from a trio built for the previous one.
-    const env: Record<string, unknown> = {
-      ...DEFAULT_ENV,
-      OPENAI_COMPATIBLE_API_KEY: 'deepseek-key',
-    };
+    const env: Record<string, unknown> = { ...DEFAULT_ENV };
     const factory = new AiProvidersFactory(
       configFrom(env),
       registerDefaultProviders(new ProviderRegistry()),
@@ -152,9 +143,19 @@ describe('AiProvidersFactory (memoization)', () => {
   });
 
   // Gemini meters quota per project, so a pool of keys from separate projects
-  // is what raises the ceiling. The factory only has to hand the pool over
-  // intact; what counts as a usable key is the provider's judgement.
+  // is what raises the ceiling. The registration only has to hand the pool over
+  // intact; what counts as a usable key is the provider's judgement. The
+  // minutes fallback is the one Gemini provider left, so it carries the check.
   describe('the Gemini key pool', () => {
+    beforeEach(() => (GoogleGenAI as Mock).mockClear());
+
+    const geminiMinutes = (geminiApiKey: string) =>
+      registerDefaultProviders(new ProviderRegistry()).resolve(
+        'summarization',
+        'gemini',
+        { geminiApiKey },
+      );
+
     /** The apiKey each constructed SDK client was given, in order. */
     const constructedKeys = (): string[] =>
       ((GoogleGenAI as Mock).mock.calls as [{ apiKey: string }][]).map(
@@ -162,7 +163,7 @@ describe('AiProvidersFactory (memoization)', () => {
       );
 
     it('splits the comma-separated pool into one client per key', () => {
-      makeFactory({ GEMINI_API_KEY: 'k1,k2,k3,k4' }).makeProviders();
+      geminiMinutes('k1,k2,k3,k4');
 
       expect(constructedKeys()).toEqual(['k1', 'k2', 'k3', 'k4']);
     });
@@ -170,7 +171,7 @@ describe('AiProvidersFactory (memoization)', () => {
     it('builds a single client from a single key', () => {
       // The pre-existing form; a deployment that never heard of rotation must
       // keep behaving exactly as it did.
-      makeFactory().makeProviders();
+      geminiMinutes('gemini-key');
 
       expect(constructedKeys()).toEqual(['gemini-key']);
     });
@@ -345,11 +346,6 @@ describe('AiProvidersFactory (memoization)', () => {
           AI_TRANSLATION_PROVIDER: 'deepseek',
         }).makeTranslationPolisher(),
       ).toBeNull();
-      expect(
-        makeFactory({
-          AI_TRANSLATION_PROVIDER: 'gemini',
-        }).makeTranslationPolisher(),
-      ).toBeNull();
       const polisher = makeFactory({
         AI_TRANSLATION_PROVIDER: 'commandcode',
         COMMAND_CODE_API_KEY: 'cc-key',
@@ -435,6 +431,7 @@ describe('AiProvidersFactory (memoization)', () => {
         const polisher = makeFactory({
           AI_TRANSLATION_PROVIDER: 'commandcode',
           COMMAND_CODE_API_KEY: 'cc-key',
+          OPENAI_COMPATIBLE_API_KEY: undefined,
         }).makeTranslationPolisher()!;
         const polish = () =>
           polisher.polish({

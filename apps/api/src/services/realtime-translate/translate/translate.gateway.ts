@@ -223,41 +223,6 @@ export class TranslateGateway
   }
 
   /**
-   * Answer a start from a client built before `languagePair` replaced
-   * `direction`: a tab left open across that deploy, or an extension built
-   * from an older checkout.
-   *
-   * Its start is malformed either way, but a malformed start is THROWN and
-   * reaches the client as silence — the adapter swallows a throw and the socket
-   * simply goes quiet — so the stale page would sit in "connecting" with
-   * nothing telling it to reload. Emitted instead, in a shape the old client
-   * already parses — `server.error` takes any code string. Any `direction` key
-   * is refused, even beside a `languagePair`, matching REST `/translate`: no
-   * current client sends one.
-   */
-  private refuseLegacyStart(client: StreamSocket, payload: unknown): boolean {
-    if (typeof payload !== 'object' || payload === null) return false;
-    if (!('direction' in payload)) return false;
-
-    this.logger.warn(
-      'Refused a turn start sending the removed direction field',
-    );
-    const message =
-      'This page was built for an older server; reload it to keep translating';
-    const { turnId } = payload as { turnId?: unknown };
-    this.emit(client, {
-      type: 'server.error',
-      code: 'client_outdated',
-      message,
-      // Echoed so an ordered playback queue that reserved this turn stops
-      // waiting on it — but only an id the client schema would accept.
-      turnId:
-        typeof turnId === 'string' && turnId.length <= 64 ? turnId : undefined,
-    } satisfies CataloguedServerError);
-    return true;
-  }
-
-  /**
    * Run a handler's work in the scope every paid model call it causes is
    * attributed to: this socket's user and the turn named. Work the handler
    * starts and leaves running — a preview, a polish that settles after the turn
@@ -307,7 +272,6 @@ export class TranslateGateway
     // the translation, and widening `sessionOptionsSchema` to hold it would drag
     // it through every layer that touches that object. `type` is the discriminant
     // and means nothing past the parse.
-    if (this.refuseLegacyStart(client, payload)) return Promise.resolve();
     // `conversationId` is a history label for the turn's credit entry, not a
     // translation setting, so it is kept out of the options like `turnId`.
     const {

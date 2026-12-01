@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PREFERENCES_KEY } from './preferences-cache';
 import { defaultUserPreferences } from '@chatofy/types';
 import { applyLocale } from './i18n';
-import { dropLegacySyncedSettings, loadSettings, saveSettings } from './settings';
+import { loadSettings, saveSettings } from './settings';
 
 /**
  * `settings.ts` is the only module under `src/` that reaches for a Chrome API
@@ -191,25 +191,5 @@ describe('saveSettings', () => {
     const settings = await loadSettings();
     expect(settings.reportMetrics).toBe(true);
     expect(settings.outbound).toBe(true);
-  });
-});
-
-describe('dropLegacySyncedSettings', () => {
-  it('removes the fields the account owns and keeps the rest', async () => {
-    store.set(KEY, {
-      languagePair: VI_TO_EN,
-      voiceGender: 'male',
-      contextId: 'x',
-      direction: 'a',
-      mode: 'b',
-      outbound: true,
-    });
-    await dropLegacySyncedSettings();
-    expect(store.get(KEY)).toEqual({ outbound: true });
-  });
-
-  it('does nothing when nothing is stored', async () => {
-    await dropLegacySyncedSettings();
-    expect(store.has(KEY)).toBe(false);
   });
 });

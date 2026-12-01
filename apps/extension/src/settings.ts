@@ -164,23 +164,6 @@ export async function saveSettings(settings: LocalSettings): Promise<void> {
 }
 
 /**
- * Drop what an older build kept here that the account owns now: the pair, the
- * voice, the context and the pre-pair `direction`. Run once the popup uses the
- * account store, so an old value cannot be mistaken for a current one. Not
- * imported anywhere — the account's document starts from its own defaults.
- */
-export async function dropLegacySyncedSettings(): Promise<void> {
-  const stored = await chrome.storage.local.get(KEY);
-  const value = stored[KEY] as Record<string, unknown> | undefined;
-  if (!value) return;
-  const extra = Object.keys(value).filter((k) => !(LOCAL_KEYS as readonly string[]).includes(k));
-  if (extra.length === 0) return;
-  await chrome.storage.local.set({
-    [KEY]: Object.fromEntries(LOCAL_KEYS.filter((k) => k in value).map((k) => [k, value[k]])),
-  });
-}
-
-/**
  * Whether the recording notice has already been shown.
  *
  * Kept apart from the settings object because it is not a setting: it records that

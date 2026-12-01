@@ -15,10 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import {
-  GeminiTranslationProvider,
-  OpenAiCompatibleTranslationProvider,
-} from '../packages/ai-providers/dist/index.js';
+import { OpenAiCompatibleTranslationProvider } from '../packages/ai-providers/dist/index.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -26,7 +23,7 @@ const REPO = resolve(HERE, '..');
 /**
  * The hosts a harness can be pointed at without being told how.
  *
- * Only two entries, and the restraint is deliberate: a preset is a claim that
+ * Few entries, and the restraint is deliberate: a preset is a claim that
  * the base URL, the key name and the vendor flags are right, and an unverified
  * claim in this table would be discovered as a failed benchmark run rather than
  * as a typo. Every host that is not here is still reachable — `--base-url`,
@@ -34,20 +31,6 @@ const REPO = resolve(HERE, '..');
  * a matter of running it first and writing it down after.
  */
 export const PRESETS = {
-  gemini: {
-    kind: 'gemini',
-    apiKeyEnv: 'GEMINI_API_KEY',
-    /**
-     * Leads `FINAL_MODELS`, so this is the model that answers with the sentence
-     * a user actually receives. `gemini-3.1-flash-lite` leads only
-     * `SPECULATION_MODELS`, whose output is provisional and discarded — the two
-     * are not interchangeable, and `error-analysis/README.md` records what
-     * happened when a recorded arm confused them.
-     */
-    models: ['gemini-3.5-flash-lite'],
-    /** ~14/min, just under the free tier's 15-per-minute per-model ceiling. */
-    gapMs: 4300,
-  },
   deepseek: {
     kind: 'openai-compatible',
     apiKeyEnv: 'DEEPSEEK_API_KEY',
@@ -57,8 +40,7 @@ export const PRESETS = {
      * Two hundred milliseconds, not four seconds, and the difference is the
      * whole reason this host is interesting: DeepSeek publishes a concurrency
      * limit of 2500 for `deepseek-flash` and meters spend rather than requests,
-     * so the pacing that keeps a free Gemini key inside its 15/min ceiling buys
-     * nothing here. It is above zero only to keep a failing run from spending a
+     * so the pacing a request-metered free tier needs buys nothing here. It is above zero only to keep a failing run from spending a
      * corpus in one breath.
      */
     gapMs: 200,
@@ -113,13 +95,12 @@ export function readApiKey(variable) {
  * The provider a harness will measure, plus the two defaults that belong to the
  * host rather than to the harness.
  *
- * `models` and `gapMs` come back resolved so a caller never has to know that a
- * free Gemini key needs 4.3 seconds between requests and a paid DeepSeek key
- * does not. An explicit `--model` or `--gap-ms` still wins: the preset supplies
- * a default, not a policy.
+ * `models` and `gapMs` come back resolved so a caller never has to know how
+ * long a given host wants between requests. An explicit `--model` or
+ * `--gap-ms` still wins: the preset supplies a default, not a policy.
  */
 export function makeTranslationProvider({
-  preset = 'gemini',
+  preset = 'deepseek',
   models,
   gapMs,
   baseUrl,
@@ -144,15 +125,6 @@ export function makeTranslationProvider({
   const keyVariable = apiKeyEnv ?? spec.apiKeyEnv;
   if (!keyVariable) throw new Error(`--api-key-env is required for --provider ${preset}`);
   const apiKey = readApiKey(keyVariable);
-
-  if (spec.kind === 'gemini') {
-    return {
-      provider: new GeminiTranslationProvider({ apiKey, models: resolvedModels }),
-      models: resolvedModels,
-      gapMs: gapMs ?? spec.gapMs,
-      label: preset,
-    };
-  }
 
   const url = baseUrl ?? spec.baseUrl;
   if (!url) throw new Error(`--base-url is required for --provider ${preset}`);
@@ -224,8 +196,6 @@ export function respellerHostFromArgs(argv) {
   const model = modelAt >= 0 ? argv[modelAt + 1] : undefined;
   const presetName = flags.preset ?? 'deepseek';
   const known = PRESETS[presetName];
-  if (known?.kind === 'gemini')
-    throw new Error('the respeller rulers need an OpenAI-compatible host');
   if (!known && presetName !== 'openai-compatible') {
     throw new Error(`unknown --provider ${JSON.stringify(presetName)}`);
   }

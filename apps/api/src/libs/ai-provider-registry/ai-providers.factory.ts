@@ -112,7 +112,7 @@ export class AiProvidersFactory {
 
   /**
    * The respeller on the same host as the translation, or null when that host
-   * has none (the Gemini translation registers no respeller).
+   * has none.
    *
    * Resolved by the translation provider's name rather than `resolveOnly`: one
    * respeller exists per host row, and the one to use is the one whose endpoint

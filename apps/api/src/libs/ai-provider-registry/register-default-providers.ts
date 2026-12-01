@@ -13,7 +13,6 @@ import {
   type SummarizationProvider,
   type TranslationPolisher,
   GeminiSummarizationProvider,
-  GeminiTranslationProvider,
   LocalSpeechDisplayRestorer,
   LocalSpeechEmbeddingProvider,
   OpenAiCompatibleLoanwordRespeller,
@@ -122,30 +121,6 @@ export function registerDefaultProviders(
     create: (cfg: ProviderConfig) => {
       const c = cfg as AiProviderResolveConfig;
       return new LocalSpeechDisplayRestorer({ baseUrl: c.localSttUrl });
-    },
-  });
-
-  registry.register('translation', {
-    name: 'gemini',
-    create: (cfg: ProviderConfig) => {
-      const c = cfg as AiProviderResolveConfig;
-      return new GeminiTranslationProvider({
-        apiKey: c.geminiApiKey,
-        onCall: recordLlmCall,
-        // The earliest sign that request volume has outgrown the quota, and it
-        // used to be entirely silent: the pair went on cooldown and the walk
-        // carried on, so the first visible symptom was a slow or failed turn
-        // well after the cause. Continuous capture raises turns per minute, so
-        // this is the signal that says whether it has gone too far. There is no
-        // second signal to watch for instead: every ladder is flash now, so
-        // exhaustion surfaces as a failed request rather than as a slow one.
-        onQuotaCooldown: ({ model, cooldownMs }) => {
-          recordQuotaCooldown(model);
-          quotaLogger.warn(
-            `rate limited on ${model}; cooling for ${cooldownMs}ms`,
-          );
-        },
-      });
     },
   });
 

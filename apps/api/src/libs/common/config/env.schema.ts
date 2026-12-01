@@ -182,7 +182,7 @@ export const envSchema = z.object({
   // Keys are OPTIONAL at validation time so the app and existing e2e tests can
   // boot without them; the providers factory enforces presence lazily and
   // returns a clear error when /translate is actually called without a key.
-  // One key, or several comma-separated: the translator rotates across them.
+  // One key, or several comma-separated: the minutes fallback rotates across them.
   // Gemini meters quota per PROJECT per model, so several keys only raise the
   // ceiling when they come from different Google Cloud projects — see
   // docs/environment-variables.md.

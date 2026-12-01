@@ -38,7 +38,7 @@ Facts the rest of this document depends on, each from source:
   refused **503**, not queued — [ai-providers.md § STT sidecar concurrency](./ai-providers.md#speech-backend-routing)).
   Sidecars lock **per engine**, so a `vi` turn and an `en` turn are genuinely
   concurrent.
-- **Translation is a cloud call** (`AI_TRANSLATION_PROVIDER`, DeepSeek by default) — a
+- **Translation is a cloud call** (`AI_TRANSLATION_PROVIDER`, Command Code by default with DeepSeek behind it) — a
   translation turn is never fully offline ([ai-providers.md](./ai-providers.md)).
 - **The browser extension already translates one meeting in both directions**
   (`apps/extension/src/meeting-capture.ts`): it opens a `/ws/translate` session

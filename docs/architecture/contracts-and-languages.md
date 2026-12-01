@@ -602,11 +602,12 @@ compatibility shim that filled one from the other
 (`language-fields-compat.ts`). That was safe to do at once because the only
 extension builds that exist are the maintainer's own (see
 `docs/deployment-guide.md`), so no store build could still be sending the old
-shape; a browser tab opened before the deploy is refused and recovers on
-reload. On the socket that refusal is emitted, not thrown: a start carrying any
-`direction` key gets `server.error` with code
-`client_outdated`, because a thrown one reaches the client as silence and the
-stale page would hang in "connecting". The REST `POST /translate` response keeps a `targetText` field: it is
+shape. On the socket, a start that still carries `direction` without a
+`languagePair` fails the schema parse, and a thrown parse error reaches the
+client as silence, so a page that old hangs in "connecting" until it is
+reloaded; a `direction` beside a `languagePair` is ignored. The dedicated
+`client_outdated` refusal that used to answer it was removed once no client
+from before the change remained in use. The REST `POST /translate` response keeps a `targetText` field: it is
 that call's one translation, not the legacy turn field. Glossary entries were
 already language-keyed (`translationMapSchema(glossaryTermSchema)`), and an old
 `{vi, en}` object is a valid instance of that type.

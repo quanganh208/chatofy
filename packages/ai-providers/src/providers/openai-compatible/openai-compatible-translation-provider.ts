@@ -209,10 +209,9 @@ export class OpenAiCompatibleTranslationProvider implements TranslationProvider 
   }
 
   async translate(req: TranslationRequest): Promise<TranslationResult> {
-    // Every step below mirrors `GeminiTranslationProvider.translate` and the
-    // reasoning travels with it there: canonicalize once so all entry points
-    // get it, build the prompt once rather than per attempt, and withhold
-    // earlier speech from a turn long enough to stand alone.
+    // Canonicalize once so all entry points get it, build the prompt once
+    // rather than per attempt, and withhold earlier speech from a turn long
+    // enough to stand alone.
     const text = normalizeTranscript(req.text);
     const context = buildContextBlock(
       req.hints,

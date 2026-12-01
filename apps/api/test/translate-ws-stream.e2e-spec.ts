@@ -442,10 +442,6 @@ describe('/ws/translate (e2e)', () => {
     }
   }, 20000);
 
-  // A tab built before the language pair replaced `direction`. No turn opens,
-  // but the refusal is answered — `client_outdated` naming its turn — so the
-  // stale page can tell its user to reload instead of hanging. The connection
-  // itself stays usable.
   /**
    * One identifying turn whose recognition answers as `heard` would — two-way
    * on vi→en unless `start` asks for another language mode.
@@ -629,36 +625,6 @@ describe('/ws/translate (e2e)', () => {
           identifiable: ['vi', 'en'],
         });
       await support.refreshNow();
-    }
-  }, 20000);
-
-  it('refuses a start that carries the legacy direction with client_outdated', async () => {
-    const client = await Client.connect(url);
-    try {
-      client.send('client.session.start', {
-        type: 'client.session.start',
-        direction: 'vi_to_en',
-        turnId: 'legacy-turn',
-      });
-      const refusal = await client.waitFor('server.error');
-      expect(refusal.code).toBe('client_outdated');
-      expect(refusal.turnId).toBe('legacy-turn');
-      expect(
-        client.events.filter((e) => e.type === 'server.session.ready'),
-      ).toHaveLength(0);
-
-      client.send('client.session.start', {
-        type: 'client.session.start',
-        languagePair: { source: 'vi', target: 'en' },
-        turnId: 'current-turn',
-      });
-      const ready = await client.waitFor('server.session.ready');
-      expect(ready.turnId).toBe('current-turn');
-      expect(
-        client.events.filter((e) => e.type === 'server.session.ready'),
-      ).toHaveLength(1);
-    } finally {
-      client.close();
     }
   }, 20000);
 

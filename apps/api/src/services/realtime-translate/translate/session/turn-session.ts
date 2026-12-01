@@ -207,9 +207,7 @@ export class TurnSession {
    *
    * Per session for the same reason as {@link embedSpeaker}: it is a property of
    * the client, not of anything said. A client that did not ask is never sent
-   * `server.transcript.display`, which is what keeps the event away from a tab
-   * built before the event existed — one that would otherwise fail its strict
-   * union parse once per repaired turn.
+   * a rendering, and a turn it would ignore does not pay for one.
    */
   readonly repairDisplay: boolean;
   /**

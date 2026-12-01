@@ -74,7 +74,7 @@ while that stack's volumes are kept.
 | `AI_TRANSLATION_PROVIDER`                                                          | api                                                                                     | no                                                 | `commandcode`                    | default          | default             |
 | `COMMAND_CODE_API_KEY`                                                             | api                                                                                     | for `commandcode`                                  | —                                | ✓                | ✓                   |
 | `OPENAI_COMPATIBLE_API_KEY`                                                        | api, benchmarks                                                                         | for `commandcode`, `deepseek`, `openai`            | —                                | ✓                | ✓                   |
-| `GEMINI_API_KEY`                                                                   | api, benchmarks                                                                         | for `gemini`, minutes fallback                     | —                                | ✓                | ✓                   |
+| `GEMINI_API_KEY`                                                                   | api, benchmarks                                                                         | minutes fallback                                   | —                                | ✓                | ✓                   |
 | `AI_SUMMARIZATION_PROVIDER`                                                        | api                                                                                     | no                                                 | follows translation              | —                | —                   |
 | `ELEVENLABS_API_KEY`                                                               | benchmarks only (Scribe reference)                                                      | no                                                 | —                                | ✓                | —                   |
 | `LOCAL_STT_URL`, `LOCAL_TTS_URL`                                                   | api                                                                                     | no                                                 | `http://localhost:8002` / `8003` | default          | values              |
@@ -222,10 +222,10 @@ sovereignty corpus. The cost is data governance rather than latency:
 conversation content reaches servers operated in China.
 
 `GEMINI_API_KEY` is not the production translation key. It authenticates the
-minutes fallback, which is selected independently of translation, the `gemini`
-translation provider, and the benchmarks, whose `live-translate` arm dials
-Gemini Live directly. It takes several keys, comma-separated, and the
-translator rotates turns across them.
+minutes fallback, which is selected independently of translation, and the
+benchmarks, whose `live-translate` arm dials Gemini Live directly. It takes
+several keys, comma-separated, and the minutes provider rotates calls across
+them.
 Gemini meters quota per **project** per model, so keys from the same Google
 Cloud project share one bucket and rotation buys nothing. Enabling billing on a
 project removes its free tier.
