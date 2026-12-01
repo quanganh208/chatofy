@@ -101,22 +101,3 @@ export function importEd25519Jwk(jwk: Ed25519Jwk): KeyObject | null {
     return null;
   }
 }
-
-export const ACCESS_TOKEN_SIGN_ALGS = ['EdDSA', 'HS256'] as const;
-export type AccessTokenSignAlg = (typeof ACCESS_TOKEN_SIGN_ALGS)[number];
-
-/**
- * Which algorithm identity signs with. EdDSA once a key is configured, HS256
- * before; `AUTH_JWT_SIGN_ALG=HS256` with the key kept is the rollback, and it
- * still verifies the EdDSA tokens already out. EdDSA asked for without a key
- * cannot be honoured and stops the boot.
- */
-export function resolveAccessTokenSignAlg(
-  requested: AccessTokenSignAlg | undefined,
-  key: AccessTokenSigningKey | null,
-): AccessTokenSignAlg {
-  if (requested === 'EdDSA' && !key) {
-    throw new Error('AUTH_JWT_SIGN_ALG=EdDSA needs AUTH_JWT_PRIVATE_KEY');
-  }
-  return requested ?? (key ? 'EdDSA' : 'HS256');
-}

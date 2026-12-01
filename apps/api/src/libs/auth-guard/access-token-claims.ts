@@ -2,9 +2,9 @@ import type { AuthClaims } from './auth-adapter.interface';
 
 /**
  * Proves a token's signature and returns its payload, checking NOTHING about
- * time: expiry and age are `checkAccessTokenClaims`'s job, for every
- * algorithm alike, so the rules cannot differ between the two during the
- * HS256-to-EdDSA window. Throws on any signature, header or format problem.
+ * time: expiry and age are `checkAccessTokenClaims`'s job, so identity and
+ * every other service apply one rule. Throws on any signature, header or
+ * format problem.
  */
 export interface AccessTokenSignatureVerifier {
   verifySignature(token: string): Promise<unknown>;

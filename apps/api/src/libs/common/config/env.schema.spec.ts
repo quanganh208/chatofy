@@ -140,9 +140,10 @@ const schemaKeys = Object.keys(envSchema.shape);
 /**
  * The keys the schema REFUSES to boot without — where parsing an absent value
  * fails outright, rather than falling back to a default or meaning "feature
- * off". Today that is AUTH_JWT_SECRET, plus DATABASE_URL: optional to the
- * schema, because a split service has none, but the monolith both templates
- * configure refuses to boot without it.
+ * off", plus the keys optional to the schema because a split service has no
+ * use for them, which the monolith both templates configure refuses to boot
+ * without: DATABASE_URL, and identity's AUTH_JWT_SECRET (purpose tokens) and
+ * AUTH_JWT_PRIVATE_KEY (access tokens).
  *
  * Used only on the production template, which carries a subset of the keys by
  * design. A subset is fine; a subset missing one of these is a deploy that
@@ -157,7 +158,16 @@ const requiredKeys = [
   ),
   // Optional to the schema, required by the monolith the templates configure.
   'DATABASE_URL',
+  'AUTH_JWT_SECRET',
+  'AUTH_JWT_PRIVATE_KEY',
 ];
+
+/**
+ * Keys the schema still reads only to refuse a value that no longer means
+ * anything, so a stale env file fails loudly instead of being ignored. The
+ * templates do not offer them.
+ */
+const RETIRED_KEYS = ['AUTH_JWT_SIGN_ALG'];
 
 describe('defaults', () => {
   // The least an env can hold and still boot. Each default below is what a
@@ -204,6 +214,35 @@ describe('DATABASE_URL', () => {
     expect(
       envSchema.safeParse({ ...base, DATABASE_URL: 'not a url' }).success,
     ).toBe(false);
+  });
+});
+
+describe('access-token keys', () => {
+  it('lets a service that neither signs nor mints links boot without either', () => {
+    const env = envSchema.parse({});
+    expect(env.AUTH_JWT_SECRET).toBeUndefined();
+    expect(env.AUTH_JWT_PRIVATE_KEY).toBeUndefined();
+  });
+
+  it('still refuses a purpose-token secret shorter than 32 characters', () => {
+    expect(
+      envSchema.safeParse({ AUTH_JWT_SECRET: 'x'.repeat(31) }).success,
+    ).toBe(false);
+  });
+
+  it('tolerates a leftover AUTH_JWT_SIGN_ALG=EdDSA', () => {
+    expect(envSchema.safeParse({ AUTH_JWT_SIGN_ALG: 'EdDSA' }).success).toBe(
+      true,
+    );
+    expect(envSchema.safeParse({ AUTH_JWT_SIGN_ALG: '' }).success).toBe(true);
+  });
+
+  it('refuses AUTH_JWT_SIGN_ALG=HS256 with a message that says why', () => {
+    const result = envSchema.safeParse({ AUTH_JWT_SIGN_ALG: 'HS256' });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toMatch(
+      /EdDSA only; HS256 is no longer supported/,
+    );
   });
 });
 
@@ -273,7 +312,17 @@ describe('.env.example (repo root)', () => {
   it('documents every key the schema reads', () => {
     const documentedKeys = documented.map((line) => line.key);
     expect(
-      schemaKeys.filter((key) => !documentedKeys.includes(key)),
+      schemaKeys.filter(
+        (key) => !documentedKeys.includes(key) && !RETIRED_KEYS.includes(key),
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it('offers no retired key', () => {
+    expect(
+      documented
+        .map((line) => line.key)
+        .filter((key) => RETIRED_KEYS.includes(key)),
     ).toStrictEqual([]);
   });
 

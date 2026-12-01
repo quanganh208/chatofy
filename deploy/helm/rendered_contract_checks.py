@@ -88,8 +88,13 @@ def check_split_env(rendered: dict[str, list[dict]], repo: Path) -> list[str]:
             problems.append(f"{where}: database URLs {sorted(databases)}, wants {sorted(wanted)}")
         if need.database_key and not from_secret(need.database_key):
             problems.append(f"{where}: {need.database_key} must come from a Secret")
-        if service == "identity" and not from_secret("AUTH_JWT_PRIVATE_KEY"):
-            problems.append(f"{where}: AUTH_JWT_PRIVATE_KEY must come from the signing Secret")
+        # Identity alone signs: access tokens under the private key, purpose
+        # tokens under the secret. That no other service holds either is
+        # check_workloads' signing-key rule.
+        if service == "identity":
+            for key in ("AUTH_JWT_PRIVATE_KEY", "AUTH_JWT_SECRET"):
+                if not from_secret(key):
+                    problems.append(f"{where}: {key} must come from the signing Secret")
     return problems
 
 

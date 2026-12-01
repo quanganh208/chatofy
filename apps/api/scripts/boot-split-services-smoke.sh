@@ -88,18 +88,20 @@ db_admin_url() { echo "postgresql://${1}_svc:${ROLE_PASSWORD_IN_URL}@${SPLIT_DB_
 db_url_of() { echo "$(db_admin_url "$1")?schema=$1"; }
 
 # The environment one service runs with: what requireSplitEnv asks of it, the
-# keys the env schema requires, and nothing else.
+# keys the env schema requires, and nothing else. Only identity gets the
+# signing key and the purpose-token secret; the others verify EdDSA access
+# tokens through identity's JWKS and boot without either.
 service_env() {
   local s=$1
   local -a vars=(
     "PATH=$PATH" "HOME=$HOME"
     "PORT=${PORT[$s]}" "SERVICE_NAME=$s" "EVENT_TRANSPORT=redis-stream"
-    "REDIS_URL=$REDIS_URL" "AUTH_JWT_SECRET=$JWT_SECRET"
+    "REDIS_URL=$REDIS_URL"
     "CLOUDFLARE_REALTIME_APP_ID=placeholder" "CLOUDFLARE_REALTIME_APP_SECRET=placeholder"
   )
   case $s in
     identity)
-      vars+=("AUTH_JWT_PRIVATE_KEY=$JWT_PRIVATE_KEY")
+      vars+=("AUTH_JWT_PRIVATE_KEY=$JWT_PRIVATE_KEY" "AUTH_JWT_SECRET=$JWT_SECRET")
       for c in "${SERVICES[@]:1}"; do vars+=("INTERNAL_TOKEN_$(upper "$c")=${TOKEN[$c]}"); done
       ;;
     billing)
@@ -134,8 +136,13 @@ run_service() {
 #    A main that boots anyway would listen forever, so each try is bounded:
 #    exit 0, or still running at the limit (124), both mean it started.
 RUN_PREFIX=(timeout "$HEALTH_TIMEOUT_S")
-for s in "${SERVICES[@]}"; do
-  if [[ $s == identity ]]; then missing=AUTH_JWT_PRIVATE_KEY; else missing=IDENTITY_CLIENT; fi
+# Identity is tried twice: without its signing key, and without the secret
+# its purpose tokens derive from.
+for try in "${SERVICES[@]}" identity:AUTH_JWT_SECRET; do
+  s=${try%%:*}
+  if [[ $try == *:* ]]; then missing=${try#*:}
+  elif [[ $s == identity ]]; then missing=AUTH_JWT_PRIVATE_KEY
+  else missing=IDENTITY_CLIENT; fi
   code=0
   (run_service "$s" "$missing=") >"$LOG_DIR/$s.log" 2>&1 || code=$?
   if [[ $code -eq 0 || $code -eq 124 ]]; then
@@ -175,8 +182,11 @@ for s in "${SERVICES[@]}"; do
   if grep -q 'DATABASE_URL is set' "$LOG_DIR/$s.log"; then
     fail "$s saw a DATABASE_URL nobody passed it"
   fi
+  if grep -q 'AUTH_JWT_SECRET is set' "$LOG_DIR/$s.log"; then
+    fail "$s warned about an AUTH_JWT_SECRET it should hold"
+  fi
 done
-echo 'ok: every split service booted with no DATABASE_URL'
+echo 'ok: every split service booted with no DATABASE_URL, and only identity with AUTH_JWT_SECRET'
 
 # A deployment that still carries the monolith's URL keeps booting and says to
 # remove it. The URL is dead, so a service that read it would fail instead.
@@ -196,6 +206,24 @@ grep -q 'DATABASE_URL is set' "$LOG_DIR/identity-with-database-url.log" ||
   fail "identity booted with a DATABASE_URL set but did not warn"
 kill -TERM "${PID[identity-with-database-url]}" 2>/dev/null || true
 echo 'ok: a split service with DATABASE_URL set boots and warns'
+
+# Likewise a non-identity service still handed the purpose-token secret: it
+# never reads it, so it boots, and says to remove it.
+warned_port=$((BASE_PORT + ${#SERVICES[@]} + 1))
+run_service billing "PORT=$warned_port" "AUTH_JWT_SECRET=$JWT_SECRET" \
+  >"$LOG_DIR/billing-with-jwt-secret.log" 2>&1 &
+PID[billing-with-jwt-secret]=$!
+deadline=$((SECONDS + HEALTH_TIMEOUT_S))
+until [[ $(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$warned_port/health") == 200 ]]; do
+  kill -0 "${PID[billing-with-jwt-secret]}" 2>/dev/null ||
+    fail "billing with AUTH_JWT_SECRET set exited during boot"
+  ((SECONDS < deadline)) || fail "billing with AUTH_JWT_SECRET set: /health not 200 within ${HEALTH_TIMEOUT_S}s"
+  sleep 0.5
+done
+grep -q 'AUTH_JWT_SECRET is set' "$LOG_DIR/billing-with-jwt-secret.log" ||
+  fail "billing booted with AUTH_JWT_SECRET set but did not warn"
+kill -TERM "${PID[billing-with-jwt-secret]}" 2>/dev/null || true
+echo 'ok: a non-identity service with AUTH_JWT_SECRET set boots and warns'
 
 # 3. A user in identity's schema, written as identity's role.
 email="split-smoke-$(random_token | cut -c1-12)@smoke.test"

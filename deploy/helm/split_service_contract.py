@@ -25,6 +25,7 @@ BODY_RULES = {
     "SERVICE_NAME must be": "SERVICE_NAME",
     "EVENT_TRANSPORT must be redis-stream": "EVENT_TRANSPORT",
     "AUTH_JWT_PRIVATE_KEY must be set": "AUTH_JWT_PRIVATE_KEY",
+    "AUTH_JWT_SECRET must be set": "AUTH_JWT_SECRET",
 }
 
 

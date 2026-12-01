@@ -5,7 +5,6 @@ import {
   ed25519Thumbprint,
   importEd25519Jwk,
   loadAccessTokenSigningKey,
-  resolveAccessTokenSignAlg,
 } from './access-token-keys';
 
 const ed = generateKeyPairSync('ed25519').privateKey;
@@ -61,22 +60,5 @@ describe('importEd25519Jwk', () => {
     expect(
       importEd25519Jwk({ ...jwk, x, kid: ed25519Thumbprint(x) }),
     ).toBeNull();
-  });
-});
-
-describe('resolveAccessTokenSignAlg', () => {
-  const key = loadAccessTokenSigningKey(derLine);
-
-  it('defaults to EdDSA with a key and HS256 without', () => {
-    expect(resolveAccessTokenSignAlg(undefined, key)).toBe('EdDSA');
-    expect(resolveAccessTokenSignAlg(undefined, null)).toBe('HS256');
-  });
-
-  it('honours HS256 with a key (the rollback)', () => {
-    expect(resolveAccessTokenSignAlg('HS256', key)).toBe('HS256');
-  });
-
-  it('stops the boot on EdDSA without a key', () => {
-    expect(() => resolveAccessTokenSignAlg('EdDSA', null)).toThrow();
   });
 });

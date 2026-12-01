@@ -10,11 +10,6 @@ export type Ed25519KeyForKid = (
   kid: string,
 ) => KeyObject | null | Promise<KeyObject | null>;
 
-/** The algorithm a token's header claims, read WITHOUT verifying anything. */
-export function claimedAlg(token: string): unknown {
-  return decodeProtectedHeader(token).alg;
-}
-
 /**
  * Verifies an EdDSA access token's signature and returns its payload.
  *

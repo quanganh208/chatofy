@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
-import { Env } from '../../../libs/common/config/env.schema';
 import { MailLinksModule } from '../../../libs/mail/mail-links.module';
 import { MailModule } from '../../../libs/mail/mail.module';
 import { StorageModule } from '../../../libs/storage/storage.module';
@@ -24,7 +22,6 @@ import { GoogleTokenVerifier } from './google-token-verifier';
 import { PurposeTokenService } from './purpose-token';
 import { SessionRevocationModule } from '../../../libs/session-revocation/session-revocation.module';
 import { RefreshTokenStore } from './refresh/refresh-token.store';
-import { ACCESS_TOKEN_TTL_SECONDS } from './auth.service';
 import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
 
 /**
@@ -58,20 +55,13 @@ import { AUTH_ADAPTER } from '../../../libs/auth-guard/auth-adapter.interface';
     // implementation binds — R2 or the disabled one — is decided there from
     // configuration, so nothing in this module branches on whether R2 is set up.
     StorageModule,
-    // The Ed25519 signing key and the algorithm new access tokens use.
+    // The Ed25519 key every access token is signed with. Its factory stops
+    // the boot when AUTH_JWT_PRIVATE_KEY is missing.
     AccessTokenKeyringModule,
-    // AUTH_JWT_SECRET: purpose tokens, and HS256 access tokens while they are
-    // still signed or still live.
-    JwtModule.registerAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => ({
-        secret: config.get('AUTH_JWT_SECRET', { infer: true }),
-        // Seconds, so this and AuthService's `expiresAt` are the same number
-        // rather than two spellings of one lifetime that can drift apart.
-        signOptions: { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
-      }),
-    }),
+    // For PurposeTokenService alone, which passes a purpose-derived secret on
+    // every sign and verify call. No default secret: nothing here can mint or
+    // accept an HS256 token by forgetting to name its key.
+    JwtModule.register({}),
   ],
   controllers: [
     AuthController,

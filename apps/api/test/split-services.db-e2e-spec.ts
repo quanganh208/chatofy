@@ -40,6 +40,12 @@ const TOKENS = {
   INTERNAL_TOKEN_CONFERENCE: 'c'.repeat(40),
   INTERNAL_TOKEN_REALTIME_TRANSLATE: 'r'.repeat(40),
 };
+/** The purpose-token secret identity booted with (setup-env-db defaults it). */
+const identitySecret = (): string => {
+  const secret = process.env.AUTH_JWT_SECRET;
+  if (!secret) throw new Error('AUTH_JWT_SECRET is not set for this suite');
+  return secret;
+};
 const SPLIT_ENV: Record<string, string> = {
   ...TOKENS,
   SERVICE_NAME: 'billing',
@@ -386,22 +392,23 @@ describe('split identity and billing (db-e2e)', () => {
       expect(res.status).toBe(200);
     });
 
-    it("refuses an HS256 token, even one signed with identity's own secret", async () => {
-      // Identity still accepts these during the move; a split service holds
-      // no secret and must not.
-      const hs = identity.app
-        .get(JwtService)
-        .sign({ sub: alice.userId }, { expiresIn: '15m' });
-      expect(
-        await identity.app
-          .get(JwtService)
-          .verifyAsync(hs)
-          .then(() => true),
-      ).toBe(true);
-      const res = await fetch(`${billing.url}/billing/me`, {
-        headers: { authorization: `Bearer ${hs}` },
-      });
-      expect(res.status).toBe(401);
+    it("refuses an HS256 token signed with identity's own secret, as identity does", async () => {
+      // AUTH_JWT_SECRET only derives purpose-token keys now. An access token
+      // MACed with it directly is refused by identity and by every split
+      // service, which holds no secret at all.
+      const hs = new JwtService({
+        secret: identitySecret(),
+      }).sign({ sub: alice.userId }, { expiresIn: '15m' });
+      expect(decodeProtectedHeader(hs).alg).toBe('HS256');
+      for (const url of [
+        `${billing.url}/billing/me`,
+        `${identity.url}/auth/me`,
+      ]) {
+        const res = await fetch(url, {
+          headers: { authorization: `Bearer ${hs}` },
+        });
+        expect(res.status).toBe(401);
+      }
     });
   });
 
