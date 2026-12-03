@@ -15,7 +15,7 @@ if (!chrome) throw new Error('Dùng: node ve-use-case-uml.mjs <đường-dẫn-c
 const outDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'hinh');
 
 const FONT = "'Times New Roman', serif";
-const FS = 16; // cỡ chữ nhãn
+const FS = 19; // cỡ chữ nhãn (19 px để chữ in ra khoảng 7,5 pt khi hình rộng 15,5 cm)
 const UC_RY = 26; // bán trục đứng của elip use case một dòng
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

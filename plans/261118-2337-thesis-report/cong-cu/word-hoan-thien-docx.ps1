@@ -98,18 +98,19 @@ try {
   }
   Write-Output "cong thuc: $eq"
 
-  # Muc luc: Heading 1-3 cung cac trang "DANH MUC ..." (theo mau); danh muc hinh/bang theo style chu thich.
+  # Muc luc: Heading 1-2 cung cac trang "DANH MUC ..." (theo mau); danh muc hinh/bang theo style chu thich.
+  # Chi lay hai cap de muc luc gon; muc cap 3 van danh so trong than bai.
   $r = Clear-MarkerParagraph $doc '@@TOC@@'
-  $null = $doc.Fields.Add($r, -1, 'TOC \o "1-3" \h \z \t "Tieu de danh muc,1"', $false)
+  $null = $doc.Fields.Add($r, -1, 'TOC \o "1-2" \h \z \t "Tieu de danh muc,1"', $false)
   $r = Clear-MarkerParagraph $doc '@@TOF_HINH@@'
   $null = $doc.Fields.Add($r, -1, 'TOC \h \z \t "Chu thich hinh,1"', $false)
   $r = Clear-MarkerParagraph $doc '@@TOF_BANG@@'
   $null = $doc.Fields.Add($r, -1, 'TOC \h \z \t "Chu thich bang,1"', $false)
   foreach ($lv in -20, -21, -22) {   # wdStyleTOC1..3
     $st = $doc.Styles.Item($lv)
-    $st.Font.Name = 'Times New Roman'; $st.Font.Size = 13; $st.Font.Bold = $false
+    $st.Font.Name = 'Times New Roman'; $st.Font.Size = 12; $st.Font.Bold = $false
     $st.ParagraphFormat.SpaceBefore = 0; $st.ParagraphFormat.SpaceAfter = 0
-    $st.ParagraphFormat.LineSpacingRule = 1   # 1,5 dong
+    $st.ParagraphFormat.LineSpacingRule = 4; $st.ParagraphFormat.LineSpacing = 14   # exactly 14 pt: muc luc va danh muc gon
   }
 
   # Số trang ở giữa chân trang, số Ả Rập liên tục theo mẫu: trang bìa không in số (tính là 0), lời cảm ơn là trang 1.

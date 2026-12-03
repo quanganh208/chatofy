@@ -14,6 +14,10 @@ const baseDir = dirname(resolve(inPath));
 const PX_PER_CM = 96 / 2.54;
 const MAX_W = 15.5 * PX_PER_CM;
 const MAX_H = 20 * PX_PER_CM;
+// Sơ đồ cao tối đa 23 cm (gần trọn trang) để chữ trong sơ đồ in ra từ khoảng 7 pt; ảnh chụp màn hình rộng tối đa 12 cm; ảnh đặt cạnh nhau cao tối đa 11 cm.
+const MAX_H_DIAGRAM = 23 * PX_PER_CM;
+const MAX_W_SHOT = 12 * PX_PER_CM;
+const MAX_H_ROW = 11 * PX_PER_CM;
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -47,13 +51,16 @@ function pngSize(file) {
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
 }
 
-// Sơ đồ render ở tỉ lệ 2x; cho phóng tới 1,5 lần cỡ gốc để chữ trong sơ đồ dễ đọc.
-// Ảnh chụp màn hình giữ nguyên rồi thu cho vừa khổ.
-function figure(alt, src) {
+// Sơ đồ render ở tỉ lệ 2x; cho phóng tới 1,5 lần cỡ gốc để chữ trong sơ đồ dễ đọc, nhưng cao tối đa MAX_H_DIAGRAM.
+// Ảnh chụp màn hình thu cho vừa bề rộng MAX_W_SHOT để báo cáo gọn.
+function figure(alt, src, maxW, maxH) {
   const file = resolve(baseDir, src);
   const { w, h } = pngSize(file);
-  const natural = src.startsWith('hinh/') ? 0.75 : 1;
-  const k = Math.min(natural, MAX_W / w, MAX_H / h);
+  const diagram = src.startsWith('hinh/');
+  const natural = diagram ? 0.75 : 1;
+  const capW = maxW ?? (diagram ? MAX_W : MAX_W_SHOT);
+  const capH = maxH ?? (diagram ? MAX_H_DIAGRAM : MAX_H);
+  const k = Math.min(natural, capW / w, capH / h);
   const width = Math.round(w * k);
   const height = Math.round(h * k);
   const m = alt.match(/^(Hình \d+\.\d+\.)\s*(.*)$/);
@@ -64,7 +71,8 @@ function figure(alt, src) {
   );
 }
 
-function table(rows) {
+// Bảng ở phần đầu (danh mục viết tắt) dùng ô sát dòng hơn để danh mục gọn.
+function table(rows, cellClass = 'OBang') {
   const cells = (line) =>
     line
       .trim()
@@ -74,7 +82,7 @@ function table(rows) {
       .map((c) => c.trim());
   const head = cells(rows[0]);
   const body = rows.slice(2).map(cells);
-  const td = (c, tag) => `<${tag}><p class=OBang>${inline(c) || '&nbsp;'}</p></${tag}>`;
+  const td = (c, tag) => `<${tag}><p class=${cellClass}>${inline(c) || '&nbsp;'}</p></${tag}>`;
   let html = '<table class=Bang border=1 cellspacing=0 cellpadding=0 width="100%">\n';
   html += `<thead><tr>${head.map((c) => td(c, 'th')).join('')}</tr></thead>\n<tbody>\n`;
   for (const r of body) html += `<tr>${r.map((c) => td(c, 'td')).join('')}</tr>\n`;
@@ -124,7 +132,13 @@ for (let i = 0; i < lines.length;) {
     if (level === 1) {
       if (text === 'MỞ ĐẦU') frontMatter = false;
       lastH1 = text;
-      const brk = out.length ? ' style="page-break-before:always"' : '';
+      // Các danh mục chạy liền sau mục lục và sau nhau (không sang trang) để phần đầu gọn.
+      const continuous = text.startsWith('DANH MỤC');
+      const brk = continuous
+        ? ' style="margin-top:12pt"'
+        : out.length
+          ? ' style="page-break-before:always"'
+          : '';
       if (frontMatter) {
         // Các trang "DANH MỤC ..." được liệt kê trong mục lục (theo mẫu), các trang khác thì không.
         const cls = text.startsWith('DANH MỤC') ? 'TieuDeDanhMuc' : 'TieuDeTrang';
@@ -159,10 +173,23 @@ for (let i = 0; i < lines.length;) {
     continue;
   }
 
+  // Hai ảnh trở lên trên cùng một dòng: đặt cạnh nhau trong một bảng không viền, mỗi ô một ảnh kèm chú thích
+  // (dùng cho ảnh dọc như ảnh chụp điện thoại). Chú thích vẫn mang style "Chu thich hinh" nên vẫn vào danh mục hình.
+  const imgs = [...line.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
+  if (imgs.length >= 2 && line.replace(/!\[[^\]]*\]\([^)]+\)/g, '').trim() === '') {
+    const cellW = (MAX_W - 12) / imgs.length;
+    const cells = imgs.map(([, alt, src]) => `<td width="${Math.round(100 / imgs.length)}%" valign=top>${figure(alt, src, cellW, MAX_H_ROW)}</td>`);
+    out.push(`<table class=AnhHang border=0 cellspacing=0 cellpadding=0 width="100%"><tr>${cells.join('')}</tr></table>`);
+    i++;
+    continue;
+  }
+
   if (line.startsWith('|')) {
     const rows = [];
     while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
-    out.push(table(rows));
+    out.push(table(rows, frontMatter ? 'OBangGon' : 'OBang'));
+    // Khoảng đệm nhỏ để đoạn văn sau bảng không dính sát đường kẻ cuối bảng.
+    out.push('<p class=MsoNormal style="margin:0;font-size:5pt;line-height:100%">&nbsp;</p>');
     continue;
   }
 

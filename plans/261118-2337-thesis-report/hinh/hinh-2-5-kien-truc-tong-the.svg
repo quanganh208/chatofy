@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="720" viewBox="0 0 900 720" font-family="'Times New Roman', serif" font-size="16" fill="#111">
+  <!-- Hình 2.5: kiến trúc tổng thể sau khi tách API thành 5 service chạy trên k3s ở hai nơi (01/12/2026).
+       Vẽ tay để giữ bề rộng 900 px (chữ in ra khoảng 8 pt ở khổ 15,5 cm). Nguồn: docs/system-architecture.md. -->
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <style>
+      .grp { fill: #fafafa; stroke: #555; stroke-width: 1.4 }
+      .box { fill: #eeeeee; stroke: #666; stroke-width: 1.2 }
+      .svc { fill: #fff7e6; stroke: #a0782a; stroke-width: 1.2 }
+      .loc { fill: #eef6ee; stroke: #4a7a4a; stroke-width: 1.2 }
+      .cld { fill: #eef0f8; stroke: #4a5a8a; stroke-width: 1.2 }
+      .ln { stroke: #333; stroke-width: 1.4; fill: none }
+      .t { text-anchor: middle }
+      .h { font-weight: bold; text-anchor: middle }
+      .lb { font-style: italic }
+    </style>
+  </defs>
+  <rect width="900" height="720" fill="#fff"/>
+
+  <!-- Ứng dụng phía người dùng -->
+  <rect class="grp" x="10" y="10" width="880" height="122" rx="4"/>
+  <text class="h" x="450" y="31">Ứng dụng phía người dùng</text>
+  <rect class="box" x="30" y="44" width="170" height="74" rx="3"/>
+  <text class="t" x="115" y="76">apps/web</text><text class="t" x="115" y="96">Next.js</text>
+  <rect class="box" x="215" y="44" width="170" height="74" rx="3"/>
+  <text class="t" x="300" y="76">apps/extension</text><text class="t" x="300" y="96">Chrome MV3</text>
+  <rect class="box" x="400" y="44" width="170" height="74" rx="3"/>
+  <text class="t" x="485" y="76">apps/mobile</text><text class="t" x="485" y="96">Expo React Native</text>
+  <rect class="box" x="585" y="44" width="285" height="74" rx="3"/>
+  <text class="t" x="727" y="65">packages/ dùng chung</text>
+  <text class="t" x="727" y="85">types (zod), realtime-client,</text>
+  <text class="t" x="727" y="105">api-client, ui, i18n</text>
+
+  <!-- Máy đám mây -->
+  <rect class="grp" x="40" y="168" width="500" height="300" rx="4"/>
+  <text class="h" x="290" y="189">Máy đám mây (OCI A1, Singapore, arm64)</text>
+  <line class="ln" x1="290" y1="132" x2="290" y2="203" marker-end="url(#a)"/>
+  <text class="lb" x="300" y="157">HTTPS / WebSocket qua Cloudflare Tunnel</text>
+  <rect class="box" x="60" y="205" width="460" height="40" rx="3"/>
+  <text class="t" x="290" y="230">cloudflared + Traefik (định tuyến, chặn /internal)</text>
+  <line class="ln" x1="290" y1="245" x2="290" y2="268" marker-end="url(#a)"/>
+  <rect class="svc" x="60" y="270" width="86" height="58" rx="3"/>
+  <text class="t" x="103" y="304">identity</text>
+  <rect class="svc" x="154" y="270" width="92" height="58" rx="3"/>
+  <text class="t" x="200" y="304">workspace</text>
+  <rect class="svc" x="254" y="270" width="80" height="58" rx="3"/>
+  <text class="t" x="294" y="304">billing</text>
+  <rect class="svc" x="342" y="270" width="92" height="58" rx="3"/>
+  <text class="t" x="388" y="304">conference</text>
+  <rect class="box" x="442" y="270" width="78" height="58" rx="3"/>
+  <text class="t" x="481" y="304">web</text>
+  <line class="ln" x1="200" y1="328" x2="200" y2="360" marker-end="url(#a)"/>
+  <line class="ln" x1="400" y1="328" x2="400" y2="360" marker-end="url(#a)"/>
+  <rect class="box" x="60" y="362" width="250" height="88" rx="3"/>
+  <text class="t" x="185" y="390">PostgreSQL</text>
+  <text class="t" x="185" y="411">4 schema, mỗi service</text>
+  <text class="t" x="185" y="432">một schema và một vai trò</text>
+  <rect class="box" x="320" y="362" width="200" height="88" rx="3"/>
+  <text class="t" x="420" y="390">Redis</text>
+  <text class="t" x="420" y="411">refresh token,</text>
+  <text class="t" x="420" y="432">event stream</text>
+
+  <!-- Máy tại chỗ -->
+  <rect class="grp" x="620" y="168" width="270" height="300" rx="4"/>
+  <text class="h" x="755" y="189">Máy tại chỗ (desktop, amd64)</text>
+  <rect class="svc" x="640" y="205" width="230" height="62" rx="3"/>
+  <text class="t" x="755" y="231">realtime-translate</text>
+  <text class="t" x="755" y="253">/ws/translate, POST /translate</text>
+  <line class="ln" x1="700" y1="267" x2="700" y2="298" marker-end="url(#a)"/>
+  <path class="ln" d="M870,250 L882,250 L882,417 L872,417" marker-end="url(#a)"/>
+  <rect class="loc" x="640" y="300" width="230" height="74" rx="3"/>
+  <text class="t" x="755" y="322">local-stt (CPU)</text>
+  <text class="t" x="755" y="343">Zipformer, Parakeet, Paraformer,</text>
+  <text class="t" x="755" y="364">Whisper base, CAM++, Dewpoint</text>
+  <rect class="loc" x="640" y="384" width="230" height="66" rx="3"/>
+  <text class="t" x="755" y="411">local-tts (CPU)</text>
+  <text class="t" x="755" y="433">VieNeu, Kokoro</text>
+
+  <!-- Hai nơi nối qua Tailscale -->
+  <line class="ln" x1="540" y1="236" x2="618" y2="236" stroke-dasharray="6 4" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="lb t" x="580" y="228">Tailscale</text>
+
+  <!-- Dịch vụ bên ngoài -->
+  <line class="ln" x1="290" y1="468" x2="290" y2="528" marker-end="url(#a)"/>
+  <line class="ln" x1="755" y1="468" x2="755" y2="528" marker-end="url(#a)"/>
+  <text class="lb t" x="522" y="502">HTTPS: các service gọi ra dịch vụ ngoài; webhook thanh toán gọi về</text>
+  <rect class="grp" x="40" y="530" width="850" height="180" rx="4"/>
+  <text class="h" x="465" y="551">Dịch vụ bên ngoài</text>
+  <rect class="cld" x="60" y="564" width="265" height="62" rx="3"/>
+  <text class="t" x="192" y="590">Cloudflare Realtime SFU</text><text class="t" x="192" y="611">(media họp video)</text>
+  <rect class="cld" x="335" y="564" width="265" height="62" rx="3"/>
+  <text class="t" x="467" y="590">Dịch máy, hậu biên tập, biên bản</text><text class="t" x="467" y="611">(LLM: Command Code, DeepSeek)</text>
+  <rect class="cld" x="610" y="564" width="265" height="62" rx="3"/>
+  <text class="t" x="742" y="590">Cloudflare R2</text><text class="t" x="742" y="611">(ảnh đại diện, bản ghi âm, sao lưu)</text>
+  <rect class="cld" x="60" y="636" width="265" height="62" rx="3"/>
+  <text class="t" x="192" y="662">Polar, SePay</text><text class="t" x="192" y="683">(thanh toán, webhook)</text>
+  <rect class="cld" x="335" y="636" width="265" height="62" rx="3"/>
+  <text class="t" x="467" y="662">Google</text><text class="t" x="467" y="683">(xác minh ID token)</text>
+  <rect class="cld" x="610" y="636" width="265" height="62" rx="3"/>
+  <text class="t" x="742" y="662">Máy chủ SMTP</text><text class="t" x="742" y="683">(email xác thực, lời mời)</text>
+
+  <!-- WebRTC: client trao đổi media trực tiếp với SFU, không qua máy chủ -->
+  <path class="ln" d="M14,134 L14,595 L58,595" stroke-dasharray="6 4" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="lb" transform="translate(32,330) rotate(-90)" text-anchor="middle">WebRTC media (trực tiếp với SFU)</text>
+</svg>

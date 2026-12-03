@@ -107,12 +107,21 @@ p.KyTen {
 /* Mục tài liệu tham khảo: căn trái, thụt treo để số thứ tự [n] đứng riêng một cột. */
 p.TaiLieu {
   mso-style-name: "Tai lieu tham khao";
-  margin: 0cm 0cm 6pt 1cm;
+  margin: 0cm 0cm 3pt 1cm;
   text-indent: -1cm;
-  line-height: 150%;
+  line-height: 100%;
   text-align: left;
   font-family: "Times New Roman", serif;
-  font-size: 13pt;
+  font-size: 12pt;
+}
+/* Ảnh đặt cạnh nhau (ảnh dọc): bảng không viền. */
+table.AnhHang {
+  border: none;
+  border-collapse: collapse;
+}
+table.AnhHang td {
+  border: none;
+  padding: 0cm 3pt 0cm 3pt;
 }
 p.AnhGiua {
   mso-style-name: "Anh";
@@ -148,6 +157,14 @@ p.OBang {
   mso-style-name: "O bang";
   margin: 2pt 0cm 2pt 0cm;
   line-height: 115%;
+  text-align: left;
+  font-family: "Times New Roman", serif;
+  font-size: 12pt;
+}
+p.OBangGon {
+  mso-style-name: "O bang gon";
+  margin: 0cm;
+  line-height: 100%;
   text-align: left;
   font-family: "Times New Roman", serif;
   font-size: 12pt;

@@ -7,31 +7,35 @@ stateDiagram-v2
   state "Đang phát" as DangPhat
   state "Bị từ chối" as TuChoi
   state "Hoàn tất" as HoanTat
-  state "Hoàn tất, không có tiếng" as KhongTieng
+  state "Hoàn tất,<br/>không có tiếng" as KhongTieng
   state "Lỗi" as Loi
   state "Bị huỷ" as Huy
-  DangNghe: nhận khung âm thanh, gửi văn bản tạm và bản dịch tạm
-  DangSuyDoan: nhận dạng và dịch trước phần đã có
-  DangChot: nhận dạng cuối, nhận diện ngôn ngữ, gán người nói, dùng lại hoặc dịch lại
-  DangPhat: gửi văn bản cuối, bản dịch, rồi stream âm thanh
+  DangNghe: nhận khung âm thanh,
+  DangNghe: gửi văn bản và bản dịch tạm
+  DangSuyDoan: nhận dạng và dịch trước
+  DangSuyDoan: phần đã có
+  DangChot: nhận dạng cuối, ngôn ngữ,
+  DangChot: người nói, dùng lại hoặc dịch lại
+  DangPhat: gửi văn bản cuối, bản dịch,
+  DangPhat: rồi stream âm thanh
 
   [*] --> ChoCapPhep: client.session.start
-  ChoCapPhep --> TuChoi: hết credit, lỗi sổ cái hoặc đủ 6 lượt
+  ChoCapPhep --> TuChoi: hết credit, lỗi sổ cái<br/>hoặc đủ 6 lượt
   ChoCapPhep --> DangNghe: server.session.ready
-  DangNghe --> DangSuyDoan: client.turn.speculate (tối đa 4 lần)
-  DangSuyDoan --> DangNghe: có âm thanh mới, bỏ bản suy đoán
+  DangNghe --> DangSuyDoan: client.turn.speculate<br/>(tối đa 4 lần)
+  DangSuyDoan --> DangNghe: có âm thanh mới,<br/>bỏ bản suy đoán
   DangNghe --> DangChot: client.session.end
   DangSuyDoan --> DangChot: client.session.end
   DangChot --> DangPhat: server.transcript.final
-  DangChot --> Loi: lỗi nhận dạng hoặc dịch máy
+  DangChot --> Loi: lỗi nhận dạng<br/>hoặc dịch máy
   DangPhat --> HoanTat: phát hết âm thanh
-  DangPhat --> KhongTieng: bộ tổng hợp bận quá 15 s
+  DangPhat --> KhongTieng: bộ tổng hợp<br/>bận quá 15 s
   DangPhat --> Loi: lỗi tổng hợp
   DangNghe --> Huy: client rời đi
   DangChot --> Huy: client rời đi
   DangPhat --> Huy: client rời đi
-  TuChoi --> [*]: server.error, server.session.ended
+  TuChoi --> [*]: server.error
   HoanTat --> [*]: server.session.ended
-  KhongTieng --> [*]: server.session.ended (engine_busy)
-  Loi --> [*]: server.error, server.session.ended (error)
+  KhongTieng --> [*]: session.ended<br/>(engine_busy)
+  Loi --> [*]: server.error
   Huy --> [*]

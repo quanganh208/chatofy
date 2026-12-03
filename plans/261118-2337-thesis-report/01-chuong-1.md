@@ -20,12 +20,9 @@ ra bản dịch ở ngôn ngữ đích, dưới dạng chữ, giọng nói hoặ
 Khác với dịch văn bản, đầu vào là một luồng âm thanh liên tục: hệ thống phải tự quyết định khi nào một câu đã
 kết thúc, câu đó thuộc ngôn ngữ nào và do ai nói, rồi mới dịch.
 
-Với hội thoại, chất lượng trải nghiệm phụ thuộc vào ba yếu tố:
-
-1. **Độ trễ**: thời gian từ khi người nói dừng đến khi người nghe nhận được bản dịch. Nếu độ trễ quá lớn, hai
-   người sẽ nói chồng lên nhau hoặc phải chờ lâu sau mỗi câu.
-2. **Độ chính xác**: lỗi có thể đến từ việc nghe sai, dịch sai hoặc cắt câu sai chỗ.
-3. **Phản hồi liên tục**: người dùng cần thấy hệ thống đang "nghe" mình, ví dụ chữ hiện ra trong lúc đang nói.
+Với hội thoại, trải nghiệm phụ thuộc vào ba yếu tố: **độ trễ** từ khi người nói dừng đến khi người nghe nhận được bản
+dịch (trễ quá lớn thì hai người nói chồng lên nhau hoặc phải chờ lâu); **độ chính xác**, với lỗi đến từ nghe sai, dịch sai
+hoặc cắt câu sai chỗ; và **phản hồi liên tục**, tức người dùng thấy chữ hiện ra trong lúc đang nói.
 
 ### 1.1.2 Hai hướng tiếp cận
 
@@ -43,50 +40,39 @@ quả đo được trình bày ở Chương 3.
 
 ### 1.1.3 Các thách thức kỹ thuật
 
-- **Phát hiện điểm kết thúc câu** (_endpointing_): chờ im lặng lâu thì chậm, chờ ngắn thì cắt giữa câu.
-- **Phân lượt** (_turn-taking_): khi hai người dùng chung một micro, hệ thống phải biết ai đang nói.
-- **Nhận diện ngôn ngữ**: ở chế độ hai chiều, mỗi lượt có thể là một trong hai ngôn ngữ.
-- **Tiếng vọng**: khi bản dịch phát ra loa, micro có thể thu lại và dịch tiếp chính bản dịch đó.
-- **Tài nguyên**: các mô hình lớn cho chất lượng tốt nhưng cần GPU; chạy trên CPU đòi hỏi chọn mô hình cẩn thận.
-- **Tiếng Việt**: là ngôn ngữ có thanh điệu, nhiều từ đồng âm, và còn ít mô hình mã nguồn mở chất lượng cao so
-  với tiếng Anh.
+Các thách thức chính gồm: **phát hiện điểm kết thúc câu** (_endpointing_), vì chờ im lặng lâu thì chậm, chờ ngắn thì cắt
+giữa câu; **phân lượt** (_turn-taking_) khi hai người dùng chung một micro; **nhận diện ngôn ngữ** của từng lượt ở chế độ
+hai chiều; **tiếng vọng**, khi micro thu lại bản dịch phát ra loa; **tài nguyên**, vì mô hình lớn cần GPU; và **tiếng
+Việt**, ngôn ngữ có thanh điệu, nhiều từ đồng âm, còn ít mô hình mã nguồn mở chất lượng cao.
 
 ## 1.2 Khảo sát các sản phẩm hiện có
 
-### 1.2.1 Google Translate – chế độ hội thoại
+### 1.2.1 Google Translate và thiết bị phiên dịch cầm tay
 
-Ứng dụng Google Translate trên điện thoại có chế độ hội thoại: hai người dùng chung một thiết bị, ứng dụng nghe
-và dịch qua lại giữa hai ngôn ngữ đã chọn, đọc bản dịch thành tiếng. Hạn chế là không lưu lịch sử hội thoại có cấu trúc, không hỗ trợ bảng thuật ngữ riêng, và không dùng
-được bên trong một cuộc họp trực tuyến.
+Chế độ hội thoại của Google Translate cho hai người dùng chung một điện thoại: ứng dụng nghe, dịch qua lại giữa hai ngôn
+ngữ và đọc bản dịch. Ứng dụng không lưu lịch sử có cấu trúc, không có bảng thuật ngữ riêng và không dùng được trong cuộc
+họp trực tuyến. Các máy phiên dịch cầm tay hoạt động tương tự trên phần cứng riêng, tiện cho du lịch nhưng tốn chi phí
+thiết bị và không phục vụ họp trực tuyến.
 
 ### 1.2.2 Microsoft Translator – hội thoại nhiều thiết bị
 
-Microsoft Translator từng cung cấp tính năng hội thoại nhiều thiết bị: mỗi người tham gia từ thiết bị riêng, nói
-bằng ngôn ngữ của mình và đọc bản dịch sang ngôn ngữ của mình [2]. Năm 2022, Microsoft chuyển ứng dụng web
-sang giao diện rút gọn và bỏ khả năng tạo hội thoại trên web [3]; tính năng này nay chỉ còn trên ứng dụng
-di động và không dùng được bên trong các nền tảng họp trực tuyến.
+Microsoft Translator từng cho mỗi người tham gia hội thoại từ thiết bị riêng, nói và đọc bản dịch bằng ngôn ngữ của mình
+[2]. Năm 2022, ứng dụng web bỏ khả năng tạo hội thoại [3]; tính năng nay chỉ còn trên ứng dụng di động và không dùng được
+trong các nền tảng họp.
 
 ### 1.2.3 Google Meet – dịch giọng nói và phụ đề dịch
 
-Google Meet có hai tính năng: phụ đề dịch (_translated captions_) và dịch giọng nói bằng Gemini. Tháng 10/2026,
-Google công bố dịch giọng nói hỗ trợ 63 ngôn ngữ trên web, Android và iOS, có tự nhận diện ngôn ngữ, thay cho phiên
-bản trước chỉ hỗ trợ tiếng Anh với năm ngôn ngữ châu Âu [4]. Các tính năng này gắn với
-gói Google Workspace trả phí và chỉ dùng được bên trong Google Meet.
+Google Meet có phụ đề dịch và dịch giọng nói bằng Gemini; tháng 10/2026, dịch giọng nói mở rộng lên 63 ngôn ngữ trên web,
+Android và iOS, có tự nhận diện ngôn ngữ, thay cho bản trước chỉ có tiếng Anh với năm ngôn ngữ châu Âu [4]. Các tính năng
+này gắn với gói Google Workspace trả phí và chỉ dùng trong Google Meet.
 
 ### 1.2.4 Zoom – phụ đề dịch và dịch giọng nói
 
-Zoom cung cấp phụ đề dịch dưới dạng tiện ích trả phí, hỗ trợ khoảng 35–36 ngôn ngữ, trong đó có tiếng Việt [5]. Tháng
-7/2026, Zoom ra mắt Voice Translator, dịch bằng giọng nói ngay trong cuộc họp: mỗi người nói tiếng của mình và nghe bản
-dịch bằng tiếng mình chọn. Tính năng dành cho tài khoản Pro, Business và Enterprise qua ứng dụng máy tính, đi kèm
-ZoomMate hoặc gói bổ sung Live Translation, và hiện hỗ trợ tiếng Anh, tiếng Trung, tiếng Tây Ban Nha, tiếng Pháp, tiếng
-Nhật, chưa có tiếng Việt [6].
+Zoom có phụ đề dịch là tiện ích trả phí, hỗ trợ khoảng 35–36 ngôn ngữ, có tiếng Việt [5]. Tháng 7/2026, Zoom ra mắt
+Voice Translator dịch bằng giọng nói trong cuộc họp, dành cho tài khoản Pro, Business và Enterprise qua ứng dụng máy tính
+kèm ZoomMate hoặc gói Live Translation; tính năng hỗ trợ tiếng Anh, Trung, Tây Ban Nha, Pháp, Nhật, chưa có tiếng Việt [6].
 
-### 1.2.5 Thiết bị phiên dịch cầm tay
-
-Các thiết bị như máy phiên dịch cầm tay hoạt động tương tự chế độ hội thoại của Google Translate trên một phần cứng
-riêng. Chúng tiện cho du lịch nhưng tốn chi phí thiết bị và không phục vụ họp trực tuyến.
-
-### 1.2.6 So sánh và định hướng
+### 1.2.5 So sánh và định hướng
 
 **Bảng 1.1. So sánh tính năng các sản phẩm (theo thông tin công bố đến tháng 11/2026)**
 
@@ -101,14 +87,12 @@ riêng. Chúng tiện cho du lịch nhưng tốn chi phí thiết bị và khôn
 | Biên bản tự động                      | Không            | Có (gói trả phí)      | Có (gói trả phí)       | Có                        |
 | Tự triển khai trên máy chủ riêng      | Không            | Không                 | Không                  | Có                        |
 
-Bảng 1.1 cho thấy các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục vụ cuộc họp trên chính
-nền tảng của mình, và đều là dịch vụ đám mây của nhà cung cấp. Chatofy hướng tới việc dùng chung một luồng dịch cho
-cả ba tình huống (mặt đối mặt, họp video, cuộc gọi trên nền tảng khác), hỗ trợ thuật ngữ riêng của người dùng và của
-nhóm, và chạy phần xử lý tiếng nói trên chính máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ). Nhờ vậy, phần
-tiếng nói không tốn phí theo lượt gọi, và giọng nói của người dùng không phải gửi tới nhà cung cấp AI bên ngoài; chỉ
-văn bản cần dịch được gửi đi.
+Theo Bảng 1.1, các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục vụ cuộc họp trên chính nền tảng
+của mình, và đều là dịch vụ đám mây. Chatofy dùng chung một luồng dịch cho cả ba tình huống, hỗ trợ thuật ngữ riêng của
+người dùng và nhóm, và chạy phần tiếng nói trên chính máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ), nên phần
+này không tốn phí theo lượt và giọng nói không phải gửi ra ngoài; chỉ văn bản cần dịch được gửi đi.
 
-### 1.2.7 Đối tượng người dùng
+### 1.2.6 Đối tượng người dùng
 
 Từ các khoảng trống ở Bảng 1.1, đồ án đặt giả định về hai nhóm người dùng chính và hai nhóm phụ. Đây là giả định
 thiết kế để định hướng chức năng, chưa được kiểm chứng bằng khảo sát hay phỏng vấn người dùng:
@@ -189,7 +173,7 @@ $a$ và $b$ được đo bằng cosine:
 
 $$\cos(a, b) = \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}$$
 
-Chatofy dùng CAM++ [19], một mạng xác minh người nói dựa trên TDNN với cơ chế che theo ngữ cảnh, sinh vector
+Chatofy dùng CAM++ [19], một mạng xác minh người nói dựa trên mạng nơ-ron trễ thời gian (TDNN) với cơ chế che theo ngữ cảnh, sinh vector
 192 chiều.
 
 ### 1.3.4 Tổng hợp tiếng nói
@@ -231,10 +215,10 @@ bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSoc
 
 ### 1.4.2 WebRTC
 
-WebRTC [29] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp
-qua UDP. Hai bên trao đổi mô tả phiên (SDP) theo mô hình offer/answer qua một kênh báo hiệu riêng. Giao thức ICE
-[30] tìm đường kết nối qua NAT: thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN cho biết, và cuối
-cùng là chuyển tiếp qua máy chủ TURN.
+WebRTC [29] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
+UDP. Hai bên trao đổi mô tả phiên (SDP) theo mô hình offer/answer qua một kênh báo hiệu riêng. Giao thức thiết lập kết nối
+ICE [30] tìm đường vượt qua bộ chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN cho
+biết, và cuối cùng là chuyển tiếp qua máy chủ TURN.
 
 ### 1.4.3 Mô hình kết nối cho cuộc họp nhiều người
 
@@ -261,7 +245,7 @@ của từng công nghệ [31]–[39].
 | Quản lý mã nguồn                 | Turborepo + pnpm (monorepo)                          | Dùng chung mã giữa web, extension, mobile; cache build                         |
 | Ngôn ngữ                         | TypeScript (ứng dụng), Python (sidecar tiếng nói)    | Kiểu tĩnh xuyên suốt; hệ sinh thái mô hình tiếng nói của Python                |
 | Hợp đồng dữ liệu                 | zod                                                  | Một schema vừa kiểm tra lúc chạy, vừa sinh kiểu TypeScript và tài liệu OpenAPI |
-| Máy chủ                          | NestJS (Express)                                     | Hỗ trợ WebSocket, tiêm phụ thuộc, tổ chức theo module                          |
+| Máy chủ                          | NestJS (Express), chia năm service                   | Hỗ trợ WebSocket, tiêm phụ thuộc, tổ chức theo module                          |
 | Web                              | Next.js, React, Tailwind CSS, shadcn/ui              | Kết xuất phía máy chủ cho trang công khai; bộ component truy cập được          |
 | Tiện ích trình duyệt             | Chrome Manifest V3 (WXT)                             | Thu âm thanh tab cuộc gọi trên Meet, Zoom, Facebook                            |
 | Di động                          | Expo (React Native), react-native-webrtc             | Dùng lại mã TypeScript và package chung                                        |
@@ -270,18 +254,16 @@ của từng công nghệ [31]–[39].
 | Lưu trữ tệp                      | Cloudflare R2                                        | Ảnh đại diện, bản ghi âm hội thoại                                             |
 | Media họp video                  | Cloudflare Realtime SFU                              | Không cần tự vận hành máy chủ media; máy chủ không cần nhận kết nối từ ngoài   |
 | Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime                            | Chạy mô hình STT, TTS, speaker embedding trên CPU                              |
-| Dịch máy, hậu biên tập, biên bản | DeepSeek và các LLM qua giao thức tương thích OpenAI | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp                              |
+| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash qua Command Code, dự phòng DeepSeek | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp                              |
 | Thanh toán                       | Polar, SePay                                         | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)                 |
-| Triển khai                       | Docker Compose, GitHub Actions                       | Tự triển khai trên một máy chủ; CI kiểm tra mọi thay đổi                       |
+| Triển khai                       | k3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy (đám mây và tại chỗ), triển khai từng service; CI kiểm tra mọi thay đổi |
 | Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Kiểm thử đơn vị, tích hợp, e2e và trình duyệt thật; ứng dụng di động và sidecar |
 
 ## 1.6 Kết luận
 
-Chương 1 đã phát biểu bài toán dịch thoại thời gian thực và các thách thức của nó, khảo sát các sản phẩm hiện có,
-và trình bày cơ sở lý thuyết về nhận dạng, tổng hợp tiếng nói, nhận diện ngôn ngữ và người nói, dịch máy bằng mô hình
-ngôn ngữ lớn, truyền thông thời gian thực. Từ khảo sát, đồ án xác định hướng đi: một luồng dịch dạng tầng, phần tiếng
-nói chạy cục bộ trên CPU, dùng chung cho hội thoại trực tiếp, họp video và cuộc gọi trên nền tảng khác. Chương 2 trình
-bày phân tích yêu cầu và thiết kế hệ thống theo hướng đi đó.
+Chương 1 đã phát biểu bài toán, khảo sát sản phẩm hiện có và trình bày cơ sở lý thuyết. Từ khảo sát, đồ án chọn một
+luồng dịch dạng tầng, phần tiếng nói chạy cục bộ trên CPU, dùng chung cho hội thoại trực tiếp, họp video và cuộc gọi trên
+nền tảng khác; Chương 2 phân tích và thiết kế hệ thống theo hướng đó.
 
 <!--
 Nguồn tra cứu cho mục 1.2 (19/11/2026):

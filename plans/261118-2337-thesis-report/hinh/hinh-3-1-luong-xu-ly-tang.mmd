@@ -1,6 +1,6 @@
-flowchart TB
+flowchart LR
   subgraph R1["Nghe và nhận dạng"]
-    direction LR
+    direction TB
     mic["① Thu âm<br/>(trình duyệt)"]
     vad["② Cổng giọng nói,<br/>phân lượt (trình duyệt)"]
     stt["③ Nhận dạng tiếng nói<br/>Zipformer vi · Parakeet en<br/>Paraformer zh"]
@@ -9,7 +9,7 @@ flowchart TB
   end
 
   subgraph R2["Hiển thị, dịch và đọc"]
-    direction LR
+    direction TB
     disp["⑤ Hiển thị<br/>dấu câu · ITN"]
     mt["⑥ Dịch máy<br/>+ hậu biên tập<br/>(đám mây)"]
     tts["⑦ Tổng hợp tiếng nói<br/>dạng luồng<br/>VieNeu vi · Kokoro en/zh"]

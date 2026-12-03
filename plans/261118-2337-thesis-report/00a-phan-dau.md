@@ -167,20 +167,12 @@ _(Ký và ghi rõ họ tên)_
 | AI          | Artificial Intelligence                                                          | Trí tuệ nhân tạo                                               |
 | API         | Application Programming Interface                                                | Giao diện lập trình ứng dụng                                   |
 | ASR         | Automatic Speech Recognition                                                     | Nhận dạng tiếng nói tự động                                    |
-| BLEU        | Bilingual Evaluation Understudy                                                  | Thước đo dịch máy theo trùng khớp n-gram                       |
 | CER         | Character Error Rate                                                             | Tỷ lệ lỗi ký tự                                                |
 | CI/CD       | Continuous Integration / Continuous Deployment                                   | Tích hợp liên tục / Triển khai liên tục                        |
-| COMET       | Crosslingual Optimized Metric for Evaluation of Translation                      | Thước đo chất lượng dịch dựa trên mô hình nơ-ron               |
 | CPU         | Central Processing Unit                                                          | Bộ xử lý trung tâm                                             |
-| CRX         | Chrome Extension package                                                         | Tệp đóng gói tiện ích Chrome                                   |
-| CSP         | Content Security Policy                                                          | Chính sách bảo mật nội dung                                    |
 | e2e         | End-to-end                                                                       | Đầu-cuối                                                       |
-| EAS         | Expo Application Services                                                        | Dịch vụ build ứng dụng di động của Expo                        |
 | GPU         | Graphics Processing Unit                                                         | Bộ xử lý đồ hoạ                                                |
 | HTTP(S)     | Hypertext Transfer Protocol (Secure)                                             | Giao thức truyền siêu văn bản (bảo mật)                        |
-| ICE         | Interactive Connectivity Establishment                                           | Thiết lập kết nối tương tác                                    |
-| IDOR        | Insecure Direct Object Reference                                                 | Truy cập trực tiếp đối tượng không an toàn                     |
-| IP          | Internet Protocol                                                                | Giao thức Internet                                             |
 | ITN         | Inverse Text Normalization                                                       | Chuẩn hoá văn bản ngược                                        |
 | ITU-T       | International Telecommunication Union – Telecommunication Standardization Sector | Bộ phận tiêu chuẩn viễn thông của Liên minh Viễn thông Quốc tế |
 | JSON        | JavaScript Object Notation                                                       | Định dạng dữ liệu JSON                                         |
@@ -191,34 +183,22 @@ _(Ký và ghi rõ họ tên)_
 | MOS         | Mean Opinion Score                                                               | Điểm đánh giá trung bình                                       |
 | MQM         | Multidimensional Quality Metrics                                                 | Thước đo chất lượng đa chiều                                   |
 | MT          | Machine Translation                                                              | Dịch máy                                                       |
-| NAT         | Network Address Translation                                                      | Chuyển đổi địa chỉ mạng                                        |
 | ONNX        | Open Neural Network Exchange                                                     | Định dạng trao đổi mô hình nơ-ron mở                           |
-| ORM         | Object-Relational Mapping                                                        | Ánh xạ đối tượng – quan hệ                                     |
 | p50 / p95   | 50th / 95th percentile                                                           | Trung vị / phân vị 95                                          |
 | PCM         | Pulse-Code Modulation                                                            | Điều chế xung mã                                               |
-| PKCE        | Proof Key for Code Exchange                                                      | Khoá chứng minh khi đổi mã xác thực                            |
 | QR          | Quick Response (code)                                                            | Mã phản hồi nhanh                                              |
 | RAM         | Random-Access Memory                                                             | Bộ nhớ truy cập ngẫu nhiên                                     |
 | REST        | Representational State Transfer                                                  | Kiến trúc truyền trạng thái đại diện                           |
-| RMS         | Root Mean Square                                                                 | Căn quân phương                                                |
 | RNN-T       | Recurrent Neural Network Transducer                                              | Bộ chuyển đổi mạng nơ-ron hồi quy                              |
 | RTF         | Real-Time Factor                                                                 | Hệ số thời gian thực                                           |
-| RTT         | Round-Trip Time                                                                  | Thời gian khứ hồi                                              |
 | SDP         | Session Description Protocol                                                     | Giao thức mô tả phiên                                          |
 | SFU         | Selective Forwarding Unit                                                        | Bộ chuyển tiếp chọn lọc                                        |
-| SHA         | Secure Hash Algorithm                                                            | Thuật toán băm an toàn                                         |
 | SMTP        | Simple Mail Transfer Protocol                                                    | Giao thức truyền thư đơn giản                                  |
-| SRT         | SubRip Subtitle                                                                  | Định dạng tệp phụ đề SubRip                                    |
 | STT         | Speech-to-Text                                                                   | Chuyển tiếng nói thành văn bản                                 |
-| STUN        | Session Traversal Utilities for NAT                                              | Tiện ích vượt NAT cho phiên                                    |
 | TCP         | Transmission Control Protocol                                                    | Giao thức điều khiển truyền vận                                |
-| TDNN        | Time Delay Neural Network                                                        | Mạng nơ-ron trễ thời gian                                      |
 | TDT         | Token-and-Duration Transducer                                                    | Transducer dự đoán token và thời lượng                         |
 | TTFA        | Time to First Audio                                                              | Thời gian tới âm thanh đầu tiên                                |
 | TTS         | Text-to-Speech                                                                   | Tổng hợp tiếng nói                                             |
-| TURN        | Traversal Using Relays around NAT                                                | Vượt NAT bằng máy chủ chuyển tiếp                              |
-| UDP         | User Datagram Protocol                                                           | Giao thức gói dữ liệu người dùng                               |
-| URL         | Uniform Resource Locator                                                         | Địa chỉ định vị tài nguyên                                     |
 | VAD         | Voice Activity Detection                                                         | Phát hiện hoạt động giọng nói                                  |
 | VPS         | Virtual Private Server                                                           | Máy chủ riêng ảo                                               |
 | WAV         | Waveform Audio File Format                                                       | Định dạng tệp âm thanh dạng sóng                               |

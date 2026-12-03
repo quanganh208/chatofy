@@ -1,45 +1,41 @@
 sequenceDiagram
-  autonumber
-  actor U as Người tham gia
-  participant W as Client (web hoặc di động)
-  participant A as API /ws/conference
-  participant D as PostgreSQL
-  participant C as Cloudflare SFU
+  participant W as Client<br/>(web, di động)
+  participant A as API<br/>/ws/conference
+  participant C as Cloudflare<br/>SFU
 
-  U->>W: mở đường dẫn hoặc quét mã QR
   W->>A: GET /conference/:id
   A-->>W: thông tin phòng
-  U->>W: chọn micro, ngôn ngữ nói, bấm tham gia
   W->>A: conference.join (ngôn ngữ nói)
   alt phòng không tồn tại hoặc đã kết thúc
-    A-->>W: lỗi room_not_found / room_ended
+    A-->>W: room_not_found / room_ended
   else phòng còn mở
-    A->>D: ghi ConferenceParticipant
-    A-->>W: danh sách người tham gia, máy chủ ICE
-    Note over A,W: cùng tài khoản vào lần nữa thì socket cũ bị đóng (mã 4000)
+    A->>A: ghi ConferenceParticipant
+    A-->>W: người tham gia, máy chủ ICE
+    opt cùng tài khoản đã ở trong phòng
+      A-->>W: đóng socket cũ (mã 4000)
+    end
   end
-  W->>A: conference.media.publish (SDP offer)
-  A->>C: tạo phiên phát, đẩy track (HTTPS)
+  W->>A: conference.media.publish (offer)
+  A->>C: tạo phiên phát (HTTPS)
   alt SFU lỗi hoặc quá hạn
-    A-->>W: lỗi sfu_unavailable
+    A-->>W: sfu_unavailable
   else thành công
     C-->>A: SDP answer
     A-->>W: SDP answer
     W-)C: WebRTC: phát audio/video
   end
-  A-->>W: conference.media.published (track mới của người khác)
+  A-->>W: conference.media.published
   W->>A: conference.media.subscribe
-  A->>C: tạo phiên nhận, kéo track (HTTPS)
+  A->>C: tạo phiên nhận (HTTPS)
   C-->>A: SDP offer
   A-->>W: SDP offer
-  W->>A: conference.media.renegotiate (SDP answer)
+  W->>A: conference.media.renegotiate
   A->>C: hoàn tất đàm phán
   C-)W: WebRTC: nhận audio/video
-  Note over W,A: phụ đề và giọng dịch đến qua /ws/conference
+  A-->>W: phụ đề, giọng dịch (/ws/conference)
   alt người dùng rời phòng
-    U->>W: rời phòng
     W->>A: conference.leave
-    A->>D: cập nhật leftAt
+    A->>A: cập nhật leftAt
   else chủ phòng kết thúc họp
-    A-->>W: conference.ended, đóng socket (mã 4001, không kết nối lại)
+    A-->>W: conference.ended, đóng socket (4001)
   end

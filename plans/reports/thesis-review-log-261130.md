@@ -197,3 +197,61 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Sửa khẳng định quá mức: 'tăng quyền riêng tư' ở 1.2.6 thành 'giọng nói không gửi tới nhà cung cấp AI bên ngoài'; dòng 'Nhận dạng chạy cục bộ' của Bảng 1.1 thành 'Tự triển khai trên máy chủ riêng'; Bảng 1.1 ghi mốc tháng 11/2026; đóng góp 4 ghi rõ 42/42.
 - Nhất quán: Bố cục ở Mở đầu khớp nội dung mới; '3.11 Kết chương' thành 'Kết luận'; 3.5.4 dẫn chéo số đo 332 ms; Bảng 1.3 thêm node:test, pytest; Bảng 2.16 thêm cột quyền truy cập.
 - Điểm: vòng 1 8,98; vòng 2 khoảng 9,1. Build 119 trang, 30/30 ảnh, 52/52 trích dẫn, 73/73 hình và bảng được dẫn.
+
+## Vòng 21 (01/12/2026): nén báo cáo theo yêu cầu (chương 1–4 khoảng 70 trang, phần còn lại tối đa 15)
+
+- Cách làm (người dùng chọn): thu nhỏ hình và cắt chữ, giữ mọi con số và kết luận.
+- Hình: sơ đồ cao tối đa 13 cm, ảnh chụp rộng tối đa 12 cm. Hình 4.14–4.17 đặt hai ảnh một hàng.
+- Chương 2:
+  - Kịch bản 2.3: ba use case giữ bảng đầy đủ (Bảng 2.4–2.6). Đăng nhập, mời thành viên, mua credit gộp thành Bảng 2.7, giữ đủ mã lỗi.
+  - Ba bảng User/Conversation/ConversationTurn gộp thành Bảng 2.9.
+  - Bỏ bảng quyền theo vai trò; quyền xem email và rời nhóm chuyển vào mục 2.2.4.
+  - Bảng đánh lại thành 2.1–2.14; cột kịch bản của ma trận truy vết sửa theo.
+  - Văn bản 2.1–2.9 viết gọn.
+- Chương 4: gộp mục giao diện từ 9 xuống 7 mục con. Lệnh cài đặt chuyển thành một đoạn văn. Mục 4.5.3–4.5.5 viết gọn.
+- Chương 1:
+  - Gộp thiết bị phiên dịch cầm tay vào 1.2.1. Mục 1.2.6–1.2.7 thành 1.2.5–1.2.6 (không có tham chiếu chéo).
+  - Ba yếu tố và các thách thức chuyển từ danh sách thành đoạn văn.
+- Chương 3: năm bài học thành một đoạn văn; kết luận chương viết gọn.
+- Mở đầu và Kết luận viết lại gọn, giữ mọi số liệu. Thêm vào Mở đầu tiêu chí thử nghiệm người dùng (nguồn: docs/project-overview-pdr.md), vì Bảng 4.5 dẫn tới tiêu chí này mà Mở đầu chưa từng nêu.
+- Danh mục viết tắt: bỏ 20 mục chỉ dùng một lần hoặc không dùng (SRT); các từ đó được giải nghĩa ngay tại chỗ dùng (TDNN, NAT, ICE, UDP, RTT, CRX, IDOR, PKCE).
+- Phần đầu:
+  - Các danh mục chạy liền nhau, không sang trang.
+  - Mục lục và danh mục dùng chữ 12 pt, giãn dòng đúng 14 pt.
+  - Bảng viết tắt dùng ô sát dòng (kiểu "O bang gon").
+  - Tài liệu tham khảo giãn dòng đơn.
+- Kiểm tra:
+  - Script so số giữa HEAD và bản mới: chỉ mất số bảng và số mục do đánh lại, cùng phân tách 2.936/1.036 nút chữ của axe (đã khôi phục).
+  - Trích dẫn 52/52, đúng thứ tự.
+  - 68/68 hình và bảng được dẫn. Bảng 2.4–2.6 mất câu dẫn khi rút gọn, đã thêm lại.
+- Build: 85 trang (trước 107), 30/30 ảnh.
+  - Phần đầu 8, Mở đầu 2, chương 1–4 là 9 + 26 + 18 + 17 = 70, Kết luận 2, Tài liệu tham khảo 3.
+  - Docx: không TODO, không bảng tràn, không tiêu đề treo, không ảnh phóng to.
+
+## Vòng 22 (02–03/12/2026): sơ đồ đọc được khi in, cập nhật theo main df603891
+
+- Sơ đồ: chữ in ra trước đây 2,8–6,6 pt (Hình 2.7 khoảng 2,8 pt), nay 7,4–10 pt.
+  - Bộ chuyển đổi cho sơ đồ cao tối đa 23 cm. Cắt lề trắng mọi PNG.
+  - Mermaid: bỏ hàng tác nhân lặp, bỏ đánh số tự động (đè nhãn), thay Note bằng thông điệp. Chữ ER 21 px.
+  - Use case: chữ 19 px.
+  - Vẽ tay SVG cho Hình 2.5 và 2.6 (Mermaid không giữ được bố cục hẹp).
+  - Rút gọn Hình 2.7 còn 4 cột.
+  - Tách lược đồ dữ liệu thành Hình 2.11–2.13.
+  - Khoảng đệm 5 pt sau mỗi bảng.
+- Bảng: render từng trang chương 2 và kiểm bằng mắt. Chữ 12 pt, tiêu đề lặp khi sang trang, không bảng nào vỡ.
+- Cập nhật theo main (238 commit sau a660e471):
+  - API tách 5 service trên k3s hai node (OCI A1 và desktop), mỗi service một schema. Hình 2.5 vẽ lại; Bảng 2.8 thành bảng service; mục 2.6; Bảng 2.14.
+  - Token truy cập EdDSA. Dùng lại refresh token thì token truy cập cấp trước đó mất hiệu lực. Mã đăng nhập tiện ích cần đăng nhập trong 10 phút. Có API nội bộ.
+  - Mục 4.1.2: Bảng 4.2 thành hai node. Mục 4.2 và 4.3 viết lại (deploy-k8s, sao lưu 6 giờ giữ 56, giữ triển khai khi hoàn tác).
+  - Kết quả đo khi tách service: ABBA 2.410/4.367 so với 2.522/5.293 ms; mạng +35 ms; các bài diễn tập. Nêu rõ đợt đo 30/11 chạy trên bản nguyên khối.
+  - Dịch máy: Command Code `deepseek-v4-flash-fast`, DeepSeek dự phòng; COMET −0,0015, token đầu 0,41 s so với 0,61 s; Gemini đã gỡ.
+  - Tiện ích 0.7.1: chọn ngôn ngữ theo người nói, gợi ý sai cặp. Hình 4.11 chụp lại từ e2e bản 0.7.1.
+  - Bảng 4.4 theo CI 46696674932: 8.775 đạt, 28 bỏ qua, 14 job.
+  - Kết luận: hạn chế phụ thuộc hai nơi chạy.
+- Kiểm tra:
+  - Trích dẫn 52/52, đúng thứ tự.
+  - Đủ 31 hình, 38 bảng; cả 69 hình và bảng đều được dẫn trong văn bản.
+  - 31/31 ảnh nhúng; không TODO.
+- Trang: 93.
+  - Phần đầu 8, Mở đầu 2, Kết luận 2, Tài liệu tham khảo 3 (= 15).
+  - Chương 1–4 là 9 + 31 + 19 + 19 = 78, vượt mức khoảng 70 vì sơ đồ to hơn và nội dung mới.
