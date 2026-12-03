@@ -1,6 +1,7 @@
 ﻿# Mở HTML do md-sang-word-html.mjs sinh ra bằng Word, hoàn thiện và lưu thành .docx (kèm bản PDF để kiểm tra).
-# Việc làm: đặt khổ A4 và lề, chèn trang bìa theo mẫu, dựng mục lục / danh mục hình / danh mục bảng, dựng công thức,
-# nhúng ảnh vào file, đầu trang "ĐỒ ÁN TỐT NGHIỆP", đánh số trang (bỏ trang bìa), cập nhật trường.
+# Việc làm: đặt khổ A4 và lề, chèn trang bìa theo mẫu, dựng mục lục / danh mục hình / danh mục bảng, dựng công thức có
+# số, nhúng ảnh vào file, chia section để đánh số trang (La Mã cho phần đầu, Ả Rập từ Mở đầu) và ghi đầu/chân trang
+# theo phụ lục QĐ 4228/QĐ-HV (30/11/2026), cập nhật trường.
 # File lưu UTF-8 có BOM để Windows PowerShell 5.1 đọc đúng tiếng Việt.
 param(
   [Parameter(Mandatory = $true)][string]$Html,
@@ -48,7 +49,8 @@ try {
     $ps.BottomMargin = $word.CentimetersToPoints(2)
     $ps.LeftMargin = $word.CentimetersToPoints(3)
     $ps.RightMargin = $word.CentimetersToPoints(2)
-    $ps.HeaderDistance = $word.CentimetersToPoints(0.9)   # chừa khoảng trống giữa đường kẻ đầu trang và nội dung
+    $ps.HeaderDistance = $word.CentimetersToPoints(1)   # header/footer 1,0 cm theo phụ lục
+    $ps.FooterDistance = $word.CentimetersToPoints(1)
   }
 
   # Kiem tra cac style tu HTML da duoc tao dung ten (danh muc hinh/bang dua vao ten style).
@@ -81,6 +83,8 @@ try {
   $bia.ParagraphFormat.SpaceAfter = 0
   # Đoạn cuối ("Hà Nội - năm") nhận định dạng của đoạn đánh dấu: căn giữa lại cho giống mẫu.
   $bia.Paragraphs.Item($bia.Paragraphs.Count).Alignment = 1
+  # Mẫu 2: dòng "HÀ NỘI - năm" nằm sát đáy khung.
+  $bia.Paragraphs.Item($bia.Paragraphs.Count).SpaceBefore = 150
   Write-Output "trang bia: $($bia.Paragraphs.Count) doan, $($doc.Shapes.Count) khung"
 
   # Cong thuc: van ban UnicodeMath -> phuong trinh Word.
@@ -90,8 +94,10 @@ try {
     if (-not $hit) { break }
     $p = $hit.Paragraphs.Item(1).Range
     $r = $doc.Range($p.Start, $p.End - 1)
-    $linear = $r.Text.Substring(6)
-    $r.Text = $linear
+    # "@@EQ@@(1.1)@@<UnicodeMath>": số công thức đi sau dấu "#" để Word đặt nó sát lề phải.
+    $m = [regex]::Match($r.Text, '^@@EQ@@(\([0-9.]+\))@@(.*)$')
+    if (-not $m.Success) { throw "Cong thuc sai dinh dang: $($r.Text)" }
+    $r.Text = $m.Groups[2].Value + '#' + $m.Groups[1].Value
     $null = $doc.OMaths.Add($r)
     $r.OMaths.Item(1).BuildUp()
     $eq++
@@ -108,31 +114,95 @@ try {
   $null = $doc.Fields.Add($r, -1, 'TOC \h \z \t "Chu thich bang,1"', $false)
   foreach ($lv in -20, -21, -22) {   # wdStyleTOC1..3
     $st = $doc.Styles.Item($lv)
-    $st.Font.Name = 'Times New Roman'; $st.Font.Size = 12; $st.Font.Bold = $false
+    # Mẫu 7: tên chương và mục lớn in đậm, in hoa, cỡ 12. Cấp 1 vốn đã in hoa trong văn bản; không bật AllCaps ở cấp 1
+    # vì số trang La Mã của phần đầu (i, ii...) cũng sẽ bị in hoa.
+    $st.Font.Name = 'Times New Roman'; $st.Font.Size = 12
+    $st.Font.Bold = ($lv -ne -22); $st.Font.AllCaps = ($lv -eq -21)
     $st.ParagraphFormat.SpaceBefore = 0; $st.ParagraphFormat.SpaceAfter = 0
     $st.ParagraphFormat.LineSpacingRule = 4; $st.ParagraphFormat.LineSpacing = 14   # exactly 14 pt: muc luc va danh muc gon
   }
 
-  # Số trang ở giữa chân trang, số Ả Rập liên tục theo mẫu: trang bìa không in số (tính là 0), lời cảm ơn là trang 1.
-  $sec = $doc.Sections.Item(1)
-  $sec.PageSetup.DifferentFirstPageHeaderFooter = -1
-  $footer = $sec.Footers.Item(1)
-  $null = $footer.PageNumbers.Add(1, $false)
-  $footer.PageNumbers.NumberStyle = 0   # wdPageNumberStyleArabic
-  $footer.PageNumbers.RestartNumberingAtSection = $true
-  $footer.PageNumbers.StartingNumber = 0
-  $footer.Range.Font.Name = 'Times New Roman'
-  $footer.Range.Font.Size = 13
+  # Chia section theo phụ lục: (1) bìa, phân công, lời cam đoan: không in số trang; (2) Lời cảm ơn đến Danh mục các
+  # hình vẽ: số La Mã i, ii, iii...; (3) từ Mở đầu: số 1, 2, 3... Mỗi phần cấp 1 từ Mở đầu là một section để đầu trang
+  # ghi đúng tên chương.
+  $targets = @()
+  foreach ($p in $doc.Paragraphs) {
+    $st = $p.Style.NameLocal
+    if ($st -eq 'Heading 1' -or ($st -eq 'Tieu de danh muc' -and $p.Range.Text.Trim() -eq 'LỜI CẢM ƠN')) {
+      $targets += $p.Range.Start
+    }
+  }
+  [array]::Reverse($targets)
+  foreach ($pos in $targets) {
+    $prev = $doc.Range($pos - 1, $pos - 1).Paragraphs.Item(1)   # đoạn ngay trước tiêu đề
+    $doc.Range($pos, $pos).InsertBreak(2)   # wdSectionBreakNextPage
+    # Dấu ngắt section tạo một đoạn riêng; nếu để nguyên, đoạn đó có thể rơi sang một trang trắng khi trang trước đã
+    # đầy. Cho nó mang định dạng của đoạn trước rồi xoá dấu xuống dòng của đoạn trước: dấu ngắt nằm ngay cuối đoạn đó.
+    $brk = $doc.Range($pos, $pos).Paragraphs.Item(1)
+    $brk.Style = $prev.Style
+    $brk.Format = $prev.Format
+    if ($doc.Range($pos - 1, $pos).Text -ne "`r") { throw "Khong noi duoc dau ngat section tai $pos" }
+    $doc.Range($pos - 1, $pos).Delete() | Out-Null
+    $doc.Range($pos, $pos).Paragraphs.Item(1).PageBreakBefore = 0   # tiêu đề đã sang trang nhờ section mới
+  }
 
-  # Đầu trang theo mẫu: "ĐỒ ÁN TỐT NGHIỆP" căn trái, kẻ một đường dưới; trang bìa không có.
-  $h = $sec.Headers.Item(1).Range
-  $h.Text = 'ĐỒ ÁN TỐT NGHIỆP'
-  $h.Font.Name = 'Times New Roman'; $h.Font.Size = 13; $h.Font.Bold = $false
-  $h.ParagraphFormat.Alignment = 0
-  $h.ParagraphFormat.SpaceBefore = 0; $h.ParagraphFormat.SpaceAfter = 0
-  $h.ParagraphFormat.LineSpacingRule = 0   # đơn
-  $line = $h.ParagraphFormat.Borders.Item(-3)   # wdBorderBottom
-  $line.LineStyle = 1; $line.LineWidth = 12; $line.Color = 0   # nét liền 1,5 pt, màu đen
+  $textWidth = $word.CentimetersToPoints(16)
+  $nguoiLam = 'Nguyễn Việt Tú, Nguyễn Mạc Quang Anh – D22CNPM02'
+  $vi = [Globalization.CultureInfo]::GetCultureInfo('vi-VN')
+  for ($k = 1; $k -le $doc.Sections.Count; $k++) {
+    $sec = $doc.Sections.Item($k)
+    $sec.PageSetup.DifferentFirstPageHeaderFooter = [int]($k -eq 1) * -1   # trang bìa không có đầu/chân trang
+    $hdr = $sec.Headers.Item(1)
+    $ftr = $sec.Footers.Item(1)
+    if ($k -gt 1) { $hdr.LinkToPrevious = $false; $ftr.LinkToPrevious = $false }
+
+    # Đầu trang: trái "Đồ án tốt nghiệp Đại học", phải chương và tên chương (phần đầu để trống), kẻ một đường dưới.
+    $right = ''
+    if ($k -ge 3) {
+      foreach ($p in $sec.Range.Paragraphs) {
+        if ($p.Style.NameLocal -eq 'Heading 1') { $right = $p.Range.Text.Trim(); break }
+      }
+      $low = $right.ToLower($vi)
+      $right = $low.Substring(0, 1).ToUpper($vi) + $low.Substring(1)
+      # "Chương 1. tổng quan..." → viết hoa chữ đầu của tên chương sau số chương.
+      $mm = [regex]::Match($right, '^(Chương \d+\. )(.)(.*)$')
+      if ($mm.Success) { $right = $mm.Groups[1].Value + $mm.Groups[2].Value.ToUpper($vi) + $mm.Groups[3].Value }
+    }
+    $h = $hdr.Range
+    $h.Text = "Đồ án tốt nghiệp Đại học`t$right"
+    $h.Font.Name = 'Times New Roman'; $h.Font.Size = 11; $h.Font.Bold = $false; $h.Font.Italic = $false
+    $h.ParagraphFormat.Alignment = 0
+    $h.ParagraphFormat.SpaceBefore = 0; $h.ParagraphFormat.SpaceAfter = 0
+    $h.ParagraphFormat.LineSpacingRule = 0   # đơn
+    $h.ParagraphFormat.TabStops.ClearAll()
+    $null = $h.ParagraphFormat.TabStops.Add($textWidth, 2)   # wdAlignTabRight
+    $line = $h.ParagraphFormat.Borders.Item(-3)   # wdBorderBottom
+    $line.LineStyle = 1; $line.LineWidth = 12; $line.Color = 0   # nét liền 1,5 pt, màu đen
+
+    # Chân trang: trái tên sinh viên và lớp, phải số trang (section 1 không in số).
+    $f = $ftr.Range
+    $f.Text = "$nguoiLam`t"
+    $f.Font.Name = 'Times New Roman'; $f.Font.Size = 11; $f.Font.Bold = $false; $f.Font.Italic = $false
+    $f.ParagraphFormat.Alignment = 0
+    $f.ParagraphFormat.SpaceBefore = 0; $f.ParagraphFormat.SpaceAfter = 0
+    $f.ParagraphFormat.LineSpacingRule = 0
+    $f.ParagraphFormat.TabStops.ClearAll()
+    $null = $f.ParagraphFormat.TabStops.Add($textWidth, 2)
+    $nums = $ftr.PageNumbers
+    if ($k -ge 2) {
+      $at = $ftr.Range
+      $at.SetRange($at.End - 1, $at.End - 1)
+      $null = $at.Fields.Add($at, 33)   # wdFieldPage
+      $nums.NumberStyle = if ($k -eq 2) { 2 } else { 0 }   # La Mã thường / Ả Rập
+      $nums.RestartNumberingAtSection = ($k -le 3)
+      if ($k -le 3) { $nums.StartingNumber = 1 }
+    }
+    if ($k -eq 1) {
+      $sec.Headers.Item(2).Range.Text = ''   # wdHeaderFooterFirstPage
+      $sec.Footers.Item(2).Range.Text = ''
+    }
+  }
+  Write-Output "section: $($doc.Sections.Count)"
 
   $doc.Repaginate()
   $null = $doc.Fields.Update()

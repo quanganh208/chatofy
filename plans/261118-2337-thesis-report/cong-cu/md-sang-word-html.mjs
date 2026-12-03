@@ -100,8 +100,16 @@ let frontMatter = true; // trước "MỞ ĐẦU": tiêu đề không vào mục
 let lastH1 = '';
 let signature = false; // khối "Hà Nội, ngày..." tới hết trang: căn phải
 let afterFrontTitle = false;
+let chapter = 0; // số chương hiện tại, để đánh số công thức (1.1), (1.2)...
+let eqNo = 0;
 
 const isBlockStart = (l) => /^(#{1,3} |```|\||- |\$\$|!\[|---\s*$)/.test(l);
+// Dòng nguồn dưới hình/bảng: _Nguồn: ..._ (theo ghi chú Mẫu 9 của phụ lục).
+const NGUON = /^[_*]Nguồn: (.*)[_*]$/;
+const nextNonEmpty = (i) => {
+  while (i < lines.length && !lines[i].trim()) i++;
+  return lines[i] ?? '';
+};
 
 for (let i = 0; i < lines.length;) {
   const line = lines[i];
@@ -132,6 +140,11 @@ for (let i = 0; i < lines.length;) {
     if (level === 1) {
       if (text === 'MỞ ĐẦU') frontMatter = false;
       lastH1 = text;
+      const ch = text.match(/^CHƯƠNG (\d+)/);
+      if (ch) {
+        chapter = Number(ch[1]);
+        eqNo = 0;
+      }
       // Các danh mục chạy liền sau mục lục và sau nhau (không sang trang) để phần đầu gọn.
       const continuous = text.startsWith('DANH MỤC');
       const brk = continuous
@@ -140,11 +153,15 @@ for (let i = 0; i < lines.length;) {
           ? ' style="page-break-before:always"'
           : '';
       if (frontMatter) {
-        // Các trang "DANH MỤC ..." được liệt kê trong mục lục (theo mẫu), các trang khác thì không.
-        const cls = text.startsWith('DANH MỤC') ? 'TieuDeDanhMuc' : 'TieuDeTrang';
+        // Lời cảm ơn, mục lục và các trang "DANH MỤC ..." được liệt kê trong mục lục (theo Mẫu 7), các trang khác thì không.
+        const inToc = text.startsWith('DANH MỤC') || text === 'LỜI CẢM ƠN' || text === 'MỤC LỤC';
+        const cls = inToc ? 'TieuDeDanhMuc' : 'TieuDeTrang';
         out.push(`<p class=${cls}${brk}>${inline(text)}</p>`);
         afterFrontTitle = true;
       } else out.push(`<h1${brk}>${inline(text)}</h1>`);
+    } else if (frontMatter) {
+      // Tiêu đề phụ trên một trang phần đầu (vd. "NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ"): không vào mục lục.
+      out.push(`<p class=TieuDeTrang style="margin-top:18pt">${inline(text)}</p>`);
     } else out.push(`<h${level}>${inline(text)}</h${level}>`);
     i++;
     continue;
@@ -161,7 +178,8 @@ for (let i = 0; i < lines.length;) {
       .replace(/\\cos\b/g, 'cos')
       .replace(/\s*\\,\s*/g, ' ')
       .replace(/"([A-Z]+)"/g, '$1');
-    out.push(`<p class=CongThuc>@@EQ@@${esc(unicodeMath)}</p>`);
+    // Số công thức theo chương, đặt sát lề phải ở bước PowerShell.
+    out.push(`<p class=CongThuc>@@EQ@@(${chapter}.${++eqNo})@@${esc(unicodeMath)}</p>`);
     i++;
     continue;
   }
@@ -187,9 +205,10 @@ for (let i = 0; i < lines.length;) {
   if (line.startsWith('|')) {
     const rows = [];
     while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
-    out.push(table(rows, frontMatter ? 'OBangGon' : 'OBang'));
-    // Khoảng đệm nhỏ để đoạn văn sau bảng không dính sát đường kẻ cuối bảng.
-    out.push('<p class=MsoNormal style="margin:0;font-size:5pt;line-height:100%">&nbsp;</p>');
+    // Danh mục viết tắt dùng ô sát dòng; bảng phân công ở phần đầu để nhóm điền tay nên giữ ô thường.
+    out.push(table(rows, frontMatter && lastH1.startsWith('DANH MỤC') ? 'OBangGon' : 'OBang'));
+    // Khoảng đệm nhỏ để đoạn văn sau bảng không dính sát đường kẻ cuối bảng (dòng nguồn tự có khoảng cách).
+    if (!NGUON.test(nextNonEmpty(i))) out.push('<p class=MsoNormal style="margin:0;font-size:5pt;line-height:100%">&nbsp;</p>');
     continue;
   }
 
@@ -240,6 +259,11 @@ for (let i = 0; i < lines.length;) {
   }
   if (/^\[ẢNH \d/.test(text)) {
     out.push(`<p class=ChoAnh>${inline(text)}</p>`);
+    continue;
+  }
+  const nguon = text.match(NGUON);
+  if (nguon) {
+    out.push(`<p class=Nguon>Nguồn: ${inline(nguon[1])}</p>`);
     continue;
   }
   const cap = text.match(/^\*\*(Bảng \d+\.\d+\.)\s*(.*)\*\*$/);

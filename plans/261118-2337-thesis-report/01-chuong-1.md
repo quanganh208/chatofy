@@ -87,6 +87,8 @@ kèm ZoomMate hoặc gói Live Translation; tính năng hỗ trợ tiếng Anh, 
 | Biên bản tự động                      | Không            | Có (gói trả phí)      | Có (gói trả phí)       | Có                        |
 | Tự triển khai trên máy chủ riêng      | Không            | Không                 | Không                  | Có                        |
 
+_Nguồn: nhóm tổng hợp từ thông tin công bố của các sản phẩm [1]–[6]._
+
 Theo Bảng 1.1, các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục vụ cuộc họp trên chính nền tảng
 của mình, và đều là dịch vụ đám mây. Chatofy dùng chung một luồng dịch cho cả ba tình huống, hỗ trợ thuật ngữ riêng của
 người dùng và nhóm, và chạy phần tiếng nói trên chính máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ), nên phần
@@ -230,6 +232,8 @@ biết, và cuối cùng là chuyển tiếp qua máy chủ TURN.
 | MCU           | Máy chủ giải mã, trộn tất cả thành một luồng rồi gửi lại | Mỗi người chỉ nhận một luồng              | Máy chủ tốn CPU; tăng độ trễ                                 |
 | SFU           | Máy chủ chuyển tiếp chọn lọc các luồng, không giải mã    | Nhẹ cho máy chủ, độ trễ thấp, mở rộng tốt | Mỗi người nhận nhiều luồng                                   |
 
+_Nguồn: nhóm tổng hợp._
+
 Trong ba mô hình ở Bảng 1.2, Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt và ứng
 dụng di động chỉ trao đổi media với SFU qua WebRTC.
 
@@ -258,6 +262,8 @@ của từng công nghệ [31]–[39].
 | Thanh toán                       | Polar, SePay                                         | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)                 |
 | Triển khai                       | k3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy (đám mây và tại chỗ), triển khai từng service; CI kiểm tra mọi thay đổi |
 | Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Kiểm thử đơn vị, tích hợp, e2e và trình duyệt thật; ứng dụng di động và sidecar |
+
+_Nguồn: nhóm tổng hợp từ tài liệu chính thức của các công nghệ [31]–[39]._
 
 ## 1.6 Kết luận
 

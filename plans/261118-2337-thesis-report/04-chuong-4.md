@@ -30,6 +30,8 @@ của môi trường phát triển.
 | Sidecar tiếng nói          | Python, quản lý bằng `uv`, chạy trong Docker       |
 | Máy phát triển và chạy thử | Intel Core i7-11700K, 8 nhân, 32 GB RAM, không GPU |
 
+_Nguồn: nhóm thực hiện._
+
 ### 4.1.2 Môi trường triển khai
 
 Hệ thống tự triển khai (_self-hosted_). Trước ngày 01/12/2026, toàn bộ API chạy như một ứng dụng nguyên khối trên một
@@ -45,6 +47,8 @@ Tunnel tới Traefik trên máy đám mây, nên không máy nào mở cổng ra
 | Phần cứng           | OCI A1 (arm64), 4 OCPU, 24 GB RAM, Singapore                                        | Intel Core i7-11700K (amd64), 32 GB RAM                         |
 | Pod                 | identity, workspace, billing, conference, web, PostgreSQL 16, Redis 8, cloudflared | realtime-translate, local-stt, local-tts                        |
 | Bộ nhớ đo 01/12     | Cả node dùng 2,8 GiB                                                                | local-stt 3,4 GiB, local-tts 1,9 GiB, realtime-translate 92 MiB |
+
+_Nguồn: nhóm thực hiện._
 
 Hai sidecar tiếng nói được cấp cố định 10 nhân (STT) và 4,25 nhân (TTS), là toàn bộ CPU còn lại của máy tại chỗ, và
 sidecar STT được giới hạn bộ nhớ 5 GiB. Trọng số mô hình được gắn vào pod ở chế độ chỉ đọc. Máy tại chỗ được gắn taint
@@ -89,6 +93,8 @@ Ngoài CI, husky, commitlint và lint-staged kiểm tra thông điệp commit v�
 | Supply chain                 | Kiểm tra chuỗi cung ứng phụ thuộc                                                                           |
 | API image                    | Build image của một service và kiểm tra image chỉ chứa mã của service đó                                   |
 
+_Nguồn: nhóm thực hiện._
+
 ### 4.3.2 Quy trình triển khai liên tục
 
 Workflow `deploy-k8s.yml` chạy khi CI và workflow build image trên `main` đều thành công, và chỉ triển khai lại các
@@ -120,7 +126,11 @@ họp và màn hình kết thúc họp (Hình 4.8–4.10), vì phải tạo phò
 
 ![Hình 4.1. Trang giới thiệu](anh/anh-4-1-trang-gioi-thieu.png)
 
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
+
 ![Hình 4.2. Trang đăng nhập](anh/anh-4-2-dang-nhap.png)
+
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 Trang giới thiệu (Hình 4.1) trình bày sản phẩm, ba tình huống sử dụng và bảng giá; trang có dữ liệu có cấu trúc
 (JSON-LD), sitemap và tệp `llms.txt`. Trên trang đăng nhập (Hình 4.2), người dùng đăng nhập bằng email và mật khẩu
@@ -131,7 +141,11 @@ trên màn hình hẹp chỉ còn biểu mẫu. Trang đăng ký hiện yêu c�
 
 ![Hình 4.3. Trang dịch một chiều](anh/anh-4-3-dich-mot-chieu.png)
 
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
+
 ![Hình 4.4. Trang dịch hai chiều trong lúc dịch](anh/anh-4-4-dich-hai-chieu.png)
+
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 Hình 4.3 là trang dịch một chiều khi chưa bắt đầu. Hình 4.4 được chụp trên production ở phút thứ hai của lần đo hội
 thoại 10 phút (mục 4.5.5); đầu vào là giọng tổng hợp tiếng Anh qua micro giả, còn văn bản, bản dịch và nhãn ngôn ngữ
@@ -146,9 +160,15 @@ chính thức khi lượt kết thúc. Bộ chọn ngôn ngữ nguồn có tuỳ
 
 ![Hình 4.5. Trang lịch sử, tìm kiếm không dấu](anh/anh-4-5-lich-su.png)
 
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
+
 ![Hình 4.6. Chi tiết một hội thoại hai chiều, thẻ Biên bản](anh/anh-4-6-chi-tiet-hoi-thoai.png)
 
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
+
 ![Hình 4.7. Trang bảng thuật ngữ](anh/anh-4-7-thuat-ngu.png)
+
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 Trang lịch sử tìm kiếm không phân biệt dấu (chuẩn hoá văn bản ở cả phía ghi và phía truy vấn, kết hợp chỉ mục
 trigram): trong Hình 4.5, từ khoá "ha noi" tìm ra cụm "ga tàu Hà Nội". Trang chi tiết có thẻ Bản chép lời (từng lượt
@@ -160,9 +180,15 @@ thuật ngữ; khi bật, các mục được đưa vào lời nhắc dịch đ�
 
 ![Hình 4.8. Sảnh chờ trước khi vào phòng họp](anh/anh-4-8-sanh-cho.png)
 
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
+
 ![Hình 4.9. Phòng họp](anh/anh-4-9-phong-hop.png)
 
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
+
 ![Hình 4.10. Màn hình kết thúc cuộc họp kèm biên bản](anh/anh-4-10-ket-thuc-hop.png)
+
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 Sảnh chờ (Hình 4.8) cho xem trước camera và chọn tên hiển thị, ngôn ngữ nói, micro, camera và giọng đọc. Trong phòng
 họp (Hình 4.9), danh sách người tham gia ghi ngôn ngữ của từng người, mỗi người thấy phụ đề bằng ngôn ngữ của mình,
@@ -173,6 +199,8 @@ ngữ và biên bản.
 ### 4.4.5 Tiện ích Chrome
 
 ![Hình 4.11. Khung dịch của tiện ích bản 0.7.1, dựng bằng bộ test e2e với dữ liệu mẫu](anh/anh-4-11-tien-ich-meet.png)
+
+_Nguồn: nhóm chụp từ bộ test e2e của tiện ích._
 
 Hình 4.11 do bộ test e2e của tiện ích chụp ngày 03/12/2026: bản build 0.7.1 nạp vào Chromium, khung dịch dựng trên một trang giả lập
 địa chỉ Google Meet với ba lượt hội thoại mẫu, giao diện tiếng Anh. Tiện ích thu âm thanh của tab cuộc gọi; khung dịch
@@ -192,7 +220,11 @@ ghi đè anh/anh-4-11-tien-ich-meet.png và bỏ câu giải thích về dữ li
 
 ![Hình 4.12. Hộp thoại cài đặt, mục Tài khoản](anh/anh-4-12-cai-dat.png)
 
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
+
 ![Hình 4.13. Hộp thoại cài đặt, mục Điểm và gói](anh/anh-4-13-credit.png)
+
+_Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 Cài đặt là một hộp thoại (Hình 4.12) chia ba nhóm: cá nhân (chung, dịch), không gian làm việc (nhóm, ngữ cảnh AI) và
 tài khoản (tài khoản, điểm và gói); giao diện tiếng Việt gọi credit là "điểm". Mục Điểm và gói (Hình 4.13) hiện số
@@ -204,7 +236,11 @@ VietQR.
 
 ![Hình 4.14. Trang chủ của ứng dụng di động](anh/anh-4-14-di-dong-trang-chu.png) ![Hình 4.15. Dịch hai chiều trên ứng dụng di động](anh/anh-4-15-di-dong-dich.png)
 
+_Nguồn: nhóm chụp trên ứng dụng Chatofy chạy trên iPhone._
+
 ![Hình 4.16. Thư viện: lịch sử hội thoại theo ngày](anh/anh-4-16-di-dong-thu-vien.png) ![Hình 4.17. Phòng họp trên ứng dụng di động](anh/anh-4-17-di-dong-phong-hop.png)
+
+_Nguồn: nhóm chụp trên ứng dụng Chatofy chạy trên iPhone._
 
 Hình 4.14–4.17 được chụp trên iPhone bằng bản build phát triển ngày 30/11 và 01/12/2026 (đã cắt thanh trạng thái, làm
 mờ mã cuộc họp). Ứng dụng viết bằng Expo, dùng lại các package chung với web và nói cùng giao thức `/ws/translate`,
@@ -255,6 +291,8 @@ nhận diện ngôn ngữ và khả năng chịu rớt kết nối; (5) kiểm t
 | Sidecar STT (pytest)       | 58          | 7      | 0     |
 | Sidecar TTS (pytest)       | 100         | 0      | 0     |
 | **Tổng**                   | **8.775**   | **28** | **0** |
+
+_Nguồn: lần chạy CI 46696674932 trên GitHub Actions, ngày 01/12/2026._
 
 Bảng 4.4 tổng hợp số test của từng bộ. Cả 14 job của workflow CI đều thành công; lint và kiểm tra kiểu chạy sạch trên mọi
 workspace. So với lần chạy ngày 29/11/2026 (8.215 test), số test tăng thêm 560, phần lớn ở tiện ích (từ 912 lên 1.100
@@ -343,6 +381,8 @@ chứng hiện có; một yêu cầu chỉ được đánh giá "Đạt" khi có
 | Ba ngôn ngữ giao diện, ba độ rộng, tương phản AA | 90 lần tải trang công khai ở ba ngôn ngữ và 30 lần tải màn hình ứng dụng, ba độ rộng, hai chế độ: tiêu đề đổi đúng ngôn ngữ, không trang nào cuộn ngang; axe: 0 vi phạm tương phản trên 3.972 nút chữ, 206 nút chưa tự xác định được (mục 4.5.5). Ứng dụng di động chưa đo                          | Đạt trên web                                |
 | 120 credit miễn phí mỗi tháng, chặn khi hết     | Đã triển khai sổ cái credit, đo theo giây, không mở lượt mới khi dưới 1 credit                                                                                                                                                                  | Đạt                                         |
 | Người dùng thử tự cài đặt và dùng không cần hỗ trợ | Chưa tổ chức thử nghiệm người dùng                                                                                                                                                                                                           | Chưa kiểm chứng                             |
+
+_Nguồn: nhóm tổng hợp từ các kết quả ở Chương 3 và Chương 4._
 
 ## 4.6 Kết luận
 

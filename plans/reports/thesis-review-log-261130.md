@@ -269,3 +269,36 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
   - Taint `site=onprem:NoSchedule` (nguồn: `deploy/helm/chatofy-service/values.yaml`).
   - Tổng giới hạn bộ nhớ khoảng 4 GiB và phương án hạ xuống 2 OCPU / 12 GB (nguồn: `docs/architecture/microservices-and-k3s.md`).
 - Kiểm tra: trích dẫn 52/52, 69/69 hình và bảng được dẫn, 31/31 ảnh nhúng. Tổng 93 trang, số trang từng chương không đổi.
+
+## Vòng 24 (03/12/2026): trình bày theo phụ lục QĐ 4228/QĐ-HV (30/11/2026)
+
+- Nhóm quyết định:
+  - Giữ tài liệu tham khảo theo IEEE.
+  - Giữ hai trang nhận xét.
+  - Lời cam đoan theo Mẫu 5.
+  - Trang phân công chỉ kẻ bảng trống.
+  - Chân trang ghi hai tên và lớp D22CNPM02.
+- Định dạng:
+  - Giãn dòng 1,2, cách đoạn 3 pt.
+  - Đầu/chân trang cách mép 1,0 cm.
+- Đánh số trang:
+  - Bìa, phân công, cam đoan không đánh số.
+  - Từ Lời cảm ơn đến Danh mục các hình vẽ: số La Mã (i–viii).
+  - Từ Mở đầu: số 1, 2, 3...
+  - Mỗi phần cấp 1 là một section.
+- Đầu trang: trái "Đồ án tốt nghiệp Đại học", phải tên chương. Chân trang: trái tên sinh viên và lớp, phải số trang.
+- Phần đầu:
+  - Thứ tự: bìa, phân công (Mẫu 3), cam đoan (Mẫu 5), cảm ơn (Mẫu 6), nhận xét, mục lục, ký hiệu, bảng, hình.
+  - Đổi tên các trang danh mục và "KẾT LUẬN, KIẾN NGHỊ".
+  - Mục lục liệt kê Lời cảm ơn và Mục lục; cấp 1–2 in đậm, cấp 2 in hoa.
+- Bìa theo Mẫu 2 (`cong-cu/sua-trang-bia-theo-mau-2.ps1`).
+- Thêm số công thức (1.1), (1.2) sát lề phải.
+- Thêm 67 dòng "Nguồn:" dưới hình và bảng: sơ đồ và bảng thiết kế do nhóm thực hiện; số đo là kết quả của nhóm; Bảng 1.1 và 1.3 dẫn tài liệu; Bảng 4.4 dẫn lần chạy CI.
+- Sửa ngắt section để không sinh trang trắng (nối dấu ngắt vào cuối đoạn trước).
+- Kiểm tra:
+  - Trích dẫn 52/52, đúng thứ tự.
+  - 69/69 hình và bảng được dẫn; 31/31 ảnh nhúng.
+  - Không TODO, không trang trắng.
+- Trang: 88.
+  - Phần đầu 10, Mở đầu 2, Kết luận 2, Tài liệu tham khảo 3.
+  - Chương 1–4 là 8 + 30 + 16 + 17 = 71.

@@ -43,8 +43,6 @@ duyệt thật, production); kho mã có khoảng 25 bộ đo trong thư mục `
 5. Đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn đã hiệu chuẩn; bổ sung ngữ cảnh hội thoại giảm lỗi dịch nghiêm
    trọng chiều Việt → Anh từ 23,7% xuống 1,3%.
 
-<!-- TODO nhóm: chèn bảng phân công công việc giữa hai thành viên tại đây (nhóm tự điền). -->
-
 ## 5. Bố cục của báo cáo
 
 Chương 1 trình bày tổng quan và cơ sở lý thuyết; Chương 2 phân tích và thiết kế hệ thống; Chương 3 trình bày các kỹ thuật

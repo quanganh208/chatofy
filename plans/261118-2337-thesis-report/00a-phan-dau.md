@@ -33,6 +33,51 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
 
 ---
 
+# PHÂN CÔNG NHIỆM VỤ NHÓM THỰC HIỆN
+
+| TT  | Công việc / Nhiệm vụ | SV thực hiện | Thời hạn hoàn thành |
+| --- | -------------------- | ------------ | ------------------- |
+| 1 |   |   |   |
+| 2 |   |   |   |
+| 3 |   |   |   |
+| 4 |   |   |   |
+| 5 |   |   |   |
+| 6 |   |   |   |
+| 7 |   |   |   |
+| 8 |   |   |   |
+
+## NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ
+
+| TT  | SV thực hiện         | Thái độ tham gia | Mức hoàn thành CV | Kỹ năng giao tiếp | Kỹ năng hợp tác | Kỹ năng lãnh đạo |
+| --- | -------------------- | ---------------- | ----------------- | ----------------- | --------------- | ---------------- |
+| 1   | Nguyễn Việt Tú       |                  |                   |                   |                 |                  |
+| 2   | Nguyễn Mạc Quang Anh |                  |                   |                   |                 |                  |
+
+**_Ghi chú:_**
+
+- Thái độ tham gia: Đánh giá điểm thái độ tham gia công việc chung của nhóm (từ 0: không tham gia, đến 5: chủ động,
+  tích cực).
+- Mức hoàn thành CV: Đánh giá điểm mức độ hoàn thành công việc được giao (từ 0: không hoàn thành, đến 5: hoàn thành
+  xuất sắc).
+- Kỹ năng giao tiếp: Đánh giá điểm khả năng tương tác, giao tiếp trong nhóm (từ 0: không hoặc giao tiếp rất yếu, đến 5:
+  giao tiếp xuất sắc).
+- Kỹ năng hợp tác: Đánh giá điểm khả năng hợp tác, hỗ trợ lẫn nhau, giải quyết mâu thuẫn, xung đột.
+- Kỹ năng lãnh đạo: Đánh giá điểm khả năng lãnh đạo (từ 0: không có khả năng lãnh đạo, đến 5: có khả năng lãnh đạo tốt,
+  tổ chức và điều phối công việc trong nhóm hiệu quả).
+
+---
+
+# LỜI CAM ĐOAN
+
+Chúng em xin cam đoan rằng đây là đồ án do nhóm sinh viên thực hiện, có sự hỗ trợ từ tập thể giáo viên hướng dẫn. Các
+nội dung nghiên cứu và kết quả trong đề tài này là trung thực và do các thành viên trong nhóm thực hiện. Những số liệu
+trong các bảng biểu phục vụ cho việc phân tích, nhận xét, đánh giá được các thành viên trong nhóm thu thập từ các nguồn
+khác nhau có ghi trong phần tài liệu tham khảo hoặc lấy từ thực nghiệm.
+
+Nếu bị phát hiện có bất kỳ sự gian lận nào các thành viên trong nhóm xin hoàn toàn chịu trách nhiệm.
+
+---
+
 # LỜI CẢM ƠN
 
 Trước hết, chúng em xin bày tỏ lòng biết ơn sâu sắc tới thầy PGS. TS. Nguyễn Trọng Khánh, giảng viên hướng dẫn, đã
@@ -52,11 +97,9 @@ Chúng em xin chân thành cảm ơn!
 
 _Hà Nội, ngày ..... tháng 12 năm 2026_
 
-**Nhóm sinh viên thực hiện**
+**ĐẠI DIỆN NHÓM SINH VIÊN**
 
-Nguyễn Việt Tú
-
-Nguyễn Mạc Quang Anh
+(ký, họ tên)
 
 ---
 
@@ -152,15 +195,7 @@ _(Ký và ghi rõ họ tên)_
 
 [Tạo tự động trong Word]
 
-# DANH MỤC HÌNH ẢNH
-
-[Tạo tự động trong Word từ chú thích "Hình x.y"]
-
-# DANH MỤC BẢNG BIỂU
-
-[Tạo tự động trong Word từ chú thích "Bảng x.y"]
-
-# DANH MỤC KÝ HIỆU VÀ TỪ VIẾT TẮT
+# DANH MỤC CÁC KÝ HIỆU VÀ CHỮ VIẾT TẮT
 
 | Từ viết tắt | Tiếng Anh                                                                        | Tiếng Việt                                                     |
 | ----------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -205,3 +240,11 @@ _(Ký và ghi rõ họ tên)_
 | WCAG        | Web Content Accessibility Guidelines                                             | Hướng dẫn về khả năng truy cập nội dung web                    |
 | WebRTC      | Web Real-Time Communication                                                      | Truyền thông thời gian thực trên web                           |
 | WER         | Word Error Rate                                                                  | Tỷ lệ lỗi từ                                                   |
+
+# DANH MỤC CÁC BẢNG
+
+[Tạo tự động trong Word từ chú thích "Bảng x.y"]
+
+# DANH MỤC CÁC HÌNH VẼ
+
+[Tạo tự động trong Word từ chú thích "Hình x.y"]
