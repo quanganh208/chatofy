@@ -1848,8 +1848,8 @@ Web, ứng dụng di động và tiện ích dùng chung một bộ chuỗi giao
 giao diện lưu theo tài khoản. Giao diện web có chế độ sáng và tối, và tuân theo hai quy tắc được kiểm tra tự động: mỗi
 trạng thái màn hình có tối đa một nút màu nhấn và tối đa hai bề mặt nổi (mục 4.5.3). Mô tả trong mục này được đối
 chiếu với production ngày 30/11/2026 (ảnh đối chiếu ở `bang-chung/doi-chieu-giao-dien-261130/`). Phần họp video
-(mục 4.4.4) được đối chiếu với mã nguồn bản hiện tại; Hình 4.8 và 4.9 chụp lại trên production ngày 03/12/2026 (mã
-cuộc họp đã được làm mờ).
+(mục 4.4.4) được đối chiếu với mã nguồn bản hiện tại. Hình 4.1, 4.8, 4.9 và 4.12 chụp lại trên production ngày
+03–04/12/2026 (mã cuộc họp trong Hình 4.9 đã được làm mờ).
 
 ### 4.4.1 Trang giới thiệu, đăng ký và đăng nhập
 
@@ -1950,7 +1950,7 @@ ghi đè anh/anh-4-11-tien-ich-meet.png và bỏ câu giải thích về dữ li
 
 ### 4.4.6 Cài đặt và credit
 
-![Hình 4.12. Hộp thoại cài đặt, mục Tài khoản](anh/anh-4-12-cai-dat.png)
+![Hình 4.12. Hộp thoại cài đặt, mục Chung](anh/anh-4-12-cai-dat.png)
 
 _Nguồn: nhóm chụp từ hệ thống Chatofy._
 
@@ -1959,7 +1959,9 @@ _Nguồn: nhóm chụp từ hệ thống Chatofy._
 _Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 Cài đặt là một hộp thoại (Hình 4.12) chia ba nhóm: cá nhân (chung, dịch), không gian làm việc (nhóm, ngữ cảnh AI) và
-tài khoản (tài khoản, điểm và gói); giao diện tiếng Việt gọi credit là "điểm". Mục Điểm và gói (Hình 4.13) hiện số
+tài khoản (tài khoản, điểm và gói); giao diện tiếng Việt gọi credit là "điểm". Mục Chung (Hình 4.12) chọn chế độ màu
+sáng, tối hoặc theo hệ thống, chọn ngôn ngữ giao diện (cũng là ngôn ngữ của email Chatofy gửi) và đặt lại mọi tuỳ chọn
+về mặc định; các tuỳ chọn được đồng bộ trên mọi thiết bị của người dùng. Mục Điểm và gói (Hình 4.13) hiện số
 điểm còn lại, phân bổ giữa điểm của gói (làm mới mỗi tháng) và điểm nạp thêm (không hết hạn), cùng hai gói: Miễn phí
 với 120 điểm mỗi tháng, và Pro với 600 điểm mỗi chu kỳ, giá 9,99 US$ mỗi tháng qua thẻ hoặc 249.000 đ cho 30 ngày qua
 VietQR.
@@ -2128,7 +2130,8 @@ với người dùng.
 
 <!--
 Nguồn gốc ảnh chương 4 (cập nhật 03/12/2026):
-- 4.1, 4.12: chụp 19/11/2026 trên bản chạy cục bộ (1440×900, sáng, tiếng Việt, tài khoản thử demo.baocao@example.com).
+- 4.1, 4.12: chụp lại 04/12/2026 trên production (1440×900, sáng, tiếng Việt; 4.12 chụp mục Chung để không lộ email;
+  script ở bang-chung/doi-chieu-giao-dien-261203/).
 - 4.8, 4.9: chụp lại 03/12/2026 trên production (main df603891, 1440×900, camera giả, micro im lặng, mã cuộc họp làm mờ;
   script ở bang-chung/doi-chieu-giao-dien-261203/).
 - 4.2: chụp lại 29/11/2026 trên production. 4.3, 4.7, 4.13: chụp lại 30/11/2026 trên production khi đối chiếu giao diện.

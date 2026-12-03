@@ -306,7 +306,7 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 ## Vòng 25 (03/12/2026): đối chiếu Hình 4.8–4.11 với mã nguồn main df603891
 
 - Hình 4.8, 4.9 (19/11, bản cục bộ):
-  - Mã giao diện phòng họp không đổi từ 19/11, nhưng câu chữ đã sửa ngày 27/11 (2d6a49ec, 7fafad92): "Rời phòng" thành "Rời họp", "Trò chuyện" thành "Tin nhắn", "Sẵn sàng tham gia?" thành "Sẵn sàng vào họp?", "Giọng dịch" thành "Giọng đọc bản dịch".
+  - Mã giao diện phòng họp không đổi từ 19/11, nhưng câu chữ tiếng Việt đã sửa ngày 27/11 (0e4b6786): "Rời phòng" thành "Rời họp", "Trò chuyện" thành "Tin nhắn", "Sẵn sàng tham gia?" thành "Sẵn sàng vào họp?", "Giọng dịch" thành "Giọng đọc bản dịch".
   - Mục 4.4 ghi rõ ảnh mang nhãn cũ, bố cục không đổi.
 - Hình 4.10 (28/11, production): khớp nhãn hiện tại.
 - Mục 4.4.4 sửa câu sai: câu cũ nói "khi chủ phòng kết thúc họp, mọi người được chuyển tới màn hình kết thúc", nhưng web và di động không có nút kết thúc phòng (chỉ API `DELETE /conference/:id`). Nút Rời họp đưa người bấm tới màn hình kết thúc (`handleLeaveCall`). Thêm mô tả thanh trên, thanh dưới và menu âm thanh/phụ đề theo `control-bar.tsx`, `listening-menu.tsx`.
@@ -322,3 +322,8 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
   - Bỏ câu giải thích nhãn cũ ở mục 4.4.
   - Thêm TODO ẩn ở mục 2.2 chương 2: giao diện cần nút kết thúc phòng cho chủ phòng.
 - Build: 88 trang, 52/52 trích dẫn, 69/69 hình và bảng được dẫn. Đã kiểm trang 63–64 bằng ảnh render.
+- Bổ sung (04/12/2026): chụp lại Hình 4.1 và 4.12 trên production.
+  - Ảnh cũ chụp 19/11, trước đợt sửa câu chữ 27/11. Hình 4.12 có mục "Thanh toán" và dòng "120 credit", lệch với văn bản; Hình 4.1 còn tiêu đề cũ.
+  - Hình 4.12 nay chụp mục Chung để không lộ email; chú thích đổi theo, thêm một câu mô tả mục Chung theo ảnh.
+  - Ảnh chụp ngày 28–30/11 vẫn khớp: sau 30/11 câu chữ web chỉ bị xoá các khoá không dùng.
+  - Build: 88 trang, 52/52 trích dẫn, 69/69 hình và bảng được dẫn; trang 66 kiểm bằng ảnh render.
