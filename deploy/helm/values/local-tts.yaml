@@ -1,0 +1,69 @@
+# local-tts: the text-to-speech sidecar, on the on-prem desktop, reading the
+# weights already seeded under ~/chatofy/models/tts (read-only).
+name: local-tts
+image:
+  repository: ghcr.io/quanganh208/chatofy-local-tts
+
+replicas: 1
+strategy: Recreate
+port: 8003
+
+nodeSelector:
+  site: onprem
+tolerations:
+  - key: site
+    operator: Equal
+    value: onprem
+    effect: NoSchedule
+
+runAsUser: 1000
+runAsGroup: 1000
+
+env:
+  LOCAL_TTS_THREADS: '4'
+  HF_HOME: /hf-cache
+
+probes:
+  path: /healthz
+  startup:
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 120
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 5
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# Guaranteed QoS, for the reason given in local-stt.yaml: requests equal
+# limits, CPU sized from the throttling measurement taken before the cutover.
+resources:
+  requests:
+    cpu: 4250m
+    memory: 4Gi
+  limits:
+    cpu: 4250m
+    memory: 4Gi
+
+volumes:
+  # A PVC bound to a local PV on the desktop's ~/chatofy/models/tts, which the
+  # operator creates (deploy/k8s/speech-model-volumes.yaml). Not a hostPath:
+  # the namespace enforces Pod Security restricted, which refuses one.
+  - name: models
+    persistentVolumeClaim:
+      claimName: local-tts-models
+      readOnly: true
+  # The engine downloads its Vietnamese voice here as it loads; scratch space
+  # that a restart may refill (within the startup window).
+  - name: hf-cache
+    emptyDir:
+      sizeLimit: 2Gi
+volumeMounts:
+  - name: models
+    mountPath: /app/models
+    readOnly: true
+  - name: hf-cache
+    mountPath: /hf-cache

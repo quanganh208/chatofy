@@ -1,0 +1,9 @@
+apiVersion: v2
+name: chatofy-service
+description: >-
+  One Chatofy service on k3s: a Deployment, its ClusterIP Service and, for a
+  service that owns a database schema, a migrate Job run before each install
+  and upgrade. Installed once per service with deploy/helm/values/<svc>.yaml.
+type: application
+version: 0.1.0
+appVersion: 'split'

@@ -1,0 +1,33 @@
+# web: the Next.js app on its own hostname. The API origin and the media
+# origin in the CSP are baked into the image at build time, so this installs
+# the `prod-<sha>` image that images.yml builds with the prod origins.
+name: web
+image:
+  repository: ghcr.io/quanganh208/chatofy-web
+
+port: 3001
+
+nodeSelector:
+  site: cloud
+
+envSecretName: web-env
+
+env:
+  NODE_ENV: production
+  HOSTNAME: 0.0.0.0
+  WEB_BASE_URL: https://chatofy.quanganh208.dev
+  # Auth.js's canonical origin; the same value as WEB_BASE_URL. Google
+  # sign-in's redirect URI is built from it.
+  AUTH_URL: https://chatofy.quanganh208.dev
+
+# The page the image's own HEALTHCHECK fetches.
+probes:
+  path: /login
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi

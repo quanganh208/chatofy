@@ -85,6 +85,15 @@ describe('the marketing header', () => {
     expect(hrefs).not.toContain('/register');
   });
 
+  it('links the extension page, signed in or out', async () => {
+    session.mockResolvedValue(null);
+    expect(await render()).toContain('/extension');
+    act(() => root?.unmount());
+    root = undefined;
+    session.mockResolvedValue({ user: { email: 'a@b.co' } });
+    expect(await render()).toContain('/extension');
+  });
+
   it('links five sections, and only sections that exist', async () => {
     session.mockResolvedValue(null);
     const hrefs = await render();

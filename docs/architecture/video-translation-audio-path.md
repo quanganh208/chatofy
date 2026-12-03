@@ -20,7 +20,7 @@ language.
 ## 0. What exists today (grounding)
 
 The translation pipeline is a **turn cascade** reachable only over
-`/ws/translate` (`TranslateGateway`, `apps/api/src/modules/translate/`):
+`/ws/translate` (`TranslateGateway`, `apps/api/src/services/realtime-translate/translate/`):
 
 ```
 mic PCM16 → client.audio.frame → STT (sidecar) → MT (cloud) → TTS (sidecar) → server.audio.frame
@@ -38,7 +38,7 @@ Facts the rest of this document depends on, each from source:
   refused **503**, not queued — [ai-providers.md § STT sidecar concurrency](./ai-providers.md#speech-backend-routing)).
   Sidecars lock **per engine**, so a `vi` turn and an `en` turn are genuinely
   concurrent.
-- **Translation is a cloud call** (`AI_TRANSLATION_PROVIDER`, DeepSeek by default) — a
+- **Translation is a cloud call** (`AI_TRANSLATION_PROVIDER`, Command Code by default with DeepSeek behind it) — a
   translation turn is never fully offline ([ai-providers.md](./ai-providers.md)).
 - **The browser extension already translates one meeting in both directions**
   (`apps/extension/src/meeting-capture.ts`): it opens a `/ws/translate` session
@@ -136,7 +136,7 @@ Why each part is shaped the way it is (the code owns the details):
   final; `leave()` waits up to 3 s for an in-flight turn's real final.
 - **One subtitle frame, narrowed per listener.** The frame carries the primary
   translation and, for several targets, a `translations` map. The router
-  (`apps/api/src/modules/conference/services/conference-translation-router.service.ts`)
+  (`apps/api/src/services/conference/conference/services/conference-translation-router.service.ts`)
   sends each listener the frame narrowed to their language and never forwards the map,
   so listener parsing did not change; a language with no entry yet shows the source
   text. Audio still goes only to peers whose `sourceLanguage` equals its `lang`.
@@ -267,7 +267,7 @@ speakers, with TTS the bottleneck. The measurements below replace it.
 
 ### The ceilings that bind the build
 
-All in `apps/api/src/modules/translate/session/turn-concurrency.ts`, as code constants
+All in `apps/api/src/services/realtime-translate/translate/session/turn-concurrency.ts`, as code constants
 rather than env vars (each carries its reasoning):
 
 | Ceiling                  | Value                  | Why                                                                          |

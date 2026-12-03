@@ -1,169 +1,148 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PreferencesSync } from '@chatofy/api-client';
-import type { TranslationContext, UserPreferences } from '@chatofy/types';
+import type { SessionLanguagePair, UserPreferences } from '@chatofy/types';
 import type { CaptureSettings, OverlayState } from '../../src/messages';
 import {
   microphonePermission,
   openMicrophonePermissionPage,
 } from '../../src/microphone-permission';
-import {
-  loadSiteEnablement,
-  runsOn,
-  saveSiteEnablement,
-  withSiteEnabled,
-  type SiteEnablement,
-} from '../../src/site-enablement';
-import { applyTheme, dropLegacyTheme, loadTheme, type ThemeChoice } from '../../src/theme';
-import {
-  loadAccessToken,
-  signIn,
-  signOut as endSession,
-  verifyAccessToken,
-} from '../../src/access-token';
+import { loadSiteEnablement, type SiteEnablement } from '../../src/site-enablement';
+import { applyTheme, loadTheme } from '../../src/theme';
+import { verifyAccessToken } from '../../src/access-token';
+import { onSessionStarted } from '../../src/token-storage';
 import { PREFERENCES_KEY } from '../../src/preferences-cache';
-import { patchFromSynced, syncedFieldsOf } from '../../src/preferences-mapping';
+import { captureVoicesOf, patchFromSynced, syncedFieldsOf } from '../../src/preferences-mapping';
 import { createExtensionPreferences } from '../../src/preferences-store';
-import { dropLegacySyncedSettings, loadSettings, saveSettings } from '../../src/settings';
+import { loadSettings, saveSettings } from '../../src/settings';
 import {
-  meetingSiteOf,
-  supportOf,
-  type MeetingSite,
-  type MeetingSupport,
-} from '../../src/supported-meeting-url';
-import { listTranslationContexts } from '../../src/translation-contexts';
-import { consentGate } from './consent-gate';
-import { statusMessage } from './popup-status';
+  loadSetupProgress,
+  onSetupProgressChanged,
+  type SetupProgress,
+} from '../../src/setup-progress';
+import { meetingSiteOf, supportOf } from '../../src/supported-meeting-url';
+import { readRoomPair } from '../../src/room-language-memory';
+import { rememberRoomPairThroughWorker, startPairToSend } from './popup-room-pair';
+import { popupView, type PopupViewInput } from './popup-view';
+import { readCapturedTabId } from './show-translation-panel';
+import { t } from '../../src/i18n';
+import { useLatestState } from '../../src/use-latest-state';
 
 /**
  * Everything the popup knows, gathered once when it opens.
  *
- * An MV3 popup dies whenever it loses focus, so none of this is cached and none of
- * it is a store: the page is opened, it asks, it renders, it goes away. The state
- * that outlives a meeting lives in the worker and in `chrome.storage`, and keeping
- * a durable client copy here would be inventing a second source for facts the
- * worker already owns.
+ * An MV3 popup dies whenever it loses focus, so none of this is cached and none
+ * of it is a store: the page is opened, it asks, it renders, it goes away. The
+ * popup now does one thing — start or stop on this tab — so it reads only what
+ * that needs. Every other setting is edited on the Settings page; the stores in
+ * `src/` are unchanged, only the controls moved.
  */
 
-const IDLE: SiteEnablement = { enabled: true, disabledSites: [] };
-
-/** What the overlay shows when nothing is being captured. Reset to from two paths. */
-const IDLE_OVERLAY: OverlayState = {
-  capturing: false,
-  lines: [],
-  outbound: 'off',
-  errors: {},
-};
+const IDLE_OVERLAY: OverlayState = { capturing: false, lines: [], outbound: 'off', errors: {} };
 
 export function usePopup() {
-  const consentRequired = useSyncExternalStore(consentGate.subscribe, consentGate.snapshot);
-
-  const [theme, setThemeState] = useState<ThemeChoice>();
-  const [settings, setSettings] = useState<CaptureSettings>();
-  const [enablement, setEnablement] = useState<SiteEnablement>(IDLE);
-  const [support, setSupport] = useState<MeetingSupport>({ ok: false });
-  const [site, setSite] = useState<MeetingSite>();
-  const [host, setHost] = useState('');
+  const [settings, setSettings] = useLatestState<CaptureSettings>();
+  const [progress, setProgress] = useState<SetupProgress>();
+  /**
+   * The API refused the stored token. Kept apart from `progress`, which is
+   * re-read from storage on every change and would otherwise flip back to
+   * signed in while the rejected token is still stored.
+   */
+  const [tokenRejected, setTokenRejected] = useState(false);
+  const [tab, setTab] = useState<PopupViewInput['tab']>();
+  const [url, setUrl] = useState('');
+  const [enablement, setEnablement] = useState<SiteEnablement>({
+    enabled: true,
+    disabledSites: [],
+  });
   const [overlay, setOverlay] = useState<OverlayState>();
+  const [captureKnown, setCaptureKnown] = useState(false);
+  /** The capture runs in a tab other than the one under the popup. */
+  const [captureElsewhere, setCaptureElsewhere] = useState(false);
   const [micGranted, setMicGranted] = useState(true);
-  /** Set only by a Start that found no tab; replaced by the next real render. */
+  /** Set only by a Start that found no tab; cleared by the next action. */
   const [transient, setTransient] = useState<string>();
   /**
-   * `undefined` until storage answers — which is not the same as signed out, and
-   * the sign-in form must not flash during that window.
+   * What the room memory did on this call, for the one hint line: the pair was
+   * picked up from it, or a change here was just written to it.
    */
-  const [signedIn, setSignedIn] = useState<boolean>();
-  const [signInError, setSignInError] = useState<string>();
-  const [signingIn, setSigningIn] = useState(false);
+  const [roomHint, setRoomHint] = useState<'restored' | 'remembered'>();
   /**
-   * The caller's saved AI Contexts, fetched once when the popup opens.
-   *
-   * An MV3 popup dies on blur, so there is nothing to refresh this against later
-   * — the next popup open fetches again. Starts empty rather than `undefined`:
-   * the picker's own rule is "hidden when the list is empty", which this
-   * satisfies before the fetch has even returned.
+   * The pair this call runs on when it is not the account's: the room's
+   * remembered pair, or one picked here for this room. Undefined follows the
+   * account. Held apart from `settings`, which the account store refreshes and
+   * which is the default for rooms with no memory.
    */
-  const [contexts, setContexts] = useState<TranslationContext[]>([]);
-  /**
-   * The account store for this popup's lifetime, present only while signed in.
-   * A ref, not state: nothing renders from it directly — its snapshots are
-   * copied into `settings` and `theme` by the effect that owns it.
-   */
+  const [callPair, setCallPair] = useState<SessionLanguagePair>();
+  const restoreTriedRef = useRef(false);
+  /** The account store for this popup's lifetime, present only while signed in. */
   const storeRef = useRef<PreferencesSync>(null);
-  /** Whether the store is currently told a capture is running. */
   const heldRef = useRef(false);
-  /** True once the worker has said whether a capture is running. */
-  const [captureKnown, setCaptureKnown] = useState(false);
 
   useEffect(() => {
     void (async () => {
-      // First, and awaited before anything else renders: the ground the rest is
-      // drawn on should not change once the reader is looking at it.
-      const chosen = await loadTheme();
-      applyTheme(chosen);
-      setThemeState(chosen);
+      // First, and awaited: the ground should not change once the reader looks.
+      applyTheme(await loadTheme());
 
       const stored = await loadSettings();
-      setSettings(stored);
-
-      // Painted from STORAGE first, then corrected.
-      //
-      // A stored token is no longer proof that captures will work — a password
-      // reset revokes tokens before they expire — so the API has to be asked.
-      // But asking it is a network round trip, and awaiting it here would hold
-      // the whole popup on a disabled control until it answers: an MV3 popup is
-      // opened, read and dismissed in seconds, and on a slow or dead network
-      // that is the entire time the user is looking at it.
-      //
-      // So the stored value renders immediately and the check runs beside it,
-      // downgrading only on a definite 401. It never upgrades: a token that was
-      // absent cannot become valid while the popup is open.
-      setSignedIn((await loadAccessToken()) !== null);
-      void verifyAccessToken(stored.apiBaseUrl).then((stillValid) => {
-        if (!stillValid) setSignedIn(false);
+      setSettings(() => stored);
+      // Painted from storage, corrected by the API on a definite refusal only:
+      // awaiting the round trip would hold the popup blank on a slow network.
+      void verifyAccessToken(stored.apiBaseUrl).then((valid) => {
+        if (!valid) setTokenRejected(true);
       });
-
       setMicGranted((await microphonePermission()) === 'granted');
 
-      // A failure here reads back as an empty list (`listTranslationContexts`
-      // never throws), which is exactly what hides the picker below — never a
-      // reason this popup fails to render.
-      void listTranslationContexts(stored.apiBaseUrl).then((result) => {
-        setContexts(result.contexts);
-      });
-
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      const url = tab?.url;
-      setSupport(supportOf(url));
-      const found = meetingSiteOf(url);
-      setSite(found);
-      setHost(found ?? (url ? new URL(url).hostname : ''));
-
+      const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
       setEnablement(await loadSiteEnablement());
+      setUrl(active?.url ?? '');
+      setTab({ support: supportOf(active?.url), site: meetingSiteOf(active?.url) });
 
-      // `catch` rather than a throw: with no worker listening this is `undefined`,
-      // which every reader below already treats as "not capturing".
+      // `catch`: with no worker listening this is `undefined`, "not capturing".
       const state = (await chrome.runtime
         .sendMessage({ to: 'worker', type: 'query' })
         .catch(() => undefined)) as OverlayState | undefined;
+      // Read before the state is published, so a capture in another tab never
+      // paints as "this call" for a frame. A failed read keeps "this tab".
+      const capturedTabId = state?.capturing
+        ? await readCapturedTabId().catch(() => undefined)
+        : undefined;
+      setCaptureElsewhere(
+        capturedTabId !== undefined && active?.id !== undefined && capturedTabId !== active.id,
+      );
       setOverlay(state);
       setCaptureKnown(true);
     })();
-  }, []);
+  }, [setSettings]);
 
+  // The setup marks, read now and again whenever the welcome page or the worker
+  // changes one of them — a sign-in finishing while this popup is open moves it
+  // out of the setup state by itself. A failed read stays `undefined`: nothing
+  // shown is the safe answer, since Start must not appear on a guess.
+  useEffect(() => {
+    let current = true;
+    const read = () =>
+      void loadSetupProgress()
+        .then((next) => {
+          if (current) setProgress(next);
+        })
+        .catch((error: unknown) => console.warn('[chatofy] could not read setup progress', error));
+    read();
+    const stop = onSetupProgressChanged(read);
+    return () => {
+      current = false;
+      stop();
+    };
+  }, []);
+  useEffect(() => onSessionStarted(() => setTokenRejected(false)), []);
+
+  const signedIn = progress?.signedIn === true && !tokenRejected;
+  const effectiveProgress = progress && { ...progress, signedIn };
   const capturing = overlay?.capturing ?? false;
   const capturingRef = useRef(capturing);
   capturingRef.current = capturing;
   const apiBaseUrl = settings?.apiBaseUrl;
 
-  /**
-   * Make the held state match the capture, whichever side moved first.
-   *
-   * A running capture reads the pair, the voice and the context once, when it
-   * opens. A change made on another device is therefore kept back while one runs
-   * and lands at the next open instead of halfway through a sentence. One flag
-   * rather than a count so the open-time check and the later transitions cannot
-   * both hold and leave a release short.
-   */
+  /** A running capture holds the account's pair back until it ends. */
   const syncHold = useCallback((running: boolean) => {
     const store = storeRef.current;
     if (!store || heldRef.current === running) return;
@@ -173,31 +152,24 @@ export function usePopup() {
   }, []);
 
   /**
-   * The account's preferences, from the moment the popup opens signed in.
-   *
-   * Started only after the worker has said whether a capture is running, so the
-   * refresh that `start` performs is already held when one is. Its snapshots
-   * (cache first, then the server's) are copied onto the form and the ground;
-   * the cache key is also watched, because the worker writes the pair and the
-   * voice from its own context and this popup must not later write the cache
-   * back with an older copy of them.
+   * The account's preferences, while signed in: the language pair is the one
+   * account setting this popup still edits, and the theme it is drawn in. The
+   * cache key is watched so a pair the worker wrote is not overwritten later.
    */
   useEffect(() => {
-    if (signedIn !== true || !captureKnown || !apiBaseUrl) return;
+    if (!signedIn || !captureKnown || !apiBaseUrl) return;
     const store = createExtensionPreferences(apiBaseUrl);
     storeRef.current = store;
     heldRef.current = false;
     syncHold(capturingRef.current);
 
-    const apply = () => {
+    const unsubscribe = store.subscribe(() => {
       const { preferences } = store.getState();
       setSettings((current) =>
         current ? { ...current, ...syncedFieldsOf(preferences) } : current,
       );
       applyTheme(preferences.theme);
-      setThemeState(preferences.theme);
-    };
-    const unsubscribe = store.subscribe(apply);
+    });
     const onCacheChanged = (
       changes: Record<string, chrome.storage.StorageChange>,
       area: string,
@@ -209,10 +181,6 @@ export function usePopup() {
       store.receive(next as UserPreferences);
     };
     chrome.storage.onChanged.addListener(onCacheChanged);
-
-    // Old per-browser values are forgotten, not carried over.
-    void dropLegacyTheme();
-    void dropLegacySyncedSettings();
     void store.start();
 
     return () => {
@@ -221,243 +189,175 @@ export function usePopup() {
       void store.flush().finally(() => store.dispose());
       storeRef.current = null;
     };
-  }, [signedIn, captureKnown, apiBaseUrl, syncHold]);
+  }, [signedIn, captureKnown, apiBaseUrl, syncHold, setSettings]);
 
   useEffect(() => syncHold(capturing), [capturing, syncHold]);
-  // Both gates, in the order the worker applies them: a tab Chrome cannot capture,
-  // or a platform the user switched off.
-  const captureable = support.ok && runsOn(enablement, site);
 
   /**
-   * The ones the offscreen document is handed at capture time go through the
-   * worker instead of straight to storage, because a running capture has to be
-   * reopened for a change to take effect and only the worker can do that. Writing
-   * them here would leave the popup showing a setting the live capture is not
-   * using — and for `outbound` that contradiction is visible, since the overlay
-   * renders it as status as well.
+   * The worker's copy of the settings it owns: it reopens a running capture on
+   * them, and records `outbound` to this machine — and the pair to the account,
+   * only when one is passed.
    */
-  const pushToWorker = useCallback((next: CaptureSettings) => {
+  const sendToWorker = useCallback((next: CaptureSettings, accountPair?: SessionLanguagePair) => {
     void chrome.runtime
       .sendMessage({
         to: 'worker',
         type: 'settings',
-        languagePair: next.languagePair,
-        voiceGender: next.voiceGender,
+        ...(accountPair ? { languagePair: accountPair } : {}),
         outbound: next.outbound,
         micProcessing: next.micProcessing,
       })
       .catch(() => undefined);
   }, []);
 
-  const change = useCallback(
-    (
-      patch: Partial<
-        Pick<CaptureSettings, 'languagePair' | 'voiceGender' | 'outbound' | 'micProcessing'>
-      >,
-    ) => {
-      // The pair and the voice are the account's: written through the store so the
-      // form, the cache and the server agree, and the worker (which is also sent
-      // the change, to reopen a running capture) finds nothing left to write.
+  /**
+   * A new ACCOUNT pair, for a page that names no room and so has nowhere else
+   * to keep a pick: written through the store and sent to the worker. The voices
+   * follow the new pair's languages' stored voices.
+   */
+  const applyAccountPair = useCallback(
+    (languagePair: SessionLanguagePair) => {
       const store = storeRef.current;
-      if (store && (patch.languagePair || patch.voiceGender)) {
-        const accountPatch = patchFromSynced(store.getState().preferences, {
-          languagePair: patch.languagePair,
-          voiceGender: patch.voiceGender,
-        });
-        if (accountPatch) {
-          store.update(accountPatch);
+      if (store) {
+        const patch = patchFromSynced(store.getState().preferences, { languagePair });
+        if (patch) {
+          store.update(patch);
           void store.flush();
         }
       }
-      setSettings((current) => {
-        // Nothing to send before the first read: the fields this page does not show
-        // would travel as whatever a default says rather than as what is stored.
+      const next = setSettings((current) => {
         if (!current) return current;
-        const next = { ...current, ...patch };
-        // The voice follows the language that is spoken: a new target shows that
-        // language's stored voice, not the previous one's.
-        if (store && patch.languagePair && patch.voiceGender === undefined) {
-          next.voiceGender = syncedFieldsOf(store.getState().preferences).voiceGender;
-        }
-        pushToWorker(next);
-        return next;
+        const merged = { ...current, languagePair };
+        if (store)
+          Object.assign(merged, captureVoicesOf(store.getState().preferences, languagePair));
+        return merged;
       });
-      // Turning the outbound leg on is the moment the microphone starts
-      // mattering, and the moment to say it is still missing — not after a capture
-      // has already started and produced nothing. Re-asked rather than read once,
-      // because the answer changes while this popup is closed.
-      if (patch.outbound !== undefined) {
-        void microphonePermission().then((state) => setMicGranted(state === 'granted'));
-      }
+      if (next) sendToWorker(next, languagePair);
     },
-    [pushToWorker],
+    [setSettings, sendToWorker],
   );
 
   /**
-   * Which saved AI Context this meeting runs under.
-   *
-   * Written to the account, like `setTheme` and unlike `change`: a context
-   * is resolved once at the START of a capture (`MeetingCapture.begin`), not
-   * read live by a running one, so there is no running capture to reopen and
-   * nothing for the worker to do with this until the next `start`.
+   * The reader's pick, for this call: remembered for the room this tab is in,
+   * and what Start sends. The account's pair stays the default for other rooms;
+   * Settings and Welcome are where that is edited. A page that names no room
+   * has only the account to keep a pick in, so there it goes to the account.
    */
-  const setContext = useCallback((contextId: string | undefined) => {
-    const store = storeRef.current;
-    if (store) {
-      store.update({ contextId: contextId ?? null });
-      void store.flush();
-    }
-    setSettings((current) => (current ? { ...current, contextId } : current));
-  }, []);
-
-  /**
-   * Where the extension may run: its own store and its own write path.
-   *
-   * Routing this through the worker's `settings` message would reopen a running
-   * capture — restarting a translation because someone changed a checkbox about a
-   * different platform.
-   */
-  const persistEnablement = useCallback((next: SiteEnablement) => {
-    setEnablement(next);
-    void saveSiteEnablement(next);
-  }, []);
-
-  const setTheme = useCallback((choice: ThemeChoice) => {
-    // Appearance is not a capture setting, so it never reaches the worker: it goes
-    // to the account's document. See src/theme.ts.
-    applyTheme(choice);
-    setThemeState(choice);
-    const store = storeRef.current;
-    if (store) {
-      store.update({ theme: choice });
-      void store.flush();
-    }
-  }, []);
-
-  /**
-   * Exchange credentials for a token and keep it.
-   *
-   * The popup is where this happens because it is the extension's only page: a
-   * capture cannot open its socket without a token, and there is nowhere else
-   * for someone to supply one.
-   */
-  const submitSignIn = useCallback(
-    (email: string, password: string) => {
-      void (async () => {
-        if (!settings) return;
-        setSigningIn(true);
-        setSignInError(undefined);
-        const result = await signIn(settings.apiBaseUrl, email, password);
-        setSigningIn(false);
-        if (result.ok) {
-          setSignedIn(true);
-          return;
-        }
-        setSignInError(result.message);
-      })();
+  const changePair = useCallback(
+    (languagePair: SessionLanguagePair) => {
+      setCallPair(languagePair);
+      void rememberRoomPairThroughWorker(url, languagePair)
+        .then((remembered) => {
+          setRoomHint(remembered ? 'remembered' : undefined);
+          if (!remembered) {
+            setCallPair(undefined);
+            applyAccountPair(languagePair);
+          }
+        })
+        .catch((error: unknown) =>
+          console.warn('[chatofy] could not remember the languages for this call', error),
+        );
     },
-    [settings],
+    [applyAccountPair, url],
   );
 
-  const signOut = useCallback(() => {
-    void (async () => {
-      // Told to the API as well as forgotten here: this browser's refresh token
-      // outlives its access token by weeks, and a sign-out that only dropped the
-      // local copy would leave a renewable credential on a machine someone has
-      // just walked away from. Aliased on import because the popup's own action
-      // has the name the button reads.
-      // The store is dropped first and its cache with it, so nothing it still
-      // holds is written back after the tokens' own clean-up has run.
-      await storeRef.current?.dispose(true);
-      await endSession(settings?.apiBaseUrl);
-      setSignedIn(false);
-      // A capture already running keeps its socket — the token was checked at
-      // the upgrade and is not re-checked — so it is stopped rather than left
-      // running under an identity this machine no longer holds.
-      await chrome.runtime.sendMessage({ to: 'worker', type: 'stop' }).catch(() => undefined);
-      setOverlay(IDLE_OVERLAY);
-    })();
-  }, [settings]);
+  /** Whether the user's own speech is translated into the call. This machine's, not the account's. */
+  const setOutbound = useCallback(
+    (outbound: boolean) => {
+      const next = setSettings((current) => (current ? { ...current, outbound } : current));
+      if (next) sendToWorker(next);
+    },
+    [setSettings, sendToWorker],
+  );
 
   const toggleCapture = useCallback(() => {
     void (async () => {
-      // Saved before starting, not after: the worker reads settings from storage
-      // when it opens the offscreen document, so an unsaved change would start a
-      // capture with the previous language pair.
-      //
-      // `apiBaseUrl` is dropped rather than carried: the compile decides it and
-      // `saveSettings` refuses it. `reportMetrics` IS carried — its checkbox is
-      // gone but the worker and the realtime client still read the flag, so a save
-      // that dropped it would reset it because someone picked a different voice.
+      // Saved first: the worker reads settings from storage when it opens the
+      // offscreen document. `apiBaseUrl` is the build's and `saveSettings` refuses it.
       if (settings) {
         const { apiBaseUrl: _ignored, ...writable } = settings;
         await saveSettings(writable);
       }
-
+      setTransient(undefined);
       if (capturing) {
         await chrome.runtime.sendMessage({ to: 'worker', type: 'stop' }).catch(() => undefined);
-        setTransient(undefined);
         setOverlay(IDLE_OVERLAY);
         return;
       }
-
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab?.id === undefined) {
-        setTransient('No tab to capture.');
+      const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (active?.id === undefined) {
+        setTransient(t('extension.status.noTab'));
         return;
       }
+      const languagePair = startPairToSend(url, callPair, settings?.languagePair);
       await chrome.runtime
-        .sendMessage({ to: 'worker', type: 'start', tabId: tab.id })
+        .sendMessage({
+          to: 'worker',
+          type: 'start',
+          tabId: active.id,
+          ...(languagePair ? { languagePair } : {}),
+        })
         .catch(() => undefined);
-      // Reported optimistically. The popup is usually closed before capture
-      // finishes opening, and the overlay carries the real answer, including any
-      // failure.
-      setTransient(undefined);
+      setCaptureElsewhere(false);
+      // Optimistic: the popup usually closes before capture opens, and the
+      // overlay carries the real answer, including any failure.
       setOverlay({
         capturing: true,
         lines: [],
-        // What the offscreen document reports will replace this; the popup is
-        // usually closed before it arrives.
         outbound: settings?.outbound ? 'monitor' : 'off',
         errors: {},
       });
     })();
-  }, [capturing, settings]);
+  }, [capturing, settings, callPair, url]);
+
+  const view = popupView({
+    progress: effectiveProgress,
+    captureKnown,
+    overlay,
+    tab,
+    enablement,
+    captureElsewhere,
+  });
+
+  /**
+   * A room this machine remembers opens on its pair, once, when the popup is
+   * ready to start there — never over a running capture, which keeps the pair
+   * it runs on. Shown, and carried by Start, for this call only: the account's
+   * pair is not touched, so a room with no memory still opens on the default.
+   */
+  const settingsLoaded = settings !== undefined;
+  useEffect(() => {
+    if (restoreTriedRef.current || view.kind !== 'ready' || !settingsLoaded) return;
+    restoreTriedRef.current = true;
+    void readRoomPair(url).then((remembered) => {
+      if (!remembered) return;
+      setRoomHint('restored');
+      // A pick made while the read was out wins over the memory it replaces.
+      setCallPair((picked) => picked ?? remembered);
+    });
+  }, [view.kind, settingsLoaded, url]);
 
   return {
-    consentRequired,
+    view,
     signedIn,
-    signInError,
-    signingIn,
-    theme,
     settings,
-    contexts,
-    enablement,
-    support,
-    site,
-    host,
-    capturing,
-    captureable,
-    // Only while the outbound leg is on. Chrome grants the microphone to the
-    // extension, not to a meeting, so asking someone who has not turned that
-    // leg on is asking for something they have no use for.
+    /** The pair this call runs on: the room's, a pick here, or the account's. */
+    pair: callPair ?? settings?.languagePair,
+    url,
+    overlay,
+    transient,
+    roomHint,
+    // Only while the outbound leg is on: Chrome grants the
+    // microphone to the extension, and nobody else needs to be asked for it.
     microphoneNeeded: Boolean(settings?.outbound) && !micGranted,
-    status: transient ?? statusMessage({ overlay, capturing, captureable, site, enablement }),
     actions: {
-      change,
-      setContext,
-      setTheme,
-      setRunEnabled: (enabled: boolean) => persistEnablement({ ...enablement, enabled }),
-      setSiteEnabled: (target: MeetingSite, on: boolean) =>
-        persistEnablement(withSiteEnabled(enablement, target, on)),
-      // Opens a tab and lets this popup die with it. The prompt takes focus, and a
-      // popup that has lost focus is already closing — trying to keep this one
-      // alive to report the outcome would race Chrome for it and lose. The grant
-      // page reports it instead.
-      allowMicrophone: () => void openMicrophonePermissionPage(),
-      submitSignIn,
-      signOut,
+      changePair,
+      setOutbound,
       toggleCapture,
+      // Opens a tab, which closes this popup; the grant page reports the outcome.
+      allowMicrophone: () => void openMicrophonePermissionPage(),
     },
   };
 }
+
+export type PopupModel = ReturnType<typeof usePopup>;

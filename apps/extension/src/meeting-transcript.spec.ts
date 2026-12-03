@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { languagePairOf, reversePair, type LanguagePair } from '@chatofy/types';
+import { languagePairOf, reversePair, type LanguageCode, type LanguagePair } from '@chatofy/types';
 import { MeetingTranscript } from './meeting-transcript';
 
 /**
@@ -35,6 +35,7 @@ const finished = (
   id: string,
   sourceText: string,
   translations: Record<string, string>,
+  sourceLanguages: LanguageCode[] = [pairOf(leg).source],
 ) => {
   transcript.apply(leg, {
     type: 'server.transcript.final',
@@ -43,7 +44,7 @@ const finished = (
       id: `seg-${id}`,
       sessionId: id,
       speakerRole: 'speaker_a',
-      sourceLanguages: [pairOf(leg).source],
+      sourceLanguages,
       translations,
       sourceText,
       audioUrl: null,
@@ -147,5 +148,96 @@ describe('MeetingTranscript', () => {
     finished(transcript, 'inbound', 'they-1', 'xin chào', { en: 'hello', vi: 'xin chào' });
 
     expect(transcript.lines()[0]?.targetText).toBe('hello');
+  });
+
+  // A timestamp shown beside a line must not move as the line grows.
+  it('stamps each line with when it was first seen, and keeps that stamp', () => {
+    let now = 1_000;
+    const transcript = new MeetingTranscript(() => now);
+    transcript.clear(MEETING_PAIR);
+    said(transcript, 'inbound', 'they-1');
+    expect(transcript.lines()[0]?.at).toBe(1_000);
+
+    now = 5_000;
+    said(transcript, 'outbound', 'me-1');
+    finished(transcript, 'inbound', 'they-1', 'hello', { vi: 'xin chào' });
+    const lines = transcript.lines();
+    expect(lines.find((line) => line.sessionId === 'they-1')?.at).toBe(1_000);
+    expect(lines.find((line) => line.sessionId === 'me-1')?.at).toBe(5_000);
+    expect(transcript.lines().map((line) => line.at)).toEqual(lines.map((line) => line.at));
+  });
+
+  it('reads the target of an auto-detected meeting', () => {
+    const transcript = new MeetingTranscript();
+    transcript.clear({ source: 'detect', target: 'vi' });
+    finished(transcript, 'inbound', 'they-1', 'hello', { en: 'hello', vi: 'xin chào' });
+    finished(transcript, 'outbound', 'me-1', 'xin chào', { en: 'hello there', vi: 'xin chào' });
+
+    const lines = transcript.lines();
+    expect(lines.find((line) => line.sessionId === 'they-1')?.targetText).toBe('xin chào');
+    expect(lines.find((line) => line.sessionId === 'me-1')?.targetText).toBe('hello there');
+  });
+
+  it('shows a detected turn said in the target as its own words, marked to print once', () => {
+    const transcript = new MeetingTranscript();
+    transcript.clear({ source: 'detect', target: 'vi' });
+    // The server sends no translation for a turn already in the target.
+    finished(transcript, 'inbound', 'they-1', 'chào cả nhà', {}, ['vi']);
+    finished(transcript, 'inbound', 'they-2', 'hello', { vi: 'xin chào' }, ['en']);
+
+    const [same, other] = transcript.lines();
+    expect(same).toMatchObject({ targetText: 'chào cả nhà', inTarget: true });
+    expect(other?.targetText).toBe('xin chào');
+    expect(other?.inTarget).toBeUndefined();
+  });
+
+  it('keeps a turn in another language pending when its translation is missing', () => {
+    const transcript = new MeetingTranscript();
+    transcript.clear({ source: 'detect', target: 'vi' });
+    finished(transcript, 'inbound', 'they-1', 'hello', {}, ['en']);
+
+    const [line] = transcript.lines();
+    expect(line?.targetText).toBe('');
+    expect(line?.inTarget).toBeUndefined();
+  });
+  it('says which language each side spoke in, from the declared pair', () => {
+    const transcript = meeting();
+    said(transcript, 'inbound', 'they-1');
+    finished(transcript, 'outbound', 'me-1', 'xin chào', { en: 'hello' });
+
+    const languages = Object.fromEntries(
+      transcript.lines().map((line) => [line.sessionId, line.language]),
+    );
+    expect(languages).toEqual({ 'they-1': 'en', 'me-1': 'vi' });
+  });
+
+  it('says what a detected turn was said in once the server decides, and nothing before', () => {
+    const transcript = new MeetingTranscript();
+    transcript.clear({ source: 'detect', target: 'vi' });
+    transcript.apply('inbound', {
+      type: 'server.transcript.partial',
+      sessionId: 'they-1',
+      text: 'hello',
+      speaker: 'speaker_a',
+      languagePair: { source: 'detect', target: 'vi' },
+    });
+    expect(transcript.lines()[0]?.language).toBeUndefined();
+
+    transcript.apply('inbound', {
+      type: 'server.transcript.partial',
+      sessionId: 'they-1',
+      text: 'hello there',
+      speaker: 'speaker_a',
+      languagePair: { source: 'detect', target: 'vi' },
+      language: 'en',
+    });
+    expect(transcript.lines()[0]?.language).toBe('en');
+
+    finished(transcript, 'inbound', 'they-2', 'chào', {}, ['vi']);
+    finished(transcript, 'inbound', 'they-3', 'hello chào', { vi: 'chào' }, ['en', 'vi']);
+    const byId = Object.fromEntries(transcript.lines().map((line) => [line.sessionId, line]));
+    expect(byId['they-2']?.language).toBe('vi');
+    // A mixed turn is labelled with neither half.
+    expect(byId['they-3']?.language).toBeUndefined();
   });
 });

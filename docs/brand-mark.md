@@ -8,7 +8,7 @@ Lotus **5a, "Ba cánh"**: two side petals turned ±42° about a shared base, and
 centre petal in front. The geometry is data in `packages/ui/src/brand-mark.ts` — a
 64-unit square, the two petal paths, the angle, the base, the gap widths and the
 gradient stops — and every surface builds its own drawing from it: `BrandMark` in
-`@chatofy/ui/react` for web and the popup, `createElementNS` in the overlay (which
+`@chatofy/ui/react` for web, the popup and the extension pages, `createElementNS` in the overlay (which
 parses no markup), the out-of-tree exporter for rasters, and `apps/web/app/icon.svg` as
 inlined literals.
 
@@ -35,7 +35,7 @@ then the toolbar icon reads as a blob on a non-HiDPI display.
 The size rule exists because the dawn centre petal disappears when small.
 
 - **Wordmark.** "chatofy", lowercase, Newsreader 500. Web sets it as live text so it
-  selects and scales. Surfaces without Newsreader — the popup, and every raster — use
+  selects and scales. Surfaces without Newsreader — the popup, the extension pages, and every raster — use
   the outlined path in `packages/ui/src/brand-wordmark.ts`, generated from a sha-pinned
   Newsreader at wght 500, opsz 24. **Auth mail is the exception**: its wordmark is live
   text in Georgia (Newsreader first, for the rare reader who has it), because an image
@@ -45,7 +45,7 @@ The size rule exists because the dawn centre petal disappears when small.
   strip. It inlines the geometry as literals, so `apps/web/src/design/brand-mark-parity.spec.ts`
   holds it to `brand-mark.ts`. `favicon.ico` is the night tile, because a browser that ignores the SVG
   cannot swap colours for a dark tab strip either.
-- **Auth mail.** The HTML part of every auth mail (`apps/api/src/modules/mail/branded-mail-layout.ts`)
+- **Auth mail.** The HTML part of every auth mail (`apps/api/src/libs/mail/branded-mail-layout.ts`)
   leads with `apps/web/public/email/chatofy-mark@2x.png`: the `full` mark on the same
   rounded night tile as the extension icon (128×128, radius 28), shown at 36 CSS px and
   loaded from `WEB_BASE_URL` because a mail cannot inline SVG. Not `dawn`: a raster cannot

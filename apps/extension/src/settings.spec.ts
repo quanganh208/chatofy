@@ -2,7 +2,8 @@ import { DEFAULT_MIC_PROCESSING } from '@chatofy/types';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PREFERENCES_KEY } from './preferences-cache';
 import { defaultUserPreferences } from '@chatofy/types';
-import { dropLegacySyncedSettings, loadSettings, saveSettings } from './settings';
+import { applyLocale } from './i18n';
+import { loadSettings, saveSettings } from './settings';
 
 /**
  * `settings.ts` is the only module under `src/` that reaches for a Chrome API
@@ -61,9 +62,11 @@ describe('loadSettings', () => {
   });
 
   it('fills every field when nothing has been stored', async () => {
+    applyLocale('vi');
     const settings = await loadSettings();
     expect(settings.languagePair).toEqual({ source: 'en', target: 'vi' });
-    expect(settings.voiceGender).toBeDefined();
+    expect(settings.voice).toEqual({ speak: true, gender: 'female', speed: 1, volume: 1 });
+    expect(settings.outboundVoice).toEqual({ gender: 'female', speed: 1 });
     expect(settings.apiBaseUrl).toMatch(/^https?:\/\//);
     expect(settings.outbound).toBe(false);
     expect(settings.contextId).toBeUndefined();
@@ -79,10 +82,24 @@ describe('loadSettings', () => {
       contextId: 'old',
       direction: 'zh_to_en',
     });
+    applyLocale('vi');
     const settings = await loadSettings();
     expect(settings.languagePair).toEqual({ source: 'en', target: 'vi' });
-    expect(settings.voiceGender).toBe('female');
+    expect(settings.voice.gender).toBe('female');
     expect(settings.contextId).toBeUndefined();
+  });
+
+  /**
+   * An account that never chose a pair: the user is taken to speak the
+   * interface language, and the others the other identifiable one.
+   */
+  it.each([
+    ['vi', { source: 'en', target: 'vi' }],
+    ['en', { source: 'vi', target: 'en' }],
+    ['zh', { source: 'en', target: 'zh' }],
+  ] as const)('guesses the pair from the %s interface on a first run', async (locale, pair) => {
+    applyLocale(locale);
+    expect((await loadSettings()).languagePair).toEqual(pair);
   });
 
   it('reads the pair, voice and context from the cached account preferences', async () => {
@@ -91,12 +108,28 @@ describe('loadSettings', () => {
       ...prefs,
       contextId: 'ctx-1',
       pairs: { ...prefs.pairs, extension: VI_TO_EN },
-      voices: { en: { gender: 'male' } },
+      voices: { en: { gender: 'male', speed: 1.5 }, vi: { voice: 'vi-1', volume: 0.4 } },
     });
     const settings = await loadSettings();
     expect(settings.languagePair).toEqual(VI_TO_EN);
-    expect(settings.voiceGender).toBe('male');
+    expect(settings.voice).toEqual({ speak: true, gender: 'male', speed: 1.5, volume: 1 });
+    // The user speaks Vietnamese to a meeting read in English: their leg is
+    // spoken with the Vietnamese voice, but not at its volume: that is how loud
+    // the reader listens to Vietnamese, not how loud the meeting hears them.
+    expect(settings.outboundVoice).toEqual({ gender: 'female', voice: 'vi-1', speed: 1 });
     expect(settings.contextId).toBe('ctx-1');
+  });
+
+  it('reads an auto-detected pair as stored', async () => {
+    const prefs = defaultUserPreferences('en');
+    store.set(PREFERENCES_KEY, {
+      ...prefs,
+      pairs: { ...prefs.pairs, extension: { source: 'detect', target: 'vi' } },
+      voices: { en: { gender: 'male' } },
+    });
+    const settings = await loadSettings();
+    expect(settings.languagePair).toEqual({ source: 'detect', target: 'vi' });
+    expect(settings.outboundVoice.gender).toBe('male');
   });
 
   const ALL_ON = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -158,25 +191,5 @@ describe('saveSettings', () => {
     const settings = await loadSettings();
     expect(settings.reportMetrics).toBe(true);
     expect(settings.outbound).toBe(true);
-  });
-});
-
-describe('dropLegacySyncedSettings', () => {
-  it('removes the fields the account owns and keeps the rest', async () => {
-    store.set(KEY, {
-      languagePair: VI_TO_EN,
-      voiceGender: 'male',
-      contextId: 'x',
-      direction: 'a',
-      mode: 'b',
-      outbound: true,
-    });
-    await dropLegacySyncedSettings();
-    expect(store.get(KEY)).toEqual({ outbound: true });
-  });
-
-  it('does nothing when nothing is stored', async () => {
-    await dropLegacySyncedSettings();
-    expect(store.has(KEY)).toBe(false);
   });
 });

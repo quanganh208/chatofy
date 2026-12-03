@@ -1,88 +1,114 @@
 /**
  * The language pair: where the speech comes from, a swap, and what it becomes.
- * Each side opens a short list. Locked while a conversation runs, because the
+ *
+ * Two quiet buttons with a caption over the language, and a round swap between them
+ * that stays above both, as on web. Each side opens a sheet of choices. In two-way
+ * mode only the languages two-way can run with are offered, and Auto-detect is not,
+ * since every turn is identified anyway. Locked while a conversation runs, because the
  * pair is stamped into the session at start.
  */
 
 import { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Text } from '@/components/ui/text';
-import { createTranslator, en } from '@chatofy/i18n';
+import { Pressable, View } from 'react-native';
 import { ArrowLeftRight } from 'lucide-react-native';
+import { AUTO_DETECT, type LanguageCode, type SessionLanguagePair } from '@chatofy/types';
+import type { Translate } from '@chatofy/i18n';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { useLocale, useT } from '@/i18n/locale-provider';
+import { cn } from '@/lib/utils';
+import { selectionTick } from '@/native/optional-native';
+import { languageNameKey, sentenceLanguageName } from '@/translate/status-text';
 import {
-  AUTO_DETECT,
-  LANGUAGE_CODES,
-  type LanguageCode,
-  type SessionLanguagePair,
-} from '@chatofy/types';
-import { space, radius, fontSize, fontWeight } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
-import { languageNameKey } from '@/translate/status-text';
-import {
+  pairForMode,
   sourceChoices,
   swapPair,
+  targetChoices,
   withSource,
   withTarget,
+  type ConversationMode,
   type SourceChoice,
 } from '@/translate/translate-mode';
 import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { ListRow } from '@/ui/components/list-row';
-
-const t = createTranslator(en);
+import { useElevation } from '@/ui/elevation';
 
 interface LanguageBarProps {
   pair: SessionLanguagePair;
+  mode: ConversationMode;
   locked: boolean;
   onChange: (pair: SessionLanguagePair) => void;
 }
 
 type OpenSheet = 'source' | 'target' | null;
 
-function sourceLabel(choice: SourceChoice): string {
+function sourceLabel(t: Translate, choice: SourceChoice): string {
   return choice === AUTO_DETECT ? t('web.translate.autoDetect') : t(languageNameKey(choice));
 }
 
-export function LanguageBar({ pair, locked, onChange }: LanguageBarProps) {
-  const { colors } = useTheme();
+export function LanguageBar({ pair, mode, locked, onChange }: LanguageBarProps) {
+  const t = useT();
+  const { locale } = useLocale();
+  const lift = useElevation('sm');
   const [open, setOpen] = useState<OpenSheet>(null);
   const swapped = swapPair(pair);
+  const canSwap = !locked && swapped !== null;
+  // Every change passes through the mode's rule, so two-way never holds a pair it cannot run.
+  const choose = (next: SessionLanguagePair) => {
+    onChange(pairForMode(next, mode));
+    setOpen(null);
+  };
 
   const side = (which: 'source' | 'target', label: string, caption: string) => (
-    <TouchableOpacity
-      style={[styles.side, { borderColor: colors.border }]}
+    <Pressable
       disabled={locked}
       onPress={() => setOpen(which)}
       accessibilityRole="button"
       accessibilityLabel={`${caption}: ${label}`}
       accessibilityState={{ disabled: locked }}
+      style={locked ? undefined : lift}
+      className={cn(
+        'min-h-14 flex-1 justify-center gap-1 rounded-md border border-border px-4 py-2',
+        locked ? 'bg-muted active:bg-muted' : 'bg-secondary active:bg-accent-subtle',
+        which === 'target' && 'items-end',
+      )}
     >
-      <Text style={[styles.caption, { color: colors.textSecondary }]}>{caption}</Text>
-      <Text style={[styles.label, { color: colors.text }]} numberOfLines={1}>
+      <Text className="text-xs font-medium uppercase text-muted-foreground">{caption}</Text>
+      <Text className="text-md font-semibold" numberOfLines={1}>
         {label}
       </Text>
-    </TouchableOpacity>
+    </Pressable>
   );
 
   return (
-    <View style={styles.row}>
-      {side('source', sourceLabel(pair.source), t('web.translate.languagePairSource'))}
-      <TouchableOpacity
-        style={styles.swap}
-        disabled={locked || swapped === null}
-        onPress={() => swapped && onChange(swapped)}
+    <View className="flex-row items-center">
+      {side('source', sourceLabel(t, pair.source), t('web.translate.languagePairSource'))}
+      <Pressable
+        disabled={!canSwap}
+        onPress={() => {
+          if (!swapped) return;
+          selectionTick();
+          onChange(pairForMode(swapped, mode));
+        }}
         accessibilityRole="button"
         accessibilityLabel={
           swapped
             ? t('web.translate.languagePairSwap', {
-                from: t(languageNameKey(pair.target)),
-                to: sourceLabel(pair.source),
+                from: sentenceLanguageName(locale, t(languageNameKey(pair.target))),
+                to: sentenceLanguageName(locale, sourceLabel(t, pair.source)),
               })
             : t('web.translate.languagePairSwapDetect')
         }
-        accessibilityState={{ disabled: locked || swapped === null }}
+        accessibilityState={{ disabled: !canSwap }}
+        style={canSwap ? lift : undefined}
+        // Overlaps both sides by a little, so it reads as the hinge between them.
+        className="z-10 -mx-2 h-12 w-12 items-center justify-center rounded-full border border-border bg-card active:bg-muted"
       >
-        <ArrowLeftRight size={22} color={locked || swapped === null ? colors.muted : colors.text} />
-      </TouchableOpacity>
+        <Icon
+          as={ArrowLeftRight}
+          className={canSwap ? 'text-foreground' : 'text-muted-foreground'}
+        />
+      </Pressable>
       {side('target', t(languageNameKey(pair.target)), t('web.translate.languagePairTarget'))}
 
       <BottomSheet
@@ -91,15 +117,12 @@ export function LanguageBar({ pair, locked, onChange }: LanguageBarProps) {
         closeLabel={t('web.history.cancel')}
         onClose={() => setOpen(null)}
       >
-        {sourceChoices(pair.target).map((choice) => (
+        {sourceChoices(pair.target, mode).map((choice) => (
           <ListRow
             key={choice}
-            title={sourceLabel(choice)}
+            title={sourceLabel(t, choice)}
             selected={choice === pair.source}
-            onPress={() => {
-              onChange(withSource(pair, choice));
-              setOpen(null);
-            }}
+            onPress={() => choose(withSource(pair, choice))}
           />
         ))}
       </BottomSheet>
@@ -110,40 +133,15 @@ export function LanguageBar({ pair, locked, onChange }: LanguageBarProps) {
         closeLabel={t('web.history.cancel')}
         onClose={() => setOpen(null)}
       >
-        {LANGUAGE_CODES.map((code: LanguageCode) => (
+        {targetChoices(mode).map((code: LanguageCode) => (
           <ListRow
             key={code}
             title={t(languageNameKey(code))}
             selected={code === pair.target}
-            onPress={() => {
-              onChange(withTarget(pair, code));
-              setOpen(null);
-            }}
+            onPress={() => choose(withTarget(pair, code))}
           />
         ))}
       </BottomSheet>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  side: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.md,
-    minHeight: 56,
-    justifyContent: 'center',
-  },
-  caption: { fontSize: fontSize.xs, textTransform: 'uppercase' },
-  label: { fontSize: fontSize.md, fontWeight: fontWeight.medium },
-  swap: {
-    padding: space.sm,
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

@@ -14,12 +14,13 @@
  * elevated surface (the UI review rules in .claude/rules/development-rules.md).
  */
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandMark } from '@/components/brand/brand-mark';
 import { BrandWordmark } from '@/components/brand/brand-wordmark';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { useT } from '@/i18n/locale-provider';
 
 interface AuthScreenProps {
   title: string;
@@ -29,10 +30,11 @@ interface AuthScreenProps {
 }
 
 export function AuthScreen({ title, description, children }: AuthScreenProps) {
+  const t = useT();
   return (
     <SafeAreaView className="flex-1 bg-background">
       <View
-        className="flex-row items-center gap-2 border-b border-border px-6 py-4"
+        className="flex-row items-center gap-2 px-6 py-4"
         accessible
         role="img"
         aria-label="Chatofy"
@@ -46,6 +48,11 @@ export function AuthScreen({ title, description, children }: AuthScreenProps) {
       >
         <ScrollView contentContainerClassName="grow px-6 py-8" keyboardShouldPersistTaps="handled">
           <View className="w-full max-w-[480px] gap-8 self-center">
+            {/* The lotus and the promise web's landing makes, before any form. */}
+            <View className="items-center gap-4 pb-2">
+              <BrandMark size={64} />
+              <Text className="text-center text-md text-prose">{t('web.landing.heroTitle')}</Text>
+            </View>
             <View className="gap-2">
               <Text variant="h1">{title}</Text>
               {description ? (
@@ -86,6 +93,7 @@ interface AuthSubmitProps {
 export function AuthSubmit({ label, busyLabel, busy, onPress }: AuthSubmitProps) {
   return (
     <Button onPress={onPress} aria-disabled={busy} aria-busy={busy}>
+      {busy ? <ActivityIndicator className="text-primary-foreground" /> : null}
       <Text>{busy ? busyLabel : label}</Text>
     </Button>
   );

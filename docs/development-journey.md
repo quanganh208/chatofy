@@ -1737,7 +1737,7 @@ intelligibility.
 
 The next step in the product, independent of any engine swap: have
 `services/local-tts` call `infer_stream`, seed that call, and revisit the clause
-splitter in `apps/api/src/modules/translate/audio/clause-splitter.ts` — it exists to
+splitter in `apps/api/src/services/realtime-translate/translate/audio/clause-splitter.ts` — it exists to
 work around exactly the streaming API the engine already has.
 
 The full report was removed from the repo together with the `plans/` tree. The
@@ -2504,7 +2504,7 @@ Measured as old against new ITN, line by line, every changed line read by hand:
 
 The first version changed 31 vicappunc lines and nearly all were wrong, which is what shaped the guards: a letter glued to a numeral is a unit (`15h`, `4d`); a lone `một`, `năm` or `ba` with a word after it is the article or the year (`vitamin c một thời gian`, `viêm gan c năm ngoái`); a classifier after the number is a count (`b hai tháng`); runs of consonants are abbreviations (`đc`, `bs`, `ml`, and the recognizer's own `kg`). A code review then found four more by hand, none in any corpus: a closing `không` folded in as a zero reversed the sentence (`phòng a hai không có ai` → `phòng A20 có ai`), a closing `năm` became a digit (`trại giam a hai mươi năm` → `A25`), the verbs `bê` and `xê` read as a trailing letter (`lên tầng hai bê đồ` → `2B đồ`), and a marker vouched across a full stop (`ở tầng. Mờ hai hôm nay` → `M2`). Each now has a spec. The one left is `acid folic m hai`, a chat abbreviation the recognizer does not write. What it costs: `F0` (indistinguishable from `phòng a không có ai`), `f một rất hấp dẫn` (the article guard), and multi-letter spellings like `vê tê vê ba`.
 
-Reproduce: the specs in `apps/api/src/modules/translate/providers/vietnamese-inverse-normalize.spec.ts`; `node benchmarks/stt/scripts/itn_holdout_check.mjs`; `node benchmarks/stt/scripts/itn_roundtrip_recall.mjs`.
+Reproduce: the specs in `apps/api/src/services/realtime-translate/translate/providers/vietnamese-inverse-normalize.spec.ts`; `node benchmarks/stt/scripts/itn_holdout_check.mjs`; `node benchmarks/stt/scripts/itn_roundtrip_recall.mjs`.
 
 ## Video conferencing: a mediasoup PoC, then a flagged build (05/10–25/10/2026)
 
@@ -2885,3 +2885,77 @@ The guard (`2 × draft + 40`) threw away restored sentences because a draft that
 - **A replay of the 162 judged turns found no runaway at all:** 0 of 162 raw answers ran over either bound, which puts the rate below about 2.3%. It also found no fresh restore, so its regression check is inconclusive (no answer rejected today, nothing to judge). That is allowed by the bars, and the claim rests on the held-out set.
 - **Chinese targets keep the draft bound,** because a zh translation is much shorter than its source.
 - **Spend:** 162 of 170 Command Code calls, $0 of judge spend.
+
+## The polish invented COVID; en→vi edits can no longer add an unsupported capitalised name or number (20/11/2026)
+
+A prod en→vi conversation (an IELTS mock interview, 268 s, 50 turns) was checked against a Scribe v2 transcript and the `claude-opus-5-5` judge, 3 repeats each. Two turns (4%) carried a serious error and 42% a minor one, which matches the 2026-11-02 en→vi baseline.
+
+- **One serious error was invented, not misheard.** The interviewer said "since h- uh, childhood?". The client's 8 s ceiling cut fell in the 280 ms pause after "h-", so the turn was heard as "Have your hobbies changed since hoping?", and "childhood?" opened the next turn under the other speaker. The saved line read "kể từ khi đại dịch COVID-19 xảy ra".
+- **Replay put the invention in the polish, not the translator.** `deepseek-v4-flash-fast` translated the turn literally 10 of 10 times without context, and 4 of 5 with it (once "kết hôn"). `gpt-5.6-sol`, on the prod prompt, turned that literal draft into COVID 5 of 5 times, and kept a COVID draft 5 of 5. The voice reads the draft, so the listener heard "hy vọng"; only the saved and displayed line was wrong.
+- **Two prompt rewrites did not stop it.** "Never add a name, event or fact the transcript lacks" still gave COVID 2 of 5 times, while it kept the needed repair "depends on the league" → "tùy từng tuần" (3 of 3). "A repair must sound like what was heard" gave COVID 5 of 5.
+- **A guard on new names cannot run on vi→en.** An offline version of the check, run on every direction and rejecting an edit that adds a digit, or a capital past a sentence's first word, absent from the transcript, the draft and the context, rejected 19 of 78 vi→en and vi→zh rewrites in the stored prod-polisher replay. Those include the best name repairs ("mode of adrec" → "Dario Amodei of Anthropic", "VDI" → "VNeID").
+- **Shipped: the guard on en→vi only** (`packages/ai-providers/src/text/polish-unsupported-names.ts`). The name repairs seen in the replay were all vi→en; none of the 56 en→vi rewrites needed one. On the stored replay, the shipped function rejects 0 of 56 en→vi rewrites, which puts its false-rejection rate below about 5%, and it touches no other direction. It rejects all 12 recorded COVID answers. Those come from one incident, so this shows the guard catches that form, not a recall figure.
+- **Rejections are now visible.** A polish discarded by any guard logs `rejected=empty|length|script|name` on its `llm kind=polish` line. Before this, every guard returned null silently.
+- **Known gaps:**
+  - The guard catches the form of an invention, not the act. An invented event in lower case ("kể từ khi đại dịch xảy ra") still passes, and so does a name that opens a sentence without a digit.
+  - It fails closed, keeping the draft, on some real edits: words turned into digits ("hai mươi lăm" → "25"), "5 giờ chiều" → "17 giờ", and exonym swaps ("Hoa Kỳ" → "Mỹ").
+  - The `rejected=name` rate on prod decides whether to widen it.
+- **Recorded, not fixed:**
+  - The ceiling cut is the root cause, and 18 of 58 server turns in this interview were forced cuts.
+  - Parakeet heard a 0.6 s "Okay." as "Don't care." ("Không quan tâm"), the other serious error.
+  - Short dictated phrases were split into pieces translated and spoken alone ("describe a time" / "when you helped a stranger").
+  - The speaker split left "Yes, I understand." (140 ms gap) inside the interviewer's turn.
+- **Spend:** 41 Command Code calls, 1 Scribe call and $1.58 of judge spend.
+
+## The 8 s ceiling cut was not the cause; a sub-300 ms handoff was, and no split rule for it shipped (20/11/2026)
+
+The entry above blamed the ceiling cut for "since hoping?". Replaying the recording through the capture pump and the real planner says otherwise.
+
+- **The cut lands in real pauses.** All 15 replayed forced cuts in that interview fall in 280–980 ms gaps by Scribe timing; none is inside a word. Over 10 diarized recordings, 22 of 138 forced cuts have a speaker change within 2 s after them, and only 3 of those changes come at a gap under 300 ms. A wider quiet requirement would still have cut at the incident's 280 ms stammer pause.
+- **The defect was the handoff.** The next turn opened with the interviewer's "uh, childhood?" and the candidate followed 260 ms later. The speaker split only considers pauses of 300 ms or more, found none, and the whole turn went to the candidate, so the two halves of the question never shared a speaker and were never repaired together.
+- **The span-majority ruler cannot judge a pause floor.** It credits every span with its own majority speaker, so more splits score better by construction (the 161 → 102 number recorded on 03/11). A fair ruler sends the spans through the real client clusterer (`auto-attribution.ts`, settle path), maps clusters one-to-one to Scribe speakers and scores every word. On it, over 10 recordings and 4,525 words:
+
+  | Floor                                                                              | Wrong words | Spans | Same-speaker carves | Changes caught | New phantom on mono audio |
+  | ---------------------------------------------------------------------------------- | ----------- | ----- | ------------------- | -------------- | ------------------------- |
+  | 300 (shipped)                                                                      | 388         | 145   | 10                  | 60 / 113       | —                         |
+  | 260                                                                                | 365         | 183   | 20                  | 70 / 113       | 1 of 7                    |
+  | 200                                                                                | 349         | 217   | 31                  | 73 / 113       | 1 of 7                    |
+  | 200 only after a forced cut                                                        | 383         | 153   | 12                  | 61 / 113       | 0                         |
+  | 300, plus a 260–300 ms pause when both flanks are ≥ 500 ms and their cosine < 0.20 | 365         | 167   | 13                  | 70 / 113       | 0 of 7                    |
+
+- **The banded rule passed two of three bars and failed the third.** Decoding its 13 changed turns piece by piece with the prod models cost no words (21 vs 23 errors over 242 words), and its 4 new wordless pieces decoded empty. But the cosines it admits sit on the bar: 5 of 14 at 0.18–0.19, against a rejected minimum of 0.204, and two of those five are on Scribe-confirmed single-speaker recordings, which avoid a phantom only because the Silero gate drops the piece. The bar was also picked on the same recordings. Not shipped.
+- **Bigger attribution losses are in the clusterer.** One recording loses 202 words at every floor to an early merge of its two voices that never recovers, and the two-cluster cap costs about 80 words on the two three-speaker recordings.
+- **Spend:** none. CAM++ and the STT models ran locally from the host model folder; nothing touched the prod sidecars.
+
+## Production moves to five services on k3s across two sites (30/11–01/12/2026)
+
+The API was split into identity, workspace, billing, conference and realtime-translate, and production moved from the compose monolith to a k3s cluster: an OCI A1 node in Singapore (arm64, 4 OCPU / 24 GB) and the desktop (amd64), joined over Tailscale. The cutover ran 15:54–16:06 ICT on 01/12, about 12 minutes of downtime. Design: [system-architecture.md](./system-architecture.md#services-and-sites).
+
+- **Latency: the split is not slower.** The gate was first-audio p50 at most +100 ms against the monolith, measured from the client.
+  - The first split run failed at +869 ms. Nearly all of it was STT: the staging local-stt pod had a 4-CPU limit and was throttled in 68% of its CFS periods. Without the limit STT matched the monolith, but the run still read +376 ms.
+  - The remaining gap was the baseline's age. MT first token moved 275 ms between two monolith runs 25 minutes apart, so a days-old baseline could not judge the split.
+  - Run back to back in ABBA order (mono, split, split, mono; 5 recordings, 81 turns each, voice on), split won every pairing by 67–137 ms. Pooled: **split 2410 / 4367 ms against mono 2522 / 5293 ms (p50 / p95)**.
+  - The one cost the split adds by structure is the network: client minus server time rose from about 100 to about 135 ms, **+35 ms** for the Cloudflare → Singapore → desktop hairpin.
+- **Tailscale path.** Direct, not DERP, at an interface MTU of 1280, so flannel's VXLAN gives pods 1230. Two traps followed from it:
+  - cloudflared's QUIC dials timed out at that MTU and looped in restarts; pinning it to http2 fixed it.
+  - An unattended libc upgrade restarted `tailscaled`, which recreated `flannel.1`, and flannel never restored the route to the desktop's pod subnet. realtime-translate lost Postgres and Redis. The k3s units now stop, start and restart with `tailscaled`; after that a `tailscaled` restart brought the route back in 4 s.
+- **Drills on staging, all passed before the cutover.** Desktop off: everything but `/ws/translate` worked, and the socket was refused with 503 within 1 s. A 10 s Tailscale drop: a live turn rode through it. Revoke: both sockets closed with 1008 in 0.3–1.1 s. Identity outage: 503, never 1008. 32 of 32 internal-exposure checks passed: every `/internal` spelling refused from outside, and a wrong or missing caller token refused inside.
+- **Cost gate.** `check-a1-cost.sh --since 2026-11-30` found 8 usage rows and no SKU above $0; both A1 lines are metered at $0.
+- **Speech CPU on the desktop.** Prod speech runs with Guaranteed QoS at 10000m (STT) and 4250m (TTS), all of the node's allocatable after realtime-translate. They are throttled 7.9% and 8.8% of periods, against a target under 5%, with no first-audio regression (p50 2528 against 2550 ms unlimited). Accepted.
+- **Memory, 01/12 after the cutover** (`kubectl top`): the cloud node uses 2.8 GiB of 24 GB. identity 165 MiB, workspace 104, conference 104, billing 100, web 80, Postgres 38, Redis 5. On the desktop local-stt holds 3.4 GiB, local-tts 1.9 GiB and realtime-translate 92 MiB. The cloud pods' memory limits sum to 4 GiB, so the 2 / 12 fallback fits.
+- **Image sizes** (compressed, as the kubelet reports them): each API service about 185 MB, realtime-translate 181 MB, `chatofy-migrate` 140 MB, web 84 MB, local-stt 276 MB, local-tts 576 MB.
+- **Rehearsal and cutover.** On staging the restore, split, Redis copy and rollouts took about 4 minutes, and the fast rollback's scripts under 20 s. The rehearsal caught two script bugs: a pod whose process is `cat` gets 0 bytes through `kubectl exec -i` (the Redis snapshot now goes by `kubectl cp`), and a payment order that expired after the cutover was missed by the billing export (it now exports every order).
+- **After the cutover.** Owner reads, voice-off and voice-on translate replays, a conference echo and the web routes passed, with no pod restarts and no ERROR lines. Server first audio on the voice-on replay: p50 2557 ms over 11 turns.
+- **Open:**
+  - One voice-on attempt in three was refused with 503 at the socket upgrade ("Identity is unavailable") while identity logged nothing. The identity client's 1.5 s timeout is the suspect, not proven.
+  - The translated copy to a second meeting participant was not checked on prod: it needs a second real account.
+  - The owner credits CLI has no split-mode path, so it cannot run against production.
+
+## Staging is removed and the prod values become the Helm base (01/12/2026)
+
+Staging's releases became prod at the cutover, so its values, the prod overlays and the Mailpit mail sink were folded into one set: `deploy/helm/values/<svc>.yaml`, `chatofy-routing/values.yaml` and `chatofy-infra/values.yaml` now hold the prod settings, and nothing else is passed.
+
+- **The fold changed no rendered byte.** Every service release, the routing chart and the infra chart were rendered from the commit before the fold (base plus prod overlay) and from the folded values alone, and `diff -r` printed nothing.
+- **Kept for older commits.** `roll-out-release.sh` still requires `DEPLOY_TARGET=prod` and refuses anything else, and web keeps its `prod-<sha>` tag, so a dispatch of an older SHA runs the same contract.
+- **Kept as guards.** The rendered check still refuses any `chatofy-next` hostname, any mail-sink CA mount and any part of a mail sink, so none can return by copy-paste.
+- **The drill scripts** (desktop off, WAN blip, revoke latency, identity and credits outages, internal exposure, live DB roles, conference chat) were removed with staging. Their results stay in the entry above; the scripts are at commit `31043529` under `deploy/k8s/drills/`.

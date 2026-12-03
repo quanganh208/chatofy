@@ -1,19 +1,28 @@
-import {
-  reversePair,
-  type LanguagePair,
-  type MicProcessing,
-  type TranslationHints,
-  type VoiceGender,
+import type {
+  MicProcessing,
+  SessionLanguagePair,
+  SessionOptions,
+  TranslationHints,
 } from '@chatofy/types';
 import type { PlaybackSink } from '@chatofy/realtime-client';
 import type { LanguagePairSessionDeps } from './language-pair-session';
 import { DuckController } from './duck-controller';
 import type { EchoMonitorDeps } from './echo-monitor';
 import { MeetingTranscript } from './meeting-transcript';
+import { outboundPairOf } from './outbound-language-pair';
 import type { GatedMicrophone } from './outbound-mic';
 import type { VoiceHold } from './outbound-voice-lease';
 import type { TabAudioSource } from './tab-audio-source';
-import type { CaptureSettings, CaptureStatus, OutboundState, TranscriptLine } from './messages';
+import type {
+  CaptureSettings,
+  CaptureStatus,
+  CaptureVoice,
+  LanguageMismatchHint,
+  OutboundState,
+  TranscriptLine,
+} from './messages';
+import { t } from './i18n';
+import { ReaderFacingError, readerMessage } from './reader-facing-error';
 
 /**
  * Both legs of one meeting: what to open, what to release, and in which
@@ -45,17 +54,57 @@ import type { CaptureSettings, CaptureStatus, OutboundState, TranscriptLine } fr
 const MAX_IN_FLIGHT_INBOUND = 3;
 const MAX_IN_FLIGHT_OUTBOUND = 2;
 
+/** How one leg's translation is spoken, in the session's own option names. */
+export type LegVoiceOptions = Pick<
+  SessionOptions,
+  'voiceGender' | 'voiceOutput' | 'speed' | 'voice'
+>;
+
+/**
+ * A resolved voice as start options. `voice` is left out when no token is
+ * chosen, so the server picks the gender's default rather than reading an
+ * empty token.
+ */
+export function legVoiceOptions(
+  voice: Omit<CaptureVoice, 'speak' | 'volume'>,
+  speak: boolean,
+): LegVoiceOptions {
+  const options: LegVoiceOptions = {
+    voiceGender: voice.gender,
+    voiceOutput: speak,
+    speed: voice.speed,
+  };
+  if (voice.voice !== undefined) options.voice = voice.voice;
+  return options;
+}
+
+/** Everything one leg's turns open with. */
+export type LegStartOptions = LegVoiceOptions & {
+  languagePair: SessionLanguagePair;
+  /**
+   * The chosen AI Context, resolved once per capture and handed to both
+   * legs unchanged. Optional: a capture with no context chosen sends none.
+   */
+  hints?: TranslationHints;
+  /**
+   * Ask to be told when the audio seems to be in the pair's other language.
+   * The meeting's leg only: the user picked the pair for the OTHER people's
+   * speech, and that is the choice a wrong pick hides in. Their own leg runs
+   * on what they said they speak, so a hint there is not one to act on.
+   */
+  languageMismatchHint?: boolean;
+};
+
 /** All this class needs from a running conversation. */
 export interface LegRunner {
-  start(options: {
-    languagePair: LanguagePair;
-    voiceGender: VoiceGender;
-    /**
-     * The chosen AI Context, resolved once per capture and handed to both
-     * legs unchanged. Optional: a capture with no context chosen sends none.
-     */
-    hints?: TranslationHints;
-  }): Promise<void>;
+  start(options: LegStartOptions): Promise<void>;
+  /**
+   * Replace what the NEXT turn opens with, without a restart. Whole options,
+   * not a patch: the session keeps exactly what it is given.
+   */
+  reconfigure(options: LegStartOptions): void;
+  /** Move this leg's playback level now, mid-turn included. 0..1. */
+  setVolume(volume: number): void;
   stop(): void;
   noteEchoHeard(): void;
 }
@@ -118,6 +167,12 @@ export interface MeetingCaptureDeps {
   workletUrl: string;
   onStatus: (status: CaptureStatus) => void;
   onTranscript: (lines: TranscriptLine[]) => void;
+  /**
+   * The meeting's leg was told its audio seems to be in the pair's other
+   * language. Passed on as a hint for the reader; nothing here changes the pair.
+   * Optional, so a build that does not show it still type-checks.
+   */
+  onLanguageMismatch?: (hint: LanguageMismatchHint) => void;
 }
 
 /** What both legs share. Only a full stop may release these. */
@@ -169,6 +224,25 @@ export class MeetingCapture {
   private readonly busy = { inbound: false, outbound: false };
 
   private readonly errors: { inbound?: string; outbound?: string } = {};
+
+  /**
+   * How each leg is spoken right now: the capture's settings at `begin`, then
+   * whatever {@link setVoice} last brought. The one source both legs are
+   * started from, because a start waits seconds on the tab, the server and the
+   * microphone, and a voice chosen inside that wait must not be lost to the
+   * snapshot `begin` was handed. Also read by the duck, which must not lower
+   * the meeting for a translation that will not be spoken.
+   */
+  private voices: Pick<CaptureSettings, 'voice' | 'outboundVoice'> | null = null;
+
+  /**
+   * What each running leg was started with, so a voice change can hand
+   * `reconfigure` whole options with only the voice fields replaced.
+   */
+  private readonly legStarts: Record<MeetingLeg, LegStartOptions | null> = {
+    inbound: null,
+    outbound: null,
+  };
 
   private readonly transcript = new MeetingTranscript();
 
@@ -273,6 +347,10 @@ export class MeetingCapture {
     // an await before this line reopens exactly that window.
     const run = ++this.generation;
     const stale = () => this.generation !== run;
+    // Also before the first await, for the same reason: a voice change that
+    // lands while this start is waiting replaces it, and must not be overwritten
+    // by the older snapshot afterwards.
+    this.voices = { voice: settings.voice, outboundVoice: settings.outboundVoice };
 
     // Before anything is torn down or opened. /ws/translate refuses an
     // unauthenticated upgrade, and discovering that after the meeting has been
@@ -280,7 +358,7 @@ export class MeetingCapture {
     // connection error.
     const accessToken = await this.deps.loadAccessToken();
     if (!accessToken) {
-      throw new Error('Sign in from the Chatofy popup before starting a capture');
+      throw new ReaderFacingError(t('extension.error.signInFirst'));
     }
 
     // Resolved once, here, and never again for this run — both legs below
@@ -345,11 +423,18 @@ export class MeetingCapture {
       const inbound = this.buildLeg('inbound', context, settings, accessToken, tab.stream, duck);
       inboundRef.current = inbound;
       this.legs.inbound = inbound;
-      await inbound.start({
+      const inboundStart: LegStartOptions = {
+        // As chosen, detect included: the meeting's turns are identified one by
+        // one at the server.
         languagePair: settings.languagePair,
-        voiceGender: settings.voiceGender,
+        // Speak off sends `voiceOutput: false`: the server synthesizes nothing
+        // and charges the turn as text only.
+        ...legVoiceOptions(this.currentVoices().voice, this.currentVoices().voice.speak),
         hints,
-      });
+        languageMismatchHint: true,
+      };
+      this.legStarts.inbound = inboundStart;
+      await inbound.start(inboundStart);
       if (stale()) throw new Error('capture was stopped while starting');
 
       // Only now, with the meeting audible and its leg running. Everything
@@ -426,7 +511,7 @@ export class MeetingCapture {
   private endCaptureIfTabGoesAway(stream: MediaStream): void {
     for (const track of stream.getAudioTracks()) {
       track.addEventListener('ended', () => {
-        this.errors.inbound = 'The meeting tab was reloaded or closed. Start Chatofy on it again.';
+        this.errors.inbound = t('extension.error.tabClosed');
         void this.end().then(() => this.reportStatus());
       });
     }
@@ -464,17 +549,21 @@ export class MeetingCapture {
         duck,
       );
       this.legs.outbound = outbound;
-      await outbound.start({
-        languagePair: reversePair(settings.languagePair),
-        voiceGender: settings.voiceGender,
+      const outboundStart: LegStartOptions = {
+        languagePair: outboundPairOf(settings.languagePair),
+        // Always spoken: this leg exists to be heard by the meeting.
+        ...legVoiceOptions(this.currentVoices().outboundVoice, true),
         // The SAME object `inbound.start` above was given, not a re-fetch and
         // not a re-keyed copy: the glossary's entries are keyed by language, so
         // the one dictionary is already correct read from either leg.
         hints,
-      });
+      };
+      this.legStarts.outbound = outboundStart;
+      await outbound.start(outboundStart);
     } catch (err) {
-      this.errors.outbound =
-        err instanceof Error ? err.message : 'Could not translate your microphone';
+      // The microphone-blocked sentence is ours; anything else the browser threw
+      // is English for a developer, and the reader gets the fallback.
+      this.errors.outbound = readerMessage(err, 'extension.error.microphoneFailed');
       microphone?.stop();
       if (this.shared) this.shared.microphone = undefined;
       this.endOutbound();
@@ -497,10 +586,26 @@ export class MeetingCapture {
       settings,
       accessToken,
       // The user speaks the language the meeting is being translated INTO.
-      languagePair: inbound ? settings.languagePair : reversePair(settings.languagePair),
+      languagePair: inbound ? settings.languagePair : outboundPairOf(settings.languagePair),
       input,
       maxInFlight: inbound ? MAX_IN_FLIGHT_INBOUND : MAX_IN_FLIGHT_OUTBOUND,
+      // Only the meeting's translation follows the reader's listening volume.
+      // The user's own plays at full level, into the meeting or on these
+      // speakers: the people in the meeting set how loud they hear it.
+      volume: inbound ? this.currentVoices().voice.volume : 1,
       onServerEvent: (event) => {
+        if (event.type === 'server.language.mismatch') {
+          // Connection-level and about no turn, so not the transcript's. Only
+          // the meeting's leg asks for it; one arriving on the user's own leg
+          // is not a hint about the choice the reader can fix.
+          if (inbound) {
+            this.deps.onLanguageMismatch?.({
+              detected: event.detected,
+              languagePair: event.languagePair,
+            });
+          }
+          return;
+        }
         this.transcript.apply(leg, event);
         this.publishTranscript();
       },
@@ -523,8 +628,10 @@ export class MeetingCapture {
         this.busy[leg] = value;
         // Ducking lowers what the USER is listening to. The outbound translation
         // is not for them — it is a monitor of what the other participants will
-        // hear — so it never touches the meeting's volume.
-        if (inbound) duck.setBusy(value);
+        // hear — so it never touches the meeting's volume. Nor does a meeting
+        // translation that is read but not spoken: `busy` opens with the turn,
+        // not with sound, and with speak off no sound ever comes.
+        if (inbound && this.inboundSpeaks()) duck.setBusy(value);
       },
       onSounding: (value) => {
         this.sounding[leg] = value;
@@ -564,6 +671,7 @@ export class MeetingCapture {
     if (!session) return;
     // Cleared BEFORE stopping: `stop()` fires `onStopped`, which lands back here.
     this.legs[leg] = null;
+    this.legStarts[leg] = null;
     session.stop();
     this.sounding[leg] = false;
     this.busy[leg] = false;
@@ -631,6 +739,56 @@ export class MeetingCapture {
     this.reportStatus();
   }
 
+  /** The voices a leg starts with. Set by `begin` before anything is built. */
+  private currentVoices(): Pick<CaptureSettings, 'voice' | 'outboundVoice'> {
+    if (!this.voices) throw new Error('voices read before the capture began');
+    return this.voices;
+  }
+
+  /** Whether the meeting's translation is spoken in this capture right now. */
+  private inboundSpeaks(): boolean {
+    return this.voices?.voice.speak ?? true;
+  }
+
+  /**
+   * The running capture's voices changed: apply them without reopening.
+   *
+   * Volume moves the meeting translation's gain at once; the user's own leg
+   * always plays at full level. Speak, the voice, its gender and speed reach
+   * the server from each leg's NEXT turn (`reconfigure`):
+   * a turn already open was started with its voice and keeps it. A leg whose
+   * turn options did not change — a volume drag — is not reconfigured at all.
+   *
+   * Turning speak off also lets the meeting back up now, rather than after a
+   * turn that will never be spoken; turning it on ducks a turn already queued.
+   */
+  setVoice(voice: CaptureVoice, outboundVoice: CaptureSettings['outboundVoice']): void {
+    const spoke = this.inboundSpeaks();
+    // Recorded whatever the state: a start in flight builds its legs from this,
+    // and an idle capture's next `begin` replaces it with its own settings.
+    this.voices = { voice, outboundVoice };
+    if (!this.shared) return;
+    this.legs.inbound?.setVolume(voice.volume);
+    this.applyLegVoice('inbound', legVoiceOptions(voice, voice.speak));
+    this.applyLegVoice('outbound', legVoiceOptions(outboundVoice, true));
+    if (voice.speak !== spoke) this.shared.duck.setBusy(voice.speak && this.busy.inbound);
+  }
+
+  private applyLegVoice(leg: MeetingLeg, options: LegVoiceOptions): void {
+    const session = this.legs[leg];
+    const started = this.legStarts[leg];
+    if (!session || !started) return;
+    const { languagePair, hints, languageMismatchHint } = started;
+    // Rebuilt rather than spread over the old options, so a token cleared back
+    // to the gender's default is dropped instead of surviving from the start.
+    const next: LegStartOptions = { languagePair, ...options };
+    if (hints !== undefined) next.hints = hints;
+    if (languageMismatchHint !== undefined) next.languageMismatchHint = languageMismatchHint;
+    if (sameVoiceOptions(started, next)) return;
+    this.legStarts[leg] = next;
+    session.reconfigure(next);
+  }
+
   /** A stop that also abandons a start still waiting on the microphone. */
   async stop(): Promise<void> {
     this.generation += 1;
@@ -641,4 +799,14 @@ export class MeetingCapture {
   noteStartFailure(message: string): void {
     this.errors.inbound = message;
   }
+}
+
+/** Whether two leg options open turns with the same voice. */
+function sameVoiceOptions(a: LegVoiceOptions, b: LegVoiceOptions): boolean {
+  return (
+    a.voiceGender === b.voiceGender &&
+    a.voiceOutput === b.voiceOutput &&
+    a.speed === b.speed &&
+    a.voice === b.voice
+  );
 }

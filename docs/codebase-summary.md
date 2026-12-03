@@ -12,7 +12,8 @@ they are Vietnamese and English.
 - **Web:** Next.js 16 App Router + Auth.js
 - **Extension:** WXT, Chrome MV3
 - **DB:** Postgres 16 (via Prisma); Redis (node-redis v6) for rotating refresh-token families
-- **Speech:** two Python sidecars in `services/` (local STT, local TTS), run in Docker
+- **Speech:** two Python sidecars in `services/` (local STT, local TTS), run in Docker for dev and as pods on the on-prem node in production
+- **Production:** five API services plus web and the sidecars on a two-node k3s cluster (OCI A1 cloud node, on-prem desktop) joined over Tailscale; see [system-architecture.md](./system-architecture.md#services-and-sites)
 - **Language:** TypeScript strict + zod runtime validation
 
 ## Layout
@@ -20,7 +21,7 @@ they are Vietnamese and English.
 ```
 chatofy/
 ├── apps/
-│   ├── api/       # NestJS gateway (:3000, /ws/translate — turn cascade; /ws/conference — drives Cloudflare Realtime SFU, always loaded)
+│   ├── api/       # NestJS: src/services/<svc> (identity, workspace, billing, conference, realtime-translate), src/libs (shared), src/app.module.ts (all in one process for dev and e2e)
 │   ├── mobile/    # Expo RN (MVP surface)
 │   ├── web/       # Next.js app (:3001) — marketing landing, translator, history, settings
 │   └── extension/ # Chrome MV3 meeting translator (WXT; load unpacked)
@@ -36,8 +37,9 @@ chatofy/
 │   ├── local-stt/ # speech-to-text sidecar (vi, en, zh) — :8002
 │   └── local-tts/ # speech synthesis sidecar (vi, en, zh) — :8003
 ├── benchmarks/    # measurement harnesses, one directory per question
+├── deploy/        # k3s bootstrap, Helm charts, rollout and cutover scripts, DB split SQL, OCI scripts
 ├── docker-compose.yml  # postgres + redis + both speech sidecars, local dev
-├── .github/workflows/  # CI, deploy, main-failure alert
+├── .github/workflows/  # CI, images, deploy-k8s (prod), helm checks, main-failure alert
 └── docs/               # this directory
 ```
 
@@ -45,29 +47,29 @@ chatofy/
 
 All external integrations are hidden behind interfaces so impls can swap without code churn:
 
-| Interface                                               | Location                                                                                      | Default/Concrete impl                                                                                                                    |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `SttProvider`                                           | `packages/ai-providers/src/interfaces/stt-provider.ts`                                        | `LocalSpeechSttProvider` (vi+en+zh), the only recognizer                                                                                 |
-| `TranslationProvider`                                   | `packages/ai-providers/src/interfaces/translation-provider.ts`                                | `GeminiTranslationProvider` (3.5-flash-lite → 3.1-flash-lite); `OpenAiCompatibleTranslationProvider` per host row (`deepseek`, `openai`) |
-| `SpeakerEmbeddingProvider`                              | `packages/ai-providers/src/interfaces/speaker-embedding-provider.ts`                          | `LocalSpeechEmbeddingProvider` — voice vectors from the local-stt sidecar for per-turn speaker attribution                               |
-| `DisplayRestorer`                                       | `packages/ai-providers/src/interfaces/display-restorer.ts`                                    | `LocalSpeechDisplayRestorer` — punctuation and case for the Vietnamese display, from the local-stt sidecar                               |
-| `TtsProvider`                                           | `packages/ai-providers/src/interfaces/tts-provider.ts`                                        | `LocalSpeechTtsProvider` (vi+en+zh), the only synthesizer                                                                                |
-| `SummarizationProvider`                                 | `packages/ai-providers/src/interfaces/summarization-provider.ts`                              | `GeminiSummarizationProvider` (3.5-flash → 3.5-flash-lite) — one JSON pass for meeting minutes over a finished conversation              |
-| `MinutesStore` (`MINUTES_STORE`)                        | `apps/api/src/modules/minutes/interfaces/minutes-store.interface.ts`                          | `PrismaMinutesStore`, bound unconditionally — the env switch that used to default this to an in-memory store is gone                     |
-| `ConversationStore` (`CONVERSATION_STORE`)              | `apps/api/src/modules/conversations/interfaces/conversation-store.interface.ts`               | `PrismaConversationStore` — the stored transcript; exported so the minutes module can generate from it                                   |
-| `TranslationContextStore` (`TRANSLATION_CONTEXT_STORE`) | `apps/api/src/modules/translation-contexts/interfaces/translation-context-store.interface.ts` | `PrismaTranslationContextStore` — the saved AI Context library; NOT exported, because the client resolves a context into hints itself    |
-| `AuthAdapter` (`AUTH_ADAPTER` symbol)                   | `apps/api/src/modules/auth/interfaces/auth-adapter.interface.ts`                              | `JwtAuthAdapter` — the API signs and verifies its own access tokens                                                                      |
-| `RedisClient` (`REDIS_CLIENT` symbol)                   | `apps/api/src/modules/redis/redis-client.provider.ts`                                         | node-redis v6, non-blocking connect and `disableOfflineQueue` so the API boots without Redis; imported by `AuthModule` alone             |
-| `UserRepository` (`USER_REPOSITORY`)                    | `apps/api/src/modules/users/interfaces/user-repository.interface.ts`                          | `PrismaUserRepository`                                                                                                                   |
-| `AvatarStorage` / `ConversationAudioStorage`            | `apps/api/src/modules/storage/interfaces/*.interface.ts`                                      | R2 implementations when all `R2_*` keys are set, disabled ones otherwise                                                                 |
-| `StreamSocket`                                          | `apps/api/src/modules/translate/session/stream-socket.ts`                                     | any `ws` connection (structural — the state machine only pushes events); the session service re-exports it for existing importers        |
-| `CreditLedgerPort` (`CREDIT_LEDGER`)                    | `apps/api/src/modules/credits/credit-ledger.port.ts`                                          | the Prisma ledger (`CreditsLedger` + `CreditLeases`); the fast e2e suites bind `test/utils/in-memory-credit-ledger.ts` instead           |
-| `PaymentProvider`                                       | `apps/api/src/modules/credits/payments/payment-provider.ts`                                   | `PolarProvider` and `SepayProvider` — see [credits and billing](./architecture/credits-and-billing.md#payments)                          |
-| `IAudioRecorder` / `IAudioPlayer`                       | `apps/mobile/src/audio/*.interface.ts`                                                        | (impl deferred)                                                                                                                          |
+| Interface                                               | Location                                                                                                 | Default/Concrete impl                                                                                                                 |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `SttProvider`                                           | `packages/ai-providers/src/interfaces/stt-provider.ts`                                                   | `LocalSpeechSttProvider` (vi+en+zh), the only recognizer                                                                              |
+| `TranslationProvider`                                   | `packages/ai-providers/src/interfaces/translation-provider.ts`                                           | `OpenAiCompatibleTranslationProvider` per host row (`commandcode`, `deepseek`, `openai`)                                              |
+| `SpeakerEmbeddingProvider`                              | `packages/ai-providers/src/interfaces/speaker-embedding-provider.ts`                                     | `LocalSpeechEmbeddingProvider` — voice vectors from the local-stt sidecar for per-turn speaker attribution                            |
+| `DisplayRestorer`                                       | `packages/ai-providers/src/interfaces/display-restorer.ts`                                               | `LocalSpeechDisplayRestorer` — punctuation and case for the Vietnamese display, from the local-stt sidecar                            |
+| `TtsProvider`                                           | `packages/ai-providers/src/interfaces/tts-provider.ts`                                                   | `LocalSpeechTtsProvider` (vi+en+zh), the only synthesizer                                                                             |
+| `SummarizationProvider`                                 | `packages/ai-providers/src/interfaces/summarization-provider.ts`                                         | `GeminiSummarizationProvider` (3.5-flash → 3.5-flash-lite) — one JSON pass for meeting minutes over a finished conversation           |
+| `MinutesStore` (`MINUTES_STORE`)                        | `apps/api/src/services/workspace/minutes/interfaces/minutes-store.interface.ts`                          | `PrismaMinutesStore`, bound unconditionally — the env switch that used to default this to an in-memory store is gone                  |
+| `ConversationStore` (`CONVERSATION_STORE`)              | `apps/api/src/services/workspace/conversations/interfaces/conversation-store.interface.ts`               | `PrismaConversationStore` — the stored transcript; exported so the minutes module can generate from it                                |
+| `TranslationContextStore` (`TRANSLATION_CONTEXT_STORE`) | `apps/api/src/services/workspace/translation-contexts/interfaces/translation-context-store.interface.ts` | `PrismaTranslationContextStore` — the saved AI Context library; NOT exported, because the client resolves a context into hints itself |
+| `AuthAdapter` (`AUTH_ADAPTER` symbol)                   | `apps/api/src/libs/auth-guard/auth-adapter.interface.ts`                                                 | `JwtAuthAdapter` — the API signs and verifies its own access tokens                                                                   |
+| `RedisClient` (`REDIS_CLIENT` symbol)                   | `apps/api/src/libs/redis/redis-client.provider.ts`                                                       | node-redis v6, non-blocking connect and `disableOfflineQueue` so the API boots without Redis; imported by `AuthModule` alone          |
+| `UserRepository` (`USER_REPOSITORY`)                    | `apps/api/src/services/identity/users/interfaces/user-repository.interface.ts`                           | `PrismaUserRepository`                                                                                                                |
+| `AvatarStorage` / `ConversationAudioStorage`            | `apps/api/src/libs/storage/interfaces/*.interface.ts`                                                    | R2 implementations when all `R2_*` keys are set, disabled ones otherwise                                                              |
+| `StreamSocket`                                          | `apps/api/src/services/realtime-translate/translate/session/stream-socket.ts`                            | any `ws` connection (structural — the state machine only pushes events); the session service re-exports it for existing importers     |
+| `CreditLedgerPort` (`CREDIT_LEDGER`)                    | `apps/api/src/services/billing/credits/credit-ledger.port.ts`                                            | the Prisma ledger (`CreditsLedger` + `CreditLeases`); the fast e2e suites bind `test/utils/in-memory-credit-ledger.ts` instead        |
+| `PaymentProvider`                                       | `apps/api/src/services/billing/credits/payments/payment-provider.ts`                                     | `PolarProvider` and `SepayProvider` — see [credits and billing](./architecture/credits-and-billing.md#payments)                       |
+| `IAudioRecorder` / `IAudioPlayer`                       | `apps/mobile/src/audio/*.interface.ts`                                                                   | (impl deferred)                                                                                                                       |
 
 **Error Hierarchy:** `@chatofy/ai-providers` exports typed error classes from `packages/ai-providers/src/errors/provider-errors.ts`, under an abstract `ProviderError` base. All providers throw these; consume via `instanceof` checks.
 
-**Registry & Factory:** `ProviderRegistry` (typed via `ProviderKindMap` mapped type) holds provider implementations by kind (the keys of `ProviderKindMap`) and name. `AiProvidersFactory` resolves from registry by name; no provider-name construction conditionals. Default providers wired at composition root (`apps/api/src/modules/translate/providers/register-default-providers.ts`).
+**Registry & Factory:** `ProviderRegistry` (typed via `ProviderKindMap` mapped type) holds provider implementations by kind (the keys of `ProviderKindMap`) and name. `AiProvidersFactory` resolves from registry by name; no provider-name construction conditionals. Default providers wired at composition root (`apps/api/src/libs/ai-provider-registry/register-default-providers.ts`).
 
 **TtsProvider Output Format:** Each `TtsProvider` declares readonly `outputMimeType` (local → `audio/wav`). Pipeline reads it; per-language MIME maps deleted.
 
@@ -76,7 +78,7 @@ All external integrations are hidden behind interfaces so impls can swap without
 **V1 Translation Pipeline:**
 
 - **STT:** `LocalSpeechSttProvider`, always (no selector) — one backend for every language; the `services/local-stt` sidecar picks Zipformer-30M for vi, Parakeet-TDT-0.6b-v2 for en and Paraformer-zh for zh.
-- **Translation:** `OpenAiCompatibleTranslationProvider` on the `deepseek` row by default; `GeminiTranslationProvider` when `AI_TRANSLATION_PROVIDER=gemini`, via `@google/genai` SDK; walks an ordered model list (`gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`), advancing only on a quota rejection since the free tier meters requests per model. No thinking config is sent — the 3.x models reject it. Returns the model that answered so the pipeline logs it. Any other `AI_TRANSLATION_PROVIDER` value picks a row of the OpenAI-compatible host table (`deepseek`, `openai`). **The only cloud call left in a turn.**
+- **Translation:** `OpenAiCompatibleTranslationProvider` on the `commandcode` row by default, with DeepSeek behind it as failover; `AI_TRANSLATION_PROVIDER` picks another row of the OpenAI-compatible host table (`deepseek`, `openai`). Returns the model that answered so the pipeline logs it. **The only cloud call left in a turn.**
 - **TTS:** `LocalSpeechTtsProvider`, always (no selector) — one backend for every language; the `services/local-tts` sidecar picks VieNeu for vi and Kokoro-82M for en and zh (one shared instance), and resolves the requested `voiceGender` against that engine's own female/male pair.
 - **Model selection:** owned by each provider, with no selection layer above them — Gemini holds the quota-ordered list, and the local sidecars take no model argument at all
 - **Provider reuse:** `AiProvidersFactory` memoizes the provider trio per backend selection so clients/connections persist across requests
@@ -113,9 +115,10 @@ Every route is server-rendered on demand, including `/`. That is the locale cook
 the root layout, and it is the accepted price of one URL serving two languages — see
 `apps/web/src/i18n/server.ts`.
 
-**API Endpoints:** the full route set is the `*.controller.ts` files under `apps/api/src/modules/`; Swagger at `/docs` lists them in dev. Not described below: `GET /` (service descriptor), `GET /translate/voices`, the rest of `/auth/*` (register, verify, password reset, login, Google, avatar), `/conversations/*` (history and recordings) and `/conversations/:conversationId/minutes`.
+**API Endpoints:** the full route set is the `*.controller.ts` files under `apps/api/src/services/`; Swagger at `/docs` lists them in dev. Not described below: `GET /` (service descriptor), `GET /translate/voices`, the rest of `/auth/*` (register, verify, password reset, login, Google, avatar), `/conversations/*` (history and recordings) and `/conversations/:conversationId/minutes`.
 
 - `POST /translate` — Turn-based audio translation between registered languages (request: `{ audioBase64, audioMimeType, languagePair?, voiceGender?, speed? }`, response: `{ sourceText, targetText, audioBase64, audioMimeType }`)
+- `POST /translate/voices/preview` — a short sample of one voice: `{ language, voice?, gender, speed? }` → `{ audioBase64, audioMimeType }` (`voicePreviewRequestSchema` in `packages/types/src/http/translate.ts`). The sentence is fixed per language on the server and the body is strict, so a caller cannot send its own text and it is not a free TTS route. Guarded, throttled per user (6/min), not charged; a stale voice token falls back to the gender voice as in a call, and a language the speech backend cannot speak is a `503` worded like the streaming path. Used by the extension's Settings › Audio sample button
 - `WS /ws/translate` — The turn-based cascade (STT → translate → TTS), opened by `client.session.start`, contract `clientEventSchema` / `serverEventSchema`. Continuous speech-to-speech is removed from the app; the gateway has no handler for `client.live.*`.
 - `POST /auth/refresh` — trades a rotating refresh token for a fresh pair. Public by
   necessity, like login: the access token it renews may already be expired. One-time-use —
@@ -143,32 +146,32 @@ the root layout, and it is the accepted price of one URL serving two languages �
 - `GET /translation-contexts/available` — every context the caller may translate under: `{ personal, teams: [{ teamId, name, contexts }] }`, one group per membership. The web translate picker's source; see [teams and shared libraries](./architecture/teams-and-shared-libraries.md#workspace-on-web)
 - `PUT /translation-contexts/:contextId` — create or replace one context. Guarded, throttled, idempotent, and a FULL replacement including the glossary, so a shorter re-save cannot leave a stale tail of pairs. `409` when the account is already at the ceiling and this id is not one it holds; a replace of an existing context is always allowed, or a full library would be uneditable. The owner is the verified token subject and the body carries no user id
 - `DELETE /translation-contexts/:contextId` — `204` whether a row went or not, so an id that never existed and one belonging to another account are indistinguishable. The glossary goes with it through the relation cascade
-- `/teams` — `POST` creates a team with the caller as owner, `GET` lists the caller's teams with their own role. `/teams/:teamId` — `PATCH` renames and `DELETE` deletes, owner only. Owners: the controllers under `apps/api/src/modules/teams/`
+- `/teams` — `POST` creates a team with the caller as owner, `GET` lists the caller's teams with their own role. `/teams/:teamId` — `PATCH` renames and `DELETE` deletes, owner only. Owners: the controllers under `apps/api/src/services/workspace/teams/`
 - `/teams/:teamId/members/*` — list, change a role, remove or leave; addressed by the `TeamMember` id, never a user id
 - `/teams/:teamId/invites/*` — create, list and withdraw invites, admin and owner only
 - `POST /team-invites/preview` and `POST /team-invites/accept` — the invitee's side, by token; preview spends nothing, accept is single-use and bound to the invited address
 - `/teams/:teamId/glossaries/*` and `/teams/:teamId/translation-contexts/*` — a team's shared library, the same shapes as the personal routes. A non-member gets `404`, a member below the required role `403`. Rules in [teams and shared libraries](./architecture/teams-and-shared-libraries.md)
-- `/billing/*` — plans (public), the caller's balance and usage, checkout, order status, the Polar portal, and the two payment webhooks. Owners: the controllers under `apps/api/src/modules/credits/`; rules in [credits and billing](./architecture/credits-and-billing.md)
+- `/billing/*` — plans (public), the caller's balance and usage, checkout, order status, the Polar portal, and the two payment webhooks. Owners: the controllers under `apps/api/src/services/billing/credits/`; rules in [credits and billing](./architecture/credits-and-billing.md)
 - `GET /docs` — OpenAPI/Swagger (non-production only)
 - `GET /health` — Liveness probe (raw, no envelope). Liveness only: it answers from process state and touches no dependency, so it never reports on the database.
 
 ## Env Files
 
-Development uses ONE `.env` at the repo root (template `.env.example`), read by Docker Compose, the api, the web, prisma and the benchmarks; mobile and extension keep their own `.env`. Production uses `~/.config/chatofy/prod.env` (template `prod.env.example`). Every key — who reads it, whether it is required, its default and the reasoning behind it — is in [environment-variables.md](./environment-variables.md). The authorities for types and defaults are `apps/api/src/config/env.schema.ts` and `apps/web/src/config/{env,server-env}.ts`; `env.schema.spec.ts` and `env-example.spec.ts` hold the templates to them.
+Development uses ONE `.env` at the repo root (template `.env.example`), read by Docker Compose, the api, the web, prisma and the benchmarks; mobile and extension keep their own `.env`. Production reads one Kubernetes Secret per service plus chart values; the Secrets are built from `~/.config/chatofy/prod.env` (template `prod.env.example`) by `deploy/k8s/cutover/generate-prod-secrets.sh`. Every key — who reads it, whether it is required, its default and the reasoning behind it — is in [environment-variables.md](./environment-variables.md). The authorities for types and defaults are `apps/api/src/libs/common/config/env.schema.ts` and `apps/web/src/config/{env,server-env}.ts`; `env.schema.spec.ts` and `env-example.spec.ts` hold the templates to them.
 
 ### Cascade only
 
 Continuous speech-to-speech (Gemini Live) is retired from the app; it is measured only in `benchmarks/live-translate`, which dials it directly. There is no mode type: the cascade is the only path, and the extension drops a `mode` key an older build stored. No client offers a choice:
 
-| Client                 | Where the choice lives                                                                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| web                    | No choice: `cascade-panel.tsx` is the only path, and the live route that used to sit beside it is deleted                                     |
-| extension              | No choice either: the popup no longer offers one, and `loadSettings` (`apps/extension/src/settings.ts`) reads any stored mode back as cascade |
-| meetings (web, mobile) | No choice: the speaker leg (`packages/realtime-client/src/conference/`) runs the cascade                                                      |
+| Client                 | Where the choice lives                                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| web                    | No choice: `cascade-panel.tsx` is the only path, and the live route that used to sit beside it is deleted                                                         |
+| extension              | No choice either: neither the popup nor the Settings page offers one, and `loadSettings` (`apps/extension/src/settings.ts`) reads any stored mode back as cascade |
+| meetings (web, mobile) | No choice: the speaker leg (`packages/realtime-client/src/conference/`) runs the cascade                                                                          |
 
 The client live code is deleted: the realtime-client live session, live socket and `MicrophoneGraph`, the extension's `LiveLanguagePairSession`, and the meeting clients' own live wiring (web `conference-translate-wiring.ts` and `subtitle-turn-accumulator.ts`, mobile `translate-bridge-native.ts` and `conference-turn-accumulator.ts`). `createLanguagePairSession` in the extension returns a `ConversationSession` only.
 
-**Meeting translation, where it lives.** The leg is written once in `packages/realtime-client/src/conference/` (`conference-cascade-leg.ts`, with the subtitle relay, restart policy and per-language sequence beside it) and shares `CASCADE_RUNTIME_OPTIONS` (`src/conversation/cascade-runtime-options.ts`) with /translate. Web wires it in `apps/web/src/conference/conference-cascade-leg-web.ts`; mobile in `apps/mobile/src/conference/conference-cascade-leg-native.ts`, feeding PCM through `native-pcm-recorder.ts` and the package's `pushed-pcm-capture.ts`. The relayed-audio sink moved from the extension to `packages/realtime-client/src/audio/relay-playback-sink.ts`. Server side: `apps/api/src/modules/conference/services/` (relay and router) and `apps/api/src/modules/translate/session/multi-language-speech.ts`. The flow is in [data-flow.md](./architecture/data-flow.md#meeting-speaker-legs-the-same-cascade-relayed-into-a-room).
+**Meeting translation, where it lives.** The leg is written once in `packages/realtime-client/src/conference/` (`conference-cascade-leg.ts`, with the subtitle relay, restart policy and per-language sequence beside it) and shares `CASCADE_RUNTIME_OPTIONS` (`src/conversation/cascade-runtime-options.ts`) with /translate. Web wires it in `apps/web/src/conference/conference-cascade-leg-web.ts`; mobile in `apps/mobile/src/conference/conference-cascade-leg-native.ts`, feeding PCM through `native-pcm-recorder.ts` and the package's `pushed-pcm-capture.ts`. The relayed-audio sink moved from the extension to `packages/realtime-client/src/audio/relay-playback-sink.ts`. Server side: `apps/api/src/services/conference/conference/services/` (relay and router) and `apps/api/src/services/realtime-translate/translate/session/multi-language-speech.ts`. The flow is in [data-flow.md](./architecture/data-flow.md#meeting-speaker-legs-the-same-cascade-relayed-into-a-room).
 
 ## CI
 
@@ -302,4 +305,4 @@ This documents the response as the standard success envelope with the given data
 
 - **Shipped:** web (translator, history, minutes, AI Contexts, preferences, account, teams with shared AI Contexts and glossaries, in English and Vietnamese) and the browser extension, over `POST /translate` and the streaming `/ws/translate`; email + Google auth with rotating refresh tokens; Postgres persistence; local STT/TTS sidecars, with cloud translation the only remote call in a turn
 - **Mobile (development builds):** sign-in, live translate, History, video meetings and Settings against the same API; styled with NativeWind over `@chatofy/ui` tokens, older screens still on `StyleSheet` and listed in `apps/mobile/src/design/style-gate.test.ts`; the audio-player interface is still a stub
-- **Infrastructure:** response envelope, validation and tracing; Swagger at `/docs` (non-prod); all contracts in `@chatofy/types`
+- **Infrastructure:** response envelope, validation and tracing; Swagger at `/docs` (non-prod); all contracts in `@chatofy/types`; production on k3s as five services since 2026-12-01 ([microservices-and-k3s.md](./architecture/microservices-and-k3s.md))

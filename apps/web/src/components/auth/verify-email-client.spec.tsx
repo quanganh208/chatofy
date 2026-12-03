@@ -80,7 +80,7 @@ describe('VerifyEmailClient', () => {
 
     expect(container.querySelector('#verify-submit')).toBeNull();
     expect(container.querySelector('[role="alert"]')!.textContent).toContain(
-      'missing its verification code',
+      'verification link is incomplete',
     );
   });
 
@@ -104,6 +104,31 @@ describe('VerifyEmailClient', () => {
       code: 'ACCOUNT_CREATED',
       message: 'Your account is ready. Sign in to get started.',
     });
+    await clickVerify();
+
+    expect(push).toHaveBeenCalledWith('/login?verified=1&next=%2Finvite');
+  });
+
+  it('continues to the extension connect page when one is waiting on this account', async () => {
+    const { savePendingExtensionConnect } = await import('@/lib/pending-extension-connect');
+    const challenge = 'C'.repeat(43);
+    savePendingExtensionConnect(challenge);
+    render();
+    verifyEmail.mockResolvedValueOnce({ code: 'ACCOUNT_CREATED', message: 'ready' });
+    await clickVerify();
+
+    expect(push).toHaveBeenCalledWith(
+      `/login?verified=1&next=${encodeURIComponent(`/extension/connect?challenge=${challenge}`)}`,
+    );
+  });
+
+  it('puts a pending invite before a pending extension connect', async () => {
+    const { savePendingInvite } = await import('@/lib/pending-invite');
+    const { savePendingExtensionConnect } = await import('@/lib/pending-extension-connect');
+    savePendingInvite('A'.repeat(43));
+    savePendingExtensionConnect('C'.repeat(43));
+    render();
+    verifyEmail.mockResolvedValueOnce({ code: 'ACCOUNT_CREATED', message: 'ready' });
     await clickVerify();
 
     expect(push).toHaveBeenCalledWith('/login?verified=1&next=%2Finvite');
@@ -141,7 +166,7 @@ describe('VerifyEmailClient', () => {
 
     const error = container.querySelector('#verify-error')!;
     expect(error.getAttribute('role')).toBe('alert');
-    expect(error.textContent).toBe('That link is invalid or has expired');
+    expect(error.textContent).toBe(en['common.auth.linkExpired']);
     expect(container.querySelector('#verify-already-exists')).toBeNull();
     expect(push).not.toHaveBeenCalled();
   });

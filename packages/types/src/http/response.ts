@@ -34,6 +34,13 @@ export const errorCodeSchema = z.enum([
    * `{ path: 'status', message: <invite status> }`.
    */
   'INVITE_NOT_PENDING',
+  /**
+   * Sent with 403 by `POST /auth/extension/code`: the session's last primary
+   * sign-in (password or Google) is too old to approve a new extension
+   * session. Never 401, which every client reads as "signed out"; the fix is
+   * to confirm the password or sign in with Google again, then retry.
+   */
+  'REAUTH_REQUIRED',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

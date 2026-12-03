@@ -5,6 +5,7 @@ import { speakerRoleSchema } from '../domain/session.js';
 import {
   LANGUAGE_CODES,
   languageCodeSchema,
+  languagePairSchema,
   sessionLanguagePairSchema,
   translationMapSchema,
 } from '../domain/languages.js';
@@ -175,7 +176,7 @@ export const translationHintsSchema = z.object({
    * keeps the ceiling it already had.
    *
    * That cost is paid up to FIVE times per turn — `MAX_SPECULATIONS_PER_TURN`
-   * speculative passes (`translation-model-policy.ts`) plus the final one
+   * speculative passes (`session/translation-model-policy.ts`) plus the final one
    * (`translation-session.service.ts`) — and once more on the live preview
    * (`session/live-preview.ts`), which passes `session.hints` wholesale so the
    * preview and the spoken translation cannot disagree on a proper noun.
@@ -409,13 +410,9 @@ export const sessionOptionsSchema = z.object({
    * after the turn is already answered — it can never delay audio, and a failed
    * one simply never arrives.
    *
-   * Opt-in for the identical reason as {@link embedSpeaker} above, and that
-   * reason is the whole version-coupling story for `server.transcript.display`:
-   * `apps/api` and `apps/web` do not deploy atomically, and a client parses
-   * server events against a strict discriminated union. A tab loaded before this
-   * event existed would turn every repaired turn into "Unexpected event shape
-   * from the server" — once per turn, each one also firing an auth probe. A
-   * client that never asks is never sent one, so no such tab can be reached.
+   * Opt-in for the identical reason as {@link embedSpeaker} above: the rendering
+   * rides on `server.transcript.final`'s optional `display` field, and a client
+   * that never asks is never sent one.
    *
    * Applies to whichever language is being SPOKEN, not to Vietnamese: on
    * en→vi the thing repaired is the English transcript.
@@ -455,6 +452,23 @@ export const sessionOptionsSchema = z.object({
    * Absent means no, which is what every turn was before this field existed.
    */
   continuesCut: z.boolean().optional(),
+
+  /**
+   * Ask to be told when the audio seems to be in the OTHER language of the
+   * declared pair (`server.language.mismatch`).
+   *
+   * For a client that captures someone else's speech on a pair its user picked
+   * in advance — the extension, on a meeting tab — where a wrong pick shows up
+   * only as translations that make no sense. Honoured only on a declared
+   * one-way pair whose two languages are both identifiable; a detect or
+   * two-way session already identifies every turn, and a pair with Chinese
+   * cannot be told apart reliably. Never changes the pair: the client decides
+   * what to do with the hint.
+   *
+   * Opt-in for the version-coupling reason given on {@link embedSpeaker}.
+   * Absent means no, which keeps web and mobile untouched.
+   */
+  languageMismatchHint: z.boolean().optional(),
 });
 export type SessionOptions = z.infer<typeof sessionOptionsSchema>;
 
@@ -943,31 +957,6 @@ const serverTurnEmbeddingSchema = z.object({
 });
 
 /**
- * A readable rendering of one finished turn's SOURCE text, for display only.
- *
- * **DEAD SURFACE — the server no longer emits this.** The rendering now rides on
- * `server.transcript.final`'s optional `display` field, because two events are
- * two frames and the words-form was visible in the first one. See that field for
- * the reasoning.
- *
- * Kept DECLARED on purpose, and removing it is a breaking change this work
- * deliberately did not take: a client build from before the change still handles
- * this event, and a tab left open across a deploy must not meet a schema that
- * has forgotten a message it knows. When every client in the wild has been
- * replaced, this and the `repairDisplay` opt-in flag can go together.
- *
- * What it meant while it was live: sent only to a client that asked
- * (`repairDisplay`), only after that turn's `server.transcript.final`, and at
- * most once per turn. It never replaced `segment.sourceText`.
- */
-const serverTranscriptDisplaySchema = z.object({
-  type: z.literal('server.transcript.display'),
-  /** Which finished turn this renders, matching every other routing field here. */
-  sessionId: z.string(),
-  text: z.string(),
-});
-
-/**
  * One translation of a whole block, answering `client.block.retranslate`.
  *
  * Sent only to a client that asked, so a tab from before this event existed is
@@ -1050,6 +1039,54 @@ export const CREDIT_ERROR_CODES = [
 export const creditErrorCodeSchema = z.enum(CREDIT_ERROR_CODES);
 export type CreditErrorCode = z.infer<typeof creditErrorCodeSchema>;
 
+/**
+ * Every `code` the server sends on `server.error` today.
+ *
+ * The catalogue a client maps to its reader's words: `message` is English
+ * written for logs and for clients built before a code had copy, and must never
+ * be shown as-is. `code` on the wire stays `z.string()` all the same, so a code
+ * added here later still parses in every shipped client — which shows its
+ * generic sentence for a code it does not know.
+ */
+export const SERVER_ERROR_CODES = [
+  ...CREDIT_ERROR_CODES,
+  /** A concurrency ceiling refused the start: per connection, account, meeting or server. */
+  'too_many_turns',
+  /** The language pair, or the voice for it, cannot be served; `detail` may say why. */
+  'language_unavailable',
+  /** A frame or an end arrived with no turn open for it. */
+  'no_active_session',
+  /** A frame named another turn, did not advance, or changed sample rate. */
+  'frame_rejected',
+  /** Audio or an end arrived for a turn already being translated. */
+  'session_busy',
+  /** Audio in, or speech out, in an encoding this path cannot carry. */
+  'unsupported_audio',
+  /** The turn passed the audio-length cap and was closed. */
+  'turn_too_long',
+  /** The turn ended without a single frame of audio. */
+  'no_audio',
+  /** The turn was closed after too long without audio. */
+  'turn_abandoned',
+  /** Recognition, translation or speech failed for the turn. */
+  'turn_failed',
+] as const;
+export type ServerErrorCode = (typeof SERVER_ERROR_CODES)[number];
+
+/**
+ * Every `detail` the server sends under a code. Like `code`, `detail` stays
+ * `z.string()` on the wire; this list is what the server is held to.
+ */
+export const SERVER_ERROR_DETAILS = [
+  /** Under `language_unavailable`: the source could not be left to identification. */
+  'language_detection',
+  /** Under `language_unavailable`: identification is at capacity right now. */
+  'lid_capacity',
+  /** Under `turn_failed`: the recognizer heard nothing to translate. */
+  'no_speech',
+] as const;
+export type ServerErrorDetail = (typeof SERVER_ERROR_DETAILS)[number];
+
 const serverErrorSchema = z.object({
   type: z.literal('server.error'),
   code: z.string(),
@@ -1081,6 +1118,24 @@ const serverErrorSchema = z.object({
   remainingCreditSeconds: z.number().int().nonnegative().optional(),
 });
 
+/**
+ * The other side seems to be speaking the pair's TARGET language, not its
+ * source: the declared pair is probably the wrong way round.
+ *
+ * A hint, not a change: the server keeps translating the pair it was given.
+ * Sent only to a client that asked (`SessionOptions.languageMismatchHint`), at
+ * most once per connection and declared pair, and only after several
+ * consecutive long turns were confidently identified as `detected`.
+ * Connection-level: it names no turn.
+ */
+const serverLanguageMismatchSchema = z.object({
+  type: z.literal('server.language.mismatch'),
+  /** The language the recent turns were identified in: the pair's target. */
+  detected: languageCodeSchema,
+  /** The pair the client declared, which the server is still translating. */
+  languagePair: languagePairSchema,
+});
+
 export const serverEventSchema = z.discriminatedUnion('type', [
   serverSessionReadySchema,
   serverTranscriptPartialSchema,
@@ -1088,13 +1143,23 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   serverTranslationPartialSchema,
   serverTranslationDeltaSchema,
   serverTranscriptFinalSchema,
-  serverTranscriptDisplaySchema,
   serverBlockTranslatedSchema,
   serverTranslationPolishedSchema,
   serverTurnEmbeddingSchema,
   serverAudioFrameSchema,
   serverSessionEndedSchema,
   serverErrorSchema,
+  serverLanguageMismatchSchema,
 ]);
 
 export type ServerEvent = z.infer<typeof serverEventSchema>;
+
+/**
+ * A `server.error` as the server builds one: only a catalogued code and detail.
+ * Every place the server sends one is checked against this, so a new code has to
+ * be added to {@link SERVER_ERROR_CODES} — and given copy — before it compiles.
+ */
+export type CataloguedServerError = Omit<
+  Extract<ServerEvent, { type: 'server.error' }>,
+  'code' | 'detail'
+> & { code: ServerErrorCode; detail?: ServerErrorDetail };

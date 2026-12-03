@@ -8,6 +8,8 @@
 import type { LanguageCode } from '../../interfaces/provider-types.js';
 import type {
   ServedLanguages,
+  SttIdentifyOptions,
+  SttIdentifyResult,
   SttProvider,
   SttTranscribeOptions,
   SttTranscriptResult,
@@ -41,6 +43,13 @@ interface TranscribeResponse {
   leadPause?: unknown;
   alternates?: unknown;
   alternateWaitMs?: unknown;
+}
+
+interface IdentifyResponse {
+  language?: string | null;
+  languageConfidence?: unknown;
+  lidSpeechMs?: unknown;
+  speechMs?: unknown;
 }
 
 const isPause = (ms: unknown): ms is number =>
@@ -142,9 +151,66 @@ export class LocalSpeechSttProvider implements SttProvider {
       : { ...result, identified: false };
   }
 
-  private post(form: FormData): Promise<Response> {
+  /**
+   * Which of `candidates` the clip is in, from the sidecar's identifier alone:
+   * `/identify` runs the speech gate and the language model, never a decode.
+   *
+   * Every non-2xx is a `ProviderResponseError` carrying the status, 409
+   * included: unlike `transcribe` there is no declared decode to retry
+   * instead. The caller reads a 404/405 (a sidecar from before the route) or a
+   * 409 (identification off) and chooses its own way round.
+   */
+  async identify(
+    audio: Uint8Array,
+    mimeType: string,
+    candidates: readonly LanguageCode[],
+    options?: SttIdentifyOptions,
+  ): Promise<SttIdentifyResult> {
+    const offered = [...new Set(candidates)];
+    const form = new FormData();
+    for (const candidate of offered) form.append('candidates', candidate);
+    if (options?.minSpeechMs && options.minSpeechMs > 0) {
+      form.append('min_speech_ms', String(options.minSpeechMs));
+    }
+    form.append(
+      'file',
+      new Blob([new Uint8Array(audio)], { type: mimeType }),
+      `audio.${extFromMime(mimeType)}`,
+    );
+
+    const res = await this.post(form, '/identify');
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      throw new ProviderResponseError(
+        `Local STT identify returned ${res.status}: ${truncate(detail)}`,
+        res.status,
+      );
+    }
+    const json = ((await res.json().catch(() => null)) ?? {}) as IdentifyResponse;
+    const { speechMs, lidSpeechMs, languageConfidence: confidence } = json;
+    const speech = isPause(speechMs) ? { speechMs } : {};
+    // `null` is the gate's answer: under the floor, so nothing was identified.
+    if (json.language === null) return { language: null, ...speech };
+    // A language it was not offered, or one with no usable confidence, is not
+    // an answer to the question asked; no guess is made on its behalf.
+    const language = offered.find((candidate) => candidate === json.language);
+    if (language === undefined || typeof confidence !== 'number' || !Number.isFinite(confidence)) {
+      throw new ProviderResponseError('Local STT identify returned an unexpected response');
+    }
+    return {
+      language,
+      languageConfidence: confidence,
+      ...(isPause(lidSpeechMs) ? { lidSpeechMs } : {}),
+      ...speech,
+    };
+  }
+
+  private post(
+    form: FormData,
+    path: '/transcribe' | '/identify' = '/transcribe',
+  ): Promise<Response> {
     return fetchWithDeadline(
-      `${this.baseUrl}/transcribe`,
+      `${this.baseUrl}${path}`,
       { method: 'POST', body: form },
       LOCAL_STT_TIMEOUT_MS,
       'Local STT request',

@@ -26,21 +26,8 @@
  */
 import { themeChoiceSchema, type ThemeChoice, type UserPreferences } from '@chatofy/types';
 import type { PendingSlot, PreferencesCache } from '@chatofy/api-client';
-import { carryLegacyMicProcessing } from '@/lib/mic-processing-store';
 
 export const PREFERENCES_CACHE_KEY = 'chatofy.preferences';
-
-/**
- * Where preferences lived before they moved to the account, one key per setting
- * group. Removed — never imported — once the account store is in use.
- */
-export const LEGACY_PREFERENCE_KEYS = [
-  'chatofy.translate-settings',
-  'chatofy.theme',
-  'chatofy.translate-mode',
-  'chatofy.call-preferences',
-  'chatofy.conference.language',
-] as const;
 
 interface CacheEntry {
   userId: string | null;
@@ -135,21 +122,4 @@ export function accountPreferencesCache(userId: string): PreferencesCache {
       );
     },
   };
-}
-
-/**
- * Remove the pre-account keys. One small, idempotent sweep, run whenever an
- * account store starts: nothing is imported from them (the account's document is
- * the reader's setup now), except the microphone chain, which stays on the device
- * and is carried to its own key first.
- */
-export function removeLegacyPreferenceKeys(): void {
-  carryLegacyMicProcessing();
-  for (const key of LEGACY_PREFERENCE_KEYS) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      // Storage refused: the next start tries again.
-    }
-  }
 }

@@ -27,7 +27,8 @@ the extension, or in Chatofy's own video meetings.
 - Account (email / OAuth). **Translation history is built** (web only), which is
   milestone 6 below. Seven models in the schema: `User`, `Conversation`,
   `ConversationTurn`, `MeetingMinutes`, `MinutesActionItem`, `TranslationContext`,
-  `GlossaryTerm` (`apps/api/prisma/schema.prisma`). A finished conversation
+  `GlossaryTerm` (`User` in `apps/api/prisma/identity/schema.prisma`, the rest in
+  `apps/api/prisma/workspace/schema.prisma`). A finished conversation
   is saved automatically and `/history` lists, opens, searches and deletes past
   conversations. There is no hub: signing in lands on `/translate`, and what the hub
   uniquely said — whether the microphone and the service will cooperate — is a banner
@@ -96,7 +97,7 @@ the extension, or in Chatofy's own video meetings.
 2. **Type Contract Standard** — zod schemas in `@chatofy/types` are SINGLE source of truth; TS types are `z.infer`; enforced at compile time (typecheck) and runtime (client parse). Eliminates duplication, powers Swagger generation.
 3. **Shared code in packages** — `@chatofy/types` (schemas + domain models), `@chatofy/api-client` (runtime contract validation), `@chatofy/ai-providers`, `@chatofy/realtime-client`, `@chatofy/i18n`, `@chatofy/ui`, `@chatofy/config`; extracted early to prevent duplication drift.
 4. **YAGNI** — no speculative features; only scaffold what the MVP roadmap needs.
-5. **DRY by extraction, not abstraction** — shared code lives in packages; `@chatofy/ui` holds the design tokens and the shadcn component set shared by web and the extension popup.
+5. **DRY by extraction, not abstraction** — shared code lives in packages; `@chatofy/ui` holds the design tokens and the shadcn component set shared by web and the extension's popup and pages.
 6. **Standard API contract** — all responses (success and error) follow a single envelope type (`ApiResponse<T>`); shared across api, mobile, web via @chatofy/api-client for consistency.
 
 ## API Design Standards

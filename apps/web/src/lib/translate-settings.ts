@@ -22,9 +22,10 @@ import {
   DEFAULT_LANGUAGE_PAIR,
   DEFAULT_MIC_PROCESSING,
   DEFAULT_VOICE_GENDER,
-  IDENTIFIABLE_LANGUAGES,
   LANGUAGE_CODES,
-  canIdentify,
+  canAutoDetectInto,
+  canRunTwoWay,
+  representablePair,
   voiceGenderSchema,
   type LanguageCode,
   type SessionOptions,
@@ -475,28 +476,12 @@ export function parseMicProcessing(raw: unknown): MicProcessing {
 }
 
 /**
- * Whether "detect it" is offered for a conversation translated into `target`.
- *
- * Two conditions, and the second is the one `canIdentify` alone does not ask:
- * the turns must be identifiable among each other, AND a turn said in the
- * target itself must be recognisable as such — that is what lets it stay
- * transcript-only instead of being forced into another language and
- * "translated" back. A target outside the identifiable set fails it.
+ * Whether "detect it" is offered for a target, and the pair as this build can
+ * offer it. Shared with mobile and the extension through `@chatofy/types`, so
+ * every one-way surface offers auto-detect for exactly the same targets;
+ * re-exported here because web reads every pair rule from this module.
  */
-export function canAutoDetectInto(target: LanguageCode): boolean {
-  return (
-    canIdentify({ source: AUTO_DETECT, target }, false) && IDENTIFIABLE_LANGUAGES.includes(target)
-  );
-}
-
-/**
- * Whether a conversation in `pair` can be run two-way at all: a named source,
- * and two languages the shipped identification can tell apart. Where it cannot,
- * the one-way / two-way choice is not offered.
- */
-export function canRunTwoWay(pair: SessionLanguagePair): boolean {
-  return pair.source !== AUTO_DETECT && canIdentify(pair, true);
-}
+export { canAutoDetectInto, canRunTwoWay, representablePair };
 
 /**
  * Whether a conversation started in `pair` asks the server to run it two-way.
@@ -529,21 +514,6 @@ export function pairPatchFor(
   if (mode === 'one-way') return { languagePair: representablePair(pair) };
   if (pair.source === AUTO_DETECT || !canRunTwoWay(pair)) return {};
   return { twoWayPair: { source: pair.source, target: pair.target } };
-}
-
-/**
- * The pair as this build can offer it: "detect" dropped, for the first other
- * registry language, where {@link canAutoDetectInto} refuses the target.
- *
- * Applied on read AND on every pick, because a picked target can be the one
- * that rules detection out — and a stored value the current UI cannot show is a
- * state the reader cannot leave.
- */
-export function representablePair(pair: SessionLanguagePair): SessionLanguagePair {
-  if (pair.source !== AUTO_DETECT || canAutoDetectInto(pair.target)) return pair;
-  const source =
-    LANGUAGE_CODES.find((code) => code !== pair.target) ?? DEFAULT_LANGUAGE_PAIR.source;
-  return { source, target: pair.target };
 }
 
 /**

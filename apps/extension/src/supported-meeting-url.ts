@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 /**
  * Which tabs this extension can capture, and why the others cannot.
  *
@@ -63,30 +65,35 @@ export function meetingSiteOf(url: string | undefined): MeetingSite | undefined 
  * Beside the patterns on purpose. These are the same three entries said in prose,
  * and a list that drifts from what the extension actually matches is worse than
  * no list — `supported-meeting-url.spec.ts` holds the two to the same length.
+ *
+ * `detail` is a function, not a string: this module is imported before a page
+ * has read the stored interface language, and a string translated at import
+ * stays in the browser's language beside a page rendered in the account's.
  */
 export const SUPPORTED_MEETINGS = [
   {
     site: 'meet.google.com',
     name: 'Google Meet',
-    detail: 'meet.google.com',
+    detail: () => 'meet.google.com',
     pattern: 'https://meet.google.com/*',
   },
   {
     site: 'zoom.us',
     name: 'Zoom',
-    detail: 'the web client — not the desktop app',
+    detail: () => t('extension.settings.zoomDetail'),
     pattern: 'https://*.zoom.us/wc/*',
   },
   {
     site: 'facebook.com',
     name: 'Facebook',
-    detail: 'Messenger and group calls',
+    detail: () => t('extension.settings.facebookDetail'),
     pattern: 'https://*.facebook.com/groupcall/*',
   },
 ] as const satisfies ReadonlyArray<{
   site: MeetingSite;
   name: string;
-  detail: string;
+  /** Read at render, in the language then in force. */
+  detail: () => string;
   /** Must be one of {@link MEETING_URL_PATTERNS}; the spec holds the two equal. */
   pattern: (typeof MEETING_URL_PATTERNS)[number];
 }>;
@@ -133,7 +140,7 @@ export interface MeetingSupport {
 
 export function supportOf(url: string | undefined): MeetingSupport {
   if (!url) {
-    return { ok: false, message: 'Open a meeting tab first.', kind: 'info' };
+    return { ok: false, message: t('extension.support.noTab'), kind: 'info' };
   }
   if (/^https:\/\/([^.]+\.)*zoom\.us\//.test(url) && !url.includes('/wc/')) {
     // Named explicitly rather than left to fail. A tab that is not the web client
@@ -142,10 +149,7 @@ export function supportOf(url: string | undefined): MeetingSupport {
     return {
       ok: false,
       kind: 'action',
-      message:
-        'This looks like Zoom, but not the web client. The Zoom desktop app is not a ' +
-        'browser tab, so its audio cannot be captured. Join from “Join from your ' +
-        'browser” instead.',
+      message: t('extension.support.zoomDesktop'),
     };
   }
   const supported =
@@ -159,7 +163,7 @@ export function supportOf(url: string | undefined): MeetingSupport {
     // Names what is true of this tab, and lets `SUPPORTED_MEETINGS` name the way
     // out. The sentence this replaced listed the three platforms inline, which
     // made the notice a paragraph to read rather than a place to look.
-    return { ok: false, kind: 'info', message: 'This tab is not a meeting.' };
+    return { ok: false, kind: 'info', message: t('extension.support.notMeeting') };
   }
   return { ok: true };
 }

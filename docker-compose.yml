@@ -18,12 +18,11 @@
 # root `.env` in that worktree, and point its DATABASE_URL and the other URLs at them.
 #
 # `restart: 'no'` everywhere below, deliberately. Docker restarts `always` and
-# `unless-stopped` containers whenever the daemon starts, and the daemon now
-# starts at boot so the production stack can heal itself — which meant this
-# stack woke up next to it, holding ~2.5GB of speech weights resident for
-# nobody. Stopping the containers by hand is not a fix either: `pnpm dev` runs
-# `compose up -d` and would re-arm it. Dev runs when dev asks for it. The
-# production compose keeps `unless-stopped`, where self-healing is the point.
+# `unless-stopped` containers whenever the daemon starts, and the daemon
+# starts at boot — which meant this stack woke up with the machine, holding
+# ~2.5GB of speech weights resident for nobody. Stopping the containers by
+# hand is not a fix either: `pnpm dev` runs `compose up -d` and would re-arm
+# it. Dev runs when dev asks for it.
 
 services:
   postgres:
@@ -45,8 +44,8 @@ services:
 
   # Refresh-token families. NO VOLUME here, deliberately: losing dev sessions on
   # a restart costs one re-login, and a persistent dev Redis is one more thing to
-  # wipe when it goes strange. Production is the opposite — see
-  # docker-compose.prod.yml, where the named volume is load-bearing.
+  # wipe when it goes strange. Production is the opposite — see the Redis
+  # StatefulSet in deploy/helm/chatofy-infra, where the volume is load-bearing.
   #
   # No password: it binds 127.0.0.1 and the compose network only, exactly like
   # the speech sidecars. Accepted trade-off — with only SHA-256 hashes stored,

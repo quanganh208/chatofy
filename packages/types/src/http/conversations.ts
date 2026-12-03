@@ -33,7 +33,7 @@ import {
  *
  * 400,000 characters is ~520–640 KB of Vietnamese UTF-8, which is what sets the
  * `/conversations` JSON parser limit registered in
- * `apps/api/src/common/middleware/narrow-body-limits.ts` — the two are one
+ * `apps/api/src/libs/common/middleware/narrow-body-limits.ts` — the two are one
  * decision and move together.
  */
 export const HISTORY_LIMITS = {

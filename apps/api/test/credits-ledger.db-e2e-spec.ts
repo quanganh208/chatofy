@@ -19,22 +19,25 @@ import {
   planListResponseSchema,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
-import { billingMonthKey } from '../src/modules/credits/billing-period';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
+import { billingMonthKey } from '../src/services/billing/credits/billing-period';
 import {
   CREDIT_LEDGER,
   LedgerUnavailableError,
   type CreditLedgerPort,
-} from '../src/modules/credits/credit-ledger.port';
-import { CreditLeaseReaper } from '../src/modules/credits/credit-lease-reaper';
-import { CreditOwnerTools } from '../src/modules/credits/credit-owner-tools.service';
+} from '../src/services/billing/credits/credit-ledger.port';
+import { CreditLeaseReaper } from '../src/services/billing/credits/credit-lease-reaper';
+import { CreditOwnerTools } from '../src/services/billing/credits/credit-owner-tools.service';
 import {
   CreditUsageReader,
   USAGE_PAGE_SIZE,
-} from '../src/modules/credits/credit-usage.reader';
-import { PrismaService } from '../src/prisma/prisma.service';
+} from '../src/services/billing/credits/credit-usage.reader';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 const FREE = 120 * CREDIT_SECONDS_PER_CREDIT;
@@ -43,7 +46,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('credit ledger (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   let ledger: CreditLedgerPort;
   let admin: CreditOwnerTools;
   let reaper: CreditLeaseReaper;
@@ -79,7 +82,7 @@ describe('credit ledger (db-e2e)', () => {
     app.useWebSocketAdapter(new WsAdapter(app));
     app.use(requestIdMiddleware);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     ledger = app.get<CreditLedgerPort>(CREDIT_LEDGER);
     admin = app.get(CreditOwnerTools);
     reaper = app.get(CreditLeaseReaper);
@@ -99,6 +102,7 @@ describe('credit ledger (db-e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   describe('20 parallel spends on one user', () => {
@@ -271,7 +275,7 @@ describe('credit ledger (db-e2e)', () => {
     await topup(userId, 10);
     let locked!: () => void;
     const lockTaken = new Promise<void>((resolve) => (locked = resolve));
-    const holder = prisma.$transaction(
+    const holder = prisma.$clients.billing.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
         locked();

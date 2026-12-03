@@ -1,0 +1,84 @@
+{{- $api := required "hosts.api is required" .Values.hosts.api -}}
+{{- $webHost := required "hosts.web is required" .Values.hosts.web -}}
+{{- /*
+"internal" as a path segment anywhere in the path, in any case, with the
+separator plain or percent-encoded (/ %2F \ %5C). Nothing public has such a
+segment, and no listed prefix can reach one, but a lax decoder or a dot
+segment (/auth/..%2Finternal/...) must not be what stands between the internet
+and the internal API.
+*/ -}}
+{{- $internalSegment := "(?i)(^|/|\\\\|%2f|%5c)internal($|/|\\\\|%2f|%5c)" -}}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: internal-path-blocked
+  labels:
+    app.kubernetes.io/name: chatofy-routing
+    app.kubernetes.io/part-of: chatofy
+spec:
+  replacePath:
+    path: {{ .Values.blockedPath.rewriteTo | quote }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: chatofy-api
+  labels:
+    app.kubernetes.io/name: chatofy-routing
+    app.kubernetes.io/part-of: chatofy
+spec:
+  entryPoints:
+    {{- toYaml .Values.entryPoints | nindent 4 }}
+  routes:
+    # Checked first: any /internal spelling is rewritten to a path nothing
+    # serves and answers 404.
+    - kind: Rule
+      match: {{ printf "Host(`%s`) && PathRegexp(`%s`)" $api $internalSegment | quote }}
+      priority: 100000
+      middlewares:
+        - name: internal-path-blocked
+      services:
+        - name: {{ .Values.blockedPath.service }}
+          port: {{ .Values.blockedPath.port }}
+    {{- range .Values.apiRoutes }}
+    {{- $route := . }}
+    {{- range .exactPaths }}
+    - kind: Rule
+      match: {{ printf "Host(`%s`) && Path(`%s`)" $api . | quote }}
+      services:
+        - name: {{ $route.service }}
+          port: {{ $route.port }}
+    {{- end }}
+    {{- range .prefixes }}
+    {{- if or (not (hasPrefix "/" .)) (eq (trimSuffix "/" .) "") }}
+    {{- fail (printf "apiRoutes prefix %q: a prefix must start with / and may not be / itself (that is a catch-all)" .) }}
+    {{- end }}
+    {{- if regexMatch "(?i)internal" . }}
+    {{- fail (printf "apiRoutes prefix %q would route the internal API publicly" .) }}
+    {{- end }}
+    - kind: Rule
+      match: {{ printf "Host(`%s`) && PathPrefix(`%s`)" $api . | quote }}
+      services:
+        - name: {{ $route.service }}
+          port: {{ $route.port }}
+    {{- end }}
+    {{- end }}
+---
+# The web hostname belongs to the Next.js app alone, so it takes every path on
+# that host. No API service is reachable through it.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: chatofy-web
+  labels:
+    app.kubernetes.io/name: chatofy-routing
+    app.kubernetes.io/part-of: chatofy
+spec:
+  entryPoints:
+    {{- toYaml .Values.entryPoints | nindent 4 }}
+  routes:
+    - kind: Rule
+      match: {{ printf "Host(`%s`)" $webHost | quote }}
+      services:
+        - name: {{ .Values.web.service }}
+          port: {{ .Values.web.port }}

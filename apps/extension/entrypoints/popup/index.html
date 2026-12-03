@@ -27,39 +27,8 @@
   </head>
   <body>
     <!--
-      The consent step. Shown once, ever, and it is the whole popup while it is:
-      the form below is not rendered behind it. Stacking it above the form is what
-      pushed the Start button past Chrome's 600px popup cap on first run.
-    -->
-    <!--
-      Utility classes rather than a component, because this markup must render
-      without a script having run. Tailwind scans this file like any other source,
-      so the classes are generated the same way the components' are.
-    -->
-    <div id="consent" hidden class="flex flex-col gap-3 p-4 text-body">
-      <h1 class="text-heading font-semibold tracking-tight m-0">Before you start</h1>
-      <p class="text-prose m-0">
-        <strong class="text-foreground font-semibold">This records the meeting’s audio.</strong>
-        Everything said in this tab is sent to your Chatofy server to be transcribed and
-        translated. Other people in the meeting are not told by their own client.
-      </p>
-      <p class="text-prose m-0">
-        If you play the translation through a loudspeaker, your microphone will pick it
-        up and the meeting will hear it too.
-      </p>
-      <button
-        id="consent-ok"
-        type="button"
-        class="inline-flex h-9 w-full shrink-0 items-center justify-center rounded-md bg-primary px-3 text-body font-medium text-primary-foreground transition-colors hover:bg-accent-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-      >
-        I understand
-      </button>
-    </div>
-
-    <!--
-      Everything except the notice above. React renders the header, the scrolling
-      settings pane and the footer into here; `style.css` makes this element
-      disappear into the column so the pane still knows what height it may take.
+      React renders the header, the one state the popup is in and the footer
+      into here; `style.css` makes this element disappear into the column.
     -->
     <div id="app"></div>
 

@@ -5,7 +5,7 @@ import { CapturePump } from '../../../packages/realtime-client/src/audio/capture
 import {
   findInternalPauses,
   piecesBetween,
-} from '../../../apps/api/src/modules/translate/session/speaker-change-split.ts';
+} from '../../../apps/api/src/services/realtime-translate/translate/session/speaker-change-split.ts';
 
 const [pcmPath, outPath] = process.argv.slice(2);
 const raw = readFileSync(pcmPath!);
@@ -13,7 +13,11 @@ const all = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2);
 const BLOCK = 341;
 const SR = 16000;
 
-interface Turn { startSample: number; endSample: number; reason: string }
+interface Turn {
+  startSample: number;
+  endSample: number;
+  reason: string;
+}
 const turns: Turn[] = [];
 let cursor = 0;
 let open: { start: number } | null = null;
@@ -56,4 +60,11 @@ const out = turns.map((t) => {
   };
 });
 writeFileSync(outPath!, JSON.stringify(out));
-console.log(pcmPath, out.length, 'turns', out.filter((t) => t.reason !== 'silence').length, 'non-silence closes', [...new Set(out.map((t) => t.reason))]);
+console.log(
+  pcmPath,
+  out.length,
+  'turns',
+  out.filter((t) => t.reason !== 'silence').length,
+  'non-silence closes',
+  [...new Set(out.map((t) => t.reason))],
+);

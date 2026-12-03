@@ -24,7 +24,7 @@ quota.
 
 1 credit = 1 minute of translated captions. The ledger stores and moves **integer
 credit-seconds** (60 per credit); a credit is only a display unit. The constants are in
-`apps/api/src/modules/credits/credit-pricing.ts`, and the conversion is
+`apps/api/src/libs/credit-pricing/credit-pricing.ts`, and the conversion is
 `CREDIT_SECONDS_PER_CREDIT` in `packages/types/src/http/billing.ts`.
 
 | What is charged                           | Price                                         | Why                                                                                                                                                                     |
@@ -52,8 +52,8 @@ and voice into three costs 6.
   caption rate (`TranslationMeter.repriceTurn`, which only ever lowers). A start with
   every language muted is priced as captions from the start.
 
-The plans are rows in the `Plan` table, seeded by
-`apps/api/prisma/migrations/20261109114047_add_credits_ledger/migration.sql`. That table
+The plans are rows in the `Plan` table, seeded by billing's baseline migration,
+`apps/api/prisma/billing/migrations/0_init_billing/migration.sql`. That table
 is the price authority, and `/pricing` and `GET /billing/plans` read it (the web server
 reuses a fetched list for 60 s, so page renders do not share out the API's per-IP throttle). In short:
 
@@ -67,8 +67,9 @@ reuses a fetched list for 60 s, so page renders do not share out the API's per-I
 Production read-out, 2026-11-09:
 
 - **The call-budget arm** comes from the API's boot line:
-  `speculationOverlap=off speculationHomophones=off liveCommitScale=3`. To read it:
-  `docker logs chatofy_prod_api 2>&1 | grep "cost policy:" | tail -1`.
+  `speculationOverlap=off speculationHomophones=off liveCommitScale=3`. To read it on
+  the cluster:
+  `kubectl -n chatofy logs deploy/realtime-translate | grep "cost policy:" | tail -1`.
 - **Production $/min is not measured yet.** LLM calls are now recorded as
   `LlmCallRecord` rows, but the log since that boot had 0 `llm kind=` lines, so there was
   no traffic to measure. Once there is, `credits:cost-report` gives the figure.
@@ -89,8 +90,8 @@ the worst case.
 
 ## Ledger
 
-The ledger is eight tables in `apps/api/prisma/schema.prisma`. Like every other user
-column there, each `userId` is a plain indexed column with no relation and no cascade.
+The ledger is eight tables in billing's own schema, `apps/api/prisma/billing/schema.prisma`.
+Like every other user column there, each `userId` is a plain indexed column with no relation and no cascade.
 
 | Model           | Role                                                                                                                                                                                                     |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -111,7 +112,7 @@ long. Twenty parallel spends on one user never take a grant below 0 (proven in
 `apps/api/test/credits-ledger.db-e2e-spec.ts`).
 
 **One account cannot take the pool.** A transaction waiting on a user's lock still holds
-a pool connection (`max: 20`), so the meter runs at most two ledger transactions per
+a pool connection (20, `POOL_SIZE` in `libs/common/prisma/pool-budget.ts`), so the meter runs at most two ledger transactions per
 account and queues the rest in memory (`user-ledger-gate.ts`). It refuses a start
 with `too_many_turns` when three starts of that account already wait on the ledger
 (transient: clients keep the audio and retry it, where a credit code ends the run),
@@ -185,7 +186,7 @@ down the connection ends with `credits_unavailable`.
 
 ## Payments
 
-Each rail is a `PaymentProvider` (`apps/api/src/modules/credits/payments/`):
+Each rail is a `PaymentProvider` (`apps/api/src/services/billing/credits/payments/`):
 
 - **Polar**: card payments in USD, for the monthly subscription and the top-ups.
 - **SePay**: VietQR bank transfers in VND, for the 30-day pass and the top-ups.
@@ -248,9 +249,15 @@ Routes are in `billing.controller.ts`, `payments/billing-checkout.controller.ts`
 
 ## Owner CLI
 
-The commands are in `apps/api/src/cli/` and are built to `dist/cli/*.js`. The
-production image has no pnpm, so production runs them with `node` inside the API
-container.
+The commands are in `apps/api/src/services/billing/cli/` and are built to
+`dist/services/billing/cli/*.js`, which the billing image ships. They run with billing's
+environment: the ledger through billing's own Prisma client on `BILLING_DATABASE_URL`
+(the `billing` schema), and an email resolved to an account through identity's internal
+API (`IDENTITY_SERVICE_URL`, `SERVICE_NAME=billing`, `INTERNAL_TOKEN_BILLING`), because
+billing's database role cannot read identity's schema. The identity client is built on
+first use, so `credits-void`, `credits-cost-report` and the review list need no identity.
+The billing pod has every key already; the pod has no pnpm, so production runs the files
+with `node`.
 
 | Command                                                                                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -260,34 +267,42 @@ container.
 | `credits-cost-report.js [--from YYYY-MM-DD] [--to YYYY-MM-DD]`                                    | Per user and Saigon month: credits settled, plus the tokens and list-price USD behind them, joined from `LlmCallRecord` by `sessionId` at read time. Late polish calls are therefore counted. Minutes runs carry no `sessionId` and are not in it. The price table is in the file.                                                                                                                               |
 
 - In development: `pnpm --filter api build` once, then
-  `pnpm --filter api credits:grant <email> <credits> <reason>`. The same pattern works for
-  `credits:void`, `credits:resolve-payment` and `credits:cost-report`.
-- In production:
+  `pnpm --filter api credits:cost-report`, with the dev `.env`'s
+  `BILLING_DATABASE_URL`. The same pattern works for `credits:void` and
+  `credits:resolve-payment`. `credits:grant` and `resolve-payment --user` look the email
+  up through identity's internal API, which the composed dev app does not serve: run the
+  identity service on its own (`dist/services/identity/main.js` with its split
+  environment) and set `IDENTITY_SERVICE_URL`, `SERVICE_NAME=billing` and
+  `INTERNAL_TOKEN_BILLING` to match it.
+- In production, in the billing pod. A command that writes asks you to type the email or
+  id back, so it needs `-it`:
 
   ```bash
-  docker exec -it chatofy_prod_api node dist/cli/credits-grant.js <email> <credits> <reason> --prod
+  kubectl -n chatofy exec -it deploy/billing -- \
+    node dist/services/billing/cli/credits-grant.js <email> <credits> <reason> --prod
   ```
 
 **The guard** is in `cli-prod-guard.ts` and runs before anything connects:
 
+- It reads `BILLING_DATABASE_URL`, from the environment or the repo's `.env`, and
+  refuses with exit 1 when it is unset.
 - Only a database on localhost, on any port other than 5433, runs without asking. 5433
-  is the production Postgres published on the deploy host.
-- Any other database needs `--prod`. Inside the production container that includes
-  `postgres:5432`.
+  was the production Postgres the retired compose stack published on the deploy host.
+- Any other database needs `--prod`. In the billing pod that is the cluster's Postgres
+  service, so production always needs it.
 - A command that writes also needs a terminal, where the operator types back the email or
-  id. That is why the production command uses `-it`.
+  id. That is why the production command uses `kubectl exec -it`.
 - The read-only list and report commands need `--prod` but no confirmation.
 
-This was checked on 2026-11-09 against an API image built locally, connected to a
-throwaway Postgres reached over the Docker network:
-
-- `dist/cli/*.js` is present and pnpm is absent.
-- Without `--prod`, the command is refused.
-- With `--prod` but without `-it`, it is refused.
-- A wrong typed confirmation writes nothing.
-- The right one prints the grant id and writes the grant and its entry.
-- `credits-cost-report.js --prod` and `credits-resolve-payment.js --prod` run without a
-  terminal.
+CI runs the CLI on every API change, at the end of
+`apps/api/scripts/boot-split-services-smoke.sh`: with exactly billing's environment, as
+billing's own database role, against the per-service database the job migrated, and
+with identity running. `credits-cost-report.js` must exit 0; `credits-grant.js` grants
+the smoke's user 3 credits through the identity lookup and billing's `/billing/me`
+balance must rise by 3; `credits-void.js` voids that grant and the balance must return.
+Without `BILLING_DATABASE_URL` the CLI must refuse, naming it. The API image job also
+checks that each command loads inside the built billing image
+(`apps/api/scripts/check-image-contents.sh`).
 
 ## Go-live checklist
 
@@ -354,7 +369,9 @@ Selling to the public needs every item below. None of them is done.
 5. For the live top-up, repeat steps 2 and 3 in Live mode for the owner's real account.
    Then set `SEPAY_MODE=live` with the real account and bank.
 
-A changed prod.env takes effect on the next deploy or API restart. What a deploy needs
+A changed prod.env reaches production only once the cluster Secrets are rebuilt
+from it and billing is rolled out
+([deployment-guide.md → Configuration](../deployment-guide.md#configuration)). What a deploy needs
 is in [deployment-guide.md → Deploying credits and billing](../deployment-guide.md#deploying-credits-and-billing).
 
 ## Demo runbook
@@ -397,10 +414,11 @@ Use the owner's allowlisted account on production. Open Settings › Billing
    it ends: reload with Billing open and the balance is lower, with a "Translation" usage row
    linked to the conversation. With 2 credits or fewer left, the translate page shows the low-credit
    notice. At 0, the conversation stops and is still saved in `/history`.
-5. **Cost report.**
+5. **Cost report.** In the billing pod (see the Owner CLI above):
 
    ```bash
-   docker exec chatofy_prod_api node dist/cli/credits-cost-report.js --from <YYYY-MM-DD> --prod
+   kubectl -n chatofy exec deploy/billing -- \
+     node dist/services/billing/cli/credits-cost-report.js --from <YYYY-MM-DD> --prod
    ```
 
    It shows credits spent against tokens and USD for the demo's user and month.

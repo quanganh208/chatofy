@@ -147,6 +147,7 @@ the service is genuinely ready.
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `GET /healthz`     | —                                                                                                                                                                                                   | `200 {"status":"ok","alternates":["vi"],"lidLanguages":["vi","en","zh"]}` when loaded, `503 {"status":"loading"}` otherwise |
 | `POST /transcribe` | `multipart/form-data`: `file` (audio), `language` (`vi`, `en` or `zh`), `hotwords` (repeatable, optional), `min_speech_ms` (optional), `alternates` (optional), `candidates` (repeatable, optional) | `200 {"text":"…","language":"vi"}`                                                                                          |
+| `POST /identify`   | `multipart/form-data`: `file` (audio), `candidates` (repeatable, two or more), `min_speech_ms` (optional)                                                                                           | `200 {"language":"en","languageConfidence":0.99996,"lidSpeechMs":4280}`                                                     |
 | `POST /embed`      | `multipart/form-data`: `file` (audio)                                                                                                                                                               | `200 {"vector":[…],"dim":192,"speechMs":1480}`                                                                              |
 | `POST /restore`    | JSON: `text`, `language` (`vi` only), `context` (optional, the piece this one continues), `terms` (optional, session hotwords)                                                                      | `200 {"text":"Mô hình AI của OpenAI."}`                                                                                     |
 
@@ -248,6 +249,27 @@ curl -F file=@sample.webm -F language=vi -F candidates=vi -F candidates=en \
   `languageConfidence`. The vi alternate is started only for a turn identified
   as vi.
 
+### Identify only
+
+`POST /identify` answers the same question as `candidates` on `/transcribe`
+without decoding: the Silero gate (when `min_speech_ms` is sent) and the
+identifier, nothing else. The API's wrong-pair hint uses it; on a sidecar
+without the route it falls back to `/transcribe` with `candidates`.
+
+```bash
+curl -F file=@sample.webm -F candidates=vi -F candidates=en -F min_speech_ms=2000 \
+     http://localhost:8002/identify
+# {"language":"en","languageConfidence":0.99996,"lidSpeechMs":4280,"speechMs":3900}
+```
+
+- The candidate rules are `/transcribe`'s, less the `language` one: a malformed
+  list is a `400`, identification off, unseeded or not loaded is a `409`.
+- A clip under `min_speech_ms` answers `{"language":null,"speechMs":…}` without
+  running the identifier.
+- Busy is a `503`, the speech gate's or the identifier's: with no declared
+  decode to fall back on, an unsure answer would be no answer.
+- Undecodable audio is a `400`, too long a `413`, as on `/transcribe`.
+
 ### Hotwords
 
 Terms the Vietnamese decoder should be biased towards, one form field each,
@@ -276,11 +298,11 @@ resampled to mono 16 kHz because both models are trained at that rate.
 
 ## Configuration
 
-| Env                           | Default | Purpose                                                                                                                   |
-| ----------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `LOCAL_STT_THREADS`           | `8`     | Threads per engine. 8 (physical cores) beat 16 (hyperthreads) on this machine                                             |
-| `LOCAL_STT_MAX_AUDIO_SECONDS` | `300`   | Longest utterance accepted; longer audio returns `413` instead of decoding it                                             |
-| `LOCAL_STT_LID`               | `on`    | Language identification for `candidates`; `off` skips its weights and refuses `candidates` (prod compose defaults it off) |
+| Env                           | Default | Purpose                                                                                    |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------------------ |
+| `LOCAL_STT_THREADS`           | `8`     | Threads per engine. 8 (physical cores) beat 16 (hyperthreads) on this machine              |
+| `LOCAL_STT_MAX_AUDIO_SECONDS` | `300`   | Longest utterance accepted; longer audio returns `413` instead of decoding it              |
+| `LOCAL_STT_LID`               | `on`    | Language identification for `candidates`; `off` skips its weights and refuses `candidates` |
 
 ## Test
 

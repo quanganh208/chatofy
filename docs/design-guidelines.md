@@ -13,7 +13,8 @@ colour** and the only colour with any saturation is the **dawn** of the lotus ma
 and the landing illustration. Colour marks the brand; it never marks a control.
 
 The theme is the reader's choice — light, dark, or whatever the machine asks for.
-Web, the popup and mobile Settings offer the three; mobile applies the account's
+Web, the extension's Settings page and mobile Settings offer the three (the popup and the
+other extension pages follow the stored choice); mobile applies the account's
 choice in `apps/mobile/src/providers/theme-provider.tsx`. **The overlay follows nothing,
 and that is the one exception worth understanding.**
 
@@ -39,6 +40,21 @@ page ground. Its product pictures are still mockups drawn from the product's tok
 both themes and never go stale against a screenshot. The privacy band is dark in both
 themes: a `reading-scheme-dark` island reading raw tokens (`var(--card)`, `var(--prose)`),
 because a token resolves where it is declared and an inline `color-scheme` cannot flip it.
+
+**The extension** holds to the same two budgets, and its gates are its own render specs
+rather than web's. The popup fills one control per state — Start, Continue setup, or
+Open Settings on a switched-off site — and none on a tab that is not a call or while
+capturing, where Stop is the `live` fill: the recording colour, not the accent
+(`apps/extension/src/popup-render.spec.tsx` counts it state by state). The extension
+pages draw no card at rest; Settings groups and the update steps are hairline boxes on
+`card` with no shadow (`src/pages/settings-group.tsx`), so an open Select is the only
+surface they spend. `src/pages/pages-render.spec.tsx` holds the Settings sections to at
+most one filled control and the welcome notice to one, and
+`settings-account-render.spec.tsx` holds the shared sign-in pane to one, none while it
+waits. The welcome finish state fills none on purpose, because its three platforms are
+equal. The overlay has no gate. Its floating panel is its one surface (an open menu the
+second), and its one accent is Start — or, signed out, the strip's "Sign in on the web",
+with the footer hidden so the two never meet.
 
 **Surfaces are separated by depth, not by rules.** White cards on a near-white ground,
 divided by hairlines, read as a line drawing rather than as a product; the owner chose
@@ -209,7 +225,7 @@ through the token key names:
 | `--text-display`     | `display` | 44   |
 
 `--text-display` is the marketing pages' — the landing hero and the `/pricing` h1. No app screen sets it: an app screen's h1 is the topbar's last crumb (see
-[The app frame](#the-app-frame)). It is **web-only**: the popup
+[The app frame](#the-app-frame)). It is **web-only**: the extension
 has no landing, so `apps/web/src/design/token-parity.spec.ts` lists it in `SURFACE_ONLY`
 rather than demanding the extension declare a size it never sets. It exists because a
 marketing page needs one size above every product screen's largest, and a hero is exactly
@@ -265,9 +281,12 @@ buttons. Nothing heavier.
 ### Two families
 
 **Be Vietnam Pro** is the body face everywhere — body, controls, labels and every
-translation line. Web self-hosts it through `next/font`; the popup ships the same family
-as pinned woff2 subsets (`apps/extension/scripts/build-fonts.mjs`), and
-`token-parity.spec.ts` holds the two to one family name.
+translation line. Web self-hosts it through `next/font`; the extension ships the same family
+as pinned woff2 subsets (`apps/extension/scripts/build-fonts.mjs`), declared in
+`entrypoints/popup/theme.css`, and `token-parity.spec.ts` holds the two to one family name.
+The welcome, Settings, update and microphone pages import that same `theme.css`
+(`apps/extension/src/pages/page.css`) rather than a copy, so the one checked file is the
+type of every extension page.
 
 **Newsreader** is the display face, **on web only**: `--text-display` and `--text-title`
 at weight 300, `--text-heading` at 400, and the wordmark at 500 — applied with the
@@ -280,11 +299,13 @@ Where the serif is **not** used, and why:
 
 - Body, controls and translation lines — they are read, not looked at, and Be Vietnam
   Pro is the face built for Vietnamese at text sizes.
-- The popup — its font pipeline ships one family; the wordmark reaches it as an
-  outlined SVG path instead of a second pinned subset.
+- The popup and the extension pages — their font pipeline ships one family; the
+  wordmark reaches them as an outlined SVG path (`BrandWordmark`, in the popup header and
+  in `src/pages/page-frame.tsx`) instead of a second pinned subset. A page heading is
+  Be Vietnam Pro at `text-heading`, semibold.
 - The overlay — it loads no font at all and keeps an explicit system stack, because it
   renders inside someone else's page and every byte is injected there.
-- Mobile — Be Vietnam Pro only, like the popup: the face is embedded by the
+- Mobile — Be Vietnam Pro only, like the extension: the face is embedded by the
   expo-font plugin; see [Mobile](#mobile).
 
 ## Elevation
@@ -445,42 +466,53 @@ that relies on the host page's focus treatment has none.
 
 ## Where a component lives
 
-`@chatofy/ui/react` is rendered by `apps/web` and by the extension's **popup**.
+`@chatofy/ui/react` is rendered by `apps/web`, by the extension's **popup**, and by
+its tab **pages** — welcome, Settings, update and microphone, which stand in one shared
+frame (`apps/extension/src/pages/page-frame.tsx`).
 It is not rendered by the extension's **overlay**, which draws itself from a
 hand-written string into a closed shadow root, and it is unreachable from
 `apps/mobile`, which is React Native and imports only the root token entry.
 
-**Everything web and the popup render is shadcn, or is composed only from shadcn.**
+**Everything web, the popup and the extension pages render is shadcn, or is composed only from shadcn.**
 Nothing hand-rolls its own structure any more.
 
 Two kinds of thing live behind that subpath, and the difference decides who may
 change one:
 
 - **Primitives** — `Accordion`, `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`,
-  `Button`, `Card`, `Checkbox`, `Dialog`, `DropdownMenu`, `Input`, `Label`, `Popover`, `RadioGroup`, `Select`,
-  `Separator`, `Sheet`, `Sidebar`, `Skeleton`, `Slider`, `Switch`, `Tabs`, `Textarea`,
+  `Button`, `Card`, `Checkbox`, `Dialog`, `DropdownMenu`, `Input`, `InputGroup`, `Label`, `Popover`, `Progress`, `RadioGroup`, `Select`,
+  `Separator`, `Sheet`, `Sidebar`, `Skeleton`, `Slider`, `Spinner`, `Switch`, `Tabs`, `Textarea`,
   `Toaster` (sonner), `Toggle`, `ToggleGroup`, `Tooltip`. Generated by the shadcn CLI, then re-skinned. They carry no
   product vocabulary: a primitive that knows what a meeting is has been written in the
   wrong place.
-- **Compositions** — `LanguagePairPicker` (on `Button`), `SegmentedControl` and
+- **Compositions** — `LanguageSelect` (on `Select`), `SegmentedControl` and
   `ThemeToggle` (on `ToggleGroup`), `StatusIndicator` (on `Badge`), and `BrandMark` /
   `BrandWordmark` (on `brand-mark.ts` / `brand-wordmark.ts`; web sets the wordmark as
-  live text, so only the popup renders `BrandWordmark`). This product's
+  live text, so only the extension — popup and page frame — renders `BrandWordmark`). This product's
   own, and they live here for one reason only: **both DOM surfaces render them.** Not
   "it seems reusable" — two real consumers, today. A composition with one consumer
   belongs in the app that consumes it.
 
-  Two of them take a `labels` prop defaulting to English: `ThemeToggle` and, since the
-  Vietnamese locale landed, `LanguagePairPicker`. That is the arrangement a composition in
-  this package must use when it says words — the popup renders it and has no dictionary,
-  so it keeps working unchanged, while web passes the reader's words down. A composition
+  `ThemeToggle` takes a `labels` prop defaulting to English. That is the arrangement a composition in
+  this package must use when it says words — the package has no dictionary, so each
+  consumer passes the reader's words down: web from its request locale, the extension
+  from `src/i18n.ts`. A composition
   that reached for a translation itself would have to know which of two surfaces it was
   on, which is exactly what living here means it cannot know.
 
+  The language-pair picker is the counter-example: the extension asks "You speak" /
+  "They speak" with its own `speaker-language-picker.tsx`, so the two-selects-and-a-swap
+  `LanguagePairPicker` has one consumer and lives in `apps/web/src/components/language/`.
+  It builds on the shared `LanguageSelect`, which both apps render.
+
 `Accordion` and `RadioGroup` ship with **no consumer** — nothing in either app or in
-this package imports them. `Tabs` has one: a stored conversation's Transcript | Minutes
-(`history/conversation-detail-tabs.tsx`), two panels of ONE conversation that share its
-URL. Routes stay the answer for anything that should have a shareable URL and answer to
+this package imports them. `Tabs` is rendered where its panels belong to one place: a
+stored conversation's Transcript | Minutes (`history/conversation-detail-tabs.tsx`), two panels of ONE
+conversation that share its URL; the reading display popover
+(`translate/display-settings-popover.tsx`); and the extension Settings page's section nav
+(`apps/extension/src/pages/settings-pane.tsx`), where each section is a `#hash`
+(`options.html#sites`) so the popup can open the one it means. Routes stay the answer
+for anything that should have a shareable URL and answer to
 the back button, which is why `/translate` and `/history` are routes. Settings meets the same
 need without leaving the page: its tab is a query parameter, `?settings=<tab>`
 (`settings/use-settings-dialog.ts`), so a tab is still a link and Back still closes it.
@@ -489,8 +521,10 @@ reveal no panel, and Tabs without a tabpanel announces "tab, 1 of 2" to a reader
 looks for content that does not exist.
 
 `Select` is the shape for a choice among many named things: web's voice and AI Context
-pickers (`translate/voice-picker.tsx`, `translate/context-picker.tsx`) and the popup's
-AI Context picker (`settings-pane.tsx`). A choice between two named things is a
+pickers (`translate/voice-picker.tsx`, `translate/context-picker.tsx`) and the extension
+Settings page's AI Context and voice pickers
+(`apps/extension/src/pages/settings-context-row.tsx` under Translation,
+`settings-voice-picker.tsx` under Audio). A choice between two named things is a
 `SegmentedControl` instead — see _No longer duplicated_ below.
 
 Its trigger **follows the field**, not the button: the same fill, edge and states as
@@ -615,12 +649,22 @@ treatments, and the measured difference was about three pixels. And a dropdown
 inside an extension popup is a portal inside a 320×600 window, where
 `--radix-select-content-available-height` leaves almost nothing to open into: it
 flashed open and closed again. A choice between two named things does not need a
-menu, and the popup already renders `LanguagePairPicker` directly above it with the
-same uppercase label and the same segmented shape.
+menu, and the popup then rendered `LanguagePairPicker` directly above it with the
+same uppercase label and the same segmented shape. The popup's languages are now the
+extension's own `SpeakerLanguagePicker` (`apps/extension/src/pages/speaker-language-picker.tsx`):
+"You speak" and "They speak", a swap, and the two directions spelled out under them.
 
-The e2e suite is what makes this safe to change: it asserts the popup does not
-scroll sideways at 320px across every state, and that Start stays above the 600px
-cap. Both still pass.
+The popup no longer carries the voice at all. It moved with the other settings to the
+Settings page's Audio section, where each language has its named voice, speed and volume
+like web (`apps/extension/src/pages/settings-voice-group.tsx`), the welcome page's
+defaults step, a `SegmentedControl` (`entrypoints/welcome/welcome-optional-steps.tsx`),
+and mid-call to the overlay's quick settings panel
+(`entrypoints/content/overlay-quick-settings.ts`). What is left in the 320px popup is what
+starting on this tab needs, one job per state, and it never scrolls. happy-dom has no box
+model to assert that with, so the gate is the e2e harness: `apps/extension/e2e/run.mjs:2302`
+fails any popup state that scrolls, and `:2307` any that scrolls sideways, on the built extension in a real Chrome.
+The measured worst case is 560px in vi and en with every notice a state can carry, under
+Chrome's 600px cap (recorded in `entrypoints/popup/style.css`).
 
 ## Mobile
 
@@ -661,6 +705,53 @@ cap. Both still pass.
   `ThemeProvider`. expo-router vendors React Navigation, so one imported from
   `@react-navigation/native` reaches no navigator.
 
+**The interface language** is the account's `User.locale`, the field web writes, read
+from `/auth/me` by `src/i18n/locale-provider.tsx` so a choice made on web is followed here;
+before it answers, the language this phone last showed, then the phone's own, then English.
+Every string goes through `useT()`; the style gate refuses a `createTranslator()` call
+anywhere else, because a screen that builds its own translator reads one fixed language.
+
+**Where the phone differs from web, and why.** The brand, the tokens and both budgets are
+web's. What changes is the shape of the frame, because a thumb is not a pointer:
+
+- **Five tabs instead of a sidebar** — Home, Translate, Meetings, Library, More. Library
+  is web's sidebar group; More is web's own phone tab. The selected tab is weight and
+  ink, never the accent. A running conversation or a meeting room hides the bar
+  (`useImmersiveChrome`), as web does.
+- **A Home tab**, which web has no need of: it answers "how do I start?" and "where was
+  I?" in one screen — the ways in as one hairline group of large rows, then the latest
+  conversations. It spends no accent: Home is where a task is chosen, and the accent
+  belongs to the one action inside the screen a row opens.
+- **Sheets instead of dialogs and popovers.** `BottomSheet` is the elevated surface (`lg`)
+  for a short task or a choice, over a scrim that dims in both themes (`scrim` in
+  `src/ui/elevation.ts`, the one colour a class cannot hold because it must not follow
+  the theme).
+- **Haptics** mark a selection change and the start or end of something; they live in
+  `src/native/optional-native.ts`, which loads them so a development client built
+  without the module still starts.
+- **Greetings use the whole name.** A first word is a family name in Vietnamese and
+  Chinese, so Home never greets with one.
+- **A workspace pill instead of the sidebar's switcher.** Personal or a team, on Home,
+  Library and AI Contexts; drawn only for someone in a team. Glossaries and AI Contexts
+  follow it; history, meetings and credits never do.
+- **Under a native header, scroll views inset themselves.** iOS 26 draws the stack's
+  bar as translucent glass and lays the page out beneath it, so every `ScrollView` or
+  `FlatList` under a native-stack header sets `contentInsetAdjustmentBehavior="automatic"`;
+  without it the first rows sit under the title. A screen's titles live in the
+  navigator's `screenOptions`, which follow a change of interface language at once.
+- **Confirmations are sheets.** `ConfirmSheet` replaces web's `AlertDialog`; its confirm is
+  `live-fill` for what cannot be undone, never the accent. The system alert is not used,
+  because it drops the app's face for the one moment that most needs reading.
+- **Outcomes are inline, not toasts.** A save, copy or refusal is an `InlineNotice` where it
+  happened; the phone has no toast layer yet, so there is no Undo on a saved setting.
+- **Over live video** a label or caption sits on `overVideo` with `onVideoText`
+  (`src/ui/elevation.ts`): the shared dark `overlay` in both themes, like `scrim`, because
+  the picture is never the theme's. A VietQR code sits on `scanGround`, light in both themes,
+  so a camera can read it.
+- **A live line types itself in** with web's engine (`@chatofy/realtime-client`'s
+  `smooth-text-reveal`), driven by `requestAnimationFrame`, instant under reduced motion
+  and when the app goes to the background (`src/translate/use-smooth-text-reveal.ts`).
+
 **Adding a component.** Generate it — `npx @react-native-reusables/cli@0.7.1 add <name>`
 from `apps/mobile`, declining any overwrite of an existing `components/ui` file — then
 re-skin it in place: tokens only, no `dark:`, no colour opacity modifier (the
@@ -685,8 +776,7 @@ string held in a variable is not seen. Screens
 still on `StyleSheet`, `useTheme()` colours or palette values imported from
 `@chatofy/ui` are listed in `LEGACY_STYLE_FILES`, enforced in both directions like
 web's `KNOWN_VIOLATIONS` — a file that moves to `className` must delete its row, and
-no row is ever added. Legacy screens already take the brand face: their text through
-`components/ui/text`, their inputs through `font-sans`.
+no row is ever added. The list is empty: every screen is on `className`.
 
 ## The app frame
 
@@ -790,6 +880,34 @@ the page underneath while Settings was open (a conversation that failed) is not 
 inside a dialog opened from Settings (photo, password, sign-out) stays inline in that
 dialog, never a toast — a toast there would be a third surface.
 
+## The auth frame
+
+`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email` and
+`/invite` share `layout/auth-frame.tsx`. It keeps what the old single column guaranteed —
+the brand as a way home, the theme toggle, and no navigation or session control on any of
+these routes — and fills the half of the screen that column left empty.
+
+- **From `lg` up, two columns.** Left: a brand panel on `muted`, separated by a hairline
+  and carrying no shadow, so it is a region, not an elevated surface. It holds the
+  32px mark, the lotus illustration, a `text-display` tagline and three benefits in
+  `prose` (4.5:1+ on `muted` in both schemes). Right: the page's form, centred in
+  a `max-w-md` column. The form's card stays the screen's one elevated surface, and its
+  submit stays the one accent.
+- **Below `lg`, the form alone.** The panel is hidden (`display: none`, still in the
+  HTML), so a phone never scrolls past a picture to reach a field; the header's mark
+  carries the brand. The illustration still appears once per page, so its fixed
+  gradient ids are never duplicated.
+- **Dawn only in the illustration**, which stands above the tagline and never behind it.
+- **Fields** are `AuthField` over `InputGroup`: a leading icon, and on a password
+  field the screen opts into a show/hide button (`aria-pressed`, `aria-controls`) that
+  leaves the field `type="password"` until it is pressed. A new password (register,
+  reset) shows its requirement under the field, read from `AUTH_LIMITS`, and ticks it
+  once the length is met; sign in shows none, because a rule there tells someone with
+  a password how long it is. The Settings dialog's password fields reuse `AuthField`
+  without icons or the reveal button.
+- **Submitting** puts a `Spinner` before the button's own "…ing" label. The spinner is
+  `aria-hidden`; the label already says what is happening.
+
 ## Reader appearance
 
 On `/translate` the reader can restyle the transcript itself. There are two profiles: one for the
@@ -846,7 +964,7 @@ the user's decision (02/11/2026); the rest followed (03/11/2026). The server del
 sentence still being spoken in jumps of one to three words every ~300ms, and a new
 provisional translation used to blank its line and regrow it, which read as the screen
 jumping rather than as speech arriving. The line is now revealed one grapheme at a time
-(`apps/web/src/lib/smooth-text-reveal.ts`), so each frame changes less than a jump did. When
+(`packages/realtime-client/src/display/smooth-text-reveal.ts`, shared with the phone), so each frame changes less than a jump did. When
 it falls behind it types faster, at most three graphemes per 60 Hz frame (scaled for slower
 windows) on the source and four on the translation, and never shows the rest at once.
 
@@ -924,6 +1042,9 @@ That is the whole principle. The paired live line —
 "Answers about three seconds behind and talks over pauses — wear headphones." —
 names a consequence the reader can act on.
 
+How copy sounds in each locale, and the one word each concept takes in en, vi and zh,
+is fixed in [copy-voice-and-terminology.md](./copy-voice-and-terminology.md).
+
 Backend names, measurement instruments and mechanism explanations are therefore
 not user-facing vocabulary. Identifiers are exempt: `CascadePanel` is a component
 name, not a word the product says. Only rendered strings are in scope.
@@ -940,10 +1061,17 @@ language pair is `{ source: 'vi', target: 'en' }` — and become words only thro
 keys.
 
 **Exempt, with reasons.** Safety text keeps its meaning even when its register
-changes: the recording disclosure (`popup/index.html:39-57`), and the overlay's
-reload-recovery instruction, which is two steps because reloading discards the
+changes: the recording disclosure, now the welcome page's notice step
+(`extension/entrypoints/welcome/welcome-required-steps.tsx:14`, the same `extension.consent.*`
+keys the popup's first-run panel carried, with no Skip and no Back), and the overlay's
+reload-recovery instruction (`extension/entrypoints/content/overlay-notices.ts:31`),
+which is two steps because reloading discards the
 `activeTab` grant `tabCapture` needs — saying only "reload" walks the reader into a
-trap. Shorten either at your peril; a reviewer who cannot restate the consequence
+trap. It also says to rejoin the call "if it drops you": the code documents that a
+reload drops the reader from the call, but not per platform, so the instruction is
+worded to be true on Meet, Zoom's web client and Facebook alike. The disclosure says
+what the other people are not told ("Chatofy is recording"), that the microphone is sent
+too while "Translate what you say into the call" is on, and that the reader should tell them. Shorten either at your peril; a reviewer who cannot restate the consequence
 after reading the new copy has found the line that must not change.
 
 ### Under three languages
@@ -963,10 +1091,21 @@ test the exemptions above use, applied one locale at a time.
 
 **Language names are locale-dependent**, where codes were merely banned.
 `LanguagePairPicker` defaults to the registry's English interface name (`label`:
-"Chinese"), which is right for the popup with no locale. Everywhere on web — the
+"Chinese"), which only a consumer that passes nothing still sees; the extension's
+`SpeakerLanguagePicker` names every language with `common.languageName.<code>` in its own
+locale (`src/pages/capture-choice-labels.ts`). Everywhere on web — the
 pickers (`languageNamer` in `apps/web/src/i18n/language-pair-labels.ts`), history rows and
 glossary columns — a language is the interface locale's `common.languageName.<code>`.
 Not the language's own name: "简体中文" is unreadable to most of the readers choosing it.
+
+**One written exception to "codes are never user-facing": the in-call panel's directions row.**
+It reads "Them: EN → VI · You: VI → EN" (`compactDirectionsOf`,
+`extension/src/speaker-languages.ts:177`), in the short names `web.languageShort.*`, and so
+do the speaker labels on the lines ("Them · EN", `extension.overlay.speakerIn`). The panel
+is 300 px wide at its narrowest and one row carries both directions. The short names are not the only statement of the pair: the button's
+accessible name says it in full (`overlay-menu.ts:255`), and the menu it opens lists every
+option by who speaks what in full names (`speakerSummaryOf`, `:198`). Nothing else in the
+extension may print a bare code.
 
 **The register of address is neutral "bạn"**, everywhere. Not "quý
 khách", which is the register of a bank and wrong for a tool used daily, and not
@@ -981,7 +1120,7 @@ architecture words and language codes are shared; the pipeline vocabulary is lis
 locale in a `Record<Locale, …>`, so a locale added without a list fails `tsc`.
 
 **Mail copy is not in this dictionary**, and that is deliberate:
-`apps/api/src/modules/mail/interfaces/mail-sender.interface.ts` owns all four templates
+`apps/api/src/libs/mail/interfaces/mail-sender.interface.ts` owns all four templates
 in every locale, keyed purpose-first so `tsc` names a purpose added in one locale
 only. Nothing there is ever rendered in a browser, and putting it in the web app's
 dictionary would put mail copy on a surface that does not send mail.
@@ -995,32 +1134,144 @@ or error case.
 
 **Popup** (`extension/entrypoints/popup/`)
 
-| State                         | Renders at                                                                                                      |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| consent unseen                | `index.html:39-57` `#consent`; `popup.tsx:18,30` hides header, settings **and** footer, `:70` disables Start    |
-| signed out                    | `popup.tsx:23,51` — `SignInPane`; settings and footer hidden                                                    |
-| meeting tab, idle             | `popup.tsx:70` Start enabled by `captureable`; `popup-status.ts` says "Ready."                                  |
-| meeting tab, capturing        | `popup.tsx:44-47` `StatusIndicator` tone `live`; `:64` the button turns Stop                                    |
-| non-meeting tab               | `settings-pane.tsx:83-86` default `Alert` with `support.message`; Start disabled                                |
-| Zoom-desktop tab              | same `Alert`, `support.kind === 'action'` → `warning` variant                                                   |
-| site switched off (`Runs on`) | `use-popup.ts:142` `captureable` false; `popup-status.ts:51` names the site                                     |
-| a leg failing                 | `popup-status.ts:15` `firstFailure` — capture, then meeting audio, then microphone                              |
-| microphone notice             | `settings-pane.tsx:165` — only when `microphoneNeeded`                                                          |
-| `main` scrolls on / off       | `settings-pane.tsx:63-68` `data-scrolls`, re-measured after every render, so any content-height change moves it |
+Which state is one pure function, `popup-view.ts`, and its order is the rule: a running
+capture outranks setup and the tab, so Stop is never hidden; nothing is drawn until the
+worker and storage have answered, so Start is never offered to someone who has not read
+the recording notice.
+
+| State                                  | Renders at                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pending — worker or storage unanswered | `popup-view.ts:65,73,80`; `popup.tsx:57` `#state` with no body, no chip (`:105`), no footer (`:74`)                                                                                                                                                                                                                                                                                                                                                              |
+| setup — a required step open           | `popup-view.ts:74`; `popup-guidance-states.tsx:129` `SetupState` — a warning naming the step ("Before you can start: …", no count), Continue setup the one accent (opens `welcome.html#<step>`), no Start, no footer                                                                                                                                                                                                                                             |
+| ready — a meeting tab                  | `popup-view.ts:99`; `popup-meeting-states.tsx:45` `ReadyState` — site and URL on one line (`:32`), `SpeakerLanguagePicker` at `sm` (You speak / They speak, swap, two direction lines) on the room's remembered pair (one picked on that room; a plain Start remembers nothing), else the account's, with `#room-hint` when the room remembers one (`:59`); the outbound switch `#outbound` (`:72`); Start `#toggle` the one accent; chip Ready (`popup.tsx:86`) |
+| capturing — over the captured tab      | `popup-view.ts:80`; `popup-meeting-states.tsx:98` — the call's name and URL (`:102`), a line only when the outbound leg has one (`popup-status.ts:32`), outline Show translation panel (sends `expand`), Stop in `live`, no accent; chip "Translating · mm:ss" (`popup.tsx:26,88`)                                                                                                                                                                               |
+| capturing — over another tab           | `use-popup.ts:58` compares the active tab with `chatofy.activeTabId`; "Translating a call in another tab." (or its for-you-only form), outline "Go to the call tab", Stop in `live`; never "this call"                                                                                                                                                                                                                                                           |
+| capturing, start unknown               | same chip with no time: `capturingSince` is undefined after a worker restart                                                                                                                                                                                                                                                                                                                                                                                     |
+| not a call                             | `popup-view.ts:91`; `popup-guidance-states.tsx:35` `UnavailableState` — "Open a call to start" and `#platforms`, one ghost Open per `SUPPORTED_MEETINGS` row; no accent                                                                                                                                                                                                                                                                                          |
+| Zoom-desktop tab                       | `popup-guidance-states.tsx:77` — the `#zoom-desktop` warning in place of the body line                                                                                                                                                                                                                                                                                                                                                                           |
+| site switched off                      | `popup-view.ts:85`, ahead of Zoom-desktop; `popup-guidance-states.tsx:42` — Open Settings the one accent, to `options.html#sites`                                                                                                                                                                                                                                                                                                                                |
+| a leg failing, or Start finding no tab | `popup-status.ts:12` `firstFailure` — capture, meeting audio, microphone, relay; `popup.tsx:68` `#status`, one destructive line with `role=alert`                                                                                                                                                                                                                                                                                                                |
+| microphone needed                      | `popup-meeting-states.tsx:147` — the outbound switch on and the microphone not granted: a warning with an outline Allow `#mic-allow`, in ready and capturing                                                                                                                                                                                                                                                                                                     |
+| update available                       | `update-notice.tsx:26` — a hairline band under the header in every state, two ghost actions (Update, See how to update); Restart Chatofy is in Settings › About only                                                                                                                                                                                                                                                                                             |
+| credits, or credits failed             | `popup-footer.tsx:17` — `#credits` readout, or "Couldn't load credits" in muted text (`:39`), the full sentence in its title; ghost Settings to `options.html`                                                                                                                                                                                                                                                                                                   |
 
 **Overlay** (`extension/entrypoints/content/`)
 
-| State                                       | Renders at                                                                                                                                                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| pill, idle                                  | `overlay.ts:252-260` — the lotus `pill-mark`; part chosen at `:423` by `visibleOverlayPart` (`src/site-enablement.ts`)                                                         |
-| pill, live                                  | `overlay.ts:430` `.pill.live` — the pulsing dot replaces the mark; the undismissable capture signal when collapsed                                                             |
-| panel, idle, empty                          | `overlay.ts:268` `.panel`; `renderLines` (`:501`) writes "Not capturing."                                                                                                      |
-| panel, capturing, empty                     | same, "Listening…", indicator visible                                                                                                                                          |
-| panel with turns, incl. `.mine` and `.live` | `overlay.ts` `renderLines` (text nodes only)                                                                                                                                   |
-| error bar — capture / inbound / outbound    | `overlay.ts:474` `renderErrors` renders **one line per failing leg**, deliberately: one line cannot say the meeting translates fine while nothing the user says reaches anyone |
-| outbound `sending`                          | `overlay.ts:60`                                                                                                                                                                |
-| outbound `muted`                            | `overlay.ts:61-62`                                                                                                                                                             |
-| outbound `patched: false`                   | `overlay.ts:64-67` — the two-step reload instruction                                                                                                                           |
+The in-meeting control centre: a floating panel the reader drags by the title bar,
+resizes from a corner and collapses to a pill. `overlay.ts` only composes the modules
+below; the geometry is pure and tested in `src/overlay-position.ts`.
+
+| State                                 | Renders at                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pill, idle                            | `overlay-pill.ts:49` `update` — the lotus, "Chatofy", a chevron; part chosen at `overlay.ts:305` by `visibleOverlayPart` (`src/site-enablement.ts:99`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| pill, capturing                       | `overlay-pill.ts:49` — `.pill.live`, red-filled (`overlay-styles.ts:152`), the pulsing dot, "Recording · mm:ss" and Open; the undismissable signal while collapsed                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| panel, idle, empty                    | `overlay-transcript.ts:95` "Not translating"; the footer's Start the one accent, the first-start hint under it (the toolbar icon, then the shortcut or the menu), and the "Translate what you say into the call" switch (`overlay-controls.ts:136`)                                                                                                                                                                                                                                                                                                                                                                                             |
+| panel, capturing, empty               | `overlay-transcript.ts:94` "Listening…"; the header chip shown (`overlay.ts:326`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| header chip                           | `overlay.ts:165`, in the title bar that never scrolls or yields; `:348` writes "Recording · mm:ss" from `capturingSince`, "Recording" alone when the start is unknown; under 340 px the wordmark's text yields so the chip and Collapse both fit (`overlay-styles.ts`, `@container header`)                                                                                                                                                                                                                                                                                                                                                     |
+| directions row                        | `overlay-controls.ts:118` — a full-width row under the title bar (`overlay.ts:210`, `overlay-styles.ts:447`), "Them: EN → VI · You: VI → EN" or "You: not translated" with the outbound switch off (`src/speaker-languages.ts:177`); shows the running capture's pair, else the room's remembered one, else the account's (`:182`), the room read off the page's URL at every render, on opening and on in-page navigation, so Meet moving from its landing page into a call shows that call's pair (`overlay.ts:253`); hidden until there is a pair and while signed out (`:203`); opens the languages menu, options worded by who speaks what |
+| panel with turns, `.mine` and `.live` | `overlay-transcript.ts:106,118` — You / Them label, with the language once known ("Them · EN", `extension.overlay.speakerIn`), translation above source, text nodes only; follows only while the reader is at the bottom                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| panel, signed out                     | `overlay-notices.ts:154` — the strip's prompt, "Sign in on the web" the one accent, wrapped under the prompt below 340 px (`overlay-styles.ts:331`); `overlay-controls.ts:201` hides the footer and the directions row; never while capturing (`src/overlay-sign-in.ts:25`)                                                                                                                                                                                                                                                                                                                                                                     |
+| strip — capture / inbound / outbound  | `overlay-notices.ts:163,166,175` — one row per failing leg, `relay` its own row, errors `role=alert` (`:127`); rebuilt only when its content changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| microphone needed                     | `overlay-notices.ts:195` — the outbound switch on and the microphone not granted, idle or capturing: a warning with a quiet Allow, as the popup says it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| language mismatch                     | `overlay-notices.ts:222` — only while capturing, from the server's `server.language.mismatch` hint: "They seem to be speaking …" with Switch the one accent (theirs to auto-detect where the reader's language allows it, else to the detected language; remembered for the room like a menu pick) and a quiet Dismiss for this pair for the rest of the capture                                                                                                                                                                                                                                                                                |
+| outbound `sending`                    | `overlay-notices.ts:59`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| outbound `muted`                      | `overlay-notices.ts:62` — fixed in the meeting's own controls, so no button                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| outbound `patched: false`             | `overlay-notices.ts:64` — the reload instruction ("reload this page and rejoin the call if it drops you", then start again), and no reload button: reloading can drop the reader from the call                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| outbound for you only                 | `overlay-notices.ts:72`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| capturing footer                      | `overlay-controls.ts:209` Stop in `liveFill` (`overlay-styles.ts:481`), not the accent; the hint hidden (`:215`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| language or voice menu open           | `overlay-menu.ts:138` — a listbox inside the shadow root, the panel's second surface; closes on a press outside, a window resize, a drag                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| moved, resized, reloaded              | `overlay-panel-frame.ts:88` loads the frame saved per host (`chatofy.overlayFrames`), clamped into the viewport before it is drawn; the handle on `resizeCorner` (`:117`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+**Two deliberate deviations from the design preview.** The resize handle sits on the
+corner diagonally opposite the one the panel is anchored to (`resizeCorner`,
+`src/overlay-position.ts:184`), so top-left on the default bottom-right panel. The preview
+drew it bottom-right, where a panel parked bottom-right has one 8px margin past its
+corner and can barely grow; the handle moves when the anchor does. The capturing pill
+stays red-filled with a white pulsing dot, where the preview drew a night pill with a red
+dot: collapsed, the pill IS the recording indicator, and a neutral pill over a recorded
+call is the dismissable indicator this overlay is not allowed to have.
+
+**Extension pages** (`extension/entrypoints/<page>/`, shared parts in `extension/src/pages/`)
+
+All four stand in `src/pages/page-frame.tsx` — a header with the mark, the wordmark and
+the page's name over one column on the page ground — and are mounted by
+`src/pages/mount-page.tsx`, which localizes and applies the stored theme before the first
+render.
+
+**Welcome** (`entrypoints/welcome/`) — opened on install (`entrypoints/background.ts:579`)
+and by the popup at any open step. Progress is `src/setup-progress.ts`: the notice and
+the sign-in are required (`canStart`), the microphone and the defaults are offers. The
+bar fills completed steps only, on the hairline track (`welcome-page.tsx:124`). Every
+step's actions sit in one footer row (`step-layout.tsx:45`): Back left, the secondary
+action, the primary right; below 420 px the primary takes the first row full width and
+Back and the secondary share the second.
+
+| State                               | Renders at                                                                                                                                                                                                                                                                               |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| setup not yet read                  | `welcome-page.tsx:44` — `view` undefined: the frame and the progress bar, no step                                                                                                                                                                                                        |
+| 1 · notice (required)               | `welcome-required-steps.tsx:14` — the `extension.consent.*` text, the loudspeaker warning, `#consent-ok` the one accent; no Skip, no Back                                                                                                                                                |
+| 2 · sign-in, signed out             | `welcome-required-steps.tsx:72` → `src/pages/sign-in-pane.tsx:74` "Sign in on the web" the one accent, in the footer row                                                                                                                                                                 |
+| 2 · sign-in, waiting on the web tab | `src/pages/sign-in-pane.tsx:31` — an announced wait; outline Reopen, ghost Cancel, no Back (`welcome-required-steps.tsx:64`), no accent; moves on by itself (`welcome-page.tsx:101`)                                                                                                     |
+| 2 · sign-in, already signed in      | `welcome-required-steps.tsx:66` — a status line, Continue the one accent                                                                                                                                                                                                                 |
+| 3 · microphone, not asked or asking | `welcome-optional-steps.tsx:89` — Allow the one accent (disabled while asking), ghost Skip                                                                                                                                                                                               |
+| 3 · microphone, granted             | `welcome-optional-steps.tsx:95` — a `speaking` status, Continue                                                                                                                                                                                                                          |
+| 3 · microphone, refused             | `welcome-optional-steps.tsx:101` — a warning, "You can allow it later in Settings.", Allow the one accent again, ghost Skip                                                                                                                                                              |
+| 3 · microphone, blocked             | `welcome-optional-steps.tsx:57,67` — the `chrome://` path (`:108`); Continue the one accent, no Allow and no Skip: Chrome will not ask again                                                                                                                                             |
+| 4 · defaults                        | `welcome-optional-steps.tsx:130` — `SpeakerLanguagePicker` asked as two stacked questions ("What language do you speak?", then theirs), opening on the interface language's pair (`src/speaker-languages.ts:111`), and voice; saved to the account as they change; Finish the one accent |
+| done                                | `welcome-optional-steps.tsx:190` — the toolbar icon and how to pin it, three outline platform buttons, ghost Open Settings; no accent                                                                                                                                                    |
+| hash past an open required step     | `src/pages/welcome-step.ts:31` lands on that step; `welcome-page.tsx:91` returns there when a required step comes undone                                                                                                                                                                 |
+
+**Settings** (`entrypoints/options/main.tsx`, body in `src/pages/`) — the options page,
+one section per `#hash`.
+
+| State                              | Renders at                                                                                                                                                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| section from the hash              | `settings-pane.tsx:61` `sectionFromHash` (`settings-sections.ts`), unknown → Translation; `:100` a vertical `Tabs`, only the open section in the DOM; the active bar on the label's left edge (`:116`)                                           |
+| Translation, contexts listed       | `settings-context-row.tsx:50` — the AI Context `Select`, a link to create or edit contexts on web under it                                                                                                                                       |
+| Translation, no contexts           | `settings-context-row.tsx:32` — the row's note in place of an empty control, with the link to web; signed out, a link to `#account` (`:40`)                                                                                                      |
+| Translation, languages             | `settings-translation-section.tsx:29` — `SpeakerLanguagePicker`, the account's default for rooms with no memory of their own; "Auto-detect" offered for theirs only when yours is vi or en (`canDetectOtherFor`, `src/speaker-languages.ts:100`) |
+| Translation, outbound switch       | `settings-translation-section.tsx:40` — "Translate what you say into the call", under the picker because it decides its second direction line                                                                                                    |
+| Translation, microphone needed     | `settings-translation-section.tsx:48` — a warning with an outline Allow, which opens the microphone page                                                                                                                                         |
+| Audio, voice per language          | `settings-voice-group.tsx` — speak switch, named voice `Select`, outline sample button, speed (hidden on explicit `speedAdjustable: false`), volume; signed out disabled (`:72`)                                                                 |
+| Audio, outbound on                 | `settings-audio-section.tsx:98` — a second voice group for the language the other people hear: voice and speed, no volume                                                                                                                        |
+| Display                            | `settings-display.tsx:107` — text size, translation only, speaker labels, timestamps, order, background opacity; stored on this device only, said in the group's note                                                                            |
+| Sites, Chatofy off everywhere      | `settings-sites-appearance.tsx:63` — the platform switches disabled under the master                                                                                                                                                             |
+| Appearance, interface language     | `settings-interface-language.tsx:41` — outline `Select` of en/vi/zh in their own names, writes the account; signed out disabled with a note; a failure in `role=alert` (`:32`)                                                                   |
+| Account, not yet read              | `settings-account-about.tsx:27` — nothing                                                                                                                                                                                                        |
+| Account, signed out                | `settings-account-about.tsx:28` — the shared `SignInPane` and its one accent                                                                                                                                                                     |
+| Account, credits loading or failed | `credits-pane.tsx:65,66` — the failure sentence with its next step, no status code                                                                                                                                                               |
+| Account, signed in                 | `settings-account-about.tsx:44` — "Signed in" with no note (the extension does not hold the email), ghost Sign out                                                                                                                               |
+| Account, checkout closed           | `credits-pane.tsx:61` — the group's note                                                                                                                                                                                                         |
+| Account, no usage yet              | `credits-pane.tsx:106`                                                                                                                                                                                                                           |
+| Account, checkout open             | `credits-pane.tsx:129` — an outline Top up that opens billing on web                                                                                                                                                                             |
+| On the web                         | `settings-on-the-web.tsx:28` — one row per web destination (AI Context, glossary, history, team, billing, profile), an outline Open each; no accent                                                                                              |
+| About, checking / current / update | `settings-account-about.tsx:86` the status note; `:88` Update the one accent, only while a release is waiting                                                                                                                                    |
+
+**Update** (`entrypoints/update/update-page.tsx`, the changing part in `update-action-panel.tsx`)
+
+Where the page starts is `updateEntry` (`src/pages/update-steps.ts:25`). Exactly one
+`#primary` in any state with a decision, none while a run is under way or done.
+
+| State                                                   | Renders at                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| nothing newer                                           | `:61` — the eyebrow and heading name the running version only                                                                                                                                                                                                                          |
+| first run, no folder chosen                             | `update-action-panel.tsx:28` `FirstRunGuide` — which folder and where Chrome shows it, why, what Chrome's prompt will ask; `#primary` Choose folder, ghost `#open-extensions`                                                                                                          |
+| folder remembered                                       | `update-action-panel.tsx:71` `SavedFolder` — `#saved-folder`, `#permission-hint` when Chrome will ask again; `#primary` Install now, ghost `#other-folder`                                                                                                                             |
+| opened at `#start`, folder writable                     | `src/pages/update-steps.ts:41` `auto-start` — the popup's Update click was the decision, so the run starts on arrival (`use-update-run.ts:134`)                                                                                                                                        |
+| choosing, checking, downloading, installing, restarting | `update-action-panel.tsx:108` `RunProgress` — a `Progress` bar over the three steps (`src/pages/update-steps.ts:62`) and "Step n of 3" with what it is doing in `#status`; no buttons                                                                                                  |
+| failed                                                  | `update-action-panel.tsx:130` `RunFailure` — `#problem`, one sentence for what happened; `#primary` the one way past it, retry, choose the folder again or update by hand (`src/update-failure-view.ts:24`), and ghost `#manual` unless that is already the primary                    |
+| nothing newer to install                                | `update-action-panel.tsx:150` — a run whose release was not newer (`not-newer`) is news, not a failure: "You’re on the latest version." as `#problem-text` (`role=status`) on the page ground, no `#primary` (Retry would ask the same server the same question), ghost `#manual` only |
+| package missing (`no-release`, a 404)                   | `update-failure-view.ts` — a release without its package is a stop, not news that this copy is current: the cause line and Update by hand as the one filled step                                                                                                                       |
+| what's new                                              | `update-release-notes-view.tsx:15` — `#whats-new` under the action when `latest.json` carries `notes`, plain text only (`src/update-release-notes.ts:46`); nothing when the release has no what's-new section                                                                          |
+
+**Microphone** (`entrypoints/microphone/microphone-page.tsx`)
+
+| State                       | Renders at                                                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| asking                      | `:43` asks on open; `#ask` disabled (`:93`)                                                                             |
+| granted, or already granted | `:70` `#outcome[data-outcome="ok"]`                                                                                     |
+| dismissed                   | `:79` `data-outcome="bad"` — a warning; `#ask` the one accent, to retry                                                 |
+| blocked                     | `:87` — the `chrome://settings/content/microphone` path to open in a new tab; `#ask` reads Try again (`:97`), not Allow |
 
 **Web** (`apps/web/`)
 
@@ -1133,6 +1384,36 @@ a state here only with its gate row.
 | `/glossary — team scope, a view-only glossary open`         | `glossary/glossary-detail-header.tsx:53` — a secondary View only badge in place of the controls                   |
 | `settings dialog › ai-context — team scope`                 | `settings/ai-context-section.tsx:151` — the team header under Team contexts; View only badge                      |
 | `/translate/one-way — personal and team contexts`           | `translate/context-picker.tsx:129` — one `SelectGroup` per scope                                                  |
+
+**Mobile app** (`apps/mobile/`)
+
+The style gate reads states statically, so this table is the review list for screenshots.
+
+| State                                    | Renders at                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| cold start, session loading              | `app/index.tsx` — the lotus and a spinner                                                          |
+| a link to no screen                      | `app/+not-found.tsx` — lotus, words, Go home                                                       |
+| Home, no conversations / loaded / error  | `app/(app)/home.tsx` — empty line, three latest rows, `InlineNotice`                               |
+| Translate, idle / running / paused       | `app/(app)/translate.tsx` — dock: microphone (the accent), End in `live-fill`, Pause/Resume        |
+| Translate, saved / save failed           | `components/translate/status-strip.tsx` — link to the conversation, or the retry                   |
+| Translate, captions full screen          | `components/translate/caption-view.tsx` — latest turn, may turn landscape                          |
+| History, loading / empty / no match      | `components/library/history-list.tsx` — spinner, empty words, Clear search                         |
+| History, a page failed                   | `components/library/history-list.tsx` — Load more in place, rows kept                              |
+| conversation, transcript / minutes       | `app/(app)/history/[conversationId].tsx` — segmented panes; `components/minutes/minutes-panel.tsx` |
+| minutes none / generating / failed       | `components/minutes/minutes-panel.tsx` — Generate (accent), spinner line, `InlineNotice`           |
+| glossaries, empty / at the ceiling       | `components/library/glossary-list.tsx` — empty words; New glossary disabled                        |
+| glossary, view only                      | `app/(app)/history/glossary/[glossaryId].tsx` — no Add term, rows not pressable                    |
+| More, signed in                          | `app/(app)/settings/index.tsx` — identity, credit line, groups, sign out                           |
+| AI Context, new / editing / view only    | `app/(app)/settings/ai-context/[contextId].tsx` — Save is the accent; read-only fields             |
+| Account, photo unavailable               | `app/(app)/settings/account.tsx` — `mobile.settings.photoUnavailable` on an older client           |
+| Billing, Free / Pro / checkout closed    | `components/billing/plan-comparison.tsx` — first upgrade filled only on Free while open            |
+| Billing, VietQR waiting / paid / expired | `components/billing/vietqr-sheet.tsx` — status line from the order poll                            |
+| Team, owner / admin / member             | `app/(app)/settings/team/[teamId].tsx` — controls by `src/teams/team-permissions.ts`               |
+| invite, every outcome                    | `app/(app)/invite.tsx` — one return per state; refusals worded as web's `/invite`                  |
+| meeting lobby, scanner denied / missing  | `components/conference/qr-scanner.tsx` — `InlineNotice`; typing the code still works               |
+| meeting, connecting / alone / in call    | `app/(app)/conference/[roomId].tsx` — banner, grid by `src/conference/grid-shape.ts`               |
+| meeting, dead end                        | `app/(app)/conference/[roomId].tsx` — reason, hint, Back to lobby                                  |
+| meeting ended                            | `app/(app)/conference/ended.tsx` — summary box, minutes panel                                      |
 
 `/history`, `/history/[conversationId]` and the AI Context states on `/translate` are
 enumerated as the `SCREENS` rows of `apps/web/src/design/accent-budget-app.spec.tsx`,

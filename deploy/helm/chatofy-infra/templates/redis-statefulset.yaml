@@ -1,0 +1,123 @@
+{{- $ctx := dict "name" "redis" "root" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    {{- include "chatofy-infra.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "chatofy-infra.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels:
+    {{- include "chatofy-infra.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chatofy-infra.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chatofy-infra.selectorLabels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      {{- include "chatofy-infra.cloudPlacement" . | nindent 6 }}
+      securityContext:
+        {{- include "chatofy-infra.podSecurityContext" (dict "uid" 999) | nindent 8 }}
+      containers:
+        - name: redis
+          image: {{ include "chatofy-infra.image" (dict "root" . "image" "redis") }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          securityContext:
+            {{- include "chatofy-infra.containerSecurityContext" . | nindent 12 }}
+          # The password goes into a config file rather than --requirepass, so
+          # it is not on the command line any process in the pod can read.
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              case "$REDIS_PASSWORD" in
+                '' | *[!A-Za-z0-9._~+/=-]*)
+                  echo "REDIS_PASSWORD must be non-empty and use only A-Z a-z 0-9 . _ ~ + / = -" >&2
+                  exit 1
+                  ;;
+              esac
+              umask 077
+              printf 'requirepass "%s"\n' "$REDIS_PASSWORD" > /etc/redis-auth/auth.conf
+              exec redis-server /etc/redis-auth/auth.conf \
+                --dir /data \
+                --appendonly yes \
+                --maxmemory {{ required "redis.maxmemory is required" .Values.redis.maxmemory }} \
+                --maxmemory-policy {{ required "redis.maxmemoryPolicy is required" .Values.redis.maxmemoryPolicy }}
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "redis.passwordSecret.name is required" .Values.redis.passwordSecret.name }}
+                  key: {{ required "redis.passwordSecret.key is required" .Values.redis.passwordSecret.key }}
+            # redis-cli (the probes, and `kubectl exec`) authenticates with it.
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.redis.passwordSecret.name }}
+                  key: {{ .Values.redis.passwordSecret.key }}
+          ports:
+            - name: redis
+              containerPort: 6379
+              protocol: TCP
+          startupProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli ping | grep -q PONG"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli ping | grep -q PONG"]
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli ping | grep -q PONG"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: auth
+              mountPath: /etc/redis-auth
+      volumes:
+        - name: auth
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "chatofy-infra.selectorLabels" $ctx | nindent 10 }}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.redis.storageClassName }}
+        resources:
+          requests:
+            storage: {{ .Values.redis.storage }}

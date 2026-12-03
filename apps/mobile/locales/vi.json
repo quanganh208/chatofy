@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "Chatofy",
+  "NSCameraUsageDescription": "Chatofy dùng camera trong cuộc họp video và để quét mã QR của cuộc họp.",
+  "NSMicrophoneUsageDescription": "Chatofy dùng micro để dịch lời bạn nói.",
+  "NSPhotoLibraryUsageDescription": "Chatofy dùng ảnh của bạn để đặt ảnh đại diện."
+}

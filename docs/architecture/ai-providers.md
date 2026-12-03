@@ -15,18 +15,17 @@ Dual-build (CommonJS + ESM via tsup) for NestJS (CJS require) + frontend (ESM im
   - `TtsProvider` additionally declares `readonly outputMimeType` (local → `audio/wav`)
 - `errors/` — Typed error classes: abstract `ProviderError` base + `ProviderResponseError` (non-2xx/malformed, carries `status`), `ProviderConnectionError` (transport, carries `cause`), `ProviderBusyError` (a `ProviderResponseError`: the sidecar's `503` with `X-Engine-Busy`), `ProviderAbortedError` (the caller's signal fired), `ProviderConfigError`, `ProviderNotImplementedError`
 - `providers/` — Concrete implementations:
-  - `GeminiTranslationProvider` — Translation via Google Gemini API (@google/genai SDK)
   - `OpenAiCompatibleTranslationProvider` — Translation over the OpenAI chat-completions wire format (raw fetch), one class for every such host; production runs it against DeepSeek (see "Machine translation" below)
   - `GeminiSummarizationProvider` — meeting minutes (see "Meeting minutes" below)
   - `LocalSpeechDisplayRestorer` — the display restore via the local sidecar (`services/local-stt`, `POST /restore`): punctuation and case for Vietnamese (Dewpoint), punctuation for Chinese (CT-Transformer)
-  - `LocalSpeechSttProvider` — STT via the local sidecar (`services/local-stt`, HTTP multipart); one backend serves every language, the sidecar picks Zipformer-30M for `vi`, Parakeet-TDT-0.6b-v2 for `en` and Paraformer-zh for `zh`
+  - `LocalSpeechSttProvider` — STT via the local sidecar (`services/local-stt`, HTTP multipart); one backend serves every language, the sidecar picks Zipformer-30M for `vi`, Parakeet-TDT-0.6b-v2 for `en` and Paraformer-zh for `zh`. Its optional `identify` (`POST /identify`) answers which of a few candidate languages a clip is in without a decode; non-2xx comes back as a `ProviderResponseError` with the status, so a caller reads 404/405 as a sidecar that predates the route
   - `LocalSpeechEmbeddingProvider` — speaker vectors via the local sidecar (`services/local-stt`, `POST /embed`). A **separate endpoint from `/transcribe`, deliberately**: translation cannot start until it has the transcript text, so an embedding returned in that same response would land its cost before the translation instead of beside it. A second localhost upload of a few-second clip costs single-digit ms
   - `LocalSpeechTtsProvider` — TTS via the local sidecar (`services/local-tts`, HTTP, `audio/wav`); one backend serves every language, the sidecar picks VieNeu for `vi` and Kokoro-82M for `en` and `zh` (one shared instance). Carries no default voice: a voice is a speaker id for one engine and a preset name for the other, so only the engine can default it
-- Each provider owns its own model default — there is no model-selection layer above them. Gemini holds the ordered quota-fallback list; an OpenAI-compatible host takes its one model from its row in the host table; the local sidecars pick their engine from the language and take no model argument at all
+- Each provider owns its own model default — there is no model-selection layer above them. Gemini (minutes only) holds an ordered quota-fallback list; an OpenAI-compatible host takes its one model from its row in the host table; the local sidecars pick their engine from the language and take no model argument at all
 - `registry/` — `ProviderRegistry`, typed via the `ProviderKindMap` mapped type
   - Holds implementations by kind (stt/translation/tts/speakerEmbedding/displayRestorer/summarization) and name, resolved at runtime
-  - `AiProvidersFactory` lives in the API (`apps/api/src/modules/translate/providers/`) and builds the trio from the registry (no name-construction conditionals)
-  - Default providers registered at composition root (`apps/api/src/modules/translate/providers/register-default-providers.ts`)
+  - `AiProvidersFactory` lives in the API (`apps/api/src/services/realtime-translate/translate/providers/`) and builds the trio from the registry (no name-construction conditionals)
+  - Default providers registered at composition root (`apps/api/src/libs/ai-provider-registry/register-default-providers.ts`)
 
 Lazy config validation: API boots without keys; missing config only errors when `/translate` is called. With the local defaults the common failure shifts from `ProviderConfigError` (missing key) to `ProviderConnectionError` (sidecar not running) — both map to HTTP 503.
 
@@ -39,7 +38,7 @@ Lazy config validation: API boots without keys; missing config only errors when 
 | STT         | zh       | `local` → Paraformer-zh                 | `services/local-stt` :8002                   |
 | TTS         | vi       | `local` → VieNeu v3 Turbo               | `services/local-tts` :8003                   |
 | TTS         | en, zh   | `local` → Kokoro-82M                    | `services/local-tts` :8003                   |
-| Translation | all      | `deepseek` (or `gemini`, `commandcode`) | **Cloud** (Google / DeepSeek / Command Code) |
+| Translation | all      | `commandcode` (or `deepseek`, `openai`) | **Cloud** (Command Code / DeepSeek / OpenAI) |
 | Speaker     | all      | `local` → CAM++                         | `services/local-stt` :8002                   |
 | Display     | vi       | `local` → Dewpoint                      | `services/local-stt` :8002                   |
 | Display     | zh       | `local` → CT-Transformer                | `services/local-stt` :8002                   |
@@ -53,7 +52,7 @@ Chinese is always rendered Simplified (`toTargetScript`, OpenCC t2s via
 `opencc-js`, on every streamed chunk and the final text), and a FINAL translation
 into Vietnamese that keeps more Han than its source can explain is retried once
 against the translation budget (`leaksForeignScript`; `ScriptRetry` in
-`apps/api/src/modules/translate/services/foreign-script-retry.ts`) — measured on
+`apps/api/src/libs/text-translation/foreign-script-retry.ts`) — measured on
 recorded DeepSeek output: 3 Traditional outputs in 1,200 and 3 zh→vi leaks in
 600, 0 in every other direction. Kokoro speaks zh from the instance it holds for
 en, with both lexicons and **no rule FSTs**: all three zh FSTs rewrite English
@@ -402,18 +401,17 @@ language is passed to each provider per call.
 **Machine translation remains a cloud call**, so a translation turn is never
 fully offline. Speech is the only part that was localized.
 
-_Which host._ `AI_TRANSLATION_PROVIDER` defaults to `deepseek`; set it to
-`gemini` to translate with Gemini (`prod.env.example` records the latency
-measurement behind the default and the data-governance cost: conversation content reaches servers operated in
-China). Any name other than `gemini` selects a row of the OpenAI-compatible host
-table in `apps/api/src/modules/translate/providers/register-default-providers.ts`
+_Which host._ `AI_TRANSLATION_PROVIDER` defaults to `commandcode` (below), with
+DeepSeek behind it; the data-governance cost of DeepSeek is that conversation
+content reaches servers operated in China. Every name selects a row of the
+OpenAI-compatible host table in `apps/api/src/libs/ai-provider-registry/register-default-providers.ts`
 — endpoint, model and host flags live together there, and only the key
 (`OPENAI_COMPATIBLE_API_KEY`, one for the whole family) comes from the
 environment. `OpenAiCompatibleTranslationProvider` imports the shipped prompt
 rather than owning one, and has no key rotation and no cooldown memory: those
 hosts meter per account, not per project per model. It also serves only its
-row's model, so the Gemini model ladders in
-`session/translation-model-policy.ts` do not apply to it.
+row's model; the live path passes no model list and leaves the choice to the
+row.
 
 _Command Code, with DeepSeek behind it._ `AI_TRANSLATION_PROVIDER=commandcode`
 is the one selection that calls two hosts. Every translate-path call — the
@@ -456,43 +454,6 @@ changed 81% of lines, at p50 2.0 s / p90 3.6 s after the final. The GOAT plan's
 judged to fit. Full numbers:
 `plans/reports/benchmark-261028-1636-command-code-models.md`.
 
-The rest of this section describes the Gemini provider.
-
-The Gemini free tier meters
-requests **per project per model**, and `GeminiTranslationProvider` walks both
-of those axes.
-
-_Models._ An ordered list, moved down only when the current entry is out of
-quota under every key: `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`
-(500/day each, measured 0.7–1.1s per sentence). Both are flash, and the list
-ends there deliberately — a slower high-quota reserve used to follow them,
-purely to absorb the per-turn display repair. That repair is gone (the display
-is typeset in process now), so the reserve served only to answer `/translate`
-slowly once flash was exhausted. `/translate` is the REST measurement baseline,
-where failing clearly beats returning a number produced by a 7s model when a
-0.5s one was assumed.
-
-_Keys._ An API key is not part of the quota identity — the project is. Keys
-from different projects therefore draw on separate buckets, so `GEMINI_API_KEY`
-accepts several comma-separated keys and the provider rotates across them
-round-robin, one warm client each. Keys from one project share a bucket and add
-nothing, and a single key behaves exactly as it always did. The
-walk is **model-major**: every key is tried on one model before any key moves to
-the next, because another project's quota on a given model beats this project's
-quota on a slower one.
-
-_Failure handling_ is chosen by blast radius — spent quota cools one
-(key, model) pair; a rejected credential retires that key; a denied model cools
-that pair for an hour; an overloaded model cools its whole row briefly and the
-walk takes the next model. Only a failure in none of those classes stops the
-walk, since nothing smaller is left to escape to. `/translate` returns 503 once
-the matrix is exhausted, while both speech stages keep working.
-
-No thinking configuration is sent with these requests. Measured against the live
-API, the 3.x models reject `thinkingBudget` with a 400, so omitting it is the
-only shape every model tried has accepted — and the fastest one measured. All of them accept a system role, so the translator
-instruction travels the same way for every entry.
-
 The transcript itself travels as **data, not as a user turn**. Sent bare it
 occupies the slot a chat model reserves for things said to it, so an ordinary
 sentence was answered instead of translated — measured: "Who are you" came back
@@ -511,6 +472,8 @@ the guard does not depend on which recognizer produced the text, a change of
 sidecar engine changes nothing. Verified by
 [`benchmarks/prompt-injection`](../../benchmarks/prompt-injection/README.md), which
 drives the real provider and is run by hand because it spends metered quota.
+`OpenAiCompatibleTranslationProvider` builds this request from the shared
+prompt builder, so the guard holds on every host.
 
 Vietnamese transcripts are sentence-cased inside the STT sidecar: the Zipformer
 decoder emits bare uppercase with no punctuation, while Parakeet emits
@@ -522,13 +485,21 @@ A finished conversation can be turned into **minutes** — a summary, the key
 points, the decisions reached, and the action items owed — by one LLM pass over
 the whole transcript. This is a `summarization` kind on the same
 `ProviderRegistry`, a `SummarizationProvider` interface with a
-`GeminiSummarizationProvider` behind it. It reuses the translator's pool
-bookkeeping verbatim (`KeyRotation`, the `error-classification` taxonomy), so the
-project-per-model quota walk is one implementation, not two; what differs is the
-call — minutes are not latency-critical, so the pass **blocks** (no streaming)
+`GeminiSummarizationProvider` behind it. It walks Gemini's project-per-model
+quota with `KeyRotation` and the `error-classification` taxonomy; the call itself
+is shaped for its job — minutes are not latency-critical, so the pass **blocks** (no streaming)
 and asks the SDK for `application/json`, and the model ladder leads with a
 non-lite flash model because reasoning over the whole conversation earns the
 extra few hundred milliseconds a live turn could not spend.
+
+_Keys._ An API key is not part of the quota identity — the project is. Keys
+from different projects therefore draw on separate buckets, so `GEMINI_API_KEY`
+accepts several comma-separated keys and the minutes provider rotates across them
+round-robin, one warm client each. Keys from one project share a bucket and add
+nothing, and a single key behaves exactly as it always did. The
+walk is **model-major**: every key is tried on one model before any key moves to
+the next, because another project's quota on a given model beats this project's
+quota on a slower one.
 
 **Which host writes them is configuration.** `AI_SUMMARIZATION_PROVIDER` names
 one of two `summarization` entries in `register-default-providers.ts`, resolved

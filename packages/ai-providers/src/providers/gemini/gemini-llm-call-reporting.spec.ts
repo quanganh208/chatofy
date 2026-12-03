@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LlmCallEvent } from '../../interfaces/llm-call-event.js';
 
 /**
- * What the two Gemini providers report per request. The SDK client is replaced
- * so the test controls `usageMetadata`; the field names the providers read are
- * the installed SDK's, which the typecheck holds them to.
+ * What the Gemini summarization provider reports per request. The SDK client is
+ * replaced so the test controls `usageMetadata`; the field names the provider
+ * reads are the installed SDK's, which the typecheck holds it to.
  */
 const sdk = vi.hoisted(() => ({
   generateContent: vi.fn(),
@@ -22,7 +22,6 @@ vi.mock('@google/genai', () => ({
 }));
 
 const { GeminiSummarizationProvider } = await import('./gemini-summarization-provider.js');
-const { GeminiTranslationProvider } = await import('./gemini-translation-provider.js');
 const { geminiUsageFields } = await import('./gemini-usage-fields.js');
 
 const MINUTES = {
@@ -112,79 +111,5 @@ describe('GeminiSummarizationProvider reporting', () => {
     // No usage on the response: every count stays unknown rather than 0.
     expect(events[1]!.inputTokens).toBeUndefined();
     expect(events[1]!.outputTokens).toBeUndefined();
-  });
-});
-
-describe('GeminiTranslationProvider reporting', () => {
-  it('reads the counts off the last stream chunk and carries the purpose', async () => {
-    const events: LlmCallEvent[] = [];
-    sdk.generateContentStream.mockResolvedValue(
-      chunks(
-        { text: 'Hello ' },
-        {
-          text: 'world',
-          candidates: [{ finishReason: 'STOP' }],
-          usageMetadata: {
-            promptTokenCount: 410,
-            candidatesTokenCount: 6,
-            thoughtsTokenCount: 30,
-            cachedContentTokenCount: 256,
-          },
-        },
-      ),
-    );
-    const provider = new GeminiTranslationProvider({
-      apiKey: 'k',
-      models: ['gemini-3.5-flash-lite'],
-      onCall: (e) => events.push(e),
-    });
-
-    await provider.translate({
-      text: 'xin chào thế giới',
-      sourceLanguage: 'vi',
-      targetLanguage: 'en',
-      purpose: 'final',
-    });
-
-    expect(events).toEqual([
-      expect.objectContaining({
-        kind: 'translate',
-        purpose: 'final',
-        host: 'gemini',
-        model: 'gemini-3.5-flash-lite',
-        ok: true,
-        inputTokens: 410,
-        outputTokens: 36,
-        cachedInputTokens: 256,
-      }),
-    ]);
-  });
-
-  it('emits a failed event when the stream breaks, and a throwing listener changes nothing', async () => {
-    const events: LlmCallEvent[] = [];
-    sdk.generateContentStream.mockRejectedValue(new Error('socket hang up'));
-    const provider = new GeminiTranslationProvider({
-      apiKey: 'k',
-      models: ['gemini-3.5-flash-lite'],
-      onCall: (e) => events.push(e),
-    });
-    await expect(
-      provider.translate({ text: 'xin chào', sourceLanguage: 'vi', targetLanguage: 'en' }),
-    ).rejects.toThrow();
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ kind: 'translate', ok: false });
-    expect(events[0]!.purpose).toBeUndefined();
-
-    sdk.generateContentStream.mockResolvedValue(chunks({ text: 'hello' }));
-    const broken = new GeminiTranslationProvider({
-      apiKey: 'k',
-      models: ['gemini-3.5-flash-lite'],
-      onCall: () => {
-        throw new Error('sink down');
-      },
-    });
-    await expect(
-      broken.translate({ text: 'xin chào', sourceLanguage: 'vi', targetLanguage: 'en' }),
-    ).resolves.toMatchObject({ text: 'hello' });
   });
 });

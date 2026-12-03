@@ -18,14 +18,14 @@ import request from 'supertest';
 import { ProviderRegistry } from '@chatofy/ai-providers';
 import { WS_SUBPROTOCOL } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
+import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { AiProvidersFactory } from '../src/modules/translate/providers/ai-providers.factory';
+import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
 import { InMemoryConferencePrisma } from './utils/in-memory-conference-prisma';
-import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */
 const ledger = new InMemoryCreditLedger();
@@ -55,7 +55,7 @@ describe('/ws/conference chat translation (e2e)', () => {
 
   /**
    * The crux. The gateway's chat handler calls
-   * PipelineTranslatorService.translateAll, which reaches
+   * TextTranslationService.translateAll, which reaches
    * trio.translation.translate({ text, sourceLanguage, targetLanguage, ... })
    * and reads back `{ text, model }`. This fake returns deterministically, so
    * the delivered text names the target it was translated for.
@@ -76,11 +76,12 @@ describe('/ws/conference chat translation (e2e)', () => {
   beforeAll(async () => {
     const registry = new ProviderRegistry();
 
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PrismaService)
-      .useValue(prisma)
+    // Every database client gets the conference fake: this suite has no
+    // database, and nothing it drives reads anything but conference rows.
+    const moduleFixture: TestingModule = await withDatabaseStubs(
+      Test.createTestingModule({ imports: [AppModule] }),
+      prisma,
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       .overrideProvider(ProviderRegistry)

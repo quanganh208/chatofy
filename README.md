@@ -25,17 +25,21 @@ call, so the app is not fully offline. See
 ## Quick Start
 
 ```bash
-# Install dependencies (also generates the Prisma client via api postinstall)
+# Install dependencies, then generate the four per-service Prisma clients
+# (nothing generates them on install)
 pnpm install
+pnpm --filter api prisma:generate
 
 # Configure the environment: ONE .env at the repo root, read by Compose, the
 # api, the web, prisma and the benchmarks (see docs/environment-variables.md)
 cp .env.example .env
-# The default DATABASE_URL already matches the Postgres in docker-compose.yml.
-# Set AUTH_JWT_SECRET (the api refuses to start without it — no auth-off mode),
-# AUTH_SECRET (signs the web's session cookie) and the two
-# CLOUDFLARE_REALTIME_APP_* keys (meetings always load):
-#   openssl rand -base64 32
+# The four <SVC>_DATABASE_URL defaults (one schema each on one database)
+# already match the Postgres in docker-compose.yml.
+# Set AUTH_JWT_SECRET and AUTH_JWT_PRIVATE_KEY (the api refuses to start
+# without either — no auth-off mode), AUTH_SECRET (signs the web's session
+# cookie) and the two CLOUDFLARE_REALTIME_APP_* keys (meetings always load):
+#   openssl rand -base64 32                       # each secret
+#   node apps/api/scripts/generate-jwt-keypair.mts  # the access-token key line
 # No SMTP setup is needed in dev: verification and password reset links are
 # printed to the api's console instead of emailed, so the whole
 # register → verify → reset flow works without a Gmail account.
@@ -48,7 +52,8 @@ docker compose up -d --wait postgres
 # BOOTS without it — renewals then answer 503 rather than signing anyone out — but
 # signing in needs it, and so does `pnpm --filter api test:e2e`.
 docker compose up -d --wait redis
-pnpm --filter api exec prisma migrate deploy
+# Creates pg_trgm in public, then applies the four service chains
+pnpm --filter api prisma:migrate
 
 # Brings up the database, waits for it to be healthy, then starts every app
 # that has a dev task: api, web, and the extension's WXT watcher.
@@ -63,45 +68,25 @@ pnpm --filter web dev
 > Nothing needs to be installed on the host for it: no Postgres, no Python, no
 > `uv`. `web` needs only `AUTH_SECRET` in the root `.env`.
 
-### If `migrate deploy` fails on a database you already had
+### If `prisma:migrate` fails on a database you already had
 
-The migration history is a single baseline, `20261104064523_init`, squashed on 2026-11-04 from
-the eleven migrations that had built the schema since the previous baseline. A
-database created before that squash still has the old names recorded in
-`_prisma_migrations`, and `migrate deploy` then tries to APPLY the baseline over
-tables that already exist. It fails with P3018 (`42P07`, relation already
-exists) and records a failed row:
+Each service owns one schema (`identity`, `workspace`, `billing`, `conference`)
+with its own chain under `apps/api/prisma/<svc>/`. A dev database created before
+that still holds every table in `public`, under the retired single-schema chain,
+and the service chains cannot apply over it.
 
-```
-Error: P3018
-A migration failed to apply. New migrations cannot be applied before the error is recovered from.
-```
-
-A fresh checkout never sees this. On a database you already had, the schema is
-already what the baseline builds — the squash changed no end state, verified by
-applying both chains to empty databases and diffing `pg_dump --schema-only` — so
-the quickest fix is to recreate it:
+The quickest fix is to recreate it:
 
 ```bash
 docker compose down -v postgres && docker compose up -d --wait postgres
-pnpm --filter api exec prisma migrate deploy
+pnpm --filter api prisma:migrate
 ```
 
-To keep the rows instead, replace the ledger and leave the tables alone. No DDL
-is needed: `migrate resolve --applied` records the baseline _without_ running
-its SQL. Deleting every row also clears the failed one from an earlier attempt:
-
-```bash
-pg_dump "$DATABASE_URL" > before-rebaseline.sql   # the ledger lives in here too
-psql "$DATABASE_URL" -c 'DELETE FROM "_prisma_migrations";'
-pnpm --filter api exec prisma migrate resolve --applied 20261104064523_init
-pnpm --filter api exec prisma migrate deploy   # prints "No pending migrations to apply."
-```
-
-A database older than the 2026-09-17 squash may also carry `unaccent`,
-`pgcrypto` and `uuid-ossp`. The baseline creates only `pg_trgm`; nothing reads
-the others, because both the write path and the query path fold text through
-`normalizeForSearch` in `@chatofy/types` rather than in SQL.
+To keep the rows instead, split the database in place with
+`deploy/db-split/split-database.sh`. It moves the tables into the four schemas
+in one transaction and refuses a database that is not at the last migration of
+the retired chain; its header has the command and the `migrate resolve` step
+that follows.
 
 ## Structure
 
@@ -179,10 +164,15 @@ pnpm --filter extension build
 #   → apps/extension/.output/chrome-mv3
 ```
 
-Open a meeting tab, click the Chatofy icon, pick a language pair and press Start. The
+Open a meeting tab, click the Chatofy icon, say what you speak and what the others
+speak (**You speak** / **They speak**; theirs may be Auto-detect) and press Start. The
 overlay shows the transcript and an indicator saying the meeting is being captured;
 that indicator cannot be dismissed while capture is running, because the other
 participants are not told by their own client.
+
+Languages chosen in the popup or the panel belong to that call room: the room opens
+on them next time, on this computer, and other rooms keep the default set in
+Settings › Translation (`apps/extension/src/room-language-memory.ts`).
 
 Until you start, the overlay is a small pill in the corner — click it to open the
 panel, and the panel's own ▾ to put it back. Starting a capture opens the panel
@@ -192,8 +182,9 @@ to make a recording look like it is not happening.
 
 ### Turning it off
 
-The popup's **Runs on** section lists all three platforms with a switch each,
-whatever tab you opened it over. Unticking one means Chatofy does nothing there:
+The extension's Settings page (the popup's **Settings** button) has a **Sites**
+section that lists all three platforms with a switch each. Turning one off means
+Chatofy does nothing there:
 
 - no pill and no panel — the overlay is removed from the page, not hidden
 - no context-menu entry on that platform
@@ -213,7 +204,8 @@ itself controls — use Chrome's own **Site access** under
 
 ### Translating what you say
 
-Tick **"Also translate what I say"** in the popup or the overlay. Then:
+Turn on **"Translate what you say into the call"** in the popup, under the languages in
+Settings › Translation, or in the in-call panel's footer. Then:
 
 - While a capture is running the other participants hear a **synthetic voice** speaking
   the translation, and **only** that. The user's own voice is held out of the meeting
@@ -284,69 +276,29 @@ variable to select one. There is no per-language exception either: the language
 travels with each call and the sidecar resolves the engine.
 
 **Translation is still cloud** — it is the only remaining network dependency in
-a translation turn. `AI_TRANSLATION_PROVIDER` chooses the backend: `deepseek` by
-default (needs `OPENAI_COMPATIBLE_API_KEY`), `gemini`, or another of the
-OpenAI-compatible hosts named in
-`apps/api/src/modules/translate/providers/register-default-providers.ts`, which
-reach the same prompt through the same interface for the thesis comparison.
+a translation turn. `AI_TRANSLATION_PROVIDER` chooses the backend:
+`commandcode` by default (needs `COMMAND_CODE_API_KEY`, with DeepSeek behind it
+on `OPENAI_COMPATIBLE_API_KEY`), or another of the OpenAI-compatible hosts named
+in `apps/api/src/libs/ai-provider-registry/register-default-providers.ts`
+(`deepseek`, `openai`), which reach the same prompt through the same interface
+for the thesis comparison.
 
-**Why `deepseek` is the default.** The deployment was switched to it on
+**Why DeepSeek replaced Gemini.** The deployment was switched to it on
 2026-09-22 because deepseek-flash answered at p50 720ms against 1114ms for
 `gemini-3.5-flash-lite` on the same corpus and the same prompt, and because the
 sovereignty corpus found no refusal, no softening and no hedging across 84
 translations. The cost is not latency: conversation content now reaches servers
 operated in China, which is a data-governance decision and belongs in the thesis
-separately from the quality numbers. A Gemini key is still required either way —
-it also authenticates the realtime and summarization providers. Setting
-`AI_TRANSLATION_PROVIDER=gemini` returns translation to Gemini.
+separately from the quality numbers. Command Code later took the front of the
+path with DeepSeek kept behind it (see `docs/architecture/ai-providers.md`), and
+the Gemini translation provider was removed. A Gemini key still authenticates
+the minutes fallback and the benchmarks.
 
-> The free tier meters requests **per project per model**, both per minute and
-> per day, so the translate path walks an ordered list of models, moving down
-> only when the current one is out of quota under every key:
-> `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` — 15/min and 500/day each,
-> and a tie in speed, which is why the order is a quality choice. There is no
-> slower last-resort entry: the one that used to sit here existed to absorb
-> display repairs, and the display is now typeset in process by a pure function.
->
-> **The latency this section used to quote has expired.** It read p50 553ms and
-> 557ms per short sentence. Re-measured 2026-09-22 on
-> `benchmarks/error-analysis/rows.jsonl`, `gemini-3.5-flash-lite` answered at
-> p50 **1114ms** (n=39, 905ms to the first token), and
-> `benchmarks/prompt-injection` recorded 1115ms the same day on a different
-> corpus. On that same run `deepseek-flash` answered at p50 **720ms** — so the
-> cloud alternative is now the faster one, not the slower one the older notes
-> here assumed. `gemini-3.1-flash-lite` has not been re-measured. What changed
-> is unknown; no code on this path did.
->
-> Because the meter counts the **project** and not the key, `GEMINI_API_KEY`
-> also accepts several keys separated by commas, and the provider rotates
-> across them with one warm client each — multiplying the ceiling when (and
-> only when) the keys come from different Google Cloud projects. See
-> `docs/environment-variables.md` for the conditions that make extra keys worth having.
->
-> The request is **streamed** (`generateContentStream`). Not for incremental
-> delivery — a one-sentence turn arrives in very few chunks — but for the
-> round-trip: 553ms streamed against 820ms blocking on `gemini-3.5-flash-lite`,
-> a 267ms gap measured when the absolute figures above still held and not
-> re-measured since. It is also what makes the two flash models a tie, so the
-> leader is a quality choice rather than a latency one.
->
-> How much incremental delivery is worth was measured on 2026-09-22 and the
-> answer is: less than it looks. Of a translation's wall time, the part arriving
-> after the first token is p50 200ms on Gemini and 124ms on DeepSeek — and on
-> real utterances 63% of outputs are a single clause, so a consumer that
-> forwards pieces to speech saves **0ms at the median**. See
+> How much incremental delivery is worth was measured on 2026-09-22: of a
+> translation's wall time, the part arriving after the first token is p50
+> 124ms on DeepSeek, and on real utterances 63% of outputs are a single clause,
+> so a consumer that forwards pieces to speech saves **0ms at the median**. See
 > `benchmarks/error-analysis/streaming-headroom.mjs`.
->
-> The **per-minute** ceiling is the one a live conversation hits. A 429 carries
-> a `retryDelay`, and the provider remembers it: a throttled model is skipped
-> until it heals rather than costing every later turn a round-trip that can only
-> 429 again. The two flash-lite models together give ~30 turns/minute before
-> the list is spent.
->
-> `/translate` returns 503 only once the whole list is spent; speech keeps
-> working, and the API log carries the underlying 429. The log line names the
-> model that answered.
 
 ### Running them
 
@@ -441,7 +393,7 @@ Compose reads a root `.env`, pnpm and turbo read no `.env` at all.
 | web       | 3001    | `WEB_PORT` — the shell (`WEB_PORT=3003 pnpm dev`) |
 
 Then point the clients at the moved ports, or the worktree will talk to the
-other stack: `DATABASE_URL`, `REDIS_URL`, `LOCAL_STT_URL` and `LOCAL_TTS_URL` in
+other stack: the four `<SVC>_DATABASE_URL`, `REDIS_URL`, `LOCAL_STT_URL` and `LOCAL_TTS_URL` in
 the worktree's root `.env`, along with `NEXT_PUBLIC_API_BASE_URL`. A new
 worktree has no `.env` (it is gitignored): copy the main checkout's.
 

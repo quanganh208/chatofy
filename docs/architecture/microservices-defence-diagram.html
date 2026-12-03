@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chatofy: microservices on k3s across two sites</title>
+    <!--
+      Defence diagram for the split deployment. The prose that owns these facts is
+      docs/system-architecture.md (sites, channels, failure modes) and
+      docs/architecture/microservices-and-k3s.md (layout, contracts, roles).
+      Update those first; this picture follows them.
+    -->
+    <style>
+      :root {
+        --ink: #1d2433;
+        --muted: #5b6478;
+        --line: #8a93a6;
+        --cloud: #eef4ff;
+        --cloud-edge: #3f6fd1;
+        --onprem: #fff4e8;
+        --onprem-edge: #c7741c;
+        --edge: #f3f0ff;
+        --edge-edge: #6b4fd1;
+        --db: #e9f7ef;
+        --db-edge: #2f8f5b;
+        --sync: #1d2433;
+        --async: #c0392b;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        color: var(--ink);
+        background: #fff;
+      }
+      main {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      p.lede {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      svg text {
+        font-family: inherit;
+        fill: var(--ink);
+      }
+      .site-label {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .site-sub {
+        font-size: 12px;
+        fill: var(--muted);
+      }
+      .box-title {
+        font-size: 14px;
+        font-weight: 650;
+      }
+      .box-sub {
+        font-size: 11px;
+        fill: var(--muted);
+      }
+      .edge-label {
+        font-size: 11px;
+        fill: var(--muted);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        font-size: 13px;
+        margin-top: 12px;
+        color: var(--muted);
+      }
+      .legend span::before {
+        content: '';
+        display: inline-block;
+        width: 28px;
+        height: 0;
+        margin-right: 6px;
+        vertical-align: middle;
+        border-top: 2px solid var(--sync);
+      }
+      .legend .async::before {
+        border-top: 2px dashed var(--async);
+      }
+      .legend .wan::before {
+        border-top: 3px dotted var(--onprem-edge);
+      }
+      table {
+        border-collapse: collapse;
+        margin-top: 20px;
+        font-size: 13px;
+      }
+      th,
+      td {
+        border: 1px solid #d6dae3;
+        padding: 6px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #f6f7f9;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Chatofy: five services on k3s across a cloud node and an on-prem desktop</h1>
+      <p class="lede">
+        One cluster, two sites joined over Tailscale. Every public request enters through Cloudflare
+        and the cloud node; the translate socket hairpins to the desktop.
+      </p>
+
+      <svg viewBox="0 0 1240 760" role="img" aria-labelledby="diagram-title diagram-desc">
+        <title id="diagram-title">Chatofy split deployment</title>
+        <desc id="diagram-desc">
+          Clients reach Cloudflare, which forwards to cloudflared and Traefik on the OCI cloud node.
+          The cloud node runs identity, workspace, billing, conference, web, Postgres with one
+          schema per service, and Redis streams. The on-prem desktop runs realtime-translate,
+          local-stt and local-tts, and reaches the cloud node over Tailscale.
+        </desc>
+        <defs>
+          <marker
+            id="arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M0,0 L10,5 L0,10 z" fill="#1d2433" />
+          </marker>
+          <marker
+            id="arrow-async"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M0,0 L10,5 L0,10 z" fill="#c0392b" />
+          </marker>
+        </defs>
+
+        <!-- Clients and edge -->
+        <rect x="20" y="20" width="200" height="70" rx="10" fill="#fff" stroke="#8a93a6" />
+        <text x="120" y="50" text-anchor="middle" class="box-title">Clients</text>
+        <text x="120" y="70" text-anchor="middle" class="box-sub">web, extension, mobile</text>
+
+        <rect
+          x="300"
+          y="20"
+          width="250"
+          height="70"
+          rx="10"
+          fill="var(--edge)"
+          stroke="var(--edge-edge)"
+        />
+        <text x="425" y="48" text-anchor="middle" class="box-title">Cloudflare edge</text>
+        <text x="425" y="68" text-anchor="middle" class="box-sub">
+          tunnel · DNS · TLS · meeting media SFU
+        </text>
+
+        <line
+          x1="220"
+          y1="55"
+          x2="298"
+          y2="55"
+          stroke="#1d2433"
+          stroke-width="2"
+          marker-end="url(#arrow)"
+        />
+        <text x="259" y="47" text-anchor="middle" class="edge-label">HTTPS / WSS</text>
+
+        <!-- Cloud site -->
+        <rect
+          x="20"
+          y="120"
+          width="760"
+          height="620"
+          rx="16"
+          fill="var(--cloud)"
+          stroke="var(--cloud-edge)"
+          stroke-width="2"
+        />
+        <text x="40" y="148" class="site-label">Cloud: OCI A1, Singapore (arm64)</text>
+        <text x="40" y="166" class="site-sub">
+          site=cloud · k3s control plane · 4 OCPU / 24 GB, fallback 2 / 12
+        </text>
+
+        <rect
+          x="300"
+          y="180"
+          width="250"
+          height="56"
+          rx="10"
+          fill="#fff"
+          stroke="var(--edge-edge)"
+        />
+        <text x="425" y="204" text-anchor="middle" class="box-title">cloudflared → Traefik</text>
+        <text x="425" y="222" text-anchor="middle" class="box-sub">
+          explicit public paths · /internal never routed
+        </text>
+        <line
+          x1="425"
+          y1="90"
+          x2="425"
+          y2="178"
+          stroke="#1d2433"
+          stroke-width="2"
+          marker-end="url(#arrow)"
+        />
+
+        <!-- Cloud services -->
+        <g>
+          <rect
+            x="40"
+            y="280"
+            width="160"
+            height="70"
+            rx="10"
+            fill="#fff"
+            stroke="var(--cloud-edge)"
+          />
+          <text x="120" y="308" text-anchor="middle" class="box-title">identity</text>
+          <text x="120" y="328" text-anchor="middle" class="box-sub">
+            tokens · Ed25519 key · JWKS
+          </text>
+
+          <rect
+            x="220"
+            y="280"
+            width="160"
+            height="70"
+            rx="10"
+            fill="#fff"
+            stroke="var(--cloud-edge)"
+          />
+          <text x="300" y="308" text-anchor="middle" class="box-title">workspace</text>
+          <text x="300" y="328" text-anchor="middle" class="box-sub">
+            history · minutes · teams
+          </text>
+
+          <rect
+            x="400"
+            y="280"
+            width="160"
+            height="70"
+            rx="10"
+            fill="#fff"
+            stroke="var(--cloud-edge)"
+          />
+          <text x="480" y="308" text-anchor="middle" class="box-title">billing</text>
+          <text x="480" y="328" text-anchor="middle" class="box-sub">
+            ledger · payments · usage
+          </text>
+
+          <rect
+            x="580"
+            y="280"
+            width="180"
+            height="70"
+            rx="10"
+            fill="#fff"
+            stroke="var(--cloud-edge)"
+          />
+          <text x="670" y="308" text-anchor="middle" class="box-title">conference</text>
+          <text x="670" y="328" text-anchor="middle" class="box-sub">rooms · /ws/conference</text>
+
+          <rect
+            x="580"
+            y="180"
+            width="180"
+            height="56"
+            rx="10"
+            fill="#fff"
+            stroke="var(--cloud-edge)"
+          />
+          <text x="670" y="204" text-anchor="middle" class="box-title">web</text>
+          <text x="670" y="222" text-anchor="middle" class="box-sub">Next.js</text>
+        </g>
+
+        <!-- Traefik fan-out -->
+        <line
+          x1="380"
+          y1="236"
+          x2="140"
+          y2="278"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+        <line
+          x1="410"
+          y1="236"
+          x2="310"
+          y2="278"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+        <line
+          x1="440"
+          y1="236"
+          x2="475"
+          y2="278"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+        <line
+          x1="500"
+          y1="236"
+          x2="640"
+          y2="278"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+        <line
+          x1="550"
+          y1="208"
+          x2="578"
+          y2="208"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+
+        <!-- Sync REST calls to identity and billing -->
+        <path
+          d="M300 350 C300 395 160 395 140 352"
+          fill="none"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+        <path
+          d="M670 350 C670 400 520 400 490 352"
+          fill="none"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+        <text x="220" y="412" text-anchor="middle" class="edge-label">REST: users, JWKS</text>
+        <text x="590" y="408" text-anchor="middle" class="edge-label">REST: ledger leases</text>
+
+        <!-- Postgres with schemas -->
+        <rect
+          x="40"
+          y="440"
+          width="460"
+          height="160"
+          rx="12"
+          fill="var(--db)"
+          stroke="var(--db-edge)"
+        />
+        <text x="60" y="466" class="box-title">
+          Postgres 16: one database, one schema and role per owner
+        </text>
+        <g font-size="12">
+          <rect x="60" y="484" width="96" height="44" rx="6" fill="#fff" stroke="var(--db-edge)" />
+          <text x="108" y="503" text-anchor="middle" class="box-title" style="font-size: 12px">
+            identity
+          </text>
+          <text x="108" y="519" text-anchor="middle" class="box-sub">identity_svc</text>
+          <rect x="166" y="484" width="96" height="44" rx="6" fill="#fff" stroke="var(--db-edge)" />
+          <text x="214" y="503" text-anchor="middle" class="box-title" style="font-size: 12px">
+            workspace
+          </text>
+          <text x="214" y="519" text-anchor="middle" class="box-sub">workspace_svc</text>
+          <rect x="272" y="484" width="96" height="44" rx="6" fill="#fff" stroke="var(--db-edge)" />
+          <text x="320" y="503" text-anchor="middle" class="box-title" style="font-size: 12px">
+            billing
+          </text>
+          <text x="320" y="519" text-anchor="middle" class="box-sub">billing_svc</text>
+          <rect
+            x="378"
+            y="484"
+            width="104"
+            height="44"
+            rx="6"
+            fill="#fff"
+            stroke="var(--db-edge)"
+          />
+          <text x="430" y="503" text-anchor="middle" class="box-title" style="font-size: 12px">
+            conference
+          </text>
+          <text x="430" y="519" text-anchor="middle" class="box-sub">conference_svc</text>
+        </g>
+        <text x="60" y="552" class="box-sub">
+          Each service reaches only its own schema. No cross-schema foreign key
+        </text>
+        <text x="60" y="568" class="box-sub">or read. Only cloud pods may connect.</text>
+        <text x="60" y="586" class="box-sub">
+          Encrypted pg_dump every 6 h to a private R2 bucket; restore drilled.
+        </text>
+
+        <!-- Redis -->
+        <rect x="540" y="440" width="220" height="160" rx="12" fill="#fff" stroke="var(--async)" />
+        <text x="650" y="466" text-anchor="middle" class="box-title">Redis</text>
+        <text x="650" y="488" text-anchor="middle" class="box-sub">refresh-token families</text>
+        <text x="650" y="512" text-anchor="middle" class="box-sub" style="fill: #c0392b">
+          stream llm-call.recorded
+        </text>
+        <text x="650" y="530" text-anchor="middle" class="box-sub">→ billing</text>
+        <text x="650" y="556" text-anchor="middle" class="box-sub" style="fill: #c0392b">
+          stream user.sessions.revoke
+        </text>
+        <text x="650" y="574" text-anchor="middle" class="box-sub">identity → socket services</text>
+
+        <!-- Async arrows -->
+        <path
+          d="M140 350 C160 430 520 420 560 455"
+          fill="none"
+          stroke="var(--async)"
+          stroke-width="1.5"
+          stroke-dasharray="6 4"
+          marker-end="url(#arrow-async)"
+        />
+        <path
+          d="M620 438 C600 400 520 380 500 352"
+          fill="none"
+          stroke="var(--async)"
+          stroke-width="1.5"
+          stroke-dasharray="6 4"
+          marker-end="url(#arrow-async)"
+        />
+
+        <text x="40" y="640" class="box-sub">
+          Cloud node also runs the 6-hourly and pre-deploy backup Jobs and the migrate hooks.
+        </text>
+        <text x="40" y="660" class="box-sub">
+          If the cloud node fails, everything stops: accepted.
+        </text>
+
+        <!-- On-prem site -->
+        <rect
+          x="830"
+          y="120"
+          width="390"
+          height="620"
+          rx="16"
+          fill="var(--onprem)"
+          stroke="var(--onprem-edge)"
+          stroke-width="2"
+        />
+        <text x="850" y="148" class="site-label">On-prem: the desktop (amd64)</text>
+        <text x="850" y="166" class="site-sub">
+          site=onprem · tainted NoSchedule · speech path only
+        </text>
+
+        <rect
+          x="870"
+          y="250"
+          width="310"
+          height="80"
+          rx="10"
+          fill="#fff"
+          stroke="var(--onprem-edge)"
+        />
+        <text x="1025" y="280" text-anchor="middle" class="box-title">realtime-translate</text>
+        <text x="1025" y="300" text-anchor="middle" class="box-sub">
+          /ws/translate, POST /translate
+        </text>
+        <text x="1025" y="316" text-anchor="middle" class="box-sub">no database role</text>
+
+        <rect
+          x="870"
+          y="400"
+          width="145"
+          height="80"
+          rx="10"
+          fill="#fff"
+          stroke="var(--onprem-edge)"
+        />
+        <text x="942" y="432" text-anchor="middle" class="box-title">local-stt</text>
+        <text x="942" y="452" text-anchor="middle" class="box-sub">vi, en, zh on CPU</text>
+
+        <rect
+          x="1035"
+          y="400"
+          width="145"
+          height="80"
+          rx="10"
+          fill="#fff"
+          stroke="var(--onprem-edge)"
+        />
+        <text x="1107" y="432" text-anchor="middle" class="box-title">local-tts</text>
+        <text x="1107" y="452" text-anchor="middle" class="box-sub">vi, en, zh on CPU</text>
+
+        <line
+          x1="960"
+          y1="330"
+          x2="945"
+          y2="398"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+        <line
+          x1="1090"
+          y1="330"
+          x2="1105"
+          y2="398"
+          stroke="#1d2433"
+          stroke-width="1.5"
+          marker-end="url(#arrow)"
+        />
+
+        <text x="850" y="556" class="box-sub">If the desktop fails: /ws/translate is refused,</text>
+        <text x="850" y="574" class="box-sub">everything else keeps working.</text>
+        <text x="850" y="606" class="box-sub">
+          If the WAN fails: new translate sessions are refused,
+        </text>
+        <text x="850" y="624" class="box-sub">a running one ends after one more credit lease,</text>
+        <text x="850" y="642" class="box-sub">and a revoke arrives late.</text>
+
+        <!-- Hairpin over Tailscale -->
+        <path
+          d="M550 222 C700 250 760 280 868 286"
+          fill="none"
+          stroke="var(--onprem-edge)"
+          stroke-width="3"
+          stroke-dasharray="2 5"
+          marker-end="url(#arrow)"
+        />
+        <text x="850" y="200" class="edge-label">
+          hairpin from Traefik: /ws/translate (+~35 ms)
+        </text>
+
+        <!-- realtime-translate back to identity, billing and Redis over WAN -->
+        <path
+          d="M870 310 C800 360 790 380 762 380 L560 380"
+          fill="none"
+          stroke="var(--onprem-edge)"
+          stroke-width="3"
+          stroke-dasharray="2 5"
+          marker-end="url(#arrow)"
+        />
+        <text x="850" y="508" class="edge-label">
+          to the cloud over the WAN: REST to identity and billing,
+        </text>
+        <text x="850" y="522" class="edge-label">streams in Redis</text>
+        <path
+          d="M870 322 C820 470 800 520 762 520"
+          fill="none"
+          stroke="var(--onprem-edge)"
+          stroke-width="3"
+          stroke-dasharray="2 5"
+          marker-end="url(#arrow)"
+        />
+        <text x="850" y="700" class="box-sub">Joined to the cloud node over Tailscale</text>
+        <text x="850" y="718" class="box-sub">(flannel VXLAN, pod MTU 1230).</text>
+      </svg>
+
+      <div class="legend">
+        <span>sync REST (zod contracts, per-caller tokens)</span>
+        <span class="async">async Redis stream</span>
+        <span class="wan">crosses the WAN (Tailscale)</span>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Option for internal calls</th>
+            <th>Assumes</th>
+            <th>Fails first on</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>REST (chosen)</strong></td>
+            <td>about ten low-volume calls</td>
+            <td>chattiness inside a turn</td>
+          </tr>
+          <tr>
+            <td>gRPC</td>
+            <td>a need for streaming or schema codegen</td>
+            <td>HTTP/2 through Traefik, and codegen upkeep</td>
+          </tr>
+          <tr>
+            <td>NATS</td>
+            <td>many topics</td>
+            <td>one more stateful piece on a 4 / 24 node</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

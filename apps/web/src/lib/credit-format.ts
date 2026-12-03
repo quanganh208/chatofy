@@ -1,5 +1,6 @@
 import type { Locale, Translate } from '@chatofy/i18n';
 import { creditsFromSeconds } from '@chatofy/types';
+import { formatDateWithMonth } from '@/lib/date-format';
 import { creditAmount } from '@/lib/pricing-content';
 
 /**
@@ -38,9 +39,10 @@ export function formatCreditSeconds(t: Translate, locale: Locale, seconds: numbe
 /**
  * A day in the reader's own calendar. An unparseable value renders as itself
  * rather than "Invalid Date".
+ * The month follows `date-format.ts` ("29 tháng 11, 2026" in Vietnamese).
  */
 export function formatDay(locale: Locale, iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+  return formatDateWithMonth(locale, date, { year: 'numeric', day: 'numeric' });
 }

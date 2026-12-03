@@ -1,0 +1,53 @@
+# realtime-translate: POST /translate and the /ws/translate socket. Runs on
+# the on-prem desktop beside the speech sidecars it streams audio to. Owns no
+# schema, so it is no Postgres client.
+name: realtime-translate
+image:
+  repository: ghcr.io/quanganh208/chatofy-realtime-translate
+
+# One pod, Recreate: see templates/deployment.yaml.
+socketService: true
+
+nodeSelector:
+  site: onprem
+tolerations:
+  - key: site
+    operator: Equal
+    value: onprem
+    effect: NoSchedule
+dbClient: false
+redisClient: true
+
+envSecretName: realtime-translate-env
+# Required keys, read explicitly so a missing one stops the pod rather than
+# falling back to a default (REDIS_URL would mean localhost). They mirror
+# what the split entrypoint demands; the check script compares the two.
+secretEnv:
+  - REDIS_URL
+  - INTERNAL_TOKEN_REALTIME_TRANSLATE
+
+env:
+  SERVICE_NAME: realtime-translate
+  NODE_ENV: production
+  EVENT_TRANSPORT: redis-stream
+  IDENTITY_CLIENT: http
+  # Fully qualified with a trailing dot: this pod runs on the desktop and the
+  # cluster's only DNS server on the cloud node, so every lookup crosses
+  # Tailscale. A short name walks the search list first (up to four lookups,
+  # 137 ms measured); the absolute name is one (43 ms), with fewer packets to
+  # lose. A lost one costs a 2.5 s resend, past the 1.5 s identity timeout.
+  IDENTITY_SERVICE_URL: http://identity.chatofy.svc.cluster.local.:3000
+  CREDIT_LEDGER: http
+  BILLING_SERVICE_URL: http://billing.chatofy.svc.cluster.local.:3000
+  LOCAL_STT_URL: http://local-stt.chatofy.svc.cluster.local.:8002
+  LOCAL_TTS_URL: http://local-tts.chatofy.svc.cluster.local.:8003
+  WEB_BASE_URL: https://chatofy.quanganh208.dev
+  TRUST_PROXY_HOPS: '2'
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 2000m
+    memory: 1Gi

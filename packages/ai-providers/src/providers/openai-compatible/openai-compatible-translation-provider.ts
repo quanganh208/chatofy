@@ -209,10 +209,9 @@ export class OpenAiCompatibleTranslationProvider implements TranslationProvider 
   }
 
   async translate(req: TranslationRequest): Promise<TranslationResult> {
-    // Every step below mirrors `GeminiTranslationProvider.translate` and the
-    // reasoning travels with it there: canonicalize once so all entry points
-    // get it, build the prompt once rather than per attempt, and withhold
-    // earlier speech from a turn long enough to stand alone.
+    // Canonicalize once so all entry points get it, build the prompt once
+    // rather than per attempt, and withhold earlier speech from a turn long
+    // enough to stand alone.
     const text = normalizeTranscript(req.text);
     const context = buildContextBlock(
       req.hints,
@@ -276,9 +275,7 @@ export class OpenAiCompatibleTranslationProvider implements TranslationProvider 
    *
    * A caller's ladder is honoured only where the two overlap, and the reason is
    * a failure this provider was measured hitting rather than a precaution. The
-   * live path pins its models in `translation-model-policy.ts` — Gemini ids,
-   * chosen so that speculative traffic and end-of-turn traffic spend separate
-   * per-minute buckets — and passes them down as `TranslationRequest.models`,
+   * live path once passed Gemini model ids down as `TranslationRequest.models`,
    * which the interface says overrides whatever the provider was configured
    * with. Honouring that literally sent `gemini-3.5-flash-lite` to DeepSeek,
    * which answered 400 on every turn of a benchmark run: "The supported API

@@ -29,3 +29,28 @@ export const navigationFonts = {
   bold: { fontFamily: family, fontWeight: fontWeight.semibold },
   heavy: { fontFamily: family, fontWeight: fontWeight.semibold },
 } as const;
+
+/**
+ * The tab bar beyond what the navigation theme covers.
+ *
+ * The inactive tab is `textMuted`, not React Navigation's fixed grey, so it changes
+ * with the theme and keeps its 4.5:1 on the ground. The bar sits on the page ground
+ * with a hairline above it and no shadow: it is chrome, not an elevated surface, so
+ * it does not count against a screen's two. `hidden` is how a screen that needs the
+ * whole height (a running conversation, a meeting) takes the bar away.
+ */
+export function tabBarAppearance(scheme: ColorScheme, hidden = false) {
+  const p = palettes[scheme];
+  return {
+    activeTint: p.text,
+    inactiveTint: p.textMuted,
+    style: hidden
+      ? ({ display: 'none' } as const)
+      : ({
+          backgroundColor: p.bg,
+          borderTopColor: p.border,
+          elevation: 0,
+          shadowOpacity: 0,
+        } as const),
+  };
+}

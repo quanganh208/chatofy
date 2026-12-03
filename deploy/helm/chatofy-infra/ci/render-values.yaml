@@ -1,0 +1,7 @@
+# Values for linting and rendering the chart without a cluster (CI and
+# deploy/helm/check-infra-manifests.sh). The recipient is a well-formed age
+# public key whose private key was never kept: nothing encrypted to it can be
+# read, by anyone. A real install passes its own recipient from the values
+# file kept outside the repo.
+backup:
+  ageRecipient: age1wc0cqzqjkky3whwhc03tgf6pzxc3m0thf8l2w25dtpyq27yqpylsluwsrr

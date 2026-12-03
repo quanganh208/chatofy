@@ -22,7 +22,7 @@ jobs:
   # and a web-only change does not wait on Chromium. Selection is per JOB and
   # never a workflow-level `paths` filter: every job name here is a required
   # check, and a workflow that never starts leaves them pending forever — on
-  # `main` it would also never conclude, so deploy.yml would never fire. A job
+  # `main` it would also never conclude, so deploy-k8s.yml would never fire. A job
   # skipped by its own `if:` reports "skipped", which branch protection accepts.
   #
   # It fails OPEN. The only thing that skips a job is an explicit `false` from a
@@ -231,6 +231,17 @@ jobs:
       - name: Run api e2e suites
         run: pnpm --filter api test:e2e
 
+      # Nothing compiles or lints apps/api/scripts, so this is the only check
+      # that the documented key command still runs under plain node. It writes
+      # a throwaway key to a temp file and proves it with --check.
+      - name: Smoke the JWT key generator
+        run: |
+          set -euo pipefail
+          out=$(mktemp)
+          node apps/api/scripts/generate-jwt-keypair.mts > "$out"
+          node apps/api/scripts/generate-jwt-keypair.mts --check "$out"
+          rm -f "$out"
+
   # The one suite that needs a real database. Split from the job above so the
   # fast suites are not held behind a service container, and because what this
   # proves cannot be proved without Postgres: the googleSub unique constraint
@@ -270,13 +281,11 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     env:
+      # The suites' admin URL: their global setup migrates each service's
+      # chain into its own schema here and derives the four
+      # `<SVC>_DATABASE_URL`s from it (apps/api/test/setup-env-db.ts).
       DATABASE_URL: postgresql://chatofy:chatofy@localhost:5432/chatofy
       REDIS_URL: redis://localhost:6379
-      # A SECOND database on the same server, for `migrate diff
-      # --from-migrations`: Prisma replays the whole migration chain into it to
-      # compare against schema.prisma, so it must not be the one the suite uses.
-      # Created by the step below, because the service container makes only one.
-      SHADOW_DATABASE_URL: postgresql://chatofy:chatofy@localhost:5432/chatofy_shadow
       AUTH_JWT_SECRET: ci-only-secret-not-used-by-any-deployment
       # Google's verification is stubbed in the suite; the route still refuses
       # before calling out unless an allowlist exists, so the linking policy is
@@ -301,28 +310,56 @@ jobs:
       - name: Build workspace packages
         run: pnpm turbo run build --filter=api^...
 
-      - name: Create the shadow database
-        run: |
-          PGPASSWORD=chatofy psql -h localhost -U chatofy -d postgres \
-            -c 'CREATE DATABASE chatofy_shadow'
-
-      - name: Apply migrations
-        run: pnpm --filter api exec prisma migrate deploy
-
-      # Catches the failure this feature's search indexes are most exposed to: an
-      # index that exists only in migration SQL is drift, and the next
-      # `migrate dev` silently emits `DROP INDEX` for it. Runs AFTER deploy so a
-      # migration that cannot apply fails as itself rather than as drift.
+      # The per-service chains (apps/api/prisma/<svc>/), built the way every
+      # deployment does: the admin bootstrap makes the roles and schemas, then
+      # each chain applies AS ITS OWN ROLE into its own schema, in a second
+      # database. A migration that needs more than its role may do fails here.
+      # Each chain is then diffed against its schema in a shadow database, so
+      # an index that exists only in migration SQL (drift the next
+      # `migrate dev` would silently drop) fails too.
       #
       # `--to-schema`, not `--to-schema-datamodel`: the latter was removed, and
       # it prints a usage block and exits 0 — a check that reports green by
       # never running.
-      - name: Check the migration chain against the schema
+      - name: Apply the per-service migration chains
+        env:
+          PGPASSWORD: chatofy
         run: |
-          pnpm --filter api exec prisma migrate diff \
-            --from-migrations ./prisma/migrations \
-            --to-schema ./prisma/schema.prisma \
-            --exit-code
+          psql -h localhost -U chatofy -d postgres -v ON_ERROR_STOP=1 \
+            -c 'CREATE DATABASE chatofy_services' \
+            -c 'CREATE DATABASE chatofy_services_shadow'
+          psql -h localhost -U chatofy -d chatofy_services_shadow -v ON_ERROR_STOP=1 \
+            -c 'CREATE EXTENSION pg_trgm'
+          IDENTITY_SVC_PASSWORD=ci WORKSPACE_SVC_PASSWORD=ci \
+          BILLING_SVC_PASSWORD=ci CONFERENCE_SVC_PASSWORD=ci \
+            psql -h localhost -U chatofy -d chatofy_services -v ON_ERROR_STOP=1 \
+            -f deploy/db-split/01-roles-and-schemas.sql
+          cd apps/api
+          for s in identity workspace billing conference; do
+            key="$(echo "$s" | tr '[:lower:]' '[:upper:]')_DATABASE_URL"
+            url="postgresql://${s}_svc:ci@localhost:5432/chatofy_services?schema=$s"
+            env "$key=$url" pnpm exec prisma migrate deploy --config "prisma/$s/prisma.config.ts"
+            env "$key=$url" \
+              SHADOW_DATABASE_URL=postgresql://chatofy:chatofy@localhost:5432/chatofy_services_shadow \
+              pnpm exec prisma migrate diff --config "prisma/$s/prisma.config.ts" \
+                --from-migrations "prisma/$s/migrations" \
+                --to-schema "prisma/$s/schema.prisma" \
+                --exit-code
+          done
+
+      # The database above, served by the five services as they run in
+      # production: each from its own compiled entrypoint, as its own role,
+      # with nothing from this job's environment. Each must refuse to start
+      # without its split configuration, then answer /health and one real
+      # request. The owner credits CLI then runs with billing's environment
+      # and grants and voids credits for the smoke's user.
+      - name: Boot every service on the per-service database
+        env:
+          SPLIT_DB_ADDRESS: localhost:5432/chatofy_services
+          SPLIT_ROLE_PASSWORD: ci
+        run: |
+          pnpm --filter api build
+          apps/api/scripts/boot-split-services-smoke.sh
 
       - name: Run the database-backed suites
         run: pnpm --filter api test:e2e:db
@@ -736,3 +773,24 @@ jobs:
       # so nothing else in CI ever runs Metro over the shared package.
       - name: One React per bundle
         run: node scripts/check-single-react.mjs
+
+  api-image:
+    name: API image
+    runs-on: ubuntu-latest
+    needs: changes
+    # Selection: see `changes` and the note on Lint.
+    if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The billing image, the one image that carries more than a service's
+      # main: the owner credits CLI runs from it in the billing pod. Each
+      # service image is built and checked by images.yml; this is the quick
+      # check on every API change that the CLI ships and loads, and that the
+      # billing client compiled into dist/ is there (a missing one is
+      # MODULE_NOT_FOUND only at boot).
+      - name: Build the billing image
+        run: docker build -f apps/api/Dockerfile --build-arg SERVICE=billing -t chatofy-billing:ci .
+
+      - name: Check the billing image
+        run: apps/api/scripts/check-image-contents.sh chatofy-billing:ci billing

@@ -30,6 +30,8 @@ describe('the signed-out-redirect matcher', () => {
     '/login',
     '/pricing',
     '/pricing.md',
+    '/extension',
+    '/extension/latest.json',
   ])('exempts %s from the gate', (path) => {
     expect(pattern.test(path)).toBe(false);
   });
@@ -42,8 +44,15 @@ describe('the signed-out-redirect matcher', () => {
     '/invite/',
     '/login/',
     '/pricing/',
+    '/extension/',
   ])('exempts %s (trailing slash) from the gate', (path) => {
     expect(pattern.test(path)).toBe(false);
+  });
+
+  // Next anchors a matcher to the whole path; the unanchored `pattern` above would also
+  // find a match starting at the second slash, so a nested path is tested anchored.
+  it.each(['/extension/download'])('exempts the nested %s from the gate', (path) => {
+    expect(new RegExp(`^${config.matcher[0]!}$`).test(path)).toBe(false);
   });
 
   it.each([
@@ -56,6 +65,7 @@ describe('the signed-out-redirect matcher', () => {
     '/reset-passwords',
     '/invitex',
     '/pricingx',
+    '/extensions',
   ])('still gates %s', (path) => {
     expect(pattern.test(path)).toBe(true);
   });

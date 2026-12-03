@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
@@ -8,35 +8,35 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { serviceDescriptorSchema, userSchema } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
+import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, readBody, successBody } from './utils/response-body';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { HealthDto } from '../src/modules/health/dto/health.dto';
-import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
+import { HealthDto } from '../src/libs/health/dto/health.dto';
+import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */
 const ledger = new InMemoryCreditLedger();
 
 /**
  * Boots the full AppModule so the APP_* providers (TransformInterceptor,
- * AllExceptionsFilter, ZodValidationPipe) are exercised. PrismaService is mocked
+ * AllExceptionsFilter, ZodValidationPipe) are exercised. Every Prisma client is mocked
  * (no DB). The bootstrap-level request-id middleware is replicated via app.use,
- * mirroring main.ts.
+ * mirroring create-service-app.ts.
  */
 describe('Response envelope (e2e)', () => {
   let app: INestApplication<App>;
   let identity: Identity;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PrismaService)
-      .useValue({ $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) })
+    const moduleFixture: TestingModule = await withDatabaseStubs(
+      Test.createTestingModule({
+        imports: [AppModule],
+      }),
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       // The ledger behind the meter and minutes, without a database.
@@ -90,7 +90,7 @@ describe('Response envelope (e2e)', () => {
 
   it('401s a guarded route with no token, in the error envelope', async () => {
     // Asserted here rather than in the health suite, which imports only
-    // HealthModule + PrismaModule and so has no guarded route to miss.
+    // HealthModule and so has no guarded route to miss.
     const res = await request(app.getHttpServer()).get('/auth/me').expect(401);
     const body = errorBody(res);
     expect(body.success).toBe(false);

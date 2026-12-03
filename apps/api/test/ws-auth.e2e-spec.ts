@@ -17,19 +17,19 @@ import type { AddressInfo, Socket } from 'node:net';
 import { WS_SUBPROTOCOL } from '@chatofy/types';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
-import { AiProvidersFactory } from '../src/modules/translate/providers/ai-providers.factory';
-import { TranslationSessionService } from '../src/modules/translate/services/translation-session.service';
-import { PurposeTokenService } from '../src/modules/auth/purpose-token';
+import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
+import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
+import { TranslationSessionService } from '../src/services/realtime-translate/translate/services/translation-session.service';
+import { PurposeTokenService } from '../src/services/identity/auth/purpose-token';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import {
   expiredTokenFor,
   registerAndLogin,
   type Identity,
 } from './utils/auth-fixture';
-import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */
 const ledger = new InMemoryCreditLedger();
@@ -97,11 +97,11 @@ describe('WebSocket upgrade auth (e2e)', () => {
   let startTurn: MockInstance;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PrismaService)
-      .useValue({ $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) })
+    const moduleFixture: TestingModule = await withDatabaseStubs(
+      Test.createTestingModule({
+        imports: [AppModule],
+      }),
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       .overrideProvider(AiProvidersFactory)
@@ -151,7 +151,7 @@ describe('WebSocket upgrade auth (e2e)', () => {
   });
 
   it('refuses an expired token minted by the app itself', async () => {
-    const expired = expiredTokenFor(app, identity.userId);
+    const expired = await expiredTokenFor(app, identity.userId);
     const res = await attemptUpgrade(port, `${WS_SUBPROTOCOL}, ${expired}`);
     expect(res.status).toBe(401);
   });
@@ -190,6 +190,59 @@ describe('WebSocket upgrade auth (e2e)', () => {
     );
     expect(untouched.status).toBe(101);
     untouched.socket?.destroy();
+  });
+
+  it('answers 503, not 401, when the revocation read fails at the upgrade', async () => {
+    // An outage is not a verdict on the token: a client that can read the
+    // status must not take it for a dead session.
+    // A user of its own, and a rejection scoped to that user: an earlier
+    // test's fire-and-forget re-check on another user's socket can still be
+    // reading when this one starts, and must not consume the failure.
+    const own = await registerAndLogin(app);
+    const repo = app.get<InMemoryUserRepository>(USER_REPOSITORY);
+    const original = repo.findAuthStateById.bind(repo);
+    const read = vi
+      .spyOn(repo, 'findAuthStateById')
+      .mockImplementation((id) =>
+        id === own.userId
+          ? Promise.reject(new Error('connection refused'))
+          : original(id),
+      );
+    try {
+      const res = await attemptUpgrade(
+        port,
+        `${WS_SUBPROTOCOL}, ${own.accessToken}`,
+      );
+      expect(read).toHaveBeenCalledWith(own.userId);
+      expect(res.status).toBe(503);
+      expect(res.socket).toBeUndefined();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('answers GET /auth/me with 500, never 401, while the revocation read fails', async () => {
+    // The web signs a user out on a 401 from /auth/me, so an outage must not
+    // look like one. The status is pinned exactly: a change is a decision.
+    const own = await registerAndLogin(app);
+    const repo = app.get<InMemoryUserRepository>(USER_REPOSITORY);
+    const original = repo.findAuthStateById.bind(repo);
+    const read = vi
+      .spyOn(repo, 'findAuthStateById')
+      .mockImplementation((id) =>
+        id === own.userId
+          ? Promise.reject(new Error('connection refused'))
+          : original(id),
+      );
+    try {
+      const res = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('authorization', `Bearer ${own.accessToken}`);
+      expect(read).toHaveBeenCalledWith(own.userId);
+      expect(res.status).toBe(500);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it('refuses a connection offering no subprotocol at all', async () => {

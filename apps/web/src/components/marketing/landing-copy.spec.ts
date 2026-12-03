@@ -84,7 +84,10 @@ const LOCALE_BANNED: Record<Locale, ReadonlyArray<{ pattern: RegExp; why: string
 const DICTIONARIES: Record<Locale, Messages> = { en, vi, zh };
 
 const landingOf = (locale: Locale) =>
-  Object.entries(DICTIONARIES[locale]).filter(([key]) => key.startsWith('web.landing.'));
+  Object.entries(DICTIONARIES[locale]).filter(
+    // `/extension` is public marketing copy too, held to the same register.
+    ([key]) => key.startsWith('web.landing.') || key.startsWith('web.extensionPage.'),
+  );
 
 describe.each(LOCALES)('the %s landing copy', (locale) => {
   const landing = landingOf(locale);

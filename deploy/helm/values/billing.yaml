@@ -1,0 +1,43 @@
+# billing: the credit ledger (/internal/billing/ledger), checkout and payment
+# webhooks.
+name: billing
+image:
+  repository: ghcr.io/quanganh208/chatofy-billing
+
+nodeSelector:
+  site: cloud
+dbClient: true
+redisClient: true
+
+envSecretName: billing-env
+# Required keys, read explicitly so a missing one stops the pod rather than
+# falling back to a default (REDIS_URL would mean localhost). They mirror
+# what the split entrypoint demands; the check script compares the two.
+secretEnv:
+  - BILLING_DATABASE_URL
+  - REDIS_URL
+  - INTERNAL_TOKEN_BILLING
+  - INTERNAL_TOKEN_WORKSPACE
+  - INTERNAL_TOKEN_CONFERENCE
+  - INTERNAL_TOKEN_REALTIME_TRANSLATE
+
+migrate:
+  enabled: true
+
+env:
+  SERVICE_NAME: billing
+  NODE_ENV: production
+  EVENT_TRANSPORT: redis-stream
+  IDENTITY_CLIENT: http
+  IDENTITY_SERVICE_URL: http://identity.chatofy.svc:3000
+  # Checkout return URLs and the CORS origin derive from it.
+  WEB_BASE_URL: https://chatofy.quanganh208.dev
+  TRUST_PROXY_HOPS: '2'
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 1000m
+    memory: 384Mi

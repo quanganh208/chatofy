@@ -7,20 +7,20 @@ import { App } from 'supertest/types';
 import { randomUUID } from 'node:crypto';
 import { ProviderRegistry } from '@chatofy/ai-providers';
 import { MINUTES_LIMITS, minutesResponseSchema } from '@chatofy/types';
-import type { ConversationTurnWrite } from '../src/modules/conversations/interfaces/conversation-store.interface';
+import type { ConversationTurnWrite } from '../src/services/workspace/conversations/interfaces/conversation-store.interface';
 import { AppModule } from '../src/app.module';
-import { USER_REPOSITORY } from '../src/modules/users/interfaces/user-repository.interface';
-import { CONVERSATION_STORE } from '../src/modules/conversations/interfaces/conversation-store.interface';
-import { MINUTES_STORE } from '../src/modules/minutes/interfaces/minutes-store.interface';
+import { USER_REPOSITORY } from '../src/services/identity/users/interfaces/user-repository.interface';
+import { CONVERSATION_STORE } from '../src/services/workspace/conversations/interfaces/conversation-store.interface';
+import { MINUTES_STORE } from '../src/services/workspace/minutes/interfaces/minutes-store.interface';
 import { InMemoryUserRepository } from './utils/in-memory-user.repository';
 import { InMemoryConversationStore } from './utils/in-memory-conversation.store';
 import { InMemoryMinutesStore } from './utils/in-memory-minutes.store';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, successBody } from './utils/response-body';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { CREDIT_LEDGER } from '../src/modules/credits/credit-ledger.port';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
+import { CREDIT_LEDGER } from '../src/services/billing/credits/credit-ledger.port';
 import { InMemoryCreditLedger } from './utils/in-memory-credit-ledger';
+import { withDatabaseStubs } from './utils/database-client-stubs';
 
 /** Every account here starts with the monthly Free allowance; the seeded users get more. */
 const ledger = new InMemoryCreditLedger();
@@ -33,7 +33,7 @@ const ledger = new InMemoryCreditLedger();
  * BOTH stores are overridden, and that is not belt-and-braces. Minutes are
  * generated from a STORED conversation now, so `MinutesService` reads through
  * `CONVERSATION_STORE` — bound to the Prisma implementation, which injects
- * `PrismaService`. With only the minutes store replaced, every case here would
+ * `WorkspacePrismaService`. With only the minutes store replaced, every case here would
  * throw on `prisma.conversation`. And a conversation has to be SEEDED, or every
  * generate would answer the 404 it is supposed to answer only for a stranger.
  */
@@ -79,11 +79,11 @@ describe('Meeting minutes (e2e)', () => {
   }
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(PrismaService)
-      .useValue({ $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) })
+    const moduleFixture: TestingModule = await withDatabaseStubs(
+      Test.createTestingModule({
+        imports: [AppModule],
+      }),
+    )
       .overrideProvider(USER_REPOSITORY)
       .useValue(new InMemoryUserRepository())
       .overrideProvider(CONVERSATION_STORE)

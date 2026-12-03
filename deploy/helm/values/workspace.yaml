@@ -1,0 +1,40 @@
+# workspace: history, minutes, contexts, glossaries and teams.
+name: workspace
+image:
+  repository: ghcr.io/quanganh208/chatofy-workspace
+
+nodeSelector:
+  site: cloud
+dbClient: true
+redisClient: true
+
+envSecretName: workspace-env
+# Required keys, read explicitly so a missing one stops the pod rather than
+# falling back to a default (REDIS_URL would mean localhost). They mirror
+# what the split entrypoint demands; the check script compares the two.
+secretEnv:
+  - WORKSPACE_DATABASE_URL
+  - REDIS_URL
+  - INTERNAL_TOKEN_WORKSPACE
+
+migrate:
+  enabled: true
+
+env:
+  SERVICE_NAME: workspace
+  NODE_ENV: production
+  EVENT_TRANSPORT: redis-stream
+  IDENTITY_CLIENT: http
+  IDENTITY_SERVICE_URL: http://identity.chatofy.svc:3000
+  CREDIT_LEDGER: http
+  BILLING_SERVICE_URL: http://billing.chatofy.svc:3000
+  WEB_BASE_URL: https://chatofy.quanganh208.dev
+  TRUST_PROXY_HOPS: '2'
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 1000m
+    memory: 384Mi

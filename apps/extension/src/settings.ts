@@ -1,13 +1,18 @@
 import {
   DEFAULT_MIC_PROCESSING,
-  DEFAULT_VOICE_GENDER,
   languagePairOf,
+  representablePair,
   type LanguagePair,
   type MicProcessing,
+  type SessionLanguagePair,
 } from '@chatofy/types';
 import type { CaptureSettings } from './messages';
 import { readCachedPreferences } from './preferences-cache';
-import { syncedFieldsOf } from './preferences-mapping';
+import { captureVoicesOf, syncedFieldsOf } from './preferences-mapping';
+import { DEV_API_BASE_URL } from './api-host-permission';
+import { locale } from './i18n';
+import { firstRunPair } from './speaker-languages';
+import { DEV_WEB_BASE_URL } from './web-origin';
 
 /**
  * What this machine remembers about its meetings, and the one-off consent flag.
@@ -37,18 +42,33 @@ const NOTICE_KEY = 'chatofy.recordingNoticeSeen';
  * it instead of restating it by hand. The template shows this value as a
  * commented line, which only tells the truth while the two agree.
  */
-export const DEFAULT_API_BASE_URL = 'http://localhost:3000';
+export const DEFAULT_API_BASE_URL = DEV_API_BASE_URL;
 
+// `||`, not `??`: a blank `WXT_API_BASE_URL=` is unset, as it is for the manifest's
+// host permission (`apiHostPermission`), so the two never name different hosts.
 const API_BASE_URL: string =
-  (import.meta.env.WXT_API_BASE_URL as string | undefined) ?? DEFAULT_API_BASE_URL;
+  (import.meta.env.WXT_API_BASE_URL as string | undefined) || DEFAULT_API_BASE_URL;
+
+/** The web app's development address, checked against `.env.example` the same way. */
+export const DEFAULT_WEB_BASE_URL = DEV_WEB_BASE_URL;
 
 /**
- * The pair a fresh capture opens with: English into Vietnamese.
- *
- * This is a meeting-capture default, not the web app's own: a meeting is
- * usually a call with someone speaking English while the user speaks
- * Vietnamese, so what needs translating first is the OTHER side speaking
- * English, into Vietnamese for the user to read.
+ * Where the web app lives, decided at build time like the API: the popup asks it
+ * whether a newer release exists, sends people there to download one, and hands
+ * sign-in to it. No host permission covers it — the release route answers CORS
+ * for any origin — but the manifest's `externally_connectable` names its origin
+ * (`web-origin.ts`), and the worker accepts a sign-in only from that origin, so
+ * both are derived from this one variable. A trailing slash
+ * is dropped so paths can be appended without doubling it.
+ */
+export const WEB_BASE_URL: string = (
+  (import.meta.env.WXT_WEB_BASE_URL as string | undefined) || DEFAULT_WEB_BASE_URL
+).replace(/\/+$/, '');
+
+/**
+ * English into Vietnamese: the other side speaking English, read by the user in
+ * Vietnamese. What the in-call menu lists first; a fresh capture opens on
+ * {@link firstRunPair} instead, which follows the interface language.
  */
 export const DEFAULT_CAPTURE_PAIR: LanguagePair = languagePairOf('en', 'vi');
 
@@ -89,20 +109,33 @@ function storedMicProcessing(value: Record<string, unknown> | undefined): MicPro
   };
 }
 
-export async function loadSettings(): Promise<CaptureSettings> {
+/**
+ * The settings a capture opens with.
+ *
+ * `callPair` is the pair one call runs on when it is not the account's — a
+ * room's remembered pair, or one picked for this call. The voices are then the
+ * stored voices of THAT pair's languages, as they would be had the account held
+ * it; nothing is written. Absent, the account's pair (or the first-run guess).
+ */
+export async function loadSettings(callPair?: SessionLanguagePair): Promise<CaptureSettings> {
   const stored = await chrome.storage.local.get(KEY);
   const value = stored[KEY] as Record<string, unknown> | undefined;
   const cached = await readCachedPreferences();
   // Signed out (or never synced) there is no account document, so a capture
-  // opens on the extension's own defaults. The pair and the voice are never read
-  // from the local value: values an older build kept there are not imported.
+  // opens on the first-run guess: the user speaks the interface language. It is
+  // the pair the server gives a new account in that language, so the first sync
+  // does not change it. The pair and the voice are never read from the local
+  // value: values an older build kept there are not imported. The voices resolve
+  // over the same defaults a stored document's absent entry reads as, so signing
+  // in to an account that never chose a voice changes nothing.
+  const guess = firstRunPair(locale);
   const synced = cached
     ? syncedFieldsOf(cached)
-    : {
-        languagePair: DEFAULT_CAPTURE_PAIR,
-        voiceGender: DEFAULT_VOICE_GENDER,
-        contextId: undefined,
-      };
+    : { languagePair: guess, ...captureVoicesOf(null, guess), contextId: undefined };
+  if (callPair) {
+    const languagePair = representablePair(callPair);
+    Object.assign(synced, { languagePair, ...captureVoicesOf(cached, languagePair) });
+  }
   return {
     ...synced,
     reportMetrics:
@@ -131,23 +164,6 @@ export async function saveSettings(settings: LocalSettings): Promise<void> {
 }
 
 /**
- * Drop what an older build kept here that the account owns now: the pair, the
- * voice, the context and the pre-pair `direction`. Run once the popup uses the
- * account store, so an old value cannot be mistaken for a current one. Not
- * imported anywhere — the account's document starts from its own defaults.
- */
-export async function dropLegacySyncedSettings(): Promise<void> {
-  const stored = await chrome.storage.local.get(KEY);
-  const value = stored[KEY] as Record<string, unknown> | undefined;
-  if (!value) return;
-  const extra = Object.keys(value).filter((k) => !(LOCAL_KEYS as readonly string[]).includes(k));
-  if (extra.length === 0) return;
-  await chrome.storage.local.set({
-    [KEY]: Object.fromEntries(LOCAL_KEYS.filter((k) => k in value).map((k) => [k, value[k]])),
-  });
-}
-
-/**
  * Whether the recording notice has already been shown.
  *
  * Kept apart from the settings object because it is not a setting: it records that
@@ -161,4 +177,16 @@ export async function recordingNoticeSeen(): Promise<boolean> {
 
 export async function markRecordingNoticeSeen(): Promise<void> {
   await chrome.storage.local.set({ [NOTICE_KEY]: true });
+}
+
+/**
+ * Calls `listener` when the recording notice is acknowledged. Returns the
+ * unsubscribe.
+ */
+export function watchRecordingNoticeSeen(listener: () => void): () => void {
+  const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+    if (area === 'local' && changes[NOTICE_KEY]?.newValue === true) listener();
+  };
+  chrome.storage.onChanged.addListener(onChanged);
+  return () => chrome.storage.onChanged.removeListener(onChanged);
 }

@@ -95,6 +95,40 @@ describe('HttpAuthClient', () => {
     assert.equal(await c.getAccessToken(), 'a1');
   });
 
+  it('changes the password with the bearer token and adopts the replacement session', async () => {
+    const store = new MemoryStore(session('old', 900_000));
+    let auth: string | null = null;
+    const { impl, calls } = fakeFetch({
+      '/auth/change-password': () => envelope(session('new', 900_000, 'refresh-2')),
+    });
+    const spy = (async (url: string | URL | Request, init?: RequestInit) => {
+      auth = new Headers(init?.headers).get('authorization');
+      return impl(url, init);
+    }) as typeof fetch;
+    const c = client(store, spy);
+
+    await c.changePassword('old-pw', 'new-pw-123');
+
+    assert.equal(auth, 'Bearer old');
+    assert.deepEqual(calls[0]?.body, { currentPassword: 'old-pw', newPassword: 'new-pw-123' });
+    assert.equal(store.value?.token.accessToken, 'new');
+    assert.equal(await c.getAccessToken(), 'new');
+  });
+
+  it('keeps the session when the current password is wrong (403)', async () => {
+    const store = new MemoryStore(session('old', 900_000));
+    const { impl } = fakeFetch({
+      '/auth/change-password': () => new Response('{}', { status: 403 }),
+    });
+    const c = client(store, impl);
+    await assert.rejects(c.changePassword('bad', 'new-pw-123'), (err) => {
+      assert.ok(err instanceof AuthRequestError);
+      assert.equal(err.status, 403);
+      return true;
+    });
+    assert.equal(store.value?.token.accessToken, 'old');
+  });
+
   it('surfaces a refused sign-in with its status and stores nothing', async () => {
     const store = new MemoryStore();
     const { impl } = fakeFetch({ '/auth/login': () => new Response('{}', { status: 401 }) });

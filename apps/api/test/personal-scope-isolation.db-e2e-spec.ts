@@ -24,10 +24,13 @@ import {
   translationContextListResponseSchema,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -39,7 +42,7 @@ const C = randomUUID();
 
 describe('personal routes never reach team rows (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   let alice: Identity;
   let teamId: string;
 
@@ -53,7 +56,7 @@ describe('personal routes never reach team rows (db-e2e)', () => {
     app.use(requestIdMiddleware);
     await app.init();
 
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     alice = await registerAndLogin(app, {
       email: `alice-${run}@scope-db-e2e.example.com`,
     });
@@ -103,6 +106,7 @@ describe('personal routes never reach team rows (db-e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   beforeEach(() => {

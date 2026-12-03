@@ -19,13 +19,13 @@ measurement use only, no redistribution.
 
 ## The arms
 
-|           | cascade                                                                                                 | live                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Path      | the API's `/ws/translate`                                                                               | Gemini Live `BidiGenerateContent`, dialed by the harness       |
-| Opened by | `client.session.start`                                                                                  | a raw `setup` message, `GEMINI_API_KEY` (first of the list)    |
-| Stages    | local STT → Gemini MT → local TTS                                                                       | one model, speech to speech                                    |
-| Config    | the shipped default: `AI_STT_PROVIDER=local`, `AI_TRANSLATION_PROVIDER=gemini`, `AI_TTS_PROVIDER=local` | audio out, both transcriptions, target-only translation config |
-| Unit      | a turn                                                                                                  | a session, one per utterance                                   |
+|           | cascade                                                                          | live                                                           |
+| --------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Path      | the API's `/ws/translate`                                                        | Gemini Live `BidiGenerateContent`, dialed by the harness       |
+| Opened by | `client.session.start`                                                           | a raw `setup` message, `GEMINI_API_KEY` (first of the list)    |
+| Stages    | local STT → cloud MT → local TTS                                                 | one model, speech to speech                                    |
+| Config    | the shipped default: local STT, `AI_TRANSLATION_PROVIDER=commandcode`, local TTS | audio out, both transcriptions, target-only translation config |
+| Unit      | a turn                                                                           | a session, one per utterance                                   |
 
 The cascade under test is the **shipped default**, because that is the product.
 An ElevenLabs-backed cascade is a different system and cannot share a row.

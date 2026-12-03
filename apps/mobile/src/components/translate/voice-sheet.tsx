@@ -1,36 +1,39 @@
 /**
- * Which voice speaks the translation: a gender for the whole conversation, and for
- * each output language the voice the speech engine offers for it (or its default).
- * Voices are listed per language because a reversed turn of a two-way conversation
- * speaks in the voice chosen for ITS language.
+ * The voice the translation is read in: a gender for the whole conversation, then a
+ * voice per language it may be spoken in (both sides of a two-way pair, else the
+ * output). "Default" leaves the choice to the server.
+ *
+ * Gender is a segmented control, the same readout every two-way choice in the app
+ * uses; voices are rows with the selected one marked.
  */
 
-import { StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/text';
+import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { createTranslator, en } from '@chatofy/i18n';
 import type { LanguageCode, VoiceGender } from '@chatofy/types';
-import { space, fontSize, fontWeight } from '@chatofy/ui';
 import { listVoices } from '@/clients/api-client';
-import { useTheme } from '@/providers/theme-provider';
+import { Text } from '@/components/ui/text';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useT } from '@/i18n/locale-provider';
 import { languageNameKey } from '@/translate/status-text';
 import { BottomSheet } from '@/ui/components/bottom-sheet';
-import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
-
-const t = createTranslator(en);
 
 interface VoiceSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** The languages a translation may be spoken in during this conversation. */
   languages: readonly LanguageCode[];
   voiceGender: VoiceGender;
   voices: Partial<Record<LanguageCode, string>>;
   onGender: (gender: VoiceGender) => void;
   onVoice: (language: LanguageCode, token: string | undefined) => void;
 }
+
+const GENDERS: VoiceGender[] = ['female', 'male'];
+const GENDER_LABEL = {
+  female: 'web.translate.voiceFemale',
+  male: 'web.translate.voiceMale',
+} as const;
 
 export function VoiceSheet({
   visible,
@@ -41,7 +44,7 @@ export function VoiceSheet({
   onGender,
   onVoice,
 }: VoiceSheetProps) {
-  const { colors } = useTheme();
+  const t = useT();
   return (
     <BottomSheet
       visible={visible}
@@ -49,25 +52,24 @@ export function VoiceSheet({
       closeLabel={t('web.history.cancel')}
       onClose={onClose}
     >
-      <Text style={[styles.heading, { color: colors.textSecondary }]}>
+      <Text className="mt-2 text-sm font-medium text-muted-foreground">
         {t('web.translate.voiceGender')}
       </Text>
-      <View style={styles.genders}>
-        <View style={styles.flex}>
-          <GhostButton
-            label={t('web.translate.voiceFemale')}
-            onPress={() => onGender('female')}
-            variant={voiceGender === 'female' ? 'outline' : 'link'}
-          />
-        </View>
-        <View style={styles.flex}>
-          <GhostButton
-            label={t('web.translate.voiceMale')}
-            onPress={() => onGender('male')}
-            variant={voiceGender === 'male' ? 'outline' : 'link'}
-          />
-        </View>
-      </View>
+      <ToggleGroup
+        type="single"
+        value={voiceGender}
+        onValueChange={(value) => {
+          const next = GENDERS.find((g) => g === value);
+          if (next && next !== voiceGender) onGender(next);
+        }}
+        accessibilityLabel={t('web.translate.voiceGender')}
+      >
+        {GENDERS.map((gender) => (
+          <ToggleGroupItem key={gender} value={gender} accessibilityLabel={t(GENDER_LABEL[gender])}>
+            <Text>{t(GENDER_LABEL[gender])}</Text>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
       {languages.map((language) => (
         <LanguageVoices
@@ -93,7 +95,7 @@ function LanguageVoices({
   selected: string | undefined;
   onPick: (token: string | undefined) => void;
 }) {
-  const { colors } = useTheme();
+  const t = useT();
   const query = useQuery({
     queryKey: ['voices', language],
     queryFn: () => listVoices(language),
@@ -102,8 +104,8 @@ function LanguageVoices({
   const voices = (query.data?.voices ?? []).filter((voice) => voice.gender === gender);
 
   return (
-    <View style={styles.section}>
-      <Text style={[styles.heading, { color: colors.textSecondary }]}>
+    <View className="mt-4 gap-1">
+      <Text className="text-sm font-medium text-muted-foreground" accessibilityRole="header">
         {t(languageNameKey(language))}
       </Text>
       <ListRow
@@ -125,10 +127,3 @@ function LanguageVoices({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  heading: { fontSize: fontSize.sm, fontWeight: fontWeight.medium, marginTop: space.md },
-  genders: { flexDirection: 'row', gap: space.sm },
-  flex: { flex: 1 },
-  section: { gap: space.xs },
-});

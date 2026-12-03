@@ -14,7 +14,7 @@ A third arm, `digest`, is reserved for the real digest and is refused until it e
 ## Steps
 
 1. **Build the packages** the scripts import: `pnpm --filter @chatofy/ai-providers... build`.
-2. **Export draft rows** from prod. This is read-only, through `docker exec chatofy_prod_postgres psql`:
+2. **Export draft rows** from prod. This is read-only, through `kubectl -n chatofy exec postgres-0 -c postgres -- psql` (with `KUBECONFIG=~/.kube/chatofy-k3s.yaml`):
 
    ```bash
    node benchmarks/conversation-context/export-turns.mjs --owner <userId> --conv <clientId,clientId>
@@ -33,7 +33,7 @@ A third arm, `digest`, is reserved for the real digest and is refused until it e
 4. **Run.** Each run spends one paid DeepSeek call per row per repeat. It prints the planned count, then refuses (exit 2, no call made) if the corpus is unfinished or the count is above `--limit-calls`.
 
    ```bash
-   DEEPSEEK_API_KEY="$(docker exec chatofy_prod_api printenv OPENAI_COMPATIBLE_API_KEY)" \
+   DEEPSEEK_API_KEY="$(kubectl -n chatofy exec deploy/workspace -- printenv OPENAI_COMPATIBLE_API_KEY)" \
      node benchmarks/conversation-context/run.mjs --arm baseline --repeats 3 --limit-calls <n>
    DEEPSEEK_API_KEY=… node benchmarks/conversation-context/run.mjs --arm oracle --repeats 3 --limit-calls <n>
    ```

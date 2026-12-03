@@ -1,44 +1,46 @@
 import { Module } from '@nestjs/common';
-import { CommonModule } from './common/common.module';
-import { AppConfigModule } from './config/app-config.module';
-import { AuthModule } from './modules/auth/auth.module';
-import { CreditsModule } from './modules/credits/credits.module';
-import { ConversationsModule } from './modules/conversations/conversations.module';
-import { GlossariesModule } from './modules/glossaries/glossaries.module';
-import { TeamsModule } from './modules/teams/teams.module';
-import { TranslationContextsModule } from './modules/translation-contexts/translation-contexts.module';
-import { HealthModule } from './modules/health/health.module';
-import { MetaModule } from './modules/meta/meta.module';
-import { MinutesModule } from './modules/minutes/minutes.module';
-import { PreferencesModule } from './modules/preferences/preferences.module';
-import { StorageModule } from './modules/storage/storage.module';
-import { ConferenceModule } from './modules/conference/conference.module';
-import { TranslateModule } from './modules/translate/translate.module';
-import { UsersModule } from './modules/users/users.module';
-import { PrismaModule } from './prisma/prisma.module';
+import { AuthGuardModule } from './libs/auth-guard/auth-guard.module';
+import { CommonModule } from './libs/common/common.module';
+import { AppConfigModule } from './libs/common/config/app-config.module';
+import { HealthModule } from './libs/health/health.module';
+import { MetaModule } from './libs/health/meta/meta.module';
+import { StorageModule } from './libs/storage/storage.module';
+import { BillingServiceModule } from './services/billing/billing-service.module';
+import { InProcessCreditLedgerClientModule } from './services/billing/credits/in-process-credit-ledger-client.module';
+import { ConferenceServiceModule } from './services/conference/conference-service.module';
+import { IdentityServiceModule } from './services/identity/identity-service.module';
+import { InProcessIdentityClientModule } from './services/identity/internal/in-process-identity-client.module';
+import { AuthModule } from './services/identity/auth/auth.module';
+import { RealtimeTranslateServiceModule } from './services/realtime-translate/realtime-translate-service.module';
+import { WorkspaceServiceModule } from './services/workspace/workspace-service.module';
 
 /**
- * Root application module.
- * Imports only — no controllers or providers registered here.
- * AppConfigModule and PrismaModule are @Global so they need not be re-imported by feature modules.
+ * All five services composed in one process, talking in-process: the dev
+ * server and the e2e suites. Production runs each service from its own
+ * entrypoint instead. Imports only — no controllers or providers registered
+ * here. AppConfigModule is @Global so feature modules need not re-import it.
+ * Each service brings its own Prisma client on its own `<SVC>_DATABASE_URL`
+ * and schema, exactly as it does split; none here reaches every table.
  */
 @Module({
   imports: [
     AppConfigModule,
-    PrismaModule,
     CommonModule,
-    AuthModule,
-    UsersModule,
-    PreferencesModule,
-    ConversationsModule,
-    TranslationContextsModule,
-    GlossariesModule,
-    TeamsModule,
+    // The global guard and the throttler root, verifying through identity's
+    // AUTH_ADAPTER binding. Once per composition root.
+    AuthGuardModule.forRoot({ adapter: AuthModule }),
+    IdentityServiceModule,
+    // IDENTITY_CLIENT for workspace and billing, answered by identity in this
+    // process. A split service binds it over HTTP.
+    InProcessIdentityClientModule,
+    WorkspaceServiceModule,
     StorageModule,
-    TranslateModule,
-    ConferenceModule,
-    MinutesModule,
-    CreditsModule,
+    RealtimeTranslateServiceModule,
+    ConferenceServiceModule,
+    BillingServiceModule,
+    // CREDIT_LEDGER_CLIENT for the meter, minutes and translate, bound to
+    // billing's ledger in this process. A split service binds it over HTTP.
+    InProcessCreditLedgerClientModule,
     HealthModule,
     MetaModule,
   ],

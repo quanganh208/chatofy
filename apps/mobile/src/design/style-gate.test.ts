@@ -7,6 +7,9 @@
  * - No `dark:` variant and no colour opacity modifier (`bg-primary/90`) in a class
  *   string. The variables already change with the theme, and they hold hex values,
  *   so NativeWind has no channel to apply an opacity to — both do nothing.
+ * - No `active:` class that only one branch of a condition draws: gaining one after
+ *   the first render makes NativeWind re-wrap the component, and its development
+ *   warning then throws ("Couldn't find a LinkingContext context").
  * - No vector-icon font imports: icons are lucide through `components/ui/icon`.
  * - No legacy styling (`StyleSheet` from react-native, the colours `useTheme()`
  *   returns, or palette values imported from @chatofy/ui) outside
@@ -43,39 +46,7 @@ const APP_ROOT = join(import.meta.dirname, '..', '..');
  * does a row whose file has moved to `className` or no longer exists. Moving a
  * screen to `className` means deleting its row in the same change. Never add one.
  */
-const LEGACY_STYLE_FILES = new Set([
-  'app/(app)/conference/[roomId].tsx',
-  'app/(app)/conference/ended.tsx',
-  'app/(app)/conference/index.tsx',
-  'app/(app)/history/[conversationId].tsx',
-  'app/(app)/history/_layout.tsx',
-  'app/(app)/history/index.tsx',
-  'app/(app)/settings.tsx',
-  'app/(app)/translate.tsx',
-  'app/index.tsx',
-  'src/billing/credits-summary.tsx',
-  'src/components/conference/call-control-bar.tsx',
-  'src/components/conference/chat-panel.tsx',
-  'src/components/conference/language-picker.tsx',
-  'src/components/conference/participant-sheet.tsx',
-  'src/components/conference/participant-tile.tsx',
-  'src/components/conference/subtitle-overlay.tsx',
-  'src/components/conference/transcript-sheet.tsx',
-  'src/components/conference/video-grid.tsx',
-  'src/components/conference/voice-gender-picker.tsx',
-  'src/components/translate/language-bar.tsx',
-  'src/components/translate/status-strip.tsx',
-  'src/components/translate/translate-controls.tsx',
-  'src/components/translate/turn-list.tsx',
-  'src/components/translate/voice-sheet.tsx',
-  'src/ui/components/bottom-sheet.tsx',
-  'src/ui/components/ghost-button.tsx',
-  'src/ui/components/inline-notice.tsx',
-  'src/ui/components/list-row.tsx',
-  'src/ui/components/primary-button.tsx',
-  'src/ui/components/screen.tsx',
-  'src/ui/components/text-field.tsx',
-]);
+const LEGACY_STYLE_FILES = new Set<string>([]);
 
 const files = gatedFiles(APP_ROOT);
 const scans = files.map((path) => ({
@@ -88,7 +59,7 @@ const report = (rows: string[]) => `\n  ${rows.join('\n  ')}\n`;
 describe('mobile style gate', () => {
   it('scans the app', () => {
     assert.ok(
-      files.includes('app/(app)/settings.tsx') && files.length > 50,
+      files.includes('app/(app)/settings/index.tsx') && files.length > 50,
       `scanned ${files.length}`,
     );
   });
@@ -103,9 +74,26 @@ describe('mobile style gate', () => {
     assert.deepEqual(rows, [], `drop these; the variables follow the theme:${report(rows)}`);
   });
 
+  it('never adds or drops an active: class with a condition', () => {
+    const rows = scans.flatMap((s) => s.pressStateToggles.map((hit) => `${s.path}:${hit}`));
+    assert.deepEqual(rows, [], `keep an active: class in every branch:${report(rows)}`);
+  });
+
+  it('puts active: only on the element that is pressed', () => {
+    const rows = scans.flatMap((s) => s.pressStateOnStatic.map((hit) => `${s.path}:${hit}`));
+    assert.deepEqual(rows, [], `tint from Pressable's pressed instead:${report(rows)}`);
+  });
+
   it('imports no vector-icon font', () => {
     const rows = scans.flatMap((s) => s.iconImports.map((hit) => `${s.path}:${hit}`));
     assert.deepEqual(rows, [], `use lucide through @/components/ui/icon:${report(rows)}`);
+  });
+
+  it('builds no translator outside the locale provider', () => {
+    const rows = scans
+      .filter((s) => !s.path.startsWith('src/i18n/'))
+      .flatMap((s) => s.fixedTranslators.map((line) => `${s.path}:${line}`));
+    assert.deepEqual(rows, [], `read the interface language with useT():${report(rows)}`);
   });
 
   it('keeps legacy styling to the files listed in LEGACY_STYLE_FILES', () => {
@@ -154,6 +142,27 @@ describe('scanSource', () => {
       '1: active:bg-primary/90',
       '2: focus-visible:ring-ring/50',
     ]);
+  });
+
+  it('flags an active: class that only one branch draws', () => {
+    const src = [
+      "const a = <View className={cn('p-2', on && 'active:bg-muted')} />;",
+      "const b = <View className={off ? 'bg-muted' : 'bg-card active:bg-muted'} />;",
+      "const c = <View className={off ? 'bg-muted active:bg-muted' : 'bg-card active:bg-muted'} />;",
+      'const d = <View className="p-2 active:bg-muted" />;',
+    ].join('\n');
+    assert.deepEqual(scanSource('a.tsx', src).pressStateToggles, [
+      '1: active:bg-muted',
+      '2: bg-card active:bg-muted',
+    ]);
+  });
+
+  it('flags active: on a View, Text or Icon but not on a Pressable', () => {
+    const src = [
+      `<Pressable className="p-2 active:bg-muted"><View className={cn('p-2', 'active:bg-muted')} /></Pressable>;`,
+      '<Text className="active:opacity-50" />;',
+    ].join('\n');
+    assert.deepEqual(scanSource('a.tsx', src).pressStateOnStatic, ['1: <View>', '2: <Text>']);
   });
 
   it('tells legacy styling from a scheme read', () => {
@@ -233,6 +242,15 @@ describe('scanSource', () => {
     // `accent` in the legacy theme is the speaking hue, a readout, not an action.
     const readout = '<View style={{ backgroundColor: colors.accent }} />';
     assert.deepEqual(scanSource('a.tsx', readout).accentGroups, []);
+  });
+
+  it('finds createTranslator calls in code but not in comments', () => {
+    const src = [
+      '// once: createTranslator(en)',
+      'const t = createTranslator(en);',
+      'const u = useT();',
+    ].join('\n');
+    assert.deepEqual(scanSource('a.tsx', src).fixedTranslators, [2]);
   });
 
   it('flags vector-icon imports', () => {

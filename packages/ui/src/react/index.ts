@@ -94,6 +94,13 @@ export {
   DropdownMenuTrigger,
 } from './dropdown-menu.js';
 export { Input } from './input.js';
+export {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+} from './input-group.js';
 export { Label } from './label.js';
 export {
   Popover,
@@ -104,6 +111,7 @@ export {
   PopoverTitle,
   PopoverTrigger,
 } from './popover.js';
+export { Progress } from './progress.js';
 export { RadioGroup, RadioGroupItem } from './radio-group.js';
 export { ScrollArea, ScrollBar } from './scroll-area.js';
 export {
@@ -156,6 +164,7 @@ export {
   useSidebar,
 } from './sidebar.js';
 export { Skeleton } from './skeleton.js';
+export { Spinner } from './spinner.js';
 export { Slider } from './slider.js';
 // `toast` is re-exported from here rather than imported from `sonner` by the app: the
 // function and the `Toaster` must share one module instance, or a toast is queued in
@@ -176,12 +185,11 @@ export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tool
 export { BrandMark } from './brand-mark.js';
 export { BrandWordmark } from './brand-wordmark.js';
 export {
-  LanguagePairPicker,
   LanguageSelect,
   pairAfterPick,
-  type LanguagePairLabels,
+  type DetectOption,
   type UnavailableLanguages,
-} from './language-pair-picker.js';
+} from './language-select.js';
 export { SegmentedControl, type SegmentedOption } from './segmented-control.js';
 export { StatusIndicator, type StatusTone } from './status-indicator.js';
 export { ThemeToggle, type ThemeChoice } from './theme-toggle.js';

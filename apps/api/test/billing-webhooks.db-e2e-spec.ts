@@ -19,17 +19,21 @@ import {
 } from '@chatofy/types';
 import { z } from 'zod';
 import { AppModule } from '../src/app.module';
-import { registerNarrowBodyLimits } from '../src/common/middleware/narrow-body-limits';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
-import { CreditOwnerTools } from '../src/modules/credits/credit-owner-tools.service';
-import { PrismaService } from '../src/prisma/prisma.service';
+import { registerNarrowBodyLimits } from '../src/libs/common/middleware/narrow-body-limits';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
+import { CreditOwnerTools } from '../src/services/billing/credits/credit-owner-tools.service';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import {
   newPolarSecret,
   polarHeaders,
   sepayHeaders,
 } from './utils/payment-webhook-signing';
+import { orderPaid, transfer } from './utils/payment-webhook-fixtures';
 import { errorBody, successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 // The billing env is read when AppModule is imported, so it is set before any
 // import runs. Only the two allowlisted addresses may buy.
@@ -59,11 +63,10 @@ const { run } = env;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const credits = (n: number) => n * CREDIT_SECONDS_PER_CREDIT;
-let txSeq = Math.floor(Math.random() * 1e6) * 1000;
 
 describe('billing webhooks and checkout (db-e2e)', () => {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   let admin: CreditOwnerTools;
   let buyer: Identity;
   let buyer2: Identity;
@@ -114,61 +117,6 @@ describe('billing webhooks and checkout (db-e2e)', () => {
       });
   }
 
-  /** An `order.paid` as Polar's 2026-04 `Order`, embedded subscription included. */
-  function orderPaid(o: {
-    id: string;
-    userId: string;
-    reason: 'purchase' | 'subscription_create' | 'subscription_cycle';
-    productId?: string;
-    period?: [Date, Date];
-    externalId?: string | null;
-    /** Replaces the checkout metadata; null sends none, as a renewal may. */
-    metadata?: Record<string, unknown> | null;
-  }) {
-    return {
-      type: 'order.paid',
-      timestamp: new Date().toISOString(),
-      data: {
-        id: o.id,
-        created_at: new Date().toISOString(),
-        modified_at: new Date().toISOString(),
-        status: 'paid',
-        paid: true,
-        billing_reason: o.reason,
-        subtotal_amount: o.reason === 'purchase' ? 500 : 999,
-        net_amount: o.reason === 'purchase' ? 500 : 999,
-        tax_amount: 0,
-        total_amount: o.reason === 'purchase' ? 500 : 999,
-        currency: 'usd',
-        customer_id: `cus_${o.userId}`,
-        customer: {
-          id: `cus_${o.userId}`,
-          external_id: o.externalId === undefined ? o.userId : o.externalId,
-        },
-        product_id:
-          o.productId ?? (o.reason === 'purchase' ? 'prod_t250' : 'prod_pro'),
-        subscription_id: o.period ? `sub_${o.userId}` : null,
-        subscription: o.period
-          ? {
-              id: `sub_${o.userId}`,
-              status: 'active',
-              current_period_start: o.period[0].toISOString(),
-              current_period_end: o.period[1].toISOString(),
-              cancel_at_period_end: false,
-            }
-          : null,
-        metadata:
-          o.metadata !== undefined
-            ? o.metadata
-            : {
-                userId: o.userId,
-                planCode: o.reason === 'purchase' ? 'topup_250' : 'pro_monthly',
-              },
-        items: [],
-      },
-    };
-  }
-
   function subscriptionEvent(
     type: string,
     s: {
@@ -192,23 +140,6 @@ describe('billing webhooks and checkout (db-e2e)', () => {
         customer: { id: `cus_${s.userId}`, external_id: s.userId },
         metadata: { userId: s.userId },
       },
-    };
-  }
-
-  function transfer(code: string | null, amount: number, content?: string) {
-    return {
-      id: ++txSeq,
-      gateway: 'MBBank',
-      transactionDate: '2026-11-09 19:00:00',
-      accountNumber: '0123456789',
-      subAccount: '',
-      code,
-      content: content ?? `${code ?? 'no code'} chuyen tien`,
-      transferType: 'in',
-      description: '',
-      transferAmount: amount,
-      accumulated: 0,
-      referenceCode: `FT${txSeq}`,
     };
   }
 
@@ -236,7 +167,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
     registerNarrowBodyLimits(app);
     app.useBodyParser('json', { limit: '12mb' });
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     admin = app.get(CreditOwnerTools);
     buyer = await registerAndLogin(app, { email: env.allowed[0] });
     buyer2 = await registerAndLogin(app, { email: env.allowed[1] });
@@ -247,7 +178,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.$executeRawUnsafe(
+    await prisma.$clients.billing.$executeRawUnsafe(
       'ALTER TABLE "CreditGrant" DROP CONSTRAINT IF EXISTS "billing_e2e_refuse"',
     );
     const txRefs = [...posted.sepay].map((id) => `sepay:tx:${id}`);
@@ -270,6 +201,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
     }
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   describe('Polar', () => {
@@ -517,7 +449,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
     it('a grant that fails inside the transaction leaves no dedup row, and the retry grants', async () => {
       const orderId = `ord_fail_${run}`;
       const id = `evt_fail_${run}`;
-      await prisma.$executeRawUnsafe(
+      await prisma.$clients.billing.$executeRawUnsafe(
         `ALTER TABLE "CreditGrant" ADD CONSTRAINT "billing_e2e_refuse" CHECK ("externalRef" <> 'polar:order:${orderId}')`,
       );
       const payload = orderPaid({
@@ -528,7 +460,7 @@ describe('billing webhooks and checkout (db-e2e)', () => {
       const failed = await postPolar(payload, { id });
       expect(failed.status).toBe(500);
       expect(await events(id)).toHaveLength(0);
-      await prisma.$executeRawUnsafe(
+      await prisma.$clients.billing.$executeRawUnsafe(
         'ALTER TABLE "CreditGrant" DROP CONSTRAINT "billing_e2e_refuse"',
       );
       const retried = await postPolar(payload, { id });

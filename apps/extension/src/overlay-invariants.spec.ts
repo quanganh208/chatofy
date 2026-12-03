@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { color } from '@chatofy/ui';
 import { describe, expect, it } from 'vitest';
-import { OVERLAY_STYLE } from '../entrypoints/content/overlay-styles';
+import { OVERLAY_STYLE, panelBackground } from '../entrypoints/content/overlay-styles';
+import { BACKGROUND_OPACITY_MIN, DEFAULT_OVERLAY_DISPLAY } from './overlay-display';
 
 /**
  * The overlay's non-negotiables, as assertions rather than comments.
@@ -19,9 +21,19 @@ import { OVERLAY_STYLE } from '../entrypoints/content/overlay-styles';
  * back empty because a regex stopped matching.
  */
 
-const OVERLAY_SOURCE = readFileSync(
-  fileURLToPath(new URL('../entrypoints/content/overlay.ts', import.meta.url)),
-  'utf8',
+const CONTENT_DIR = fileURLToPath(new URL('../entrypoints/content/', import.meta.url));
+const read = (file: string) => readFileSync(`${CONTENT_DIR}${file}`, 'utf8');
+
+const OVERLAY_SOURCE = read('overlay.ts');
+
+/**
+ * Every module the overlay is built from, not only the one that assembles it.
+ * The panel is split across files, and a rule checked in one of them would pass
+ * while the transcript, the menus or the notice strip broke it. Listed from the
+ * directory, so a new module is covered the day it is added.
+ */
+const OVERLAY_MODULES = readdirSync(CONTENT_DIR).filter(
+  (file) => /^overlay.*\.ts$/.test(file) && file !== 'overlay-styles.ts',
 );
 
 /**
@@ -39,6 +51,7 @@ const stripTs = (ts: string) =>
 
 const STYLE = stripCss(OVERLAY_STYLE);
 const SOURCE = stripTs(OVERLAY_SOURCE);
+const ALL_SOURCES = OVERLAY_MODULES.map((file) => [file, stripTs(read(file))] as const);
 
 describe('OVERLAY_STYLE', () => {
   /**
@@ -131,13 +144,20 @@ describe('OVERLAY_STYLE', () => {
   });
 });
 
-describe('overlay.ts', () => {
+describe('overlay.ts and its modules', () => {
   /**
    * Every transcript line is model output derived from a private meeting. Assigned
    * as text, it is text; assigned as markup, the meeting decides what it is.
+   * Every module, and every way of parsing a string into markup.
    */
-  it('never assigns innerHTML', () => {
-    expect(SOURCE).not.toContain('innerHTML');
+  it('never parses a string into markup', () => {
+    for (const [file, source] of ALL_SOURCES) {
+      expect(source, file).not.toContain('innerHTML');
+      expect(source, file).not.toContain('outerHTML');
+      expect(source, file).not.toContain('insertAdjacentHTML');
+      expect(source, file).not.toContain('DOMParser');
+      expect(source, file).not.toContain('createContextualFragment');
+    }
   });
 
   /**
@@ -146,7 +166,9 @@ describe('overlay.ts', () => {
    */
   it('attaches a closed shadow root', () => {
     expect(SOURCE).toContain("attachShadow({ mode: 'closed' })");
-    expect(SOURCE).not.toContain("mode: 'open'");
+    for (const [file, source] of ALL_SOURCES) {
+      expect(source, file).not.toContain("mode: 'open'");
+    }
   });
 
   /**
@@ -154,33 +176,151 @@ describe('overlay.ts', () => {
    * so a meeting site cannot detect a Chatofy user by querying for one.
    */
   it('leaves the host element unidentifiable', () => {
-    expect(SOURCE).not.toMatch(/host\.id\s*=/);
-    expect(SOURCE).not.toMatch(/host\.setAttribute\(\s*['"]id['"]/);
+    for (const [file, source] of ALL_SOURCES) {
+      expect(source, file).not.toMatch(/host\.id\s*=/);
+      expect(source, file).not.toMatch(/host\.setAttribute\(/);
+      expect(source, file).not.toMatch(/host\.(className|classList|dataset)\b/);
+    }
   });
 
   /**
-   * The recording indicator is appended before the transcript, so the fact that a
-   * meeting is being recorded sits above the thing someone is reading rather than
-   * below it, and cannot be scrolled away from.
+   * The overlay's text is in the extension's language, which is rarely the page's.
+   * `lang` goes on the top element inside the closed shadow root: on the host it
+   * would be one more attribute the meeting site can query.
+   */
+  it('marks its own language inside the shadow root, not on the host', () => {
+    expect(SOURCE).toMatch(/this\.container\.lang\s*=\s*intlLocale/);
+    expect(SOURCE).not.toMatch(/host\.lang\s*=/);
+  });
+
+  /**
+   * The recording indicator sits in the title bar, and the title bar is appended
+   * before the transcript, so the fact that a meeting is being recorded sits above
+   * the thing someone is reading and cannot be scrolled away from. The title bar
+   * is pinned (`flex: none`) so a short or resized panel cannot squeeze it out.
    */
   it('places the recording indicator above the transcript', () => {
-    const append = SOURCE.match(/this\.panel\.append\(([^)]*)\)/)?.[1] ?? '';
-    expect(append).toContain('this.indicator');
-    expect(append.indexOf('this.indicator')).toBeLessThan(append.indexOf('this.list'));
+    const header = SOURCE.match(/this\.header\.append\(([^)]*)\)/)?.[1] ?? '';
+    expect(header).toContain('this.indicator');
+    const panel = SOURCE.match(/this\.panel\.append\(([^)]*)\)/)?.[1] ?? '';
+    expect(panel).toContain('this.header');
+    expect(panel.indexOf('this.header')).toBeLessThan(panel.indexOf('this.list'));
+    const headerRule = STYLE.match(/\.header\s*\{[^}]*\}/g) ?? [];
+    expect(headerRule).toHaveLength(1);
+    expect(headerRule[0]).toMatch(/flex:\s*none\s*;/);
   });
 
   /**
-   * The two selects carry an accessible name from the product's vocabulary. They
-   * used to carry `title` set to the message schema's field names.
+   * Nothing on the indicator dismisses it. The chip is built from a dot and a
+   * label and never takes a listener; the collapse control lives beside it.
+   */
+  it('gives the recording indicator no control of its own', () => {
+    expect(SOURCE).not.toMatch(/this\.indicator\.addEventListener/);
+    expect(SOURCE).toMatch(/this\.indicator\.append\(dot, this\.indicatorLabel\)/);
+  });
+
+  /**
+   * The menus carry an accessible name from the product's vocabulary. The old
+   * selects once carried `title` set to the message schema's field names.
    */
   it('names the settings in product vocabulary', () => {
-    expect(SOURCE).toMatch(/setAttribute\('aria-label', label\)/);
-    expect(SOURCE).not.toMatch(/node\.title\s*=/);
+    const controls = stripTs(read('overlay-controls.ts'));
+    expect(controls).toContain("label: t('extension.languagePair.label')");
+    const quick = stripTs(read('overlay-quick-settings.ts'));
+    expect(quick).toContain("label: t('extension.overlay.voice')");
+    expect(quick).toContain("label: t('extension.overlay.speed')");
+    expect(quick).toContain("label: t('extension.overlay.quickSettings')");
+    const menu = stripTs(read('overlay-menu.ts'));
+    expect(menu).toContain("setAttribute('aria-label', config.label)");
+    expect(menu).toMatch(/setAttribute\('aria-label', `\$\{this\.config\.label\}/);
+    for (const [file, source] of ALL_SOURCES) {
+      // A title is always a translated string, never a literal.
+      expect(source, file).not.toMatch(/\.title\s*=\s*['"`]/);
+    }
+  });
+
+  /**
+   * No native select. Its popup is drawn by the browser in the operating system's
+   * theme — a white list over a dark call — which is what the menus replace.
+   */
+  it('draws its own menus rather than native selects', () => {
+    for (const [file, source] of ALL_SOURCES) {
+      expect(source, file).not.toContain("createElement('select')");
+    }
+  });
+
+  /**
+   * The page's own listeners must not see the overlay's pointer and key events,
+   * or a meeting site's drag code or shortcuts could break a drag of the panel or
+   * act on keys typed into its menus.
+   */
+  it('keeps its pointer and key events from the page', () => {
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'keydown']) {
+      expect(SOURCE).toContain(`'${type}'`);
+    }
+    expect(SOURCE).toMatch(
+      /this\.container\.addEventListener\(type, \(event\) => event\.stopPropagation\(\)\)/,
+    );
+    expect(stripTs(read('overlay-panel-frame.ts'))).toContain('setPointerCapture');
   });
 
   // The same floor as above, for the same reason: these are all absence
   // assertions, and absence is what an unread file looks like.
   it('was actually read', () => {
-    expect(SOURCE.split('document.createElement').length - 1).toBeGreaterThan(10);
+    expect(OVERLAY_MODULES.length).toBeGreaterThanOrEqual(7);
+    const all = ALL_SOURCES.map(([, source]) => source).join('\n');
+    expect(all.split('document.createElement').length - 1).toBeGreaterThan(30);
+  });
+});
+
+/** WCAG relative luminance of an sRGB triple, 0–255 per channel. */
+function luminance([r, g, b]: readonly number[]): number {
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r!) + 0.7152 * channel(g!) + 0.0722 * channel(b!);
+}
+
+const hexRgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+function contrast(a: readonly number[], b: readonly number[]): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+/** An `rgba()` ground composited over an opaque backdrop. */
+function composite(rgba: string, backdrop: readonly number[]): number[] {
+  const parts = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)/.exec(rgba);
+  if (!parts) throw new Error(`not an rgba ground: ${rgba}`);
+  const alpha = Number(parts[4]);
+  return [1, 2, 3].map((at, i) => Number(parts[at]) * alpha + backdrop[i]! * (1 - alpha));
+}
+
+describe('the panel opacity floor', () => {
+  /**
+   * The reader picks how opaque the panel is, and the panel sits on a video
+   * frame nobody can predict. A token check reads the token, not what it
+   * composites to, so it would pass a panel the transcript cannot be read on.
+   * The worst frame is pure white; at the lowest opacity the store allows, every
+   * ink the transcript draws must still clear 4.5:1 on it.
+   */
+  const WHITE = [255, 255, 255];
+
+  it.each([
+    ['muted: the source line, the side label, the time', color.textMuted],
+    ['secondary: a provisional translation', color.textSecondary],
+    ['body: the translation', color.text],
+  ])('holds %s at 4.5:1 over white', (_name, ink) => {
+    const ground = composite(panelBackground(BACKGROUND_OPACITY_MIN), WHITE);
+    expect(contrast(hexRgb(ink), ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  /** Not a floor set so high it is the default: the reader has room to go lighter. */
+  it('leaves the reader a range below the default', () => {
+    expect(BACKGROUND_OPACITY_MIN).toBeLessThan(DEFAULT_OVERLAY_DISPLAY.backgroundOpacity);
+    // And the floor is the edge, not a margin: one step lower would fail.
+    const below = composite(panelBackground(BACKGROUND_OPACITY_MIN - 0.02), WHITE);
+    expect(contrast(hexRgb(color.textMuted), below)).toBeLessThan(4.5);
   });
 });

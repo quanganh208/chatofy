@@ -33,25 +33,28 @@ import {
   type SessionLanguageMode,
   type SessionLanguagePair,
   type SessionOptions,
+  type TranslationHints,
 } from '@chatofy/types';
 import { authClient } from '@/clients/auth-client';
 import { NativeAudioCapture } from '@/conference/native-audio-capture';
 import { TRANSLATE_WS_URL } from '@/conference/conference-config';
 import { micLock } from './mic-lock';
 import { NativeTranslateAudioSink } from './native-translate-audio-sink';
-import { asksTwoWay } from './translate-mode';
+import { asksTwoWay, type ConversationMode } from './translate-mode';
 import type { CreditMessage } from '@/billing/credit-amount';
 import { creditErrorCopy, startFailureKey } from './translate-refusal';
 import type { TranslateSettings } from './translate-settings';
 
 /**
- * What went wrong, as a catalogue key where the app has the words, else the
- * server's text. `notice` marks something to tell the reader that is not a
+ * What went wrong, as a catalogue key: never the session's own message, which is
+ * English for logs. `notice` marks something to tell the reader that is not a
  * failure: the conversation is still running (a low credit balance).
  */
-export type TranslateError = ({ key: MessageKey; amount?: CreditMessage } | { text: string }) & {
+export interface TranslateError {
+  key: MessageKey;
+  amount?: CreditMessage;
   notice?: boolean;
-};
+}
 
 /** Which conversation is on screen: stamped once at start, read by the save. */
 export interface ConversationIdentity {
@@ -128,7 +131,13 @@ export interface UseTranslateConversation {
   languageMode: LanguageModeAnswer | null;
   identity: ConversationIdentity | null;
   pauses: readonly PauseInterval[];
-  start: (settings: TranslateSettings) => Promise<void>;
+  /** Starts in `mode`: two-way asks the server to identify each turn, where the pair allows. */
+  /** `hints`: the chosen AI Context; absent starts without one. */
+  start: (
+    settings: TranslateSettings,
+    mode: ConversationMode,
+    hints?: TranslationHints,
+  ) => Promise<void>;
   /** Stops now. Turns still being translated are lost. */
   stop: () => void;
   /** Lets turns in flight finish and be spoken, then stops. */
@@ -208,10 +217,8 @@ export function useTranslateConversation(): UseTranslateConversation {
               );
               return;
             }
-            // A low balance with no figure still only informs: the run goes on.
-            const notice = cause?.code === 'credits_low';
-            const key = startFailureKey(message, cause);
-            setError(key ? { key, notice } : { text: message, notice });
+            // Never `message`: it is English, for logs. The code picks the words.
+            setError({ key: startFailureKey(message, cause), notice: false });
           },
           onLanguageMode: (mode, reason) =>
             setLanguageMode(reason === undefined ? { mode } : { mode, reason }),
@@ -273,7 +280,7 @@ export function useTranslateConversation(): UseTranslateConversation {
   );
 
   const start = useCallback(
-    async (settings: TranslateSettings) => {
+    async (settings: TranslateSettings, mode: ConversationMode, hints?: TranslationHints) => {
       if (session.isRunning) return;
       if (!micLock.acquire('translate')) {
         setError({ key: 'mobile.translate.micInUse' });
@@ -295,7 +302,7 @@ export function useTranslateConversation(): UseTranslateConversation {
       if (live.stops !== stopsBefore) return;
 
       const { pair } = settings;
-      const askedTwoWay = asksTwoWay(pair);
+      const askedTwoWay = asksTwoWay(pair, mode);
       // Before `session.start`, which dispatches the reset: the id and the
       // transcript it names must change together.
       const id = globalThis.crypto.randomUUID();
@@ -317,6 +324,8 @@ export function useTranslateConversation(): UseTranslateConversation {
         ...(Object.keys(settings.voices).length > 0 ? { voices: settings.voices } : {}),
         streamCommitted: CASCADE_STREAM_COMMITTED,
         repairDisplay: true,
+        // The chosen AI Context, resolved by the screen; absent starts without one.
+        ...(hints ? { hints } : {}),
       };
       await session.start(options);
       // A start abandoned part-way has no run to stop, so the lock is freed here

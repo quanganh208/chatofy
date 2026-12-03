@@ -5,14 +5,15 @@ import type {
   PasswordHashWrite,
   UserRecord,
   UserRepository,
-} from '../../src/modules/users/interfaces/user-repository.interface';
-import { UserAlreadyExistsError } from '../../src/modules/users/interfaces/user-repository.interface';
+} from '../../src/services/identity/users/interfaces/user-repository.interface';
+import { UserAlreadyExistsError } from '../../src/services/identity/users/interfaces/user-repository.interface';
 
 /** What the database stores; the public shape drops `passwordHash`. */
 interface Row extends UserRecord {
   passwordHash: string | null;
   googleSub: string | null;
   passwordChangedAt: Date | null;
+  sessionsRevokedAt: Date | null;
 }
 
 /**
@@ -36,6 +37,7 @@ export class InMemoryUserRepository implements UserRepository {
       passwordHash: _hash,
       googleSub: _sub,
       passwordChangedAt: _changed,
+      sessionsRevokedAt: _revoked,
       ...record
     } = row;
     return { ...record };
@@ -49,6 +51,13 @@ export class InMemoryUserRepository implements UserRepository {
   async findById(id: string): Promise<UserRecord | null> {
     const row = this.rows.get(id);
     return row ? InMemoryUserRepository.toRecord(row) : null;
+  }
+
+  async findManyByIds(ids: readonly string[]): Promise<UserRecord[]> {
+    return ids.flatMap((id) => {
+      const row = this.rows.get(id);
+      return row ? [InMemoryUserRepository.toRecord(row)] : [];
+    });
   }
 
   async findByEmail(email: string): Promise<UserRecord | null> {
@@ -74,8 +83,23 @@ export class InMemoryUserRepository implements UserRepository {
   async findAuthStateById(id: string): Promise<UserAuthState | null> {
     const row = this.rows.get(id);
     return row
-      ? { id: row.id, passwordChangedAt: row.passwordChangedAt }
+      ? {
+          id: row.id,
+          passwordChangedAt: row.passwordChangedAt,
+          sessionsRevokedAt: row.sessionsRevokedAt,
+        }
       : null;
+  }
+
+  async revokeAllSessions(id: string, at: Date): Promise<Date | null> {
+    const row = this.rows.get(id);
+    if (!row) return null;
+    // Strictly after the previous stamp, as the Prisma implementation.
+    const floor = row.sessionsRevokedAt
+      ? row.sessionsRevokedAt.getTime() + 1000
+      : 0;
+    row.sessionsRevokedAt = new Date(Math.max(at.getTime(), floor));
+    return row.sessionsRevokedAt;
   }
 
   async findCredentialsById(id: string): Promise<UserCredentials | null> {
@@ -144,6 +168,7 @@ export class InMemoryUserRepository implements UserRepository {
       // Null on creation, as the column is. A row is only ever stamped by a
       // completed reset.
       passwordChangedAt: null,
+      sessionsRevokedAt: null,
     };
     this.rows.set(row.id, row);
     return InMemoryUserRepository.toRecord(row);

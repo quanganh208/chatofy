@@ -1,10 +1,20 @@
+/**
+ * A sheet that rises from the bottom edge: the phone's shape for a short task or a
+ * choice, where web would open a dialog or a popover. It is the screen's elevated
+ * surface (`lg`), over a scrim that dims in both themes.
+ *
+ * A grab handle says it can be dismissed; a tap on the scrim, the system back
+ * gesture and the close button all close it. Its content scrolls inside it, so a
+ * long list never pushes the title off screen.
+ */
+
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui/text';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { palettes, space, radius, fontSize, fontWeight } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
-import { GhostButton } from './ghost-button';
+import { X } from 'lucide-react-native';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { scrim, useElevation } from '@/ui/elevation';
 
 interface BottomSheetProps {
   visible: boolean;
@@ -12,50 +22,64 @@ interface BottomSheetProps {
   closeLabel: string;
   onClose: () => void;
   children: ReactNode;
+  /** Kept below the scrolling body, above the keyboard: a composer, say. */
+  footer?: ReactNode;
+  /** iOS: called once the sheet has finished sliding away (see `useSheetHandoff`). */
+  onDismiss?: () => void;
 }
 
-/**
- * A panel rising from the bottom edge for a short pick-list. It sits on the ground
- * colour with an edge rather than a shadow, per the elevation rules in the design
- * guidelines, and a tap on the dimmed area behind it closes it.
- */
-export function BottomSheet({ visible, title, closeLabel, onClose, children }: BottomSheetProps) {
-  const { colors } = useTheme();
+const FILL = { flex: 1 } as const;
+
+export function BottomSheet({
+  visible,
+  title,
+  closeLabel,
+  onClose,
+  children,
+  footer,
+  onDismiss,
+}: BottomSheetProps) {
+  const lift = useElevation('lg');
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={closeLabel} />
-      <SafeAreaView
-        edges={['bottom']}
-        style={[styles.sheet, { backgroundColor: colors.background, borderColor: colors.border }]}
-      >
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
-            {title}
-          </Text>
-          <GhostButton variant="link" label={closeLabel} onPress={onClose} />
+    <Modal
+      visible={visible}
+      onDismiss={onDismiss}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      {/* iOS lifts the sheet over the keyboard; Android resizes the window itself. */}
+      <KeyboardAvoidingView style={FILL} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable style={[FILL, scrim]} onPress={onClose} accessibilityLabel={closeLabel} />
+        <View style={lift} className="max-h-[80%] rounded-t-lg bg-card">
+          <SafeAreaView edges={['bottom']}>
+            <View className="items-center pt-2">
+              <View className="h-1 w-10 rounded-full bg-border-strong" />
+            </View>
+            <View className="flex-row items-center justify-between gap-2 pl-6 pr-2 pt-2">
+              <Text variant="h3" className="flex-1" accessibilityRole="header">
+                {title}
+              </Text>
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={closeLabel}
+                className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
+              >
+                <Icon as={X} className="text-muted-foreground" />
+              </Pressable>
+            </View>
+            <ScrollView
+              contentContainerClassName="gap-2 px-6 pb-6 pt-2"
+              keyboardShouldPersistTaps="handled"
+            >
+              {children}
+            </ScrollView>
+            {footer ? <View className="px-6 pb-4 pt-2">{footer}</View> : null}
+          </SafeAreaView>
         </View>
-        <ScrollView contentContainerStyle={styles.body}>{children}</ScrollView>
-      </SafeAreaView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  // The dark ground at 40% in both themes: a scrim dims, it never lightens.
-  backdrop: { flex: 1, backgroundColor: palettes.dark.bg, opacity: 0.4 },
-  sheet: {
-    maxHeight: '75%',
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderTopWidth: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    paddingTop: space.sm,
-  },
-  title: { fontSize: fontSize.lg, fontWeight: fontWeight.semibold },
-  body: { paddingHorizontal: space.lg, paddingBottom: space.lg },
-});

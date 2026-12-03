@@ -5,6 +5,7 @@ import type { TeamInvite, TeamSummary } from '@chatofy/types';
 import { Button } from '@chatofy/ui/react';
 import { useTeamInvites } from '@/hooks/use-team-invites';
 import { useLocale, useTranslate } from '@/i18n/provider';
+import { formatDateWithMonth } from '@/lib/date-format';
 import { SettingsSection } from '../settings-section';
 import { TeamInviteForm } from './team-invite-form';
 
@@ -70,6 +71,6 @@ function inviteStatus(
   const expires = new Date(invite.expiresAt);
   if (Number.isNaN(expires.getTime())) return t('web.team.invitePending');
   return t('web.team.invitePendingUntil', {
-    date: expires.toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
+    date: formatDateWithMonth(locale, expires, { day: 'numeric' }),
   });
 }

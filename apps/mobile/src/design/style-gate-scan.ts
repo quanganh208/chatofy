@@ -13,8 +13,30 @@ export interface StyleFindings {
   colourLiterals: string[];
   /** `line: token` for `dark:` variants and colour opacity modifiers in class strings. */
   classProblems: string[];
+  /**
+   * `line: class string` for an `active:` class that only one branch of a condition
+   * draws (`cond && 'active:…'`, or one arm of a ternary). NativeWind wraps a
+   * component for press states on its first render; gaining `active:` later makes it
+   * re-wrap the component and, in development, print a warning that serialises the
+   * props — which walks into React Navigation's context and throws
+   * "Couldn't find a LinkingContext context". Every branch keeps an `active:` class.
+   */
+  pressStateToggles: string[];
+  /**
+   * `line: <Tag>` for an `active:` class on an element that is not pressed itself (a
+   * `View`, `Text` or `Icon`). NativeWind gives that element press handlers of its
+   * own, which take the touch from the Pressable around it: the button goes dead.
+   * Tint a child from the Pressable's `pressed` render argument instead.
+   */
+  pressStateOnStatic: string[];
   /** `line: specifier` for vector-icon or Ionicons imports. */
   iconImports: string[];
+  /**
+   * `line` for every `createTranslator(...)` call. A screen that builds its own
+   * translator reads one fixed language; the interface language comes from
+   * `useT()` (`src/i18n/locale-provider.tsx`), the one place allowed to build one.
+   */
+  fixedTranslators: number[];
   /**
    * Imports `StyleSheet` from react-native, reads the colours `useTheme()` returns
    * (destructured, or through any name bound to the call), or imports palette
@@ -41,6 +63,43 @@ function isClassContext(node: ts.Node): boolean {
     if (ts.isJsxAttribute(at)) return /className$/i.test(at.name.getText());
     if (ts.isCallExpression(at) && CLASS_HELPERS.has(at.expression.getText())) return true;
     if (ts.isFunctionLike(at) || ts.isSourceFile(at)) return false;
+  }
+  return false;
+}
+
+const PRESS_STATE = /(?:^|\s)active:/;
+
+const STATIC_TAGS = new Set(['View', 'Text', 'Icon', 'Image', 'SafeAreaView']);
+
+/** The tag of the JSX element whose `className` holds `node`, if it is one. */
+function classOwnerTag(node: ts.Node): string | undefined {
+  for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
+    if (ts.isJsxAttribute(at)) {
+      if (!/^className$/.test(at.name.getText())) return undefined;
+      const element = at.parent.parent;
+      return ts.isJsxOpeningElement(element) || ts.isJsxSelfClosingElement(element)
+        ? element.tagName.getText()
+        : undefined;
+    }
+    if (ts.isFunctionLike(at) || ts.isSourceFile(at)) return undefined;
+  }
+  return undefined;
+}
+
+/** A class string with `active:` that a condition can leave out (see `pressStateToggles`). */
+function togglesPressState(node: ts.StringLiteralLike | ts.TemplateLiteralToken): boolean {
+  if (!PRESS_STATE.test(node.text)) return false;
+  const parent = node.parent;
+  if (
+    ts.isBinaryExpression(parent) &&
+    parent.right === node &&
+    parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+  ) {
+    return true;
+  }
+  if (ts.isConditionalExpression(parent) && parent.condition !== node) {
+    const other = parent.whenTrue === node ? parent.whenFalse : parent.whenTrue;
+    return !(ts.isStringLiteralLike(other) && PRESS_STATE.test(other.text));
   }
   return false;
 }
@@ -183,7 +242,10 @@ export function scanSource(fileName: string, source: string): StyleFindings {
   const findings: StyleFindings = {
     colourLiterals: [],
     classProblems: [],
+    pressStateToggles: [],
+    pressStateOnStatic: [],
     iconImports: [],
+    fixedTranslators: [],
     legacy: false,
     accentGroups: [],
   };
@@ -201,7 +263,18 @@ export function scanSource(fileName: string, source: string): StyleFindings {
       if (isClassContext(node)) {
         for (const token of classProblemsIn(text))
           findings.classProblems.push(`${lineOf(node)}: ${token}`);
+        if (togglesPressState(node)) findings.pressStateToggles.push(`${lineOf(node)}: ${text}`);
+        const tag = PRESS_STATE.test(text) ? classOwnerTag(node) : undefined;
+        if (tag && STATIC_TAGS.has(tag))
+          findings.pressStateOnStatic.push(`${lineOf(node)}: <${tag}>`);
       }
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'createTranslator'
+    ) {
+      findings.fixedTranslators.push(lineOf(node));
     }
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const from = node.moduleSpecifier.text;

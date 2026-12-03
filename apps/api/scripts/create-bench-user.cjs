@@ -6,14 +6,27 @@
 // BENCH_EMAIL defaults to bench@dev.local. BENCH_USERS (default 1) creates that
 // many accounts — bench@, bench+2@, bench+3@ … — because the conference
 // gateway keeps one socket per user in a room, so every benchmark peer needs
-// its own account. Existing accounts are left as they are. DATABASE_URL comes from the
-// environment, or else from the repo-root .env (resolved relative to this script so
-// it works from any working directory). Never point this at production.
-const { PrismaClient } = require('@prisma/client');
+// its own account. Existing accounts are left as they are. IDENTITY_DATABASE_URL
+// comes from the environment, or else from the repo-root .env (resolved relative
+// to this script so it works from any working directory). Uses identity's own
+// compiled Prisma client, so build the api first (`pnpm --filter api build`).
+// Never point this at production.
+const path = require('path');
+const { PrismaClient } = require(
+  path.join(
+    __dirname,
+    '..',
+    'dist',
+    'services',
+    'identity',
+    'generated',
+    'prisma',
+    'client',
+  ),
+);
 const { PrismaPg } = require('@prisma/adapter-pg');
 const argon2 = require('argon2');
 const fs = require('fs');
-const path = require('path');
 
 function databaseUrlFromDotenv() {
   const envPath = path.join(__dirname, '..', '..', '..', '.env');
@@ -21,7 +34,7 @@ function databaseUrlFromDotenv() {
   const line = fs
     .readFileSync(envPath, 'utf8')
     .split('\n')
-    .find((l) => l.startsWith('DATABASE_URL='));
+    .find((l) => l.startsWith('IDENTITY_DATABASE_URL='));
   return line ? line.split('=').slice(1).join('=').trim() : undefined;
 }
 
@@ -30,7 +43,7 @@ function fail(message) {
   process.exit(1);
 }
 
-const dbUrl = process.env.DATABASE_URL || databaseUrlFromDotenv();
+const dbUrl = process.env.IDENTITY_DATABASE_URL || databaseUrlFromDotenv();
 const email = process.env.BENCH_EMAIL || 'bench@dev.local';
 const password = process.env.BENCH_PASSWORD;
 const userCount = Number.parseInt(process.env.BENCH_USERS || '1', 10);
@@ -44,7 +57,7 @@ function benchEmail(index) {
 
 if (!dbUrl) {
   fail(
-    'DATABASE_URL is not set and the repo-root .env has no DATABASE_URL line.',
+    'IDENTITY_DATABASE_URL is not set and the repo-root .env has no IDENTITY_DATABASE_URL line.',
   );
 }
 if (!Number.isInteger(userCount) || userCount < 1) {
@@ -57,7 +70,10 @@ if (!password) {
 }
 
 async function main() {
-  const adapter = new PrismaPg({ connectionString: dbUrl });
+  const adapter = new PrismaPg(
+    { connectionString: dbUrl },
+    { schema: 'identity' },
+  );
   const db = new PrismaClient({ adapter });
   try {
     const hash = await argon2.hash(password);

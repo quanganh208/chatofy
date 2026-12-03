@@ -1,0 +1,101 @@
+# The speech sidecars' model weights on the desktop, as local PersistentVolumes
+# bound one-to-one to PVCs in `chatofy`. Applied once by the operator with the
+# admin kubeconfig, before local-stt and local-tts are installed:
+#   kubectl apply -f deploy/k8s/speech-model-volumes.yaml
+#
+# Why not a hostPath volume in the pod: the namespace enforces Pod Security
+# `restricted` (namespace.yaml), which refuses hostPath, and it has to, or the
+# deployer could mount any host directory. A local PV names the same
+# directory, but only a cluster admin can create one, so the path is fixed
+# here and no release can choose another.
+#
+# The directories are the ones the retired compose stack seeded (docs/deployment-guide.md,
+# "Model weights"); nothing here writes to them. The pods mount the claims
+# read-only. `capacity` is required by the API and not enforced for local
+# volumes. Retain: deleting a claim never touches the weights.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: chatofy-local-stt-models
+  labels:
+    app.kubernetes.io/part-of: chatofy
+    app.kubernetes.io/name: local-stt
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  volumeMode: Filesystem
+  # Bound to exactly this claim; nothing else can take it.
+  claimRef:
+    namespace: chatofy
+    name: local-stt-models
+  local:
+    path: /home/quanganh208/chatofy/models/stt
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: site
+              operator: In
+              values: [onprem]
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: chatofy-local-tts-models
+  labels:
+    app.kubernetes.io/part-of: chatofy
+    app.kubernetes.io/name: local-tts
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  volumeMode: Filesystem
+  claimRef:
+    namespace: chatofy
+    name: local-tts-models
+  local:
+    path: /home/quanganh208/chatofy/models/tts
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: site
+              operator: In
+              values: [onprem]
+---
+# storageClassName '' keeps k3s's default local-path provisioner from creating
+# a new empty volume instead; volumeName binds the claim to its PV above.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: local-stt-models
+  namespace: chatofy
+  labels:
+    app.kubernetes.io/part-of: chatofy
+    app.kubernetes.io/name: local-stt
+spec:
+  storageClassName: ''
+  volumeName: chatofy-local-stt-models
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: local-tts-models
+  namespace: chatofy
+  labels:
+    app.kubernetes.io/part-of: chatofy
+    app.kubernetes.io/name: local-tts
+spec:
+  storageClassName: ''
+  volumeName: chatofy-local-tts-models
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi

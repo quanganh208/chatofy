@@ -24,10 +24,10 @@
 // its siblings without file extensions, which Node's own ESM loader refuses.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { StreamingCommitter } from '../../../../apps/api/src/modules/translate/audio/streaming-committer';
-import { LiveTranslationTrigger } from '../../../../apps/api/src/modules/translate/audio/live-translation-trigger';
-import { TranslationBudget } from '../../../../apps/api/src/modules/translate/audio/translation-budget';
-import { LIVE_TRANSLATION_COMMIT_CHARS } from '../../../../apps/api/src/modules/translate/session/turn-tuning';
+import { StreamingCommitter } from '../../../../apps/api/src/services/realtime-translate/translate/audio/streaming-committer';
+import { LiveTranslationTrigger } from '../../../../apps/api/src/services/realtime-translate/translate/audio/live-translation-trigger';
+import { TranslationBudget } from '../../../../apps/api/src/services/realtime-translate/translate/audio/translation-budget';
+import { LIVE_TRANSLATION_COMMIT_CHARS } from '../../../../apps/api/src/services/realtime-translate/translate/session/turn-tuning';
 
 type Snapshot = [audioS: number, wallS: number, text: string];
 interface Row {
@@ -121,7 +121,8 @@ function replay(row: Row, make: () => StreamingCommitter): ArmResult {
       const kept = commonPrefix(before, after);
       retractedChars += before.length - kept;
       committedChars += after.length - kept;
-      for (let i = kept; i < after.length; i += 1) lags.push(Math.max(0, audioS - (firstSeen[i] ?? audioS)));
+      for (let i = kept; i < after.length; i += 1)
+        lags.push(Math.max(0, audioS - (firstSeen[i] ?? audioS)));
     }
     if (trigger.shouldTranslate(after, committer.reanchors)) {
       trigger.markStarted(after, committer.reanchors);

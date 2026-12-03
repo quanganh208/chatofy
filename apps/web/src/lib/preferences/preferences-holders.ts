@@ -16,12 +16,7 @@ import {
   type UserPreferences,
   type UserPreferencesPatch,
 } from '@chatofy/types';
-import {
-  accountPreferencesCache,
-  readCachedTheme,
-  removeLegacyPreferenceKeys,
-  writeVisitorTheme,
-} from './preferences-cache';
+import { accountPreferencesCache, readCachedTheme, writeVisitorTheme } from './preferences-cache';
 
 export interface PreferencesSnapshot {
   preferences: UserPreferences;
@@ -140,8 +135,6 @@ export function createAccountHolder(options: {
     };
   }
 
-  // The account store is in use from here, so the per-setting keys it replaces go.
-  removeLegacyPreferenceKeys();
   // With no cache and no server, the defaults are still a state to render.
   void store.start().finally(markReady);
 

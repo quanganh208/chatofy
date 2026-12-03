@@ -9,19 +9,19 @@ share AI Contexts and glossaries and use them in their own translate sessions.
 ## What is shared and what is not
 
 Shared: AI Contexts and glossaries. A team's library lives in the same tables as
-personal ones, told apart by `teamId` (`apps/api/prisma/schema.prisma`).
+personal ones, told apart by `teamId` (`apps/api/prisma/workspace/schema.prisma`).
 
 Not shared: history, recordings, minutes, meetings and credits. A session started with
 a team context is the member's own session and debits only the member's ledger. No
 `Credit*` model has a `teamId` and there is no team balance model
-(`apps/api/prisma/schema.prisma`); the translate path receives a team context as the
+(`apps/api/prisma/billing/schema.prisma`); the translate path receives a team context as the
 same inline hints a personal one produces, so it never learns which library it came
 from. Team billing, seats pricing and sharing history are out of scope, not deferred
 work.
 
 ## Data model
 
-The owner is `apps/api/prisma/schema.prisma`.
+The owner is `apps/api/prisma/workspace/schema.prisma`.
 
 - Three tables: `Team`, `TeamMember`, `TeamInvite`. `Team` has no creator column; the
   owner is the `TeamMember` row with `role = 'owner'`, so there is one source of truth for
@@ -50,15 +50,15 @@ plus `teamId: null`. The `teamId: null` is the point: a team row carries its aut
 team rows from the personal routes, even after leaving the team.
 
 A `TeamScope` is a branded type minted only by `mintTeamScope`, whose only caller is
-`apps/api/src/modules/teams/team-access.service.ts`. That service reads `TeamMember` on
+`apps/api/src/services/workspace/teams/team-access.service.ts`. That service reads `TeamMember` on
 every request, never the JWT, so a removal or role change applies on the next request.
 A non-member gets 404 on every team route, so a team's existence is not revealed; a
 member below the required role gets 403.
 
 A team create refuses a `clientId` that exists in any row of the model, in any scope,
 with 409 (`id-in-use` in
-`apps/api/src/modules/glossaries/stores/prisma-glossary.store.ts` and
-`apps/api/src/modules/translation-contexts/stores/prisma-translation-context.store.ts`).
+`apps/api/src/services/workspace/glossaries/stores/prisma-glossary.store.ts` and
+`apps/api/src/services/workspace/translation-contexts/stores/prisma-translation-context.store.ts`).
 Why: the translate picker resolves a stored id across every scope the reader can use,
 so without the check one team could plant a context under an id another member had
 already selected.
@@ -80,7 +80,7 @@ already selected.
 
 The author rule is `canEditRow` in
 `apps/api/src/common/library-scope/library-scope.ts`; the member rules are in
-`apps/api/src/modules/teams/team-members.service.ts`. No role ever receives another
+`apps/api/src/services/workspace/teams/team-members.service.ts`. No role ever receives another
 member's user id: member routes take the `TeamMember` id, and a plain member's list
 carries no teammate email.
 
@@ -99,17 +99,17 @@ library resource has one class for every scope, keyed by the user id for persona
 the team id for a team; ids from different tables do not collide by design, so a
 `hashtext` collision costs only a wait. Team membership has one class, keyed by team for
 a team's members and invites and by user for one user's counts
-(`apps/api/src/modules/teams/team-locks.ts`). When a transaction takes both, the user
+(`apps/api/src/services/workspace/teams/team-locks.ts`). When a transaction takes both, the user
 key comes first, which rules out a deadlock between invite create and accept.
 
 ## Invites
 
-Owners: `apps/api/src/modules/teams/invites/` on the API, `apps/web/src/lib/pending-invite.ts`
+Owners: `apps/api/src/services/workspace/teams/invites/` on the API, `apps/web/src/lib/pending-invite.ts`
 and `apps/web/src/components/team/invite-accept-client.tsx` on web.
 
 - **Token.** 32 random bytes, base64url, 43 characters. Only its sha256 hex is stored,
   in `TeamInvite.tokenHash`, so a database read cannot recover a usable link
-  (`apps/api/src/modules/teams/invites/team-invite-token.ts`). Invites expire after 7
+  (`apps/api/src/services/workspace/teams/invites/team-invite-token.ts`). Invites expire after 7
   days and are single use: the claim sets `acceptedAt` in the accept transaction.
 - **Bound to the address.** Accept requires the caller to be signed in as the invited
   email. Another account gets 403 and the token stays unspent.
@@ -119,7 +119,7 @@ and `apps/web/src/components/team/invite-accept-client.tsx` on web.
   A refused accept answers 409 `INVITE_NOT_PENDING` with the status in `details`, so no
   client matches on message text. An unknown token, or one whose team was deleted, is 404. An open invite to a team the caller already belongs to answers 200 and stays unspent; a link already used answers 409 with `accepted`.
 - **No team name in the mail.** The mail copy is static
-  (`apps/api/src/modules/mail/interfaces/mail-sender.interface.ts`): a team name is text
+  (`apps/api/src/libs/mail/interfaces/mail-sender.interface.ts`): a team name is text
   the inviter chose, and a team named like a security notice would be phishing from the
   product's own domain. After sign-in the page shows the inviter's email and the team
   name as plain text.
@@ -128,7 +128,7 @@ and `apps/web/src/components/team/invite-accept-client.tsx` on web.
   invites per inviter per day, and refuses an address any team invited in the last 11
   minutes. The mail guard's own cooldown is 10 minutes, counted from the send, which lands
   just after the row is written; the extra minute keeps the API from answering 201 for a
-  mail the guard would drop (`apps/api/src/modules/mail/senders/guarded-mail.sender.ts`).
+  mail the guard would drop (`apps/api/src/libs/mail/senders/guarded-mail.sender.ts`).
   See [Mail cannot be aimed at a mailbox](./authentication.md#mail-cannot-be-aimed-at-a-mailbox-or-at-the-product).
 - **No resend.** To repeat an invite, withdraw it and invite again. Every mail is one
   row, so the daily cap counts every mail sent.
@@ -234,5 +234,6 @@ Once `"Team"` has rows, never redeploy a ref older than
 and `scopeWhere`. Code older than that matches the personal library routes on `ownerId`
 alone, so an author would list, rename and delete team rows, even after leaving the
 team. Fix forward instead. The check to run before a dispatch is in
-[deployment-guide.md § Rollback](../deployment-guide.md#rollback); the migration is
-under `apps/api/prisma/migrations/`.
+[deployment-guide.md § Rollback on the cluster](../deployment-guide.md#rollback-on-the-cluster); the
+teams tables are now part of the workspace baseline
+(`apps/api/prisma/workspace/migrations/0_init_workspace`).

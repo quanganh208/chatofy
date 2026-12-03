@@ -1,0 +1,32 @@
+# The namespace every Chatofy release runs in, created by the operator before
+# anything else (deploy/k3s/README.md, bootstrap step 9):
+#   kubectl apply -f deploy/k8s/namespace.yaml
+#
+# Pod Security `restricted` is enforced here, and the deployer's bounds depend
+# on it. The deployer ServiceAccount (deployer-rbac.yaml) may create
+# Deployments and Jobs in this namespace, and without admission control a pod
+# it creates could be privileged, share the host's namespaces or mount a host
+# path, which on the server node means the k3s token and so the whole cluster.
+# `restricted` refuses all of that: non-root, no privilege escalation, every
+# capability dropped, RuntimeDefault seccomp, and only emptyDir, ConfigMap,
+# Secret, projected, downward API, CSI, ephemeral and PVC volumes. The
+# deployer cannot create PersistentVolumes (cluster-scoped) or PVCs, so the
+# speech sidecars' model directories are PVCs bound to local PVs the operator
+# creates (speech-model-volumes.yaml).
+#
+# Every chart pod meets `restricted`: helm.yml checks the rendered charts with
+# deploy/k8s/check-pod-security.py on each change. The version is pinned to
+# the k3s release (deploy/k3s/k3s-node-common.sh), so a k3s upgrade cannot
+# tighten the rules under running pods; bump both together.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chatofy
+  labels:
+    app.kubernetes.io/part-of: chatofy
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.37
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.37
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.37

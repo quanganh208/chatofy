@@ -6,8 +6,17 @@ Part of the [system architecture](../system-architecture.md).
 
 **API:**
 
-- `common/` — shared interceptors, filters, middleware, the global `JwtAuthGuard` and `@Public()`, exceptions, Swagger setup, types
-- `modules/` — feature modules:
+The feature modules below live under the service that owns them,
+`apps/api/src/services/<svc>/<module>/`, or under `apps/api/src/libs/` when
+several services need them: `translate/` in realtime-translate; `conversations/`,
+`minutes/`, `translation-contexts/`, `glossaries/` and `teams/` in workspace;
+`auth/`, `users/` and `preferences/` in identity; credits in billing;
+`conference/` in conference; `mail/`, `storage/`, `redis/`, `health/` and the
+provider registry in `libs`. How the services are cut and what keeps them apart:
+[Microservices on k3s](./microservices-and-k3s.md).
+
+- `libs/common/` — shared interceptors, filters, middleware, config, bootstrap, exceptions, Swagger setup, types; the global `JwtAuthGuard` and `@Public()` are in `libs/auth-guard/`
+- feature modules:
   - `translate/` — `POST /translate` and `/ws/translate` (voice translation between registered languages; REST behind the global `JwtAuthGuard`, WS checked at upgrade by `ws-auth.ts`)
     - `translate.controller.ts` — HTTP handler
     - `translate.gateway.ts` — WebSocket transport: validates against the shared contract, delegates
@@ -64,7 +73,7 @@ frame with them.
   glossary's name) and `TopbarActions` portals the page's actions into the bar's right side.
   Locale and theme moved to Settings › General. The Settings dialog
   (`src/components/settings/settings-dialog.tsx`) is mounted once here, in `app-chrome.tsx`
-- `app/(app)/translate/page.tsx` — The translator, under the app chrome. Reads the stored settings (`useTranslateSettings`; every consumer on the screen takes them as props — its other caller is the Translation tab of the Settings dialog, which hands one copy to its defaults and audio sections; the owners stay in step through a window event in `src/hooks/use-translate-settings.ts`) and mounts `CascadePanel`
+- `app/(app)/translate/one-way/page.tsx` and `two-way/page.tsx` — The translator, under the app chrome. Bare `/translate` is no page: a config redirect in `next.config.ts` (`TRANSLATE_ENTRY_REDIRECT`) sends it, query kept, to one-way before anything renders. Reads the stored settings (`useTranslateSettings`; every consumer on the screen takes them as props — its other caller is the Translation tab of the Settings dialog, which hands one copy to its defaults and audio sections; the owners stay in step through a window event in `src/hooks/use-translate-settings.ts`) and mounts `CascadePanel`
   - `src/hooks/use-streaming-translate.ts` — Binds the streaming conversation to React state and supplies the browser APIs; holds no lifetime of its own
   - `ConversationSession` (`packages/realtime-client/src/conversation/conversation-session.ts`) — Owns one hands-free conversation: microphone, worklet, socket, capture pump and playback, with its dependencies injected so a node test can drive a whole conversation without a browser
   - `packages/realtime-client/src/audio/` — `capture-pump` (the turn-taking policy), `speech-gate`, `ordered-playback`, `pcm-playback-queue`, `pcm-resampler`, `microphone-graph`
@@ -134,8 +143,69 @@ screen to say so. `src/translation-contexts.ts` never throws — a network failu
 an expired session or an unparseable response all read back as an empty list with
 a message — so a context can never prevent a meeting from starting. It reads the personal
 `GET /translation-contexts` only, so a team context selected on web resolves to none
-here. The popup has a picker and no editor: authoring 24 term
-pairs is the wrong shape for a window that dies on blur, so it happens on web.
+here. The extension's Settings page has a picker and no editor
+(`src/pages/settings-context-row.tsx`): authoring stays on web, where the editor
+already is, rather than becoming a second one to keep in step. The row links to it.
+
+**What the extension shares with the account, and what it keeps on the device.**
+
+- _Interface language_ is the account's `User.locale`. `GET /auth/me` (on token verify
+  and after web sign-in) and the Settings › Appearance picker (`PATCH /auth/me`) write it
+  to `chrome.storage.local['chatofy.locale']` (`src/account-locale.ts`); sign-out clears it
+  and the extension falls back to the browser's language. Every context loads it before its
+  first render — pages through `mountPage`, the popup in `main.tsx`, the content script
+  before mounting, the worker at start — and the offscreen document, which has no storage,
+  is handed it in `begin`. A change reloads open pages and remounts the overlay once it is
+  not capturing; the update page never reloads mid-run.
+- _Language pair_ is two things. The account's `pairs.extension` is the default — edited
+  in Settings › Translation and the welcome page, and on a first run the pair
+  `defaultUserPreferences(locale)` gives the interface language (`src/speaker-languages.ts:111`).
+  Each call room's own pair is per device, in `chrome.storage.local['chatofy.roomLanguages']`
+  (`src/room-language-memory.ts`: keyed by meeting code or call id, never sent to the server,
+  entries dropped after 90 days and past 200 rooms). The room's pair wins in that room only:
+  a pick in the popup (`roomPair`), the panel or the mismatch hint's Switch (`callPair`) is
+  remembered for the room and the panel's reopens a running capture on it, and the account is
+  written only when the page names no room. Only a pick is remembered, never a start: a room
+  nobody picked for keeps following the account's pair, so a Settings change reaches it. Every
+  write goes through the worker's one queue (`rememberRoomPair`), so two rooms picked at once
+  both survive. A capture carries its pair with the start (`src/call-language-pair.ts`,
+  `startPairOf`); the popup sends one only when it is a pick or the room's memory it has read,
+  and otherwise leaves the worker to read the room. The panel reads its room off the page's
+  current URL, not the one it mounted on (`followRoomPair`). Only the meeting leg asks for the
+  server's `server.language.mismatch` hint (`languageMismatchHint`, `src/meeting-capture.ts:434`);
+  the panel offers it as Switch or Dismiss and never acts on it alone.
+- _Voice per language_ is `voices[language]` in the account's preferences, edited in
+  Settings › Audio (speak, named voice from `GET /translate/voices`, speed, volume, and a
+  sample from `POST /translate/voices/preview`) and in the overlay's quick settings panel.
+  A change patches only `voices[that language]`. Mid-call it reaches the offscreen document
+  as a `voice` message with no reopen: speak, voice and speed apply to the next turn through
+  `ConversationSession.reconfigure`; volume ramps a `GainNode` after the local playback
+  queue at once. With speak off nothing is synthesized and the meeting is never ducked.
+  The outbound leg speaks with `voices[outbound language]` (shown in Settings while
+  outbound is on, voice and speed only) and is always relayed at full volume.
+- _Display_ (text size, translation only, speaker labels, timestamps, order, background
+  opacity) lives only in `chrome.storage.local['chatofy.overlayDisplay']`
+  (`src/overlay-display.ts`), set in Settings › Display and by A−/A+ in the overlay; the
+  overlay follows `storage.onChanged`. Opacity floors at 0.82, where muted text still
+  holds 4.5:1.
+- _Web-only features_ (AI Context authoring, glossary, history, team, billing, profile)
+  are links, never copies: Settings › On the web, the context row, Top up, and the
+  popup's Web app link (`src/web-links.ts`, on `WEB_BASE_URL`).
+
+**The offscreen document reads no storage; the worker answers for it.** An offscreen
+document gets `chrome.runtime` and nothing else, so `chrome.storage` is `undefined`
+there. The capture's token and its context hints are therefore asked of the worker
+(`capture.token`, `capture.hints`; offscreen half `src/offscreen-worker-requests.ts`,
+worker half `src/offscreen-request-handler.ts`), which refuses any sender with a tab,
+so a content script on a meeting page is never handed the bearer token. A spec fails
+if the offscreen entry, or anything it imports directly, reads storage again.
+
+**The manifest grants the API's own host.** The API answers CORS for the web origin
+only, and an extension's origin cannot be listed in advance, so the popup, the extension
+pages, the worker and the offscreen document reach it through a host permission instead. `wxt.config.ts` derives
+it from `WXT_API_BASE_URL` (`src/api-host-permission.ts`) inside the function form of
+`manifest`, which WXT evaluates after loading its env files, so the grant always names
+the host the bundle was compiled against.
 
 The two are **not symmetric on failure**, deliberately. Losing the outbound leg
 costs the ability to be understood; losing the inbound one means the capture is
@@ -205,7 +275,8 @@ user, so the extension must play the original back — which means the original
 necessarily passes through an `AudioContext` the extension owns, and a `GainNode`
 there is the whole mechanism. It follows `OrderedPlayback.isBusy`, which counts turns
 still waiting, rather than "is a sample playing": with a growing backlog the latter is
-permanently true and the meeting would stay ducked for the whole call.
+permanently true and the meeting would stay ducked for the whole call. It engages only while the inbound voice speaks: with speak off a turn opens
+with nothing to hear, so ducking on it would lower the meeting for nothing.
 
 **Turn segmentation.** Nobody in a meeting leaves 500ms of silence for tens of
 seconds, so silence alone cannot end a turn. `SpeechGate` takes a length ceiling and
@@ -245,12 +316,23 @@ playing its own audio, and ducking depends on that audio passing through the
 extension's `AudioContext`.
 
 **Consent surface.** The overlay carries a capture indicator with no dismiss control,
-shown for as long as capture runs, and the popup shows a recording notice once. Other
-participants are not told by their own client, so the person running the extension is
-the only one who can know.
+shown for as long as capture runs: a chip with the elapsed time in the panel's title bar,
+which never scrolls, and the red pill when collapsed. The recording notice is the first
+step of the welcome page, which opens on install (`entrypoints/welcome/`), and the popup
+offers no Start until it is acknowledged and there is an account (`canStart`). Both
+read one record, `src/setup-progress.ts`, so finishing a step on the page is what
+unlocks Start in the popup. The popup withholding Start is not the gate: the worker's
+`startCapture` refuses every route — shortcut, context menu, the overlay's Start and a
+settings reopen — until the notice is read, failing closed on a storage error, and opens
+the welcome page at the notice instead (`src/recording-notice-refusal.ts`). Other participants are not
+told by their own client, so the person running the extension is the only one who can
+know.
 
-The overlay is a collapsed pill until capture starts, and `src/site-enablement.ts`
-lets the user switch Chatofy off globally or per platform. Off means the extension
+The overlay is a collapsed pill until capture starts; expanded, it is a floating panel
+the reader drags and resizes, remembered per site host and clamped back into the viewport
+before every draw (`src/overlay-position.ts`), so no saved position can carry the
+indicator off screen. `src/site-enablement.ts` lets the user switch Chatofy off
+globally or per platform. Off means the extension
 does not act there at all: the content script removes the overlay from the page
 rather than hiding it, `refreshMenuTitle` withholds the context-menu item by
 rebuilding `documentUrlPatterns`, and `startCapture` refuses.
@@ -300,7 +382,7 @@ diff and each job above skips, through its own `if:`, when the diff provably can
 reach it — a docs-only PR runs none of them, a web-only PR does not wait on Chromium.
 It is job-level and never a workflow-level `paths` filter: every job name is a required
 check, a skipped job satisfies one and a workflow that never starts leaves it pending,
-and on `main` `deploy.yml` would never see a run. It fails open — an unmapped path,
+and on `main` `deploy-k8s.yml` would never see a run. It fails open — an unmapped path,
 a crash, or anything but an explicit `false` runs the job — and every push to `main`
 runs every job. A spec that starts reading a file outside its own package must add
 that path to the lane it runs in, in `scripts/ci-changed-jobs.mjs`.
@@ -309,7 +391,7 @@ that path to the lane it runs in, in `scripts/ci-changed-jobs.mjs`.
 `main` but cannot see a merge commit that fails afterwards.
 `.github/workflows/main-failure-alert.yml` follows CI on `main` via `workflow_run`,
 opens (or comments on) one `main CI is red` issue on failure or timeout, and closes
-it when `main` is green again. Like `deploy.yml`, it matches CI by its `name:`, so
+it when `main` is green again. Like `deploy-k8s.yml`, it matches CI by its `name:`, so
 renaming the CI workflow silently stops both.
 
 **Why supply chain is not simply "zero high advisories".** Two entries in
@@ -327,19 +409,71 @@ under `apps/api/test/` had ever run in CI, which is exactly where enforcement is
 proved. `api-e2e` runs
 the fast suites on an in-memory user repository (with a Redis service, because
 login mints a refresh family); `api-e2e-db` brings up Postgres and Redis service
-containers, applies migrations, checks the migration chain against
-`schema.prisma` for drift, and runs every `*.db-e2e-spec.ts` suite. They are split
-so the fast ones are not held behind a database.
+containers and runs every `*.db-e2e-spec.ts` suite. Their global setup
+(`test/global-setup-db.ts`) rebuilds each service's schema with its own chain on the
+job's database, and each suite derives the four `<SVC>_DATABASE_URL`s from
+`DATABASE_URL`. They are split so the fast ones are not held behind a database.
+
+`api-e2e-db` also builds the four per-service schemas (`apps/api/prisma/<svc>/`) the
+way every deployment does:
+
+1. In a second database, `deploy/db-split/01-roles-and-schemas.sql` makes the roles and schemas.
+2. Each service's chain applies as its own role, and is diffed against its schema in a shadow database, so an index that exists only in migration SQL fails here.
+3. The five services boot on that database from their compiled entrypoints, each as its own role (`apps/api/scripts/boot-split-services-smoke.sh`), and the owner credits CLI runs with billing's environment: a report, a grant and a void, with billing's balance checked after each.
+
+The four per-service chains are the only migration chains. The monolith chain, its drift check and the split rehearsal were removed when the rollback window closed on 2026-12-01.
+
+**Moving the data at cutover.** This is how production moved on 2026-12-01; the scripts stay for a dev database still in `public`. `deploy/db-split/split-database.sh <admin-url>` (the four `<SVC>_SVC_PASSWORD` variables set, the application stopped) runs `01-roles-and-schemas.sql` through `04-verify.sql` in one transaction. A failed check therefore undoes the whole split.
+
+- **02** records each table's row count and destination in the admin-only `db_split` schema, then moves the 27 tables with `ALTER TABLE ... SET SCHEMA`, a catalog change that copies no data. It stops in these cases:
+  - `public` holds an object no service owns: a table, view, sequence, type or function;
+  - a table is missing;
+  - the database is not at the head of the retired monolith chain (its last migration is pinned in the script);
+  - the database was already split;
+  - it was run outside the script's transaction.
+- **03** makes each service role the owner of its tables, because one role both migrates and runs. It moves the monolith's `_prisma_migrations` into `db_split` and leaves in `public` a history holding one unfinished migration. Prisma refuses to deploy over that (P3009), so a deploy or rollback that still runs the monolith chain fails, instead of building 27 empty tables in `public`.
+- **04** only reads, so it can be rerun alone until the services start writing. It checks:
+  - every table is in its schema, owned by its role, and holds the counted rows, read as that role;
+  - `public` holds no table except that blocking history;
+  - no foreign key crosses schemas;
+  - each schema is owned by its role and granted to nobody else;
+  - all 12 cross-role reads are refused.
+
+Each service then runs `prisma migrate resolve --applied 0_init_<svc>` with its own config. A dump taken after the split restores only after `01-roles-and-schemas.sql` has run, because the tables are owned by the service roles. Rehearsed on a copy of the production dump on 2026-11-30, the split took about 0.1 s, and `04` and `migrate status` passed for all four services. The drift check differed only in three extensions production has always carried and nothing uses (`pgcrypto`, `unaccent`, `uuid-ossp`; see the note in the init migration).
+
+**Prisma clients at runtime.** Each service has its own generated client and nothing holds a client on every table: the shared `PrismaService` and the monolith database mode are gone. The Postgres e2e suites seed and read rows through an object over the four generated clients (`test/utils/whole-database-client.ts`), opened and closed by each suite and never part of the app; raw SQL goes through one named client, and it offers no cross-schema transaction.
+
+- A service injects its own generated client (`services/<svc>/prisma/<svc>-prisma.service.ts`), which knows only its own models. Each is built on `servicePrismaAdapter` (`libs/common/prisma/service-prisma-adapter.ts`).
+- A client reads only `<SVC>_DATABASE_URL` and its own schema, and fails closed without it, both split and in `AppModule`, which composes the five services for dev and e2e with the four URLs naming schemas on one database. Its connections also set `search_path` to that schema, because the client qualifies model queries but not raw SQL: an unqualified `"User"` would otherwise reach `public` whenever the role's default was missing. The value matches the role's own default in `deploy/db-split/01-roles-and-schemas.sql` (only workspace adds `public`, for `pg_trgm`; a spec compares the two). A split URL may not carry `?options=`, which pg would let override it. A connection pooler such as PgBouncer refuses or drops the `options` startup parameter, so behind one the role default is the only guard.
+- The credits CLI is its own composition root (`credits-cli.module.ts`): billing's client and identity's internal API, run in the billing pod. See [credits-and-billing.md → Owner CLI](./credits-and-billing.md#owner-cli).
+- `test/split-services.db-e2e-spec.ts` boots the split identity and billing roots (`IdentityAppModule`, `BillingAppModule`) on the schemas the global setup built.
+- Pool sizes are fixed per client in `POOL_SIZE` (`libs/common/prisma/pool-budget.ts`). At bootstrap `PoolBudgetCheck` sums the clients the application holds, and refuses to start past `max_connections` minus 10. `AppModule` holds the four service pools, 56 connections (`database pools: 56 of 90 connections (identity, workspace, conference, billing)` on a server with `max_connections` 100).
+- Suites without a database replace every client through `test/utils/database-client-stubs.ts`.
+- The `api-image` job builds the billing image and runs `check-image-contents.sh` on it: its client is compiled into the build output, not `node_modules`, so a missing one would only fail at boot, and every credits CLI command must load inside it.
+
+**Per-service images.** `apps/api/Dockerfile` requires `--build-arg SERVICE=<svc>` (identity, workspace, billing, conference, realtime-translate); a build without it stops with a message, and there is no whole-app image. A service image holds `dist/services/<svc>` (with its own generated client, if it owns a schema), `dist/libs`, the deployed `node_modules` and `package.json`, and runs `node $SERVICE_MAIN` (`dist/services/<svc>/main.js`). It leaves out the other services and `app.module`. Billing's directory includes the owner credits CLI.
+
+- `src/services/service-image-import-closure.spec.ts` walks each service's runtime imports in source and fails on any that leave `services/<svc>` and `libs`, or that load a default `@prisma/client`. The credits CLI is part of billing's closure. Shared code a service needs therefore lives under `libs`; `serialization-retry` moved to `libs/common/prisma` for this reason.
+- `apps/api/scripts/check-image-contents.sh <image> <svc>` checks a built image: only `<svc>` under `dist/services`, only its own generated client, the client loads, for billing every credits CLI command loads and refuses without arguments or a database, and the image's CMD run with no split configuration stops at `requireSplitEnv`'s refusal. `main.js` loads its whole module graph before that check, so the refusal proves every file it imports resolves inside the image. For identity it also hashes and verifies with `argon2`, the native dependency on the auth path.
+- `.github/workflows/images.yml` builds each image on native `ubuntu-latest` (amd64) and `ubuntu-24.04-arm` (arm64) runners and checks it on both. A pull request builds without pushing, and only the image families its diff reaches (a `changes` job: API and migrate for `apps/api` and `deploy/db-split`, web for `apps/web`, all of them for the packages, the lockfile and the workflow). Every push to `main` builds everything, pushes each architecture by digest and publishes two-platform manifest lists (`scripts/publish-image-manifest.sh` asserts both platforms are listed). The speech sidecars `local-stt` and `local-tts` are built for amd64 only, tagged `<sha>`; a pull request rebuilds one only when its directory changed. `deploy-k8s.yml` deploys these images to production; see [deployment-guide.md](../deployment-guide.md#per-service-rollouts-deploy-k8syml).
+
+| Image                                                                                          | Tag          | Built from                                                | Checked by                                 |
+| ---------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------- | ------------------------------------------ |
+| `ghcr.io/<owner>/chatofy-<svc>` (identity, workspace, billing, conference, realtime-translate) | `<sha>`      | `apps/api/Dockerfile`, `--build-arg SERVICE=<svc>`        | `apps/api/scripts/check-image-contents.sh` |
+| `ghcr.io/<owner>/chatofy-migrate`                                                              | `<sha>`      | `apps/api/Dockerfile`, `--target migrate`                 | `apps/api/scripts/check-migrate-image.sh`  |
+| `ghcr.io/<owner>/chatofy-web`                                                                  | `prod-<sha>` | `apps/web/Dockerfile`, the prod API origin as a build arg | `apps/web/scripts/check-web-image.sh`      |
+
+**Migrate image.** The Prisma CLI, `dotenv`, `@prisma/adapter-pg` and everything under `apps/api/prisma` (the four service schemas, chains and configs), with no application code. The packages are copied out of the builder's frozen-lockfile install by `apps/api/scripts/collect-migrate-image-packages.mjs`, which walks pnpm's store from those three packages, so the CLI is the one the lockfile pins. It runs as the non-root `nestjs` user. The interface is `SERVICE` (one of the four schema-owning services) plus that service's `<SVC>_DATABASE_URL`, which must carry exactly one `?schema=<svc>`. The entrypoint (`apps/api/scripts/migrate-image-entrypoint.sh`) accepts only `migrate deploy` (the default), `migrate status` and `migrate resolve --applied|--rolled-back <migration>`, and appends `--config prisma/$SERVICE/prisma.config.ts`. Anything else is refused before Prisma starts: `migrate reset`, `db push`, `db execute`, `studio`, extra arguments, and any `--config`, `--schema`, `--url` or bare `--`. So it cannot migrate the `public` schema or run a destructive command. CI asserts each refusal. On both architectures, CI prepares a fresh database in a Postgres service container with `deploy/db-split/01-roles-and-schemas.sql`, and then runs the image once per service as that service's role. Before the deploy, `migrate status` must report the chain pending; the default command must apply it; then `status` must be up to date and a second `migrate deploy` must apply nothing.
+
+**Web image.** The origins are baked into the image, because Next inlines `NEXT_PUBLIC_API_BASE_URL` and `next.config.ts` bakes the CSP at build time. They come from the repository variables `PROD_API_BASE_URL` and `PROD_R2_PUBLIC_BASE_URL`, falling back to `https://chatofy-api.quanganh208.dev` and `https://chatofy-cdn.quanganh208.dev`. The manifest is published only from the two web legs' own digests. The R2 public origin is required, or the leg fails before building. The check asserts that origin in the CSP's `img-src`, both baked and served. The check finds the origin in a client chunk under `.next/static` and in the baked CSP (`connect-src 'self' <api> <wss twin>`). It then starts the image and reads the same CSP from `/login`'s response header.
 
 Deployed to production with `NODE_ENV=production` (disables Swagger `/docs`).
 
-Production itself is a second Docker stack on the maintainer's machine, running
-beside the dev stack and sharing nothing with it — separate compose project,
-ports and volumes — published through a Cloudflare Tunnel at
-`chatofy.quanganh208.dev` (web) and `chatofy-api.quanganh208.dev` (api). A
-GitHub Actions self-hosted runner on that same host deploys it, triggered by
-`workflow_run` on CI rather than by push, so the deploy follows CI instead of
-racing it — and only for a successful run that came from a push to this
-repository's own `main`, since `workflow_run` is reachable from a fork's pull
-request. Full detail, including the values that are forced rather than chosen
-and the rollback paths: [`deployment-guide.md`](../deployment-guide.md).
+Production runs these images on a two-node k3s cluster, published through a
+Cloudflare Tunnel whose connector runs in the cluster, at
+`chatofy.quanganh208.dev` (web) and `chatofy-api.quanganh208.dev` (api).
+`deploy-k8s.yml` deploys only the releases a merge changed, from a self-hosted
+runner on the desktop, triggered by `workflow_run` on CI and Images, and only
+for runs that came from a push to this repository's own `main`. The former
+compose stack and its `deploy.yml` were removed when the rollback window closed
+on 2026-12-01. Full detail: [`deployment-guide.md`](../deployment-guide.md#production-on-k3s).

@@ -5,7 +5,7 @@ import {
   findSplitCandidate,
   planSpeakerSplit,
   type Span,
-} from '../../../apps/api/src/modules/translate/session/speaker-change-split.ts';
+} from '../../../apps/api/src/services/realtime-translate/translate/session/speaker-change-split.ts';
 
 const ROOT = process.env.EDGE_REPLAY_ROOT ?? new URL('./data', import.meta.url).pathname;
 const SR = 16000;
@@ -28,27 +28,46 @@ const majority = (words: Word[], a: number, b: number) => {
   return [...c.entries()].sort((x, y) => y[1] - x[1]);
 };
 
-let totals = { old: { wrong: 0, words: 0, splits: 0 }, new: { wrong: 0, words: 0, splits: 0, leads: 0, leadsRight: 0, tails: 0, tailsRight: 0 } };
+let totals = {
+  old: { wrong: 0, words: 0, splits: 0 },
+  new: { wrong: 0, words: 0, splits: 0, leads: 0, leadsRight: 0, tails: 0, tailsRight: 0 },
+};
 for (const file of readdirSync(`${ROOT}/turns`)) {
   const rid = file.replace('.json', '');
   if (!existsSync(`${ROOT}/scribe/${rid}.json`)) continue;
-  const words = (JSON.parse(readFileSync(`${ROOT}/scribe/${rid}.json`, 'utf8')).words as Word[]).filter((w) => w.type === 'word');
+  const words = (
+    JSON.parse(readFileSync(`${ROOT}/scribe/${rid}.json`, 'utf8')).words as Word[]
+  ).filter((w) => w.type === 'word');
   if (new Set(words.map((w) => w.speaker_id)).size < 2) continue;
   const raw = readFileSync(`${ROOT}/pcm/${rid}.pcm`);
   const all = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2);
-  const turns = JSON.parse(readFileSync(`${ROOT}/turns/${file}`, 'utf8')) as { startMs: number; endMs: number }[];
+  const turns = JSON.parse(readFileSync(`${ROOT}/turns/${file}`, 'utf8')) as {
+    startMs: number;
+    endMs: number;
+  }[];
 
   for (const mode of ['old', 'new'] as const) {
     let previous: number[] | null = null;
     let previousSpeaker: string | null = null;
-    let held: { own: number[]; rest: number[]; restSpeaker: string; counts: [string, number][]; at: number; endMs: number } | null = null;
+    let held: {
+      own: number[];
+      rest: number[];
+      restSpeaker: string;
+      counts: [string, number][];
+      at: number;
+      endMs: number;
+    } | null = null;
     for (const t of turns) {
       const s0 = Math.round((t.startMs * SR) / 1000);
       const pcm = all.slice(s0, Math.round((t.endMs * SR) / 1000));
       const buf = Buffer.from(pcm.buffer);
       const embedSpan = (span: Span) =>
-        embedPcm(pcm.slice(Math.round((span.startMs * SR) / 1000), Math.round((span.endMs * SR) / 1000)));
-      const candidate = findSplitCandidate(buf, SR, { hasPreviousVoice: mode === 'new' && previous !== null });
+        embedPcm(
+          pcm.slice(Math.round((span.startMs * SR) / 1000), Math.round((span.endMs * SR) / 1000)),
+        );
+      const candidate = findSplitCandidate(buf, SR, {
+        hasPreviousVoice: mode === 'new' && previous !== null,
+      });
       const plan = candidate
         ? await planSpeakerSplit(candidate, embedSpan, mode === 'new' ? previous : null)
         : null;
@@ -58,15 +77,23 @@ for (const file of readdirSync(`${ROOT}/turns`)) {
         // Decided by the next turn's first own voice, only when it opened right after.
         const firstOwn = spans.find((sp) => !sp.continuesPrevious) ?? spans[0]!;
         const nextVoice = await embedSpan(firstOwn);
-        const nextSpeaker = majority(words, t.startMs + firstOwn.startMs, t.startMs + firstOwn.endMs)[0]?.[0] ?? null;
+        const nextSpeaker =
+          majority(words, t.startMs + firstOwn.startMs, t.startMs + firstOwn.endMs)[0]?.[0] ?? null;
         const dot = (a: number[], b: number[]) => a.reduce((x, v, i) => x + v * b[i]!, 0);
         const adjacent = t.startMs - held.endMs <= 1000;
-        const assigned = adjacent && dot(held.own, nextVoice) > dot(held.own, held.rest) ? nextSpeaker : held.restSpeaker;
+        const assigned =
+          adjacent && dot(held.own, nextVoice) > dot(held.own, held.rest)
+            ? nextSpeaker
+            : held.restSpeaker;
         const n = held.counts.reduce((x, [, c]) => x + c, 0);
         const right = held.counts.find(([sp]) => sp === assigned)?.[1] ?? 0;
-        totals.new.words += n; totals.new.wrong += n - right; totals.new.tails += 1;
+        totals.new.words += n;
+        totals.new.wrong += n - right;
+        totals.new.tails += 1;
         if (held.counts[0]![0] === assigned) totals.new.tailsRight += 1;
-        console.log(`  ${rid} @${(held.at / 1000).toFixed(2)}s tail truth=${held.counts[0]![0]} assigned=${assigned} rest=${held.restSpeaker} next=${nextSpeaker}`);
+        console.log(
+          `  ${rid} @${(held.at / 1000).toFixed(2)}s tail truth=${held.counts[0]![0]} assigned=${assigned} rest=${held.restSpeaker} next=${nextSpeaker}`,
+        );
         held = null;
       }
       // Score: every word should be on its span's speaker. A continuesPrevious
@@ -79,7 +106,14 @@ for (const file of readdirSync(`${ROOT}/turns`)) {
         if (n === 0) continue;
         if (span.awaitsNextVoice && mode === 'new') {
           const before = spans[spans.indexOf(span) - 1]!;
-          held = { own: await embedSpan(span), rest: await embedSpan(before), restSpeaker: previousSpeaker!, counts, at: a, endMs: t.endMs };
+          held = {
+            own: await embedSpan(span),
+            rest: await embedSpan(before),
+            restSpeaker: previousSpeaker!,
+            counts,
+            at: a,
+            endMs: t.endMs,
+          };
           continue;
         }
         // Before the change a closing rode with the rest of its turn.
@@ -96,7 +130,9 @@ for (const file of readdirSync(`${ROOT}/turns`)) {
         if (mode === 'new' && span.continuesPrevious) {
           totals.new.leads += 1;
           if (counts[0]![0] === previousSpeaker) totals.new.leadsRight += 1;
-          console.log(`  ${rid} @${(a / 1000).toFixed(2)}s lead=previous truth=${counts[0]![0]} previous=${previousSpeaker}`);
+          console.log(
+            `  ${rid} @${(a / 1000).toFixed(2)}s lead=previous truth=${counts[0]![0]} previous=${previousSpeaker}`,
+          );
         }
         previousSpeaker = assigned;
       }

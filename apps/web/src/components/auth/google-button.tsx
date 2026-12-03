@@ -53,7 +53,6 @@ function GoogleMark() {
  * would produce a button that errors, or a hidden one that would have worked.
  */
 export function GoogleButton() {
-  const t = useTranslate();
   const params = useSearchParams();
   // Auth.js applies its own same-origin clamp to `redirectTo`, so this path was
   // never the open one. Clamped here anyway, so both sign-in routes answer the
@@ -61,13 +60,40 @@ export function GoogleButton() {
   // guarantee that lives in a dependency.
   const next = sameOriginPath(params.get('next'));
 
+  return <GoogleSignInButton id="login-google" redirectTo={next} />;
+}
+
+/**
+ * The same Google sign-in, sent back to a path the CALLER names rather than to
+ * `?next=`. For a page that asks a signed-in person to sign in again — the
+ * extension's Connect — where the return is the page itself and there is no
+ * `next` on the query string to read. `redirectTo` must be a root-relative path
+ * this app built; Auth.js clamps it to this origin either way.
+ */
+export function GoogleSignInButton({
+  id,
+  redirectTo,
+  authorizationParams,
+  beforeSignIn,
+}: {
+  id: string;
+  redirectTo: string;
+  /** Passed to Google's authorization request, e.g. `{ prompt: 'select_account' }`. */
+  authorizationParams?: Record<string, string>;
+  /** Runs just before the browser leaves for Google. */
+  beforeSignIn?: () => void;
+}) {
+  const t = useTranslate();
   return (
     <Button
-      id="login-google"
+      id={id}
       type="button"
       variant="outline"
       className="w-full"
-      onClick={() => void signIn('google', { redirectTo: next })}
+      onClick={() => {
+        beforeSignIn?.();
+        void signIn('google', { redirectTo }, authorizationParams);
+      }}
     >
       <GoogleMark />
       {t('web.auth.continueWithGoogle')}

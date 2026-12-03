@@ -9,7 +9,7 @@
       }
     },
     "apps/api": {
-      "entry": ["src/main.ts", "src/**/*.spec.ts", "test/**/*.ts"],
+      "entry": ["src/main.ts", "src/services/*/main.ts", "src/**/*.spec.ts", "test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "prisma/**/*.prisma"],
       "ignoreDependencies": ["swagger-ui-express", "@chatofy/config"]
     },

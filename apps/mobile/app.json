@@ -1,9 +1,13 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "Chatofy",
     "slug": "mobile",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
+    "locales": {
+      "vi": "./locales/vi.json",
+      "zh": "./locales/zh.json"
+    },
     "icon": "./assets/images/icon.png",
     "scheme": "chatofy",
     "userInterfaceStyle": "automatic",
@@ -12,7 +16,8 @@
       "supportsTablet": true,
       "bitcode": false,
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": ["audio"],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -60,6 +65,24 @@
       ],
       "expo-secure-store",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Chatofy uses the camera in video meetings and to scan a meeting's QR code.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Chatofy uses your photos to set your profile picture.",
+          "cameraPermission": "Chatofy uses the camera in video meetings and to scan a meeting's QR code.",
+          "microphonePermission": false
+        }
+      ],
+      ["expo-screen-orientation", { "initialOrientation": "PORTRAIT_UP" }],
+      "expo-localization",
+      [
         "expo-font",
         {
           "ios": {
@@ -96,6 +119,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "32ca7cfa-b4f3-44b1-bf5d-f530ec2fd6c8"
+      }
+    },
+    "owner": "quanganh208"
   }
 }

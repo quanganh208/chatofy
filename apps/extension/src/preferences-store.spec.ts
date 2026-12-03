@@ -7,12 +7,15 @@ import {
 } from '@chatofy/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PENDING_PREFERENCES_KEY, PREFERENCES_KEY } from './preferences-cache';
+import { parseVoicePatch } from './preferences-mapping';
 import {
   createExtensionPreferences,
   recordSyncedFields,
   sendPendingPreferences,
 } from './preferences-store';
+import { loadSettings } from './settings';
 import { loadTheme } from './theme';
+import { createWorkerVoiceChange } from './worker-voice-change';
 
 const store = new Map<string, unknown>();
 const requests: { method: string; body?: unknown }[] = [];
@@ -71,7 +74,7 @@ describe('recording and sending synced fields', () => {
 
   it('patches the account and leaves the new value in the cache a capture reads', async () => {
     store.set('chatofy.accessToken', 'token');
-    await save({ languagePair: languagePairOf('en', 'zh'), voiceGender: 'male' });
+    await save({ languagePair: languagePairOf('en', 'zh'), voice: { gender: 'male' } });
     const patch = requests.find((r) => r.method === 'PATCH');
     expect(patch?.body).toEqual({
       preferences: {
@@ -84,6 +87,19 @@ describe('recording and sending synced fields', () => {
       voices: { zh: { gender: 'male' } },
     });
     expect(store.has(PENDING_PREFERENCES_KEY)).toBe(false);
+  });
+
+  // What the worker's `voice` handler records from a kept change.
+  it('patches only voices[target] for a voice change', async () => {
+    store.set('chatofy.accessToken', 'token');
+    store.set(PREFERENCES_KEY, defaultUserPreferences('en'));
+    const voice = parseVoicePatch({ gender: 'male', volume: 0.4, speed: 7 });
+    expect(await save({ voice: voice! })).toBe(true);
+    const patch = requests.find((r) => r.method === 'PATCH');
+    expect(patch?.body).toEqual({
+      // An English account reads vi→en, so the meeting is spoken in English.
+      preferences: { voices: { en: { gender: 'male', volume: 0.4 } } },
+    });
   });
 
   it('sends nothing when the account already holds the value', async () => {
@@ -106,6 +122,37 @@ describe('recording and sending synced fields', () => {
     expect(store.get(PENDING_PREFERENCES_KEY)).toMatchObject({
       contexts: { worker: { patch: { pairs: { extension: { source: 'en', target: 'zh' } } } } },
     });
+  });
+});
+
+describe('a volume drag through the worker', () => {
+  it("is one account write, carrying only that language's volume", async () => {
+    store.set('chatofy.accessToken', 'token');
+    store.set(PREFERENCES_KEY, {
+      ...defaultUserPreferences('en'),
+      pairs: { ...defaultUserPreferences('en').pairs, extension: languagePairOf('en', 'vi') },
+    });
+    const live: number[] = [];
+    const { handle } = createWorkerVoiceChange({
+      loadSettings,
+      record: recordSyncedFields,
+      sendPending: sendPendingPreferences,
+      afterRecorded: () => Promise.resolve(),
+      isCapturing: () => true,
+      sendToOffscreen: (message) => live.push(message.voice.volume),
+    });
+
+    const drag = Array.from({ length: 20 }, (_, i) =>
+      handle({ patch: { volume: 1 - (i + 1) * 0.03 }, persist: false }),
+    );
+    await Promise.all([...drag, handle({ patch: { volume: 0.4 }, persist: true })]);
+
+    const patches = requests.filter((r) => r.method === 'PATCH');
+    expect(patches).toHaveLength(1);
+    expect(patches[0]!.body).toEqual({ preferences: { voices: { vi: { volume: 0.4 } } } });
+    // Every position was heard live, in order, ending on the value let go on.
+    expect(live).toHaveLength(21);
+    expect(live.at(-1)).toBe(0.4);
   });
 });
 
@@ -162,10 +209,12 @@ describe('loadTheme', () => {
 });
 
 describe('extensionDefaults', () => {
-  it('equals the server default for the browser language', async () => {
-    vi.stubGlobal('navigator', { language: 'vi-VN' });
+  it('equals the server default for the interface language in force', async () => {
+    const { applyLocale } = await import('./i18n');
     const { extensionDefaults } = await import('./preferences-cache');
-    expect(extensionDefaults()).toEqual(defaultUserPreferences('vi'));
-    vi.unstubAllGlobals();
+    for (const language of ['vi', 'en', 'zh'] as const) {
+      applyLocale(language);
+      expect(extensionDefaults()).toEqual(defaultUserPreferences(language));
+    }
   });
 });

@@ -192,6 +192,18 @@ describe('the login page', () => {
     });
   });
 
+  it('carries next on to Create account', async () => {
+    const html = await loadPage(false, { next: '/extension/connect?challenge=abc' });
+    expect(html).toContain(
+      `href="/register?next=${encodeURIComponent('/extension/connect?challenge=abc')}"`,
+    );
+  });
+
+  it('links to a bare Create account without a next', async () => {
+    const html = await loadPage(false);
+    expect(html).toContain('href="/register"');
+  });
+
   it('uses the type scale for its heading, not a size name', async () => {
     const html = await loadPage(false);
     expect(html).toContain('text-title');

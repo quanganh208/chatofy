@@ -1,81 +1,106 @@
-import { BrandMark, BrandWordmark, Button, StatusIndicator } from '@chatofy/ui/react';
-import { SettingsPane } from './settings-pane';
-import { SignInPane } from './sign-in-pane';
+import { BrandMark, BrandWordmark, StatusIndicator, type StatusTone } from '@chatofy/ui/react';
+import { PopupFooter } from './popup-footer';
+import { CapturingState, ReadyState } from './popup-meeting-states';
+import { SetupState, UnavailableState } from './popup-guidance-states';
+import type { PopupView } from './popup-view';
+import { UpdateNotice } from './update-notice';
+import { useElapsed } from './use-elapsed';
 import { usePopup } from './use-popup';
+import { t } from '../../src/i18n';
 
 /**
- * The popup: pick a language pair and a voice, start, stop.
+ * The popup: one job per state, and it never scrolls.
  *
- * The recording notice is not in this tree — see `consent-gate.ts`. While it is
- * unacknowledged everything here is hidden AND Start is disabled. Hidden alone
- * would be enough to stop a click, but it says nothing about the button's state,
- * and the harness that photographs this page reads the state.
+ * Which state is `popup-view.ts`. This file is the frame they share — the
+ * header with the state as a chip, the update notice, and the footer with the
+ * credits and the way to Settings. Every setting the popup used to hold lives on
+ * the Settings page now; what is left here is what starting on THIS tab needs.
+ *
+ * While storage or the worker has not answered, the body is empty rather than a
+ * guess: a Start button painted before setup is known is a capture offered to
+ * someone who has not read the recording notice.
  */
 export function Popup() {
   const popup = usePopup();
-  // `undefined` means storage has not answered yet, which is not the same as "no
-  // notice needed" — the settings must not appear during that window.
-  const consenting = popup.consentRequired !== false;
-  // Same reasoning for the token: `undefined` is "storage has not answered", and
-  // flashing a sign-in form at someone who is signed in is worse than a blank
-  // instant. Consent comes first — the notice is about recording at all, which
-  // is a larger question than whose account does the translating.
-  const authenticating = !consenting && popup.signedIn === false;
-  const ready = !consenting && popup.signedIn === true;
+  const { view } = popup;
+  const elapsed = useElapsed(popup.overlay?.capturing ? popup.overlay.capturingSince : undefined);
+  const chip = chipOf(view, elapsed);
+  const failure = popup.transient ?? ('failure' in view ? view.failure : undefined);
 
   return (
     <>
       <header
         id="chrome"
-        hidden={consenting}
         className="border-hairline flex flex-none items-center gap-2 border-b px-4 py-3"
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-px">
-          {/* The outlined wordmark: the popup ships Be Vietnam Pro only, so the
-              serif reaches it as a path rather than as a second font pipeline. */}
-          <strong className="flex items-center gap-1.5">
-            <BrandMark size={20} />
-            <BrandWordmark height={22} />
-          </strong>
-          {/* The tab this popup is about, truncated rather than wrapped: a long
-              meeting URL is not worth a second line in a header. */}
-          <p className="text-muted-foreground text-hint truncate">{popup.host}</p>
-        </div>
-        <StatusIndicator
-          tone={popup.capturing ? 'live' : 'idle'}
-          label={popup.capturing ? 'Recording' : 'Idle'}
-          className="border-hairline bg-secondary text-hint flex-none rounded-full border px-2.5 py-1"
-        />
+        {/* The outlined wordmark: the popup ships Be Vietnam Pro only, so the
+            serif reaches it as a path rather than as a second font pipeline. */}
+        <strong className="flex flex-1 items-center gap-1.5">
+          <BrandMark size={20} />
+          <BrandWordmark height={22} />
+        </strong>
+        {chip ? (
+          <StatusIndicator
+            tone={chip.tone}
+            label={chip.label}
+            className="border-hairline bg-secondary text-hint flex-none rounded-full border px-2.5 py-1"
+          />
+        ) : null}
       </header>
 
-      <SignInPane popup={popup} hidden={!authenticating} />
+      <UpdateNotice />
 
-      <SettingsPane popup={popup} hidden={!ready} />
+      <main id="state" data-state={view.kind} className="flex flex-col gap-3 px-4 py-3">
+        {view.kind === 'ready' ? <ReadyState popup={popup} site={view.site} /> : null}
+        {view.kind === 'capturing' ? (
+          <CapturingState popup={popup} elsewhere={view.elsewhere} />
+        ) : null}
+        {view.kind === 'unavailable' ? (
+          <UnavailableState reason={view.reason} site={view.site} />
+        ) : null}
+        {view.kind === 'setup' ? <SetupState step={view.step} /> : null}
+        {/* The one place a failure or a refused Start is said: a line, not a
+            box, so it costs the height of its words. Announced, because it can
+            arrive while the popup is open. */}
+        {failure ? (
+          <p id="status" role="alert" className="text-destructive text-hint">
+            {failure}
+          </p>
+        ) : null}
+      </main>
 
-      {/* Starting, unlike the settings, is about this tab. Outside the scrolling
-          region so that it is on screen whatever the form above it is doing. */}
-      <footer
-        id="capture"
-        hidden={!ready}
-        className="border-hairline flex flex-none flex-col gap-2 border-t px-4 py-3"
-      >
-        <Button
-          id="toggle"
-          variant={popup.capturing ? 'live' : 'default'}
-          className="w-full"
-          // Stop is always available; Start is not. A capture that a reload or a tab
-          // switch left running must stay stoppable from here even when this tab is
-          // no longer one Chrome would let us start on. Consent gates both: nothing
-          // may be started or stopped before the notice has been read.
-          disabled={!ready || (!popup.capturing && !popup.captureable)}
-          onClick={popup.actions.toggleCapture}
-        >
-          {popup.capturing ? 'Stop' : 'Start'}
-        </Button>
-        <p id="status" className="text-muted-foreground text-hint">
-          {popup.status}
-        </p>
-      </footer>
+      {view.kind === 'pending' || view.kind === 'setup' ? null : (
+        <PopupFooter apiBaseUrl={popup.signedIn ? popup.settings?.apiBaseUrl : undefined} />
+      )}
     </>
   );
+}
+
+/** The header chip: what state this is, in a word. None while there is no state yet. */
+function chipOf(
+  view: PopupView,
+  elapsed: string | undefined,
+): { tone: StatusTone; label: string } | null {
+  switch (view.kind) {
+    case 'ready':
+      return { tone: 'idle', label: t('extension.popup.chipReady') };
+    case 'capturing':
+      return {
+        tone: 'live',
+        label: elapsed
+          ? `${t('extension.popup.chipTranslating')} · ${elapsed}`
+          : t('extension.popup.chipTranslating'),
+      };
+    case 'unavailable':
+      return {
+        tone: 'idle',
+        label:
+          view.reason === 'siteOff'
+            ? t('extension.popup.chipOff')
+            : t('extension.popup.chipNotOnCall'),
+      };
+    case 'setup':
+    case 'pending':
+      return null;
+  }
 }

@@ -230,6 +230,13 @@ Same pipeline, different transport. Message bodies follow `clientEventSchema` /
      recordings and turns these lines into per-stage tables.
 5. **Failures** → `server.error`, then `server.session.ended` carrying the reason
    the turn actually ended for, and a metrics row flagged `completed: false`:
+   - a reader is told the failure from its `code`, never its `message`. Every
+     code the server sends is listed in `SERVER_ERROR_CODES` (`packages/types`);
+     the realtime client adds its own for the socket and a failed start
+     (`REALTIME_CLIENT_ERROR_CODES`). The English `message` is for logs and for
+     clients older than a code's copy. Web, mobile and the extension word a code
+     through `realtimeErrorKey` (`packages/i18n`), and a code they do not know
+     gets a generic sentence
    - a pipeline fault (STT, translation, synthesis) closes with reason `error`,
      including a stream that breaks part-way or ends mid-sample
    - a busy speech engine is not a fault: see `engine_busy` above
@@ -256,7 +263,7 @@ Same pipeline, different transport. Message bodies follow `clientEventSchema` /
      display group of two or more pieces, and again each time it grows. The
      server joins the transcripts it produced itself for that socket
      (`session/finished-segments.ts`, last 24 segments; no client text reaches
-     the model), translates them once with `FINAL_MODELS`, and answers
+     the model), translates them once on the host's own model, and answers
      `server.block.translated` (`session/block-retranslator.ts`). Every request
      is answered while the socket is open; a refusal (unknown segment, mixed
      plans, full queue, superseded, spent budget, failed call) is answered with
@@ -392,7 +399,7 @@ confidence, which the decision treats as unsure; see the sidecar's
 A saved **AI Context** is what the translator is told about a KIND of
 conversation before it hears any of it: a name, a subject, terms to expect,
 preferred renderings, and a register. It is authored in Settings › AI Context, picked
-per conversation on `/translate` and in the extension popup, and it reaches the
+per conversation on `/translate` and on the extension's Settings page, and it reaches the
 model as fenced DATA, never as instruction.
 
 The path, and the one thing about it that is not obvious:
@@ -428,9 +435,9 @@ one runs.
 
 **The block is built up to five times per turn**, plus once more on the live
 preview: four speculative passes
-(`apps/api/src/modules/translate/session/translation-model-policy.ts`) plus the
+(`apps/api/src/services/realtime-translate/translate/session/translation-model-policy.ts`) plus the
 final one (`translation-session.service.ts`), and
-`apps/api/src/modules/translate/session/live-preview.ts` passes `session.hints`
+`apps/api/src/services/realtime-translate/translate/session/live-preview.ts` passes `session.hints`
 wholesale. The preview is hinted on purpose — an unhinted preview and a hinted
 spoken translation would disagree on a proper noun for the length of a turn,
 which reads as the system changing its mind rather than as one of them being
@@ -479,7 +486,7 @@ question frame, not the "who are you" frame — correctly keeps rendering "are
 you an AI?" in an AI-topic conversation; that is the grammatically correct
 reading of that shape and not a case the note is meant to flip.
 
-**Two models hold it** (`apps/api/prisma/schema.prisma`).
+**Two models hold it** (`apps/api/prisma/workspace/schema.prisma`).
 `TranslationContext` is addressed by its `clientId` within a scope: every store query
 builds its `where` through `scopeWhere(scope)`, so a read can never omit the owner or
 the team (`apps/api/src/common/library-scope/library-scope.ts`), which is the lesson
@@ -513,7 +520,7 @@ account, read and written by web, mobile and the extension alike.
   in a patch removes a voice token; the stored document never holds null.
   `reading` is a web-owned object, whitelisted by web.
 - **API:** `GET`, `PATCH`, `DELETE /me/preferences`
-  (`apps/api/src/modules/preferences/`). No row means the defaults for the
+  (`apps/api/src/services/identity/preferences/`). No row means the defaults for the
   account's `locale` (`defaultUserPreferences`: every surface translates into
   that language; theme follows the system). PATCH reads, merges and writes under
   a `FOR NO KEY UPDATE` lock on the `User` row, so two devices saving different
@@ -549,8 +556,11 @@ SecureStore `chatofy.preferences` + `chatofy.preferences.pending`, extension
 `chrome.storage.local` under the same two names. Each is cleared on sign-out.
 The per-browser keys this replaced (`chatofy.translate-settings`,
 `chatofy.theme`, `chatofy.translate-mode`, `chatofy.call-preferences`,
-`chatofy.conference.language`, mobile `chatofy.translate.settings`) are removed
-by the clients; their values were deliberately not imported.
+`chatofy.conference.language`, mobile `chatofy.translate.settings`) are no
+longer read or cleared: their values were deliberately not imported, and a
+device that last ran a build from before the account store keeps them unread in
+storage. The microphone chain is no longer carried over from them either; such
+a device starts on the default chain.
 
 ### Meeting speaker legs (the same cascade, relayed into a room)
 
@@ -575,8 +585,8 @@ both ─▶ conference.translation.broadcast ─▶ ConferenceTranslationRelay (
 Entry points: `packages/realtime-client/src/conference/conference-cascade-leg.ts` (the
 leg), `apps/web/src/conference/conference-cascade-leg-web.ts` and
 `apps/mobile/src/conference/conference-cascade-leg-native.ts` (platform wiring),
-`apps/api/src/modules/conference/services/` (relay and router), and
-`apps/api/src/modules/translate/session/multi-language-speech.ts` (speaking one turn in
+`apps/api/src/services/conference/conference/services/` (relay and router), and
+`apps/api/src/services/realtime-translate/translate/session/multi-language-speech.ts` (speaking one turn in
 several languages, primary first; an extra that fails is dropped without failing the
 turn).
 

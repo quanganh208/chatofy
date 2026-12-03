@@ -30,6 +30,8 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     coverage: {
       include: ['src/**/*.ts'],
+      // Per-service Prisma clients, generated from prisma/<svc>/schema.prisma.
+      exclude: ['src/services/*/generated/**'],
       reportsDirectory: './coverage',
     },
   },

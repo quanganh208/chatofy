@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from 'node:crypto';
+
 /**
  * Environment every e2e suite needs before AppModule is constructed.
  *
@@ -16,9 +18,22 @@
 // schema's 32-character floor.
 process.env.AUTH_JWT_SECRET ??= 'test-secret-not-for-any-real-deployment-01';
 
-// Most suites mock PrismaService outright and never open a connection; the URL
-// only has to parse as a URL so env validation passes.
-process.env.DATABASE_URL ??= 'postgresql://test:test@localhost:5432/test';
+// Access tokens are signed EdDSA, as in a deployment with a key. Generated per
+// run: nothing outside the process ever verifies these tokens. A suite that
+// needs the HS256 path builds its own keyring.
+if (!process.env.AUTH_JWT_PRIVATE_KEY) {
+  process.env.AUTH_JWT_PRIVATE_KEY = generateKeyPairSync('ed25519')
+    .privateKey.export({ format: 'der', type: 'pkcs8' })
+    .toString('base64');
+}
+
+// Most suites mock every Prisma client outright and never open a connection; the
+// URLs only have to be present and parse, because each service's client refuses
+// to be built without its own.
+for (const service of ['identity', 'workspace', 'billing', 'conference']) {
+  process.env[`${service.toUpperCase()}_DATABASE_URL`] ??=
+    `postgresql://test:test@localhost:5432/test?schema=${service}`;
+}
 
 // The refresh-token families. UNLIKE the two above this one has to point at a
 // REAL, RUNNING Redis for the fast e2e suites: six of them log in for real

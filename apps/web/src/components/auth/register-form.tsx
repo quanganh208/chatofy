@@ -1,9 +1,10 @@
 'use client';
 
+import { LockIcon, MailIcon, UserIcon } from 'lucide-react';
 import { useState } from 'react';
 import { authErrorMessage } from './auth-error-message';
 import { AUTH_LIMITS } from '@chatofy/types';
-import { Button } from '@chatofy/ui/react';
+import { Button, Spinner } from '@chatofy/ui/react';
 import { AuthAlert } from '@/components/auth/auth-alert';
 import { AuthField } from '@/components/auth/auth-field';
 import { SubmittedNotice } from '@/components/auth/submitted-notice';
@@ -11,6 +12,7 @@ import { register } from '@/clients/api-client';
 import { useSubmittedNotice } from '@/hooks/use-submitted-notice';
 import { useLocale, useTranslate } from '@/i18n/provider';
 import { formText } from '@/lib/form-text';
+import { challengeFromNext, savePendingExtensionConnect } from '@/lib/pending-extension-connect';
 
 /**
  * Begins registration only — it does not finish it.
@@ -24,7 +26,12 @@ import { formText } from '@/lib/form-text';
  * form that read the response body still could not vary its wording even if it
  * wanted to, which is the point.
  */
-export function RegisterForm() {
+export function RegisterForm({
+  next,
+}: {
+  /** The page's `?next=`: where a sign-in after verifying should land. */
+  next?: string;
+} = {}) {
   const t = useTranslate();
   // Carried on the request because no row exists yet to store it on — the row is
   // what redeeming the mailed link creates, and the verification mail goes out
@@ -58,7 +65,13 @@ export function RegisterForm() {
             setSubmitting(true);
             setError(undefined);
             register({ email, password, name, locale })
-              .then(() => setSubmitted(true))
+              .then(() => {
+                // The verify mail cannot carry `next`, so a return to the extension
+                // connect page is kept on this device for `/verify-email` to read.
+                const challenge = challengeFromNext(next);
+                if (challenge) savePendingExtensionConnect(challenge);
+                setSubmitted(true);
+              })
               .catch((err: unknown) => {
                 setError(authErrorMessage(err, t, 'web.auth.createFailed'));
               })
@@ -75,6 +88,7 @@ export function RegisterForm() {
           <AuthField
             id="register-name"
             label={t('web.auth.name')}
+            icon={UserIcon}
             errorId={error ? 'register-error' : undefined}
             type="text"
             required
@@ -87,6 +101,7 @@ export function RegisterForm() {
           <AuthField
             id="register-email"
             label={t('common.auth.email')}
+            icon={MailIcon}
             errorId={error ? 'register-error' : undefined}
             type="email"
             required
@@ -98,6 +113,9 @@ export function RegisterForm() {
           <AuthField
             id="register-password"
             label={t('common.auth.password')}
+            icon={LockIcon}
+            revealable
+            requirement={t('web.auth.passwordRequirement', { min: AUTH_LIMITS.minPassword })}
             errorId={error ? 'register-error' : undefined}
             type="password"
             required
@@ -110,6 +128,7 @@ export function RegisterForm() {
           <AuthAlert id="register-error" message={error} />
 
           <Button id="register-submit" type="submit" className="w-full" disabled={submitting}>
+            {submitting ? <Spinner /> : null}
             {submitting ? t('web.auth.creatingAccount') : t('web.auth.createAccount')}
           </Button>
         </form>

@@ -43,7 +43,8 @@ from engines.registry import (  # noqa: E402
 )
 from engines.word_pauses import lead_pause  # noqa: E402
 from hotwords import build_hotwords  # noqa: E402
-from lid.decider import decide_language, lid_enabled  # noqa: E402
+from identify_route import check_candidates, identify_router  # noqa: E402
+from lid.decider import decide_language  # noqa: E402
 from punctuation.registry import (  # noqa: E402
     PAUSE_LANGUAGES,
     PRIMARY_RESTORE_LANGUAGE,
@@ -103,6 +104,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="local-stt-sidecar", lifespan=lifespan)
+app.include_router(identify_router(registry, speech_gate))
 
 
 @app.get("/healthz")
@@ -175,7 +177,7 @@ def transcribe(
     except UnsupportedLanguageError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
     if candidates:
-        _check_candidates(language, candidates)
+        check_candidates(registry, candidates, language)
 
     try:
         samples = decode_to_16k_mono(file.file.read())
@@ -298,22 +300,6 @@ def transcribe(
         abandoned.set()
         if alternate is not None:
             alternate.cancel()
-
-
-def _check_candidates(language: str, candidates: list[str]) -> None:
-    """400 for a malformed list, 409 when there is nothing to identify with."""
-    if len(candidates) < 2 or len(set(candidates)) != len(candidates) or language not in candidates:
-        raise HTTPException(
-            status_code=400,
-            detail="candidates must be two or more distinct languages, including `language`",
-        )
-    unknown = [lang for lang in candidates if lang not in SUPPORTED_LANGUAGES]
-    if unknown:
-        raise HTTPException(status_code=400, detail=f"unsupported candidates {unknown}")
-    if not lid_enabled() or registry.lid is None:
-        raise HTTPException(status_code=409, detail="language identification not enabled")
-    if any(lang not in registry.lid_languages for lang in candidates):
-        raise HTTPException(status_code=409, detail="language identification not enabled")
 
 
 def _decode(engine, language: str, samples, terms: str) -> tuple[str, list[int] | None]:

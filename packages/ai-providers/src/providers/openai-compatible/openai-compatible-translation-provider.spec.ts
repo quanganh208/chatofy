@@ -251,8 +251,8 @@ describe('OpenAiCompatibleTranslationProvider', () => {
   });
 
   it('ignores a requested ladder naming models this host does not serve', async () => {
-    // The live path pins Gemini ids in `translation-model-policy.ts` and passes
-    // them down. Sent on verbatim they drew a 400 from DeepSeek on every turn.
+    // A ladder meant for another vendor, sent on verbatim, drew a 400 from
+    // DeepSeek on every turn of a benchmark run.
     const calls = answering(sse(delta('answered anyway'), 'data: [DONE]\n'));
 
     await provider({ models: ['fast-1'] }).translate({

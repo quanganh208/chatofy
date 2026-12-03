@@ -78,7 +78,7 @@ What exists today ([Authentication](./architecture/authentication.md)):
 
 | Layer               | Today                                                                                                                                                                                   | Proposed reuse                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Postgres**        | Prisma schema in `apps/api/prisma/schema.prisma`                                                                                                                                        | Extend schema for meetings, participants, messages                |
+| **Postgres**        | Prisma schema in `apps/api/prisma/conference/schema.prisma`                                                                                                                             | Extend schema for meetings, participants, messages                |
 | **Redis**           | Refresh tokens only                                                                                                                                                                     | Add room-state cache (participants, active streams) — a new use   |
 | **R2 (Cloudflare)** | One shared, **public-read** bucket with `avatars/` and `conversations/` prefixes — see [Bucket layout](./architecture/authentication.md#bucket-layout-and-the-one-rule-that-governs-it) | Video recording + transcript storage (access is an open decision) |
 | **Search**          | `pg_trgm` GIN index on `ConversationTurn.searchText` — see [History search](./architecture/ai-providers.md#history-search)                                                              | Extend to conference transcripts and chat messages                |
@@ -118,7 +118,7 @@ NEW: packages/video-provider/
 ### 3.2 SFU (Selective Forwarding Unit) / Meeting Room Logic
 
 ```
-NEW: apps/api/src/modules/conference/
+NEW: apps/api/src/services/conference/conference/
 ├── conference.controller.ts     # HTTP endpoints for room create/list/join
 ├── conference.gateway.ts        # WebSocket: /ws/conference/{roomId}
 ├── services/
@@ -137,7 +137,7 @@ NEW: apps/api/src/modules/conference/
 ### 3.3 Messaging/Chat Module
 
 ```
-NEW: apps/api/src/modules/messaging/
+NEW: apps/api/src/services/conference/messaging/
 ├── message.controller.ts        # REST: POST /messages, GET /messages/{conversationId}
 ├── message.gateway.ts           # WebSocket: /ws/conference/{roomId} → message events
 ├── services/
@@ -151,7 +151,7 @@ NEW: apps/api/src/modules/messaging/
 > **Superseded** by the built path, which needed no new translate-module files: [as built](./architecture/video-translation-audio-path.md#2-as-built--option-a-over-the-cascade).
 
 ```
-EXTEND: apps/api/src/modules/translate/
+EXTEND: apps/api/src/services/realtime-translate/translate/
 ├── session/
 │   ├── conference-turn-session.ts  # Per-participant turn (no merge)
 │   ├── room-translation-router.ts  # Route participant A's turn → all others' languages
@@ -163,7 +163,7 @@ EXTEND: apps/api/src/modules/translate/
 ### 3.5 Video Recording & Post-Processing
 
 ```
-NEW: apps/api/src/modules/recording/
+NEW: apps/api/src/services/conference/recording/
 ├── recording.service.ts         # Mux + encode streams, embed translation
 ├── transcript-compositor.ts     # Overlay subtitles onto video
 └── store/
@@ -600,7 +600,7 @@ this project's capacity (see [Open decisions](#open-decisions)).
 The API modules (`conference/`, `messaging/`, `recording/`, the `translate/` extension),
 `packages/video-provider` and the web route `apps/web/app/(app)/conference/` are laid out
 in §3.1–§3.6; the one difference is that this section's layout put `video-provider/`
-under `apps/api/src/modules/` as well as under `packages/`. Not shown in §3:
+under the API source tree as well as under `packages/`. Not shown in §3:
 
 ```
 apps/web/src/hooks/
@@ -608,7 +608,7 @@ apps/web/src/hooks/
 ├── use-video-stream.ts            (local video)
 └── use-participant-audio.ts       (remote audio playback)
 
-apps/api/src/modules/conference/
+apps/api/src/services/conference/conference/
 ├── conference.module.ts
 └── session/
     ├── live-subtitle-generator.ts (render translations)

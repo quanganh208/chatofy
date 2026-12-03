@@ -22,6 +22,8 @@ interface AuthContextValue {
   forgotPassword: (email: string) => Promise<AuthMessage>;
   verifyEmail: (token: string) => Promise<AuthMessage>;
   resetPassword: (token: string, password: string) => Promise<AuthMessage>;
+  /** Changes the password; the replacement session the API answers with becomes this one. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -112,6 +114,13 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
     [client],
   );
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      setSession(await client.changePassword(currentPassword, newPassword));
+    },
+    [client],
+  );
+
   // Referentially stable context value — consumers only re-render when the
   // session/loading state actually changes, not on every provider render.
   const value = useMemo(
@@ -125,6 +134,7 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
       forgotPassword,
       verifyEmail,
       resetPassword,
+      changePassword,
     }),
     [
       session,
@@ -136,6 +146,7 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
       forgotPassword,
       verifyEmail,
       resetPassword,
+      changePassword,
     ],
   );
 

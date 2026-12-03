@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { createTranslator, en, type MessageKey } from '@chatofy/i18n';
+import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
 import { readLinkToken } from '@/auth/deep-link-token';
 import { useAuth } from '@/providers/auth-provider';
@@ -16,12 +16,12 @@ import { AuthNextStep } from '@/components/auth/auth-next-step';
 import { AuthError, AuthStatus } from '@/components/auth/auth-notice';
 import { AuthForm, AuthScreen } from '@/components/auth/auth-screen';
 import { Text } from '@/components/ui/text';
-
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 type State = { phase: 'working' } | { phase: 'done' } | { phase: 'failed'; message: MessageKey };
 
 export default function VerifyEmailScreen() {
+  const t = useT();
   const router = useRouter();
   const { verifyEmail } = useAuth();
   const { token: rawToken } = useLocalSearchParams<{ token?: string }>();

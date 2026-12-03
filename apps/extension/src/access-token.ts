@@ -1,5 +1,5 @@
-import type { AuthSession, AuthToken } from '@chatofy/types';
-import { PENDING_PREFERENCES_KEY, PREFERENCES_KEY } from './preferences-cache';
+import { userSchema, type AuthToken } from '@chatofy/types';
+import { cacheAccountLocale } from './stored-locale';
 import { clearTokens, loadAccessToken, loadRefreshToken, saveTokens } from './token-storage';
 
 /**
@@ -53,6 +53,20 @@ type RefreshOutcome =
  * same reason — a question that could not be asked is not an answer of no.
  */
 async function refreshAccessToken(apiBaseUrl: string): Promise<RefreshOutcome> {
+  // One renewal per context at a time. The refresh token rotates on use, and a
+  // Settings page opening fires the contexts, credits and two voice catalogs at
+  // once: each spending the same stored token is a burst the server only
+  // tolerates inside its grace window, and every successor saved last-writer-wins.
+  // Callers that arrive while one is out share its answer.
+  inFlightRefresh ??= spendRefreshToken(apiBaseUrl).finally(() => {
+    inFlightRefresh = null;
+  });
+  return inFlightRefresh;
+}
+
+let inFlightRefresh: Promise<RefreshOutcome> | null = null;
+
+async function spendRefreshToken(apiBaseUrl: string): Promise<RefreshOutcome> {
   const refreshToken = await loadRefreshToken();
   if (refreshToken === null) return { status: 'absent' };
 
@@ -113,6 +127,7 @@ export async function verifyAccessToken(apiBaseUrl: string): Promise<boolean> {
   if (token === null) return false;
 
   let res: Response;
+  const readStartedAt = Date.now();
   try {
     res = await fetch(`${apiBaseUrl}/auth/me`, {
       headers: { authorization: `Bearer ${token}` },
@@ -121,6 +136,7 @@ export async function verifyAccessToken(apiBaseUrl: string): Promise<boolean> {
     return true;
   }
 
+  if (res.ok) await keepAccountLocale(res, readStartedAt);
   if (res.status !== 401) return true;
 
   const refreshed = await refreshAccessToken(apiBaseUrl);
@@ -131,6 +147,24 @@ export async function verifyAccessToken(apiBaseUrl: string): Promise<boolean> {
   // probe's 401 was the whole answer.
   if (refreshed.status === 'absent') await clearTokens();
   return false;
+}
+
+/**
+ * The account's interface language, read off the `/auth/me` answer the probe
+ * above already paid for: the popup verifies on every open, so this is what
+ * brings a language changed on web to this machine without a request of its own.
+ *
+ * Never a reason to fail verification. A body that cannot be read, or a write
+ * that cannot land, leaves the cached language as it was.
+ */
+async function keepAccountLocale(res: Response, readStartedAt: number): Promise<void> {
+  try {
+    const body = (await res.json()) as { data?: unknown } | null;
+    const user = userSchema.safeParse(body?.data);
+    if (user.success) await cacheAccountLocale(user.data.locale, readStartedAt);
+  } catch {
+    // Unreadable is not signed out; nothing to keep.
+  }
 }
 
 /**
@@ -157,59 +191,83 @@ export async function getFreshAccessToken(apiBaseUrl: string): Promise<string | 
   return stored;
 }
 
-/** What a sign-in attempt produced: a token, or something to show the user. */
-export type SignInResult = { ok: true; token: string } | { ok: false; message: string };
+/**
+ * Below this much life left, a stored token is renewed before an API call.
+ * Generous against a slow request and a clock a little off the server's.
+ */
+const USABLE_FOR_MS = 60_000;
 
 /**
- * Exchange an email and password for a token, and remember it.
+ * When `token` expires, in epoch ms, from its `exp` claim; `null` when it is not
+ * a JWT this can read, which is treated as needing renewal.
  *
- * Talks to the API directly rather than through `@chatofy/api-client`: the
- * extension does not depend on that package, and this is one POST whose only
- * consumer is the popup.
- *
- * The API's own message is surfaced when it sent one — it answers a wrong
- * password and an unknown email identically on purpose, and rewording it here
- * would only risk saying more than the API chose to.
+ * Read without verifying the signature. That is the API's job on every request;
+ * this only decides whether asking for a new one first is worth a round trip.
  */
-export async function signIn(
-  apiBaseUrl: string,
-  email: string,
-  password: string,
-): Promise<SignInResult> {
-  let res: Response;
+export function accessTokenExpiry(token: string): number | null {
+  const payload = token.split('.')[1];
+  if (payload === undefined) return null;
   try {
-    res = await fetch(`${apiBaseUrl}/auth/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const exp = (JSON.parse(json) as { exp?: unknown }).exp;
+    return typeof exp === 'number' && Number.isFinite(exp) ? exp * 1000 : null;
   } catch {
-    return { ok: false, message: `Cannot reach ${apiBaseUrl}` };
+    return null;
   }
-
-  const body = (await res.json().catch(() => null)) as {
-    success?: boolean;
-    data?: AuthSession;
-    error?: { message?: string };
-  } | null;
-
-  if (!res.ok || !body?.data?.token?.accessToken) {
-    return {
-      ok: false,
-      message: body?.error?.message ?? `Sign in failed (HTTP ${res.status})`,
-    };
-  }
-
-  // Both halves, from the one response that carries them. A sign-in that stored
-  // only the access token would leave this profile unable to renew, which is a
-  // fifteen-minute session rather than a thirty-day one.
-  const token = body.data.token;
-  // Signing in as someone else on a profile that never signed out must not
-  // inherit the previous account's cached preferences.
-  await chrome.storage.local.remove([PREFERENCES_KEY, PENDING_PREFERENCES_KEY]);
-  await saveTokens(token.accessToken, token.refreshToken);
-  return { ok: true, token: token.accessToken };
 }
+
+/**
+ * The token for one ordinary API call: the stored one while it has comfortably
+ * longer to live than the call takes, renewed otherwise.
+ *
+ * Kept apart from {@link getFreshAccessToken}, which a capture uses: its sockets
+ * reconnect on the token they started with for the whole meeting, so a capture
+ * wants all fifteen minutes. A list fetch or a voice sample does not, and
+ * renewing for each one rotated the refresh token several times a second when a
+ * Settings page opened.
+ */
+export async function getUsableAccessToken(apiBaseUrl: string): Promise<string | null> {
+  const stored = await loadAccessToken();
+  if (stored === null) return null;
+  const expiresAt = accessTokenExpiry(stored);
+  if (expiresAt !== null && expiresAt - Date.now() > USABLE_FOR_MS) return stored;
+  return getFreshAccessToken(apiBaseUrl);
+}
+
+/**
+ * One ordinary API call on {@link getUsableAccessToken}, renewed and retried
+ * once when the API answers 401 anyway: the expiry check trusts this machine's
+ * clock, and a session revoked elsewhere (a password change) is still unexpired
+ * here. Without the retry a clock a minute behind the server's failed every list
+ * at the end of each token's life, and a revoked session read as "couldn't load"
+ * for up to fifteen minutes instead of asking the reader to sign in.
+ *
+ * Answers `null` for signed out: nothing stored, or a renewal the server
+ * refused (which clears the keys). A renewal that could not be asked keeps the
+ * first answer, since retrying with the same token can only repeat it.
+ */
+export async function withUsableAccessToken<T>(
+  apiBaseUrl: string,
+  call: (accessToken: string) => Promise<T>,
+  isUnauthorized: (result: T) => boolean,
+): Promise<T | null> {
+  const token = await getUsableAccessToken(apiBaseUrl);
+  if (token === null) return null;
+  const first = await call(token);
+  if (!isUnauthorized(first)) return first;
+
+  // Another call in this context may have renewed since this one set out;
+  // spending the refresh token again would only rotate it for nothing.
+  const current = await loadAccessToken();
+  if (current === null) return null;
+  const renewed = current !== token ? current : await getFreshAccessToken(apiBaseUrl);
+  if (renewed === null) return null;
+  if (renewed === token) return first;
+  return call(renewed);
+}
+
+/** For {@link withUsableAccessToken} over a plain `fetch`. */
+export const isUnauthorizedResponse = (res: Response): boolean => res.status === 401;
 
 /**
  * End the session: server-side first, then locally.

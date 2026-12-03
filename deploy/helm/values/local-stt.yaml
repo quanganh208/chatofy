@@ -1,0 +1,83 @@
+# local-stt: the speech-to-text sidecar, on the on-prem desktop, reading the
+# weights already seeded under ~/chatofy/models/stt (read-only; no seed job
+# here).
+name: local-stt
+image:
+  repository: ghcr.io/quanganh208/chatofy-local-stt
+
+replicas: 1
+# Never two 5 GiB pods at once on one host.
+strategy: Recreate
+port: 8002
+
+nodeSelector:
+  site: onprem
+tolerations:
+  - key: site
+    operator: Equal
+    value: onprem
+    effect: NoSchedule
+
+runAsUser: 1000
+runAsGroup: 1000
+
+env:
+  LOCAL_STT_THREADS: '4'
+  LOCAL_STT_CONCURRENCY: '4'
+
+probes:
+  path: /healthz
+  startup:
+    periodSeconds: 5
+    timeoutSeconds: 5
+    # 5 s x 120 = the 600 s start period model load was given before the cutover.
+    failureThreshold: 120
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 5
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# Guaranteed QoS: requests equal limits for CPU and memory. On the desktop,
+# earlyoom picks its victim by kernel badness, and a Burstable pod scores
+# above 1000, so prod speech would die before a browser does. A Guaranteed
+# pod scores lowest. The price is a CPU limit. A 4-CPU CFS quota throttles
+# this sidecar: 4 lanes x 4 onnx intra-op threads, plus the alternate
+# recognizer pool, the restorer and the embedder, is 16+ busy threads, and
+# under that quota recognition ran about 3x slower than unlimited. So the
+# limit was sized from a throttling measurement taken before the cutover
+# (deploy/helm/README.md, "Speech QoS in prod"), and
+# check-rendered-manifests.py accepts a speech CPU limit only when it equals
+# the request.
+#
+# With local-tts and realtime-translate's request this must fit the desktop
+# node's allocatable: 14500m CPU (system-reserved CPU is 1 in
+# deploy/k3s/install-agent.sh) and about 12.2 GiB. 10000m + 4250m + 250m is all
+# of it. Recognition was throttled in 27% of periods at 7000m and in 8% at
+# 10000m, with first audio no slower than unlimited (README). Another on-prem
+# CPU request, or a larger one for realtime-translate, will not schedule until
+# one of these shrinks. The 5120Mi memory ceiling was measured before the
+# cutover.
+resources:
+  requests:
+    cpu: 10000m
+    memory: 5120Mi
+  limits:
+    cpu: 10000m
+    memory: 5120Mi
+
+volumes:
+  # A PVC bound to a local PV on the desktop's ~/chatofy/models/stt, which the
+  # operator creates (deploy/k8s/speech-model-volumes.yaml). Not a hostPath:
+  # the namespace enforces Pod Security restricted, which refuses one.
+  - name: models
+    persistentVolumeClaim:
+      claimName: local-stt-models
+      readOnly: true
+volumeMounts:
+  - name: models
+    mountPath: /app/models
+    readOnly: true

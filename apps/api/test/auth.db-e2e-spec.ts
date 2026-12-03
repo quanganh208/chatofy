@@ -21,26 +21,29 @@ import {
 import * as argon2 from 'argon2';
 import { OAuth2Client } from 'google-auth-library';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
 import {
   USER_REPOSITORY,
   UserAlreadyExistsError,
   type UserRepository,
-} from '../src/modules/users/interfaces/user-repository.interface';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+} from '../src/services/identity/users/interfaces/user-repository.interface';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
   type MailDispatch,
   type MailSender,
-} from '../src/modules/mail/interfaces/mail-sender.interface';
-import { PurposeTokenService } from '../src/modules/auth/purpose-token';
-import { AVATAR_STORAGE } from '../src/modules/storage/interfaces/avatar-storage.interface';
-import { DisabledAvatarStorage } from '../src/modules/storage/disabled-avatar-storage';
+} from '../src/libs/mail/interfaces/mail-sender.interface';
+import { PurposeTokenService } from '../src/services/identity/auth/purpose-token';
+import { AVATAR_STORAGE } from '../src/libs/storage/interfaces/avatar-storage.interface';
+import { DisabledAvatarStorage } from '../src/libs/storage/disabled-avatar-storage';
 import {
   AUTH_ADAPTER,
   type AuthAdapter,
-} from '../src/modules/auth/interfaces/auth-adapter.interface';
+} from '../src/libs/auth-guard/auth-adapter.interface';
 import { errorBody, successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /**
  * Auth against a REAL Postgres.
@@ -54,7 +57,7 @@ import { errorBody, successBody } from './utils/response-body';
  */
 describe('Auth against Postgres (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   let users: UserRepository;
   let tokens: PurposeTokenService;
 
@@ -98,7 +101,7 @@ describe('Auth against Postgres (e2e)', () => {
     app.useWebSocketAdapter(new WsAdapter(app));
     app.use(requestIdMiddleware);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     users = app.get<UserRepository>(USER_REPOSITORY);
     tokens = app.get(PurposeTokenService);
   });
@@ -112,6 +115,7 @@ describe('Auth against Postgres (e2e)', () => {
     // — a rerun, a second job — tear down each other's fixtures.
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   const register = (email: string, password = 'a-real-db-password') =>

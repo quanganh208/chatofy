@@ -7,6 +7,7 @@ import { googleConfigured, serverEnv } from '@/config/server-env';
 import { refreshAccessToken } from '@/lib/refresh-access-token';
 import { applyRenewal } from '@/lib/session-renewal';
 import { requestPasswordChange, type ChangePasswordFailure } from '@/lib/change-password-handoff';
+import { callbackUrlFromCookies, googleRefusalRedirect } from '@/lib/google-refusal-redirect';
 
 /**
  * NextAuth as a thin session shell over the Nest API.
@@ -176,7 +177,14 @@ async function fetchAvatarUrl(accessToken: string): Promise<string | null | unde
  * all — see the renewal block for why rotating without a writable response
  * silently converts ordinary browsing into "confirmed token theft".
  */
-function buildAuthConfig({ canPersist }: { canPersist: boolean }): NextAuthConfig {
+function buildAuthConfig({
+  canPersist,
+  request,
+}: {
+  canPersist: boolean;
+  /** The request this config serves, when next-auth passes one (not on the RSC path). */
+  request: Request | undefined;
+}): NextAuthConfig {
   return {
     secret: serverEnv.AUTH_SECRET,
     /**
@@ -342,8 +350,14 @@ function buildAuthConfig({ canPersist }: { canPersist: boolean }): NextAuthConfi
       async signIn({ user, account }) {
         if (account?.provider !== 'google') return true;
 
+        // A refusal returns to where the sign-in was headed when that is the
+        // extension's connect page — a signed-in reader confirming it is them, whom
+        // `/login` would bounce home without the challenge. See the helper.
+        const refused = (reason: 'google' | 'server') =>
+          googleRefusalRedirect(callbackUrlFromCookies(request?.headers.get('cookie')), reason);
+
         const idToken = account.id_token;
-        if (typeof idToken !== 'string') return '/login?error=google';
+        if (typeof idToken !== 'string') return refused('google');
 
         const result = await postToApi('/auth/google', { idToken });
         if (!result.session) {
@@ -352,7 +366,7 @@ function buildAuthConfig({ canPersist }: { canPersist: boolean }): NextAuthConfi
           // Google to one that already has a password. A 5xx is about the server,
           // and blaming the user's account for it sends them looking for a
           // problem that is not theirs.
-          return result.serverFault ? '/login?error=server' : '/login?error=google';
+          return refused(result.serverFault ? 'server' : 'google');
         }
 
         user.accessToken = result.session.token.accessToken;
@@ -381,6 +395,11 @@ function buildAuthConfig({ canPersist }: { canPersist: boolean }): NextAuthConfi
        */
       async jwt({ token, user, trigger }) {
         if (user && 'accessToken' in user) {
+          // A sign-in over a live session replaces the cookie's family and leaves
+          // the old one to expire. Do NOT revoke it here: a `/api/auth/session`
+          // read sent with the OLD cookie can land after this response and write
+          // the old cookie back, and a revoked family would then sign the reader
+          // out on its next renewal. Nothing holds the orphan, so it is harmless.
           token.accessToken = user.accessToken as string;
           token.refreshToken = user.refreshToken;
           token.expiresAt = user.expiresAt;
@@ -465,5 +484,5 @@ function buildAuthConfig({ canPersist }: { canPersist: boolean }): NextAuthConfi
 // imports them from `next-auth/react`, and re-exporting the server-side pair here
 // would offer a second way to do the same thing.
 export const { handlers, auth } = NextAuth((req) =>
-  buildAuthConfig({ canPersist: req !== undefined }),
+  buildAuthConfig({ canPersist: req !== undefined, request: req }),
 );

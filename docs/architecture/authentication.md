@@ -22,7 +22,7 @@ have to reimplement Auth.js key derivation.
 | HTTP enforcement      | `JwtAuthGuard` as `APP_GUARD`, registered in `AuthModule`                                                                  |
 | WebSocket enforcement | `verifyClient` on the `ws` server, installed in the gateway's `afterInit`                                                  |
 | Token revocation      | `JwtAuthAdapter.verifyToken` — one indexed read per request and per upgrade                                                |
-| Socket termination    | `SessionTerminator`; `TranslateGateway` registers itself and closes the sockets                                            |
+| Socket termination    | `SessionTerminator` (libs/session-revocation); both socket gateways register and close sockets issued before a revoke      |
 | Refresh rotation      | `RefreshTokenStore` — the only class that talks to Redis; one Lua script rotates, detects reuse, and re-issues atomically  |
 | Session renewal       | `SessionRefreshService` — `POST /auth/refresh`, and the gate that stops a refresh token resurrecting a reset session       |
 | Purpose tokens        | `PurposeTokenService` — verification and reset links, keyed off `AUTH_JWT_SECRET`                                          |
@@ -33,9 +33,31 @@ have to reimplement Auth.js key derivation.
 
 ### Tokens
 
-**A fifteen-minute access token (HS256) plus a rotating refresh token held in
+**A fifteen-minute access token plus a rotating refresh token held in
 Redis.** Both are returned by every route that mints a session, and `expiresAt`
 dates the access half.
+
+The access token is signed EdDSA (Ed25519) with a `kid`, the only algorithm
+one is ever signed or accepted under. Only identity holds the private key
+(`AUTH_JWT_PRIVATE_KEY`), and a process that signs refuses to boot without it.
+Identity verifies against its own key by `kid`; any other service verifies
+against identity's published key (`GET /internal/identity/jwks`). Verification
+is pinned to EdDSA everywhere, so an HS256 token — even one MACed with
+`AUTH_JWT_SECRET`, which signed access tokens before EdDSA — or any other
+header algorithm is a 401 on HTTP and a refused upgrade on `/ws/translate` and
+`/ws/conference`. Every service applies the same claim rule
+(`checkAccessTokenClaims`): `exp` and `iat` required, no clock tolerance, an
+`iat` up to a second ahead allowed for a refreshed session. A JWKS that cannot
+be read, or reads empty, is a 503 in the verifying service, never a 401.
+
+EdDSA signing started on 2026-11-30 with HS256 still verified, so tokens
+already issued kept working through the switch. HS256 verification was dropped
+on 2026-12-01, before production moved to the split services, so no service
+in the cluster has ever needed `AUTH_JWT_SECRET` to verify a token.
+
+`AUTH_JWT_SECRET` is now only the root the purpose-token keys derive from.
+Identity needs it and refuses to boot without it (as does `AppModule` in dev and e2e); no other
+service reads it, and a split service handed one logs a warning to remove it.
 
 The refresh token is opaque — 256 bits of `randomBytes`, base64url — and carries
 no subject, no `iat` and no expiry a client can read. **Only its SHA-256 is ever
@@ -49,7 +71,7 @@ machine entropy there is no search space to price up.
 | Key                  | Holds                                                                                         | TTL                         |
 | -------------------- | --------------------------------------------------------------------------------------------- | --------------------------- |
 | `rt:<sha256(token)>` | its `familyId`, `status`, `spentAt`, `replacedBy`, and its lineage counters `gen` and `epoch` | the family's remaining life |
-| `rtfam:<familyId>`   | `userId`, `issuedAt`, `revoked`, `famExpiresAt`, `lastUsedGen`, `epoch`                       | 30 days absolute            |
+| `rtfam:<familyId>`   | `userId`, `issuedAt`, `revoked`, `famExpiresAt`, `lastUsedGen`, `epoch`, `authTime`           | 30 days absolute            |
 
 One refresh number, not two: the family cap is 30 days absolute, and the web
 session cookie is set to the same 30 days so the two cannot disagree about when
@@ -106,6 +128,32 @@ as classic one-time rotation. What is given up is that a thief presenting a toke
 _after_ the victim has already rotated gets one 15-minute access token instead of
 zero.
 
+**A reuse also ends every access token issued before it.** The `reuse` branch
+writes `User.sessionsRevokedAt` before it closes the sockets. The stamp is ceiled
+to the next whole second, and each one lands at least a second after the last, so it never moves backwards. Every access-token check
+(REST, socket upgrade, socket re-check, extension-code redeem) then refuses a
+token whose `iat` predates it, by the same rule as `passwordChangedAt`. So a
+thief's already-minted access token dies with the family, and a closed socket
+cannot redial with it.
+
+Refresh families are **not** checked against it: reuse proves possession of one
+family, and a stamp that ended every family would let any spent token sign the
+user out everywhere. The user's other devices get a 401 on their old access
+token, renew once, and carry on. A renewal is clamped so its `iat` is never
+before the stamp, otherwise a renewal inside the stamp's own second would be
+dead on arrival. If the write fails, the reuse is still refused and the sockets
+still close; the failure is logged as an error. A fresh sign-in inside that same second is not
+clamped and is refused on first use: web recovers through its one retry,
+mobile waits out that token.
+
+**Across services.** `SessionTerminator` (`apps/api/src/libs/session-revocation/`) takes the stamp a revoke wrote and closes only sockets whose token `iat` predates it, by the access-token rule. The upgrade check records each socket's `iat` for this.
+
+- **In the composed `AppModule`** (dev and e2e) every socket is local and nothing is published.
+- **Split identity** holds no sockets. It binds `StreamRevokePublisherModule`, so `terminate()` also publishes `user.sessions.revoke` with the stamp. It retries for about 4 s, and never fails the request.
+- **Each split socket service** consumes the event as its own group (`SessionRevokeConsumerModule.forGroup(...)`) and closes locally.
+- A late or repeated delivery cannot close a socket opened after the revoke.
+- If the publish is lost, those sockets stay open until they disconnect, but the database stamp refuses their token on every other check and on reconnect.
+
 **Stated because it is a real cost:** `SessionTerminator.terminate()` closes every
 connection that user holds on **all** devices, not just the compromised family —
 there is no family-to-socket mapping to scope it with. So one unauthenticated
@@ -154,7 +202,7 @@ must not read a row: it is sent precisely because no row matched, so it takes th
 REQUESTING locale unconditionally. Resolving it by looking anything up would give a real
 address the stored preference and an unknown one a default — a difference the recipient
 can see, and therefore the account-enumeration signal that `POST /auth/forgot-password`'s
-uniform answer exists to remove. `apps/api/src/modules/auth/mail-language.spec.ts` asserts
+uniform answer exists to remove. `apps/api/src/services/identity/auth/mail-language.spec.ts` asserts
 both halves: no second read on that path, and the same awaited work on both branches.
 
 The switcher writes the cookie and, when there is a session, the column — one control,
@@ -271,8 +319,9 @@ family server-side — web and extension both call `POST /auth/revoke` on the wa
 out, so the credential is dead when you leave rather than sitting renewable for
 the remainder of its thirty days. That is a real change and it is also the whole
 of it: other devices hold their own families and are untouched, and the access
-token already issued runs out its remaining ≤15 minutes. Rotating
-`AUTH_JWT_SECRET` remains the only way to invalidate everything at once.
+token already issued runs out its remaining ≤15 minutes. Replacing
+`AUTH_JWT_PRIVATE_KEY` remains the only way to invalidate every access token at
+once; refresh families live in Redis and mint new ones under the new key.
 Enumerating a user's sessions would need a `rtu:<userId>` index, which does not
 exist and is not needed for anything else.
 
@@ -299,6 +348,109 @@ and it slides on every read, so the attacker's proxy window is now thirty days
 from last use rather than seven days from issue. Stating only the shrinkage would
 be overclaiming. The CSP remains the compensating control, with the limits stated
 there.
+
+### Extension sign-in goes through the web
+
+The extension has no sign-in form. The welcome page's sign-in step and Settings ›
+Account share one pane (`apps/extension/src/pages/sign-in-pane.tsx`) that opens
+`/extension/connect` on the web, where
+the reader signs in with a password or Google (the ordinary `/login?next=…`) and
+presses Connect. The extension then holds **its own refresh family**, so signing
+out of the web does not sign the extension out, and the reverse.
+
+1. The extension page makes a PKCE pair (32 random bytes, S256), keeps the verifier in
+   `chrome.storage.session` for ten minutes, and opens the page with the challenge.
+2. The page calls `POST /auth/extension/code` with the web session's token. The
+   API stores `sha256(code) → { userId, codeChallenge, issuedAt }` in Redis for
+   60 seconds and returns the code.
+3. The page hands the code to the extension with
+   `chrome.runtime.sendMessage(<fixed extension id>, …)`. The manifest's
+   `externally_connectable` names only the web origin, and the worker checks
+   `sender.origin` again.
+4. The worker calls `POST /auth/extension/token` with the code and its verifier.
+   The API takes the entry with one `GETDEL`, so a wrong verifier still uses the
+   code up. It compares the verifier in constant time, refuses a code issued
+   before a password change, and mints a session with `sessionFor`. Every
+   refusal is the same 401, and a Redis fault is 503.
+
+Tokens never pass through the page's JavaScript; only the code does, and the code
+is useless without the verifier the extension never sent anywhere.
+
+#### Minting a code needs a recent sign-in
+
+A live access token is not enough to mint a code. Without a further check, anyone
+holding one could mint a code for a challenge of their own and turn a
+fifteen-minute credential into a thirty-day family. So `POST /auth/extension/code`
+also requires a **primary sign-in, meaning a password or a Google id_token, within
+the last ten minutes** (`PRIMARY_SIGN_IN_MAX_AGE_SECONDS` in
+`apps/api/src/libs/auth-guard/primary-sign-in-freshness.ts`).
+
+**What it protects against, and what it does not.** The gate stops a token taken
+**off the device**: one copied out of a log or a crash report, or lifted by a
+one-shot XSS and replayed elsewhere. It also stops a session that is only being
+kept alive by renewal. It does **not** stop a script running in the victim's
+browser, which can act as the reader does. Two limits are accepted:
+
+- **Silent Google round trip.** The Google provider in `apps/web/auth.ts` sets no
+  `prompt`, so a script can start `signIn('google')` itself. A user already
+  signed in to Google comes back without seeing anything, with a fresh
+  `auth_time`. The re-auth step's own Google button passes
+  `prompt: 'select_account'` so the reader sees which account they are choosing,
+  but that is a courtesy: a script simply leaves it out.
+- **The window after an ordinary sign-in.** For ten minutes after any password or
+  Google sign-in, a script in that browser can mint a code without any further
+  step.
+
+- **Where the time lives.** Login, Google sign-in and a password change (which
+  checks the current password in the same request) stamp `authTime` on the new
+  refresh family. Every access token that family mints carries it as the
+  `auth_time` claim. `JwtAuthGuard` copies the claim to `req.auth.authTime`.
+- **A renewal keeps it.** `/auth/refresh` copies the family's `authTime` into the
+  new token unchanged, because a refresh proves a refresh token and not a
+  password. A script that keeps the web session alive never makes it fresh.
+- **Missing means stale.** An extension family is minted by `sessionFor` with no
+  `authTime`, so an extension session cannot approve another extension.
+  Registration mints no session (the reader signs in after verifying), so it
+  stamps nothing. Families and tokens issued before this field existed have no
+  `authTime`. They still renew and work everywhere else, but they read as stale
+  here.
+- **The refusal.** A stale or missing time answers **403 `REAUTH_REQUIRED`**,
+  before the code store is touched. It is never 401, because every client reads
+  401 as "signed out" and `authedFetch` would try to renew on it.
+- **The web's answer.** `/extension/connect` shows a "Confirm it's you" step. The
+  password goes through the same `credentials` provider as `/login`, for the
+  account already signed in, which writes a fresh session into the cookie, and
+  the page then asks for the code again. Google (when configured) is the
+  ordinary OAuth round trip back to the same page, where Connect then succeeds.
+- **A refused Google re-auth comes back to the step.** `auth.ts` normally sends a
+  refused Google sign-in to `/login?error=…`. That page sends a signed-in visitor
+  home, which would drop the extension's challenge. So when the sign-in was
+  returning to `/extension/connect` with a valid challenge (read from Auth.js's
+  callback-url cookie), the refusal goes back there with `&error=google|server`,
+  and the page opens on the step with the reason
+  (`apps/web/src/lib/google-refusal-redirect.ts`).
+- **Google re-auth is not bound to the account.** Google's chooser can return a
+  different account, and that replaces the web session. The page cannot prevent
+  this, because the round trip has already happened when it loads. It notices
+  instead: the step remembers the email it was confirming (sessionStorage), and
+  if a different account comes back, the confirm step says so before anything is
+  minted. The reader then approves the new account with the ordinary Connect,
+  which names it. Refusing outright was rejected, because the reader is signed in
+  as the new account either way, and a refusal would only make them start over.
+- **The replaced family is left to expire.** A password re-auth writes a new
+  family into the cookie, and the old one is not revoked. Revoking it was tried and
+  removed: a `/api/auth/session` read sent with the OLD cookie can land after the
+  sign-in response and write the old cookie back. With that family revoked, the
+  reader's next renewal would then sign them out. The orphan is harmless by
+  comparison: its token lived only in the httpOnly cookie that was just
+  overwritten, so nothing can present it, and it expires at the family's 30-day
+  cap.
+
+No schema change: families live in Redis, and a family without the field reads
+as stale.
+
+The page stays out of `robots.txt` like the other token pages. It is `noindex`
+and absent from the sitemap.
 
 ### Why the guard is registered in `AuthModule`
 
@@ -344,6 +496,23 @@ A client cannot read the refusal's status — an aborted upgrade surfaces as a b
 error — so on any connection failure it probes `GET /auth/me`. A 401 from that
 probe now **starts** recovery rather than concluding it: the shared path attempts
 a renewal and signs out only if that renewal is terminally refused.
+
+**Close codes on a live socket.** `/ws/translate` and `/ws/conference` close
+with:
+
+- **1008** when the user's sessions are revoked (password change or reset,
+  refresh-token reuse), or when the re-check after the upgrade finds the token
+  refused. Clients do not reconnect after 1008.
+- **1013** when that re-check could not run: identity unreachable or slower than
+  its client timeout, or the revocation read failing. Clients reconnect after
+  1013, so an outage never ends a conversation for good.
+
+The choice is `closeCodeForFailedRecheck` in `apps/api/src/libs/auth-guard/ws-auth.ts`.
+At the upgrade itself the same split is 401 against 503. `/ws/conference` also
+uses 1011, but for a media restart (`conference-sfu-signaling.service.ts`), not
+for auth. In the drills a revoke closed both sockets within about 1 s, and an
+identity outage produced 503 and never 1008. The drill scripts were removed with
+staging; they are at commit `31043529`.
 
 **Shortening the access token changed nothing about a LIVE socket.** No frame
 re-authenticates and a socket has no maximum lifetime, so one already open stays
@@ -450,8 +619,8 @@ Password reset uses the same machinery with a different key derivation —
 `AUTH_JWT_SECRET` plus a purpose infix plus the row's **current** password hash,
 so completing a reset changes the key and kills every outstanding link at once.
 The purpose infix is not decoration: without it, a row with a null `passwordHash`
-would derive the bare `AUTH_JWT_SECRET`, and a stolen access token would verify
-as a reset token.
+would derive the bare `AUTH_JWT_SECRET`, and any token MACed with the bare secret
+(as access tokens were before EdDSA) would verify as a reset token.
 
 ### Mail cannot be aimed at a mailbox, or at the product
 
@@ -472,7 +641,7 @@ sender bound to `MAIL_SENDER`, so there is no unguarded seam to inject instead:
   recovery depends on.
 
 A third sender is authenticated: `POST /teams/:teamId/invites`, an admin or owner
-naming the invitee (`apps/api/src/modules/teams/invites/team-invites.service.ts`). It
+naming the invitee (`apps/api/src/services/workspace/teams/invites/team-invites.service.ts`). It
 draws on the same attacker-facing tier as registration, because the recipient is still an
 address the caller chose, and the route adds its own caps before anything is mailed: 20
 invites per inviter per rolling 24 hours, and a refusal when any team invited that address
@@ -539,7 +708,8 @@ reason: a data-URL prefix declares a type the API is not allowed to trust.
 The Google importer refuses redirects (`redirect: 'manual'`) and parses the
 picture URL with `new URL` against a host allowlist rather than string-matching
 it. Both matter: `fetch` follows up to 20 redirects by default, this process can
-reach the local speech sidecars and the compose network, and the fetched bytes
+reach internal services (in-cluster Services in production, the compose network
+in dev), and the fetched bytes
 land in a _public_ bucket — so a followed redirect would be a read-SSRF
 exfiltration primitive for anything whose first bytes sniff as an image.
 

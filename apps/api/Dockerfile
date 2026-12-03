@@ -1,15 +1,25 @@
 # syntax=docker/dockerfile:1.7
 #
-# Production image for the NestJS API.
+# Production images for the NestJS API, one per service.
 #
 # Node 26, the Active LTS: the root package.json declares `engines.node >=26` and
 # `.npmrc` sets `engine-strict=true`, so an older base makes `pnpm install`
 # refuse outright.
 #
-# The `builder` stage below also backs the `migrate` service in
-# docker-compose.prod.yml. That is not an optimisation — `prisma` is a
-# devDependency, so it does not survive into the runtime tree and
-# `migrate deploy` can only run from a stage that still has the dev deps.
+# `--build-arg SERVICE=<svc>` is required and names the service (identity,
+# workspace, billing, conference, realtime-translate): its own code, libs and
+# node modules, run from dist/services/<svc>/main.js. There is no whole-app
+# image; `src/app.module.ts` composes every service only for dev and e2e.
+# .github/workflows/images.yml builds the services for amd64 and arm64.
+#
+# `--target migrate` builds the chatofy-migrate image instead: the Prisma CLI
+# and the per-service schemas and chains, no application code. `prisma` is a
+# devDependency, so `migrate deploy` can only run from a stage that still has
+# the dev deps.
+#
+# Defaults to `unset` only so every FROM below resolves for a `--target`
+# build; the final stage refuses it.
+ARG SERVICE=unset
 
 # ── Stage 1: builder ──────────────────────────────────────────────────────────
 # Source is copied BEFORE install, not after, and that ordering is forced rather
@@ -52,8 +62,7 @@ COPY . .
 # `prisma:generate` then calls node_modules stale and aborts with
 # ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY. Measured: the flags with a
 # default store are fine, and the store alone is fine — it is the pair that
-# breaks. Same check the migrate service steps around in
-# docker-compose.prod.yml, for the same reason.
+# breaks.
 #
 # The gate this was meant to skip costs about a minute (92s with it, 34s
 # without), not the nine the flags were added to avoid. The plain line is what
@@ -70,26 +79,39 @@ RUN pnpm --filter api prisma:generate && \
 
 # A self-contained tree with the workspace @chatofy/* packages copied in rather
 # than symlinked, so the runner stage needs no part of the monorepo layout.
-#
-# Two things deploy leaves behind, and each kills the container on startup while
-# the build itself stays green:
-#
-#   1. `dist`. Deploy follows npm-pack semantics and `dist` is gitignored, so the
-#      one directory the runtime actually executes is the one it omits.
-#   2. The GENERATED Prisma client. `prisma generate` writes into the virtual
-#      store at .pnpm/@prisma+client@<hash>/node_modules/.prisma, and deploy
-#      re-links every package from the global store — which has no generated
-#      output. Without it @prisma/client throws MODULE_NOT_FOUND at first import.
-#      The <hash> directory name is identical in both trees, so the path is
-#      derived rather than hardcoded.
+# Deploy follows npm-pack semantics and `dist` is gitignored, so the one
+# directory the runtime actually executes is the one it omits: copied in after.
+# Each service's Prisma client is compiled into that `dist`
+# (dist/services/<svc>/generated/prisma), not generated into the node modules.
 RUN pnpm --filter api deploy --prod --legacy /prod/api && \
-    cp -r apps/api/dist /prod/api/dist && \
-    PRISMA_GEN="$(find node_modules/.pnpm -maxdepth 4 -type d -name .prisma | head -1)" && \
-    test -n "$PRISMA_GEN" && \
-    cp -r "$PRISMA_GEN" "/prod/api/$(dirname "$PRISMA_GEN")/"
+    cp -r apps/api/dist /prod/api/dist
 
-# ── Stage 2: runner ───────────────────────────────────────────────────────────
-FROM node:26-alpine AS runner
+# ── Stage 2: one service's tree ──────────────────────────────────────────────
+# A service image carries its own compiled directory, the shared libs, the
+# deployed node modules and package.json (libs/common/app-info.ts reads it from
+# /app). It carries no other service's code and no composed root module:
+# src/services/service-image-import-closure.spec.ts proves nothing a service
+# loads lives outside `services/<svc>` and `libs`, and
+# scripts/check-image-contents.sh boots the built image's entrypoint.
+#
+# A schema-owning service's Prisma client is compiled into
+# dist/services/<svc>/generated/prisma, so copying the service's directory
+# brings its own client and no other. realtime-translate owns no schema.
+#
+# Billing's directory includes the owner credits CLI (services/billing/cli),
+# which runs in the billing pod on billing's own client and schema.
+FROM builder AS service-tree
+ARG SERVICE
+RUN set -eu; \
+    test -f "apps/api/dist/services/$SERVICE/main.js" || \
+      { echo "SERVICE=$SERVICE: no apps/api/dist/services/$SERVICE/main.js" >&2; exit 1; }; \
+    mkdir -p /svc/dist/services; \
+    cp -a /prod/api/package.json /prod/api/node_modules /svc/; \
+    cp -a apps/api/dist/libs /svc/dist/libs; \
+    cp -a "apps/api/dist/services/$SERVICE" "/svc/dist/services/$SERVICE"
+
+# ── Stage 3: runtime base, shared by every image ──────────────────────────────
+FROM node:26-alpine AS runner-base
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -97,21 +119,70 @@ ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 --ingroup nodejs nestjs
 
-COPY --from=builder --chown=nestjs:nodejs /prod/api ./
+# ── Stage 4: one service ──────────────────────────────────────────────────────
+FROM runner-base AS runner-service
+ARG SERVICE
 
-# Schema and migration history, for an operator running prisma against this
-# image. The RUNTIME never reads them: Prisma 7 here goes through a driver
-# adapter (PrismaPg over node-postgres) and the datasource declares no url, so no
-# query-engine binary is involved at all.
-COPY --from=builder --chown=nestjs:nodejs /app/apps/api/prisma ./prisma
+COPY --from=service-tree --chown=nestjs:nodejs /svc ./
+
+# The entrypoint this image runs; check-image-contents.sh reads it too. `exec`
+# replaces the shell, so node is PID 1 and receives SIGTERM directly.
+ENV SERVICE_MAIN=dist/services/${SERVICE}/main.js
 
 USER nestjs
 
 EXPOSE 3000
 
-# Node's own fetch, so the check needs no extra package in the image — and a
-# HEALTHCHECK whose own command is missing marks the container unhealthy forever.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 
-CMD ["node", "dist/main"]
+CMD ["sh", "-c", "exec node \"$SERVICE_MAIN\""]
+
+# ── Migrate image: `--target migrate` ─────────────────────────────────────────
+# The Prisma CLI and every chain under apps/api/prisma, and no application
+# code, for running one split service's migrations as that service's own role
+# (scripts/migrate-image-entrypoint.sh takes SERVICE and <SVC>_DATABASE_URL).
+# Only `--target migrate` reaches these two stages: the default build ends at
+# the last stage below and depends on neither.
+#
+# The packages are copied out of the builder's frozen-lockfile install, not
+# installed again, so the CLI here is the one the lockfile pins. `prisma` is a
+# devDependency, which is why the service images cannot run it; the configs
+# also import dotenv and @prisma/adapter-pg.
+FROM builder AS migrate-tree
+RUN set -eu; \
+    cd apps/api; \
+    node scripts/collect-migrate-image-packages.mjs /migrate prisma dotenv @prisma/adapter-pg; \
+    cp -a prisma /migrate/prisma; \
+    cp scripts/migrate-image-entrypoint.sh /migrate/migrate-image-entrypoint.sh; \
+    chmod 0755 /migrate/migrate-image-entrypoint.sh
+
+FROM runner-base AS migrate
+# No update check or telemetry call from a migration job, which may have no
+# egress beyond the database.
+ENV CHECKPOINT_DISABLE=1 \
+    PRISMA_HIDE_UPDATE_MESSAGE=1
+
+# Owned by root and read-only to the runtime user: nothing here writes into
+# its own tree.
+COPY --from=migrate-tree /migrate ./
+
+USER nestjs
+
+ENTRYPOINT ["/app/migrate-image-entrypoint.sh"]
+CMD ["migrate", "deploy"]
+
+# One name per split service, so the final stage can pick one by SERVICE.
+FROM runner-service AS runner-identity
+FROM runner-service AS runner-workspace
+FROM runner-service AS runner-billing
+FROM runner-service AS runner-conference
+FROM runner-service AS runner-realtime-translate
+
+# A build that names no SERVICE (and no `--target`) stops here, saying why.
+FROM runner-base AS runner-unset
+RUN echo 'SERVICE must name a service: --build-arg SERVICE=<svc>' >&2 && exit 1
+
+# ── Final: the image SERVICE names ────────────────────────────────────────────
+# BuildKit builds only the stages the chosen one depends on.
+FROM runner-${SERVICE}

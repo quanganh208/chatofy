@@ -21,8 +21,15 @@ export type {
   ConversationRuntimeOptions,
   ConversationSessionDeps,
   ConversationSessionListeners,
-  ServerErrorCause,
 } from './conversation/conversation-session.js';
+// Every failure reported through `onError` carries a stable code; the message is
+// English for logs. Apps map the code to their own copy.
+export {
+  REALTIME_CLIENT_ERROR_CODES,
+  RealtimeClientError,
+  type RealtimeClientErrorCode,
+  type RealtimeErrorCause,
+} from './realtime-error.js';
 export type { ConversationStatus } from './conversation/conversation-status.js';
 // What a pause records, and the one rule that reads it: a turn's offset and the
 // conversation's duration both leave out the paused time before the instant
@@ -193,3 +200,32 @@ export type { AttributionStats, SuggestionOutcomes } from './state/attribution-s
 // timestamp and /history marks the same block read back, and they agree only by
 // sharing this one rule.
 export { displayGroupOffsetMs, toConversationTurns } from './state/conversation-turns.js';
+
+// Revealing a live line a grapheme at a time, and morphing a revised line word by
+// word: pure, clock-free engines that web drives on animation frames and the phone
+// drives on its own. One implementation, so both pace and morph the same way.
+export {
+  REVEAL_DRAIN_FRACTION,
+  REVEAL_EMA_WEIGHT,
+  REVEAL_FLOOR_GRAPHEMES_PER_SECOND,
+  REVEAL_HOLD_IDLE_RELEASE_MS,
+  REVEAL_INTERVAL_MAX_MS,
+  REVEAL_INTERVAL_MIN_MS,
+  REVEAL_MAX_GRAPHEMES_PER_FRAME,
+  REVEAL_MIN_DRAIN_MS,
+  backlog,
+  createRevealState,
+  needsFrame,
+  retarget,
+  settledAt,
+  stepReveal,
+  type RevealOptions,
+  type RevealState,
+} from './display/smooth-text-reveal.js';
+export {
+  applyMorphSteps,
+  graphemes,
+  morphSegments,
+  morphSteps,
+  type MorphSegment,
+} from './display/text-morph-diff.js';

@@ -24,10 +24,13 @@ import {
   type SaveTranslationContextRequest,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -58,7 +61,7 @@ const contextBody = (
 
 describe('Team libraries (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   let O: Identity;
   let A: Identity;
   let M: Identity;
@@ -86,7 +89,7 @@ describe('Team libraries (db-e2e)', () => {
     app.use(requestIdMiddleware);
     await app.init();
 
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     O = await who('owner');
     A = await who('admin');
     M = await who('member');
@@ -114,6 +117,7 @@ describe('Team libraries (db-e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   beforeEach(() => {

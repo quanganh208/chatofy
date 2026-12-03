@@ -2,11 +2,12 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NetworkError } from '@chatofy/api-client';
+import { ApiClientError, NetworkError } from '@chatofy/api-client';
 import type { InvitePreviewStatus, TeamSummary } from '@chatofy/types';
 import type { UseStreamingTranslate } from '@/hooks/use-streaming-translate';
 import type { UseConferenceReturn } from '@/hooks/use-conference';
 import type { UseConferenceEnd } from '@/hooks/use-conference-end';
+import type { DeliveryOutcome } from '@/lib/extension-sign-in';
 import { accentFilledControls } from './accent-count';
 import { elevatedSurfaces } from './surface-count';
 import {
@@ -202,6 +203,18 @@ vi.mock('@/clients/teams-api-client', () => ({
   inviteRefusalStatus: () => null,
 }));
 
+// `/extension/connect`: the API's code and the extension's answer, each a mock a
+// row sets, so every row names the state it counts. The rest of the lib is real.
+const createExtensionSignInCode = vi.hoisted(() => vi.fn<() => Promise<unknown>>());
+const deliverCodeToExtension = vi.hoisted(() => vi.fn<() => Promise<unknown>>());
+vi.mock('@/clients/extension-sign-in-api-client', () => ({
+  createExtensionSignInCode: () => createExtensionSignInCode(),
+}));
+vi.mock('@/lib/extension-sign-in', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/extension-sign-in')>()),
+  deliverCodeToExtension: () => deliverCodeToExtension(),
+}));
+
 // `useConference` is mocked so the conference page can be mounted in happy-dom
 // without a real WebSocket or WebRTC connection. Typed against the hook's return,
 // and every row builds its value through `call()` below, so a field the page
@@ -229,6 +242,8 @@ const { default: ConferenceEndedPage } =
   await import('../../app/(app)/conference/[roomId]/ended/page');
 const { LocaleProvider } = await import('@/i18n/provider');
 const { InviteAcceptClient } = await import('@/components/team/invite-accept-client');
+const { ExtensionConnectClient } =
+  await import('@/components/extension-connect/extension-connect-client');
 const { WorkspaceSwitcher } = await import('@/components/workspace/workspace-switcher');
 const { WorkspaceTestHost } = await import('@/components/workspace/workspace-provider');
 const { requestTeamCreateForm } = await import('@/components/workspace/team-create-intent');
@@ -1032,6 +1047,98 @@ const INVITE_SCREENS: ScreenState[] = [
     },
     render: () => <InviteAcceptClient />,
     shows: '[role="alert"]',
+  },
+];
+
+/**
+ * `/extension/connect`, one row per state the confirm step can reach. Connect is the
+ * one filled control while there is something to connect, and a failure keeps it as
+ * the retry; the dead ends and the done state spend no accent. The missing-challenge
+ * state is a server-rendered sentence with no control at all.
+ */
+function connectReaching(outcome: DeliveryOutcome | null) {
+  return () => {
+    if (outcome === null) {
+      createExtensionSignInCode.mockReturnValue(new Promise(() => {}));
+      return;
+    }
+    createExtensionSignInCode.mockResolvedValue({ code: 'one-time', expiresAt: 'x' });
+    deliverCodeToExtension.mockResolvedValue(outcome);
+  };
+}
+
+const connectClient = () => (
+  <ExtensionConnectClient email="reader@example.com" challenge={'c'.repeat(43)} googleSignIn />
+);
+
+const EXTENSION_CONNECT_SCREENS: ScreenState[] = [
+  {
+    name: '/extension/connect — confirm',
+    filled: 1,
+    surfaces: 0,
+    setup: () => {},
+    render: connectClient,
+    shows: '[data-extension-connect="confirm"] #extension-connect',
+  },
+  {
+    name: '/extension/connect — connecting',
+    filled: 1,
+    surfaces: 0,
+    setup: connectReaching(null),
+    render: connectClient,
+    steps: ['#extension-connect'],
+    shows: '[data-extension-connect="connecting"]',
+  },
+  {
+    name: '/extension/connect — connected',
+    filled: 0,
+    surfaces: 0,
+    setup: connectReaching('connected'),
+    render: connectClient,
+    steps: ['#extension-connect'],
+    shows: '[data-extension-connect="connected"]',
+  },
+  {
+    name: '/extension/connect — link expired',
+    filled: 0,
+    surfaces: 0,
+    setup: connectReaching('expired'),
+    render: connectClient,
+    steps: ['#extension-connect'],
+    shows: '[data-extension-connect="expired"]',
+  },
+  {
+    // The API wants a recent sign-in: "Confirm and connect" is the one fill, and
+    // Google beside it is an outline.
+    name: '/extension/connect — confirm it is you',
+    filled: 1,
+    surfaces: 0,
+    setup: () => {
+      createExtensionSignInCode.mockRejectedValue(
+        new ApiClientError({ code: 'REAUTH_REQUIRED', message: 'x' }, 403),
+      );
+    },
+    render: connectClient,
+    steps: ['#extension-connect'],
+    shows: '[data-extension-connect="reauth"] #extension-reauth-submit',
+  },
+  {
+    name: '/extension/connect — failed',
+    filled: 1,
+    surfaces: 0,
+    setup: connectReaching('failed'),
+    render: connectClient,
+    steps: ['#extension-connect'],
+    shows: '[data-extension-connect="failed"] #extension-connect',
+  },
+  {
+    name: '/extension/connect — extension unreachable',
+    filled: 0,
+    surfaces: 0,
+    setup: connectReaching('unreachable'),
+    render: connectClient,
+    steps: ['#extension-connect'],
+    shows: '[data-extension-connect="unreachable"] a[href="/extension"]',
   },
 ];
 
@@ -2651,6 +2758,7 @@ const SCREENS: ScreenState[] = [
   },
   ...TEAM_SCREENS,
   ...INVITE_SCREENS,
+  ...EXTENSION_CONNECT_SCREENS,
 ];
 
 /**
@@ -2808,22 +2916,29 @@ async function show(screen: ScreenState): Promise<void> {
   }
 
   if (!screen.shows) return;
-  // Polled rather than read once: a menu item such as Rename acts in the menu's
-  // `onCloseAutoFocus`, which fires when its close animation ends — after the fixed
-  // 20ms a step waits on a loaded CI runner. The demand is unchanged: the element
-  // must mount, within a second.
+  // Polled rather than read once: a menu item such as Rename or Delete opens its
+  // dialog from the menu's `onCloseAutoFocus`, which Radix fires from a timer
+  // after the menu unmounts — on a loaded runner, after the fixed 20ms a step
+  // waits has already settled its act.
+  //
+  // Each poll is its OWN short act, never one act around the whole wait. Inside
+  // an act scope React queues every update and commits it only when the scope
+  // settles, so a dialog opened during a single wrapping act stayed uncommitted
+  // until the wait had timed out, however long the timeout. A settled act turn
+  // has committed whatever that timer queued, so the query after it reads the
+  // DOM the reader would see. The demand is unchanged: the element must mount,
+  // within a second.
   const shows = screen.shows;
-  await act(async () => {
-    await vi.waitFor(
-      () => {
-        expect(
-          document.querySelector(shows),
-          `${screen.name}: nothing matches ${shows}, so the row is not mounting what it is named for`,
-        ).not.toBeNull();
-      },
-      { timeout: 1000, interval: 20 },
-    );
-  });
+  const deadline = Date.now() + 1000;
+  while (!document.querySelector(shows) && Date.now() < deadline) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+  expect(
+    document.querySelector(shows),
+    `${screen.name}: nothing matches ${shows}, so the row is not mounting what it is named for`,
+  ).not.toBeNull();
 }
 
 describe('the accent counter', () => {

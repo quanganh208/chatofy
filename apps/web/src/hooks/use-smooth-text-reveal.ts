@@ -9,7 +9,7 @@ import {
   stepReveal,
   type RevealOptions,
   type RevealState,
-} from '@/lib/smooth-text-reveal';
+} from '@chatofy/realtime-client';
 
 export interface UseSmoothTextReveal {
   /** What to draw now. */
@@ -182,7 +182,8 @@ function createRevealController(
 
 /**
  * Types a transcript line in and morphs it on every change, grapheme by grapheme,
- * catching up by typing faster rather than by jumping. See `@/lib/smooth-text-reveal`.
+ * catching up by typing faster rather than by jumping. The engine is
+ * `smooth-text-reveal` in `@chatofy/realtime-client`, shared with the phone.
  */
 export function useSmoothTextReveal(
   target: string,

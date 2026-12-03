@@ -1,0 +1,110 @@
+# The identity .github/workflows/deploy-k8s.yml acts as: ServiceAccount
+# `deployer` in `chatofy`, bound to a Role in that namespace only. No
+# ClusterRole and no ClusterRoleBinding, so it has no API rights outside
+# `chatofy` (kube-system, nodes, CRDs, other namespaces). That it cannot reach
+# them through a pod depends on the namespace's Pod Security (below).
+#
+# Applied once by the operator with the admin kubeconfig, after namespace.yaml:
+#   kubectl apply -f deploy/k8s/deployer-rbac.yaml
+# then deploy/k8s/make-deployer-kubeconfig.sh mints a token for it: time-bound,
+# or with --no-expiry one held in the Secret deployer-token until it is deleted.
+#
+# What each rule is for:
+#   - deployments, services, jobs: the kinds the chatofy-service chart renders
+#     (a Deployment, its Service, the migrate hook Job). Helm creates, patches
+#     (server-side apply included) and deletes them, and its wait watches them.
+#   - replicasets, pods, events (read), pods/log (read): Helm's readiness wait,
+#     `kubectl rollout status`, and the logs of a failed migrate or backup job.
+#   - configmaps: Helm's release records. Every helm command against this
+#     namespace runs with HELM_DRIVER=configmap, so the release history lives
+#     in ConfigMaps instead of Secrets. That is why this Role has NO access to
+#     Secrets at all: with Helm's default driver it would need create, update,
+#     delete and list on every Secret in the namespace (Kubernetes RBAC cannot
+#     narrow by Secret type, and release names carry a revision number), which
+#     would expose the database URLs and the JWT signing key. The release
+#     records hold only chart values, and the chart refuses secret keys there.
+#   - cronjobs `pg-backup` (get): deploy/k8s/backup-schema.sh copies the infra
+#     chart's nightly backup pod spec into a one-shot per-schema Job.
+#
+# Not granted: NetworkPolicies, Ingress/IngressRoutes and the HelmChartConfig
+# (the chatofy-routing chart is installed by the operator, it needs
+# cluster-admin), the infra chart's StatefulSets, exec, port-forward, and
+# Secrets.
+#
+#   - configmaps also hold `deploy-holds` (deploy/k8s/deploy-hold.sh).
+#
+# These bounds hold only together with Pod Security `restricted` on the
+# namespace (namespace.yaml). Without it, a Deployment this account creates
+# could run privileged or mount a host path on a node, and from the server
+# node read the k3s token: the whole cluster. With it, its pods are non-root,
+# unprivileged, with every capability dropped and no host volumes. Never
+# apply this Role to a namespace without that label.
+#
+# Residual power, stated plainly: whoever can create a Deployment or a Job in
+# a namespace can start a pod that mounts any Secret there. This Role cannot
+# read Secrets through the API, but the token is still a credential for
+# everything that runs in `chatofy`, and is treated as one.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer
+  namespace: chatofy
+  labels:
+    app.kubernetes.io/name: deployer
+    app.kubernetes.io/part-of: chatofy
+# Its token is minted on demand (`kubectl create token --duration`, or the
+# Secret deployer-token with --no-expiry); no pod runs as this account, so
+# none gets a token mounted.
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deployer
+  namespace: chatofy
+  labels:
+    app.kubernetes.io/name: deployer
+    app.kubernetes.io/part-of: chatofy
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: ['']
+    resources: [services]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    resourceNames: [pg-backup]
+    verbs: [get]
+  - apiGroups: ['']
+    resources: [configmaps]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: ['']
+    resources: [pods, events]
+    verbs: [get, list, watch]
+  - apiGroups: ['']
+    resources: [pods/log]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: chatofy
+  labels:
+    app.kubernetes.io/name: deployer
+    app.kubernetes.io/part-of: chatofy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: deployer
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: chatofy

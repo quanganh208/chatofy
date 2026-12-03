@@ -6,8 +6,9 @@
  */
 
 import { useState } from 'react';
+import { AUTH_LIMITS } from '@chatofy/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { createTranslator, en, type MessageKey } from '@chatofy/i18n';
+import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
 import { readLinkToken } from '@/auth/deep-link-token';
 import { validateNewPassword } from '@/auth/register-form-state';
@@ -18,10 +19,10 @@ import { AuthError, AuthStatus } from '@/components/auth/auth-notice';
 import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/auth-screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-
-const t = createTranslator(en);
+import { useT } from '@/i18n/locale-provider';
 
 export default function ResetPasswordScreen() {
+  const t = useT();
   const router = useRouter();
   const { resetPassword } = useAuth();
   const { token: rawToken } = useLocalSearchParams<{ token?: string }>();
@@ -87,6 +88,7 @@ export default function ResetPasswordScreen() {
       <AuthForm>
         <AuthField
           label={t('web.auth.newPassword')}
+          hint={t('web.auth.passwordRequirement', { min: String(AUTH_LIMITS.minPassword) })}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -112,7 +114,7 @@ export default function ResetPasswordScreen() {
         />
       </AuthForm>
 
-      {error === 'mobile.auth.linkExpired' ? (
+      {error === 'common.auth.linkExpired' ? (
         <AuthFooter>
           <Button variant="link" onPress={() => router.replace('/forgot-password')}>
             <Text>{t('web.auth.sendResetLink')}</Text>

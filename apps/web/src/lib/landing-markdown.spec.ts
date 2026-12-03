@@ -65,6 +65,10 @@ describe.each([
     expect(markdown).toContain(`## ${messages['web.landing.meetingsTitle']}`);
   });
 
+  it('says where the extension is downloaded, as the landing tile does', () => {
+    expect(markdown).toContain(`](${ORIGIN}/extension)`);
+  });
+
   it('links absolutely, so an agent can follow it without the page', () => {
     for (const [, href] of markdown.matchAll(/\]\(([^)]+)\)/g)) {
       expect(href).toMatch(/^https:\/\//);
@@ -83,6 +87,10 @@ describe('llms.txt', () => {
 
   it('links the pricing twin, so an agent can find the prices without the page', () => {
     expect(text).toContain(`[${en['web.meta.pricing']}](${ORIGIN}/pricing.md)`);
+  });
+
+  it('links the extension twin, where the browser extension is downloaded', () => {
+    expect(text).toContain(`[${en['web.meta.extension']}](${ORIGIN}/extension.md)`);
   });
 });
 

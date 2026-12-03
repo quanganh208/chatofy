@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WsAdapter } from '@nestjs/platform-ws';
 import request from 'supertest';
@@ -7,31 +8,34 @@ import { App } from 'supertest/types';
 import { authSessionSchema, authTokenSchema } from '@chatofy/types';
 import * as argon2 from 'argon2';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
 import {
   USER_REPOSITORY,
   type UserRepository,
-} from '../src/modules/users/interfaces/user-repository.interface';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+} from '../src/services/identity/users/interfaces/user-repository.interface';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
   type MailSender,
-} from '../src/modules/mail/interfaces/mail-sender.interface';
-import { AVATAR_STORAGE } from '../src/modules/storage/interfaces/avatar-storage.interface';
-import { DisabledAvatarStorage } from '../src/modules/storage/disabled-avatar-storage';
+} from '../src/libs/mail/interfaces/mail-sender.interface';
+import { AVATAR_STORAGE } from '../src/libs/storage/interfaces/avatar-storage.interface';
+import { DisabledAvatarStorage } from '../src/libs/storage/disabled-avatar-storage';
 import {
   REDIS_CLIENT,
   type RedisClient,
-} from '../src/modules/redis/redis-client.provider';
+} from '../src/libs/redis/redis-client.provider';
 import {
   ROTATION_GRACE_SECONDS,
   familyKey,
   hashRefreshToken,
   tokenKey,
-} from '../src/modules/auth/refresh/refresh-token-secret';
-import { SessionTerminator } from '../src/modules/auth/session-terminator';
-import { RefreshTokenStore } from '../src/modules/auth/refresh/refresh-token.store';
+} from '../src/services/identity/auth/refresh/refresh-token-secret';
+import { SessionTerminator } from '../src/libs/session-revocation/session-terminator';
+import { RefreshTokenStore } from '../src/services/identity/auth/refresh/refresh-token.store';
 import { successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /**
  * Rotation against a REAL Redis and a REAL Postgres.
@@ -49,7 +53,7 @@ import { successBody } from './utils/response-body';
  */
 describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   let users: UserRepository;
   let redis: RedisClient;
 
@@ -75,7 +79,7 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
     app.useWebSocketAdapter(new WsAdapter(app));
     app.use(requestIdMiddleware);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     users = app.get<UserRepository>(USER_REPOSITORY);
     redis = app.get<RedisClient>(REDIS_CLIENT);
   });
@@ -121,6 +125,7 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
       await redis.del([...keys]);
     }
     await app.close();
+    await prisma.$disconnect();
   });
 
   /**
@@ -219,7 +224,56 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
 
     // And it really rotates, so this is one continuous proof rather than a
     // shape assertion that could pass against a token nothing accepts.
-    await refresh(token.refreshToken!).expect(200);
+    const renewed = await refresh(token.refreshToken!).expect(200);
+
+    // The renewal carries the LOGIN's primary sign-in time, not its own: a
+    // refresh proves a refresh token, never a password.
+    const jwt = app.get(JwtService);
+    const signedInAt = jwt.decode<{ auth_time?: number }>(
+      token.accessToken,
+    ).auth_time;
+    expect(signedInAt).toEqual(expect.any(Number));
+    expect(
+      await redis.hGet(
+        familyKey(await familyIdOf(token.refreshToken!)),
+        'authTime',
+      ),
+    ).toBe(String(signedInAt));
+    expect(
+      jwt.decode<{ auth_time?: number }>(
+        successBody(renewed, authTokenSchema).data.accessToken,
+      ).auth_time,
+    ).toBe(signedInAt);
+  });
+
+  it('renews a family written before auth time existed, as stale and without error', async () => {
+    const session = await signIn('pre-auth-time-family');
+    // A family minted by the previous release has no field at all.
+    await redis.hDel(
+      familyKey(await familyIdOf(session.refreshToken)),
+      'authTime',
+    );
+
+    const renewed = await refresh(session.refreshToken).expect(200);
+    const { accessToken } = successBody(renewed, authTokenSchema).data;
+    expect(
+      app.get(JwtService).decode<Record<string, unknown>>(accessToken),
+    ).not.toHaveProperty('auth_time');
+
+    // Still a working session everywhere else; only approving an extension
+    // asks for a fresh sign-in.
+    await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    const refused = await request(app.getHttpServer())
+      .post('/auth/extension/code')
+      .set('authorization', `Bearer ${accessToken}`)
+      .send({ codeChallenge: 'A'.repeat(43) })
+      .expect(403);
+    expect((refused.body as { error?: { code?: string } }).error?.code).toBe(
+      'REAUTH_REQUIRED',
+    );
   });
 
   it('rotates: the old token stops working and the new one works', async () => {
@@ -360,6 +414,51 @@ describe('Refresh token rotation against Redis + Postgres (e2e)', () => {
 
       expect(closed).toContain(session.userId);
       expect(await redis.hGet(familyKey(familyId), 'revoked')).toBe('1');
+    });
+
+    it('ends every access token issued before a reuse, but not the user`s other devices', async () => {
+      // The persisted half of reuse: the thief's already-minted access token
+      // dies with the family, while a sibling device renews once and carries
+      // on, inside the stamp's own second included.
+      const session = await signIn('reuse-stamp');
+      const sibling = await app
+        .get(RefreshTokenStore)
+        .issueFamily(session.userId);
+      mintedFamilies.push(sibling.familyId);
+      mintedTokens.push(sibling.refreshToken);
+
+      const first = successBody(
+        await refresh(session.refreshToken).expect(200),
+        authTokenSchema,
+      ).data;
+      const me = (token: string) =>
+        request(app.getHttpServer())
+          .get('/auth/me')
+          .set('authorization', `Bearer ${token}`);
+      await me(first.accessToken).expect(200);
+      if (first.refreshToken === undefined) throw new Error('no successor');
+      await refresh(first.refreshToken).expect(200);
+      await ageBeyondGrace(session.refreshToken);
+      await refresh(session.refreshToken).expect(401);
+
+      await me(first.accessToken).expect(401);
+      const renewed = successBody(
+        await refresh(sibling.refreshToken).expect(200),
+        authTokenSchema,
+      ).data;
+      await me(renewed.accessToken).expect(200);
+
+      const stamp = (await users.findAuthStateById(session.userId))
+        ?.sessionsRevokedAt;
+      expect(stamp).toBeInstanceOf(Date);
+      expect(stamp!.getTime() % 1000).toBe(0);
+      // Never backwards, and each revoke strictly after the last: a stamp in
+      // the past lands one second after the stored one.
+      const next = await users.revokeAllSessions(session.userId, new Date(0));
+      expect(next).toEqual(new Date(stamp!.getTime() + 1000));
+      expect(
+        (await users.findAuthStateById(session.userId))?.sessionsRevokedAt,
+      ).toEqual(next);
     });
 
     it('does NOT close sockets for an orphaned token', async () => {

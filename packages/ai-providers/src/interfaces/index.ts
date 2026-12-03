@@ -5,6 +5,7 @@ export type {
   LlmCallKind,
   LlmCallListener,
   LlmCallPurpose,
+  PolishRejection,
 } from './llm-call-event.js';
 export type {
   HomophoneRepairRequest,
@@ -22,6 +23,8 @@ export type {
   SttProviderConfig,
   SttTranscriptResult,
   SttTranscriptEvent,
+  SttIdentifyOptions,
+  SttIdentifyResult,
   SttProvider,
   ServedLanguages,
 } from './stt-provider.js';

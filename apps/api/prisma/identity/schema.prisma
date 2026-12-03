@@ -1,0 +1,93 @@
+// The identity service's models and the one migration chain for its schema
+// (./migrations). Dev, CI and every deployment migrate it with
+// `prisma migrate deploy --config prisma/identity/prisma.config.ts`.
+//
+// The client compiles with the service (nest build) instead of living in
+// node_modules, so each service image ships only its own.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/services/identity/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  name              String?
+  // Null for a Google-first account that never chose a password. Its presence is
+  // what the Google linking policy reads to refuse a silent takeover.
+  passwordHash      String?
+  // Google's stable subject claim. Unique so one Google identity cannot be
+  // attached to two rows.
+  googleSub         String?   @unique
+  // When the password behind this row last changed, stamped from the app clock
+  // and ceiled to the next whole second. Every access token whose `iat` falls
+  // strictly before it is refused — on HTTP, at the WebSocket upgrade, and on
+  // sockets already open. Null means the password has never been reset, which is
+  // every row until one is.
+  //
+  // Deliberately not `@updatedAt`: that flips on any write, so editing a display
+  // name would sign the user out everywhere.
+  passwordChangedAt DateTime?
+  /// Every access token issued before this is revoked (refresh-token reuse).
+  sessionsRevokedAt DateTime?
+  // The language this account's MAIL is written in.
+  //
+  // `User.preferredLanguage` was dropped in c9c8e6a because nothing read it and
+  // nothing could write it — with the note that adding it back when a settings
+  // screen exists is a migration. This is that migration, under the name the rest
+  // of the system already uses.
+  //
+  // It is not a display setting. Which language the web UI renders in lives in a
+  // cookie and needs no row; this column exists because mail is composed when no
+  // browser is present to ask. The switcher writes both, so they do not drift.
+  //
+  // `String` with a default rather than an enum: the api validates against
+  // `LOCALES` at the boundary, and an enum migration for a list that grows (en, vi, zh so far)
+  // is more ceremony than it earns. The default is what makes this additive —
+  // every existing row is valid without a backfill query.
+  locale            String    @default("en")
+  // The R2 object key for this account's avatar, or null for none.
+  //
+  // A KEY, not a URL. The public origin is configuration — moving the bucket
+  // behind a different domain must not be a data migration — so the key is what
+  // is durable and `toUserContract` composes the URL from it at the boundary.
+  avatarKey         String?
+  // When this row's avatar last changed by ANY means: the account holder set one,
+  // removed one, or a Google picture was imported on first sign-in.
+  //
+  // Null is the only state that permits an import. A null `avatarKey` cannot carry
+  // that meaning on its own — removing an avatar produces the same null as never
+  // having had one, and re-importing over a deliberate removal would leave a Google
+  // user no way to have no picture.
+  //
+  // Deliberately not `@updatedAt`, for the reason `passwordChangedAt` gives: that
+  // flips on any write, so renaming an account would re-open the import.
+  avatarChangedAt   DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  preferences       UserPreferences?
+}
+
+// One account's preferences, shared by web, mobile and the extension.
+//
+// A single JSON document rather than columns: the shape is the contract's
+// (`userPreferencesSchema` in @chatofy/types), it is read field-tolerantly by
+// `parseUserPreferences`, and a field added there must not need a migration
+// here. The API validates the whole merged document on every write and holds it
+// under `PREFERENCES_LIMITS.MAX_DOCUMENT_BYTES`.
+//
+// No row means "defaults": an account that never changed anything costs nothing.
+// Reset to defaults empties the row (`{}`) rather than deleting it, so
+// `updatedAt` — the version clients compare — only ever moves forward.
+model UserPreferences {
+  userId    String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

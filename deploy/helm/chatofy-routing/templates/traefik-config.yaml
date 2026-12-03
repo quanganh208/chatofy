@@ -1,0 +1,34 @@
+{{- if .Values.traefik.manageConfig }}
+# Overrides values of the Traefik that k3s installs:
+# - a ClusterIP Service, so ServiceLB publishes nothing on the nodes and the
+#   only way in is cloudflared over the cluster network;
+# - X-Forwarded-For kept only from the cloud node's pod CIDR (cloudflared) and
+#   overwritten from anyone else, so the services' TRUST_PROXY_HOPS holds.
+{{- if not (eq .Values.traefik.serviceType "ClusterIP") }}
+{{- fail "traefik.serviceType must be ClusterIP: a node-published Traefik lets clients arrive from trusted pod addresses" }}
+{{- end }}
+{{- if empty .Values.traefik.trustedIPs }}
+{{- fail "traefik.trustedIPs is required: the cloud node's pod CIDR" }}
+{{- end }}
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: {{ .Values.traefik.namespace }}
+  labels:
+    app.kubernetes.io/name: chatofy-routing
+    app.kubernetes.io/part-of: chatofy
+spec:
+  valuesContent: |-
+    # The chart k3s bundles (traefik 41.x) reads the Service type from
+    # service.spec.type; a top-level service.type is ignored and the Service
+    # stays LoadBalancer, with node ports open on every node.
+    service:
+      spec:
+        type: {{ .Values.traefik.serviceType }}
+    ports:
+      web:
+        forwardedHeaders:
+          trustedIPs:
+            {{- toYaml .Values.traefik.trustedIPs | nindent 12 }}
+{{- end }}

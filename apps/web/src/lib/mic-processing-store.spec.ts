@@ -3,17 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MIC_PROCESSING } from '@chatofy/types';
 import {
   MIC_PROCESSING_STORAGE_KEY,
-  carryLegacyMicProcessing,
   loadMicProcessing,
   saveMicProcessing,
   subscribeMicProcessing,
 } from './mic-processing-store';
-
-/**
- * The microphone chain stays on the device, and a device that had one set before
- * preferences moved to the account keeps it.
- */
-const LEGACY = 'chatofy.translate-settings';
 
 beforeEach(() => {
   localStorage.clear();
@@ -65,33 +58,5 @@ describe('the microphone chain', () => {
     expect(listener).toHaveBeenCalledOnce();
     expect(loadMicProcessing().autoGainControl).toBe(false);
     unsubscribe();
-  });
-});
-
-describe('the chain an older build kept inside its settings', () => {
-  const legacy = { textSize: 4, micProcessing: { echoCancellation: false } };
-
-  it('is read while the new key is absent', () => {
-    localStorage.setItem(LEGACY, JSON.stringify(legacy));
-    expect(loadMicProcessing().echoCancellation).toBe(false);
-  });
-
-  it('is carried to its own key once, and not over a newer choice', () => {
-    localStorage.setItem(LEGACY, JSON.stringify(legacy));
-    carryLegacyMicProcessing();
-    expect(JSON.parse(localStorage.getItem(MIC_PROCESSING_STORAGE_KEY)!)).toEqual({
-      ...DEFAULT_MIC_PROCESSING,
-      echoCancellation: false,
-    });
-
-    saveMicProcessing(DEFAULT_MIC_PROCESSING);
-    carryLegacyMicProcessing();
-    expect(loadMicProcessing()).toEqual(DEFAULT_MIC_PROCESSING);
-  });
-
-  it('carries nothing when the old settings held no chain', () => {
-    localStorage.setItem(LEGACY, JSON.stringify({ textSize: 4 }));
-    carryLegacyMicProcessing();
-    expect(localStorage.getItem(MIC_PROCESSING_STORAGE_KEY)).toBeNull();
   });
 });

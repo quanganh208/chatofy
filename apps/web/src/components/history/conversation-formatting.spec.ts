@@ -6,6 +6,7 @@ import {
   durationMinutes,
   formatTime,
   formatTimeRange,
+  groupByDay,
 } from './conversation-formatting';
 
 /**
@@ -88,5 +89,21 @@ describe('formatTimeRange', () => {
     expect(formatTimeRange(conversation, 'en', createTranslator(en))).toBe(
       `${formatTime(conversation.startedAt, 'en')}–${formatTime(conversation.endedAt, 'en')}`,
     );
+  });
+});
+
+describe('groupByDay heading', () => {
+  // A day far enough back to be neither "Today" nor "Yesterday".
+  const old = conversation(
+    new Date(2020, 2, 5, 12).toISOString(),
+    new Date(2020, 2, 5, 12, 5).toISOString(),
+  );
+
+  it('spells the month out in Vietnamese', () => {
+    expect(groupByDay([old], 'vi')[0]?.label).toBe('Thứ Năm, 5 tháng 3');
+  });
+
+  it('keeps the short month in English', () => {
+    expect(groupByDay([old], 'en')[0]?.label).toBe('Thursday, Mar 5');
   });
 });

@@ -25,18 +25,24 @@ import {
   type MeetingMinutesDraft,
 } from '@chatofy/ai-providers';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { PrismaConferenceMinutesStore } from '../src/modules/conference/stores/prisma-conference-minutes.store';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { ConferencePrismaService } from '../src/services/conference/prisma/conference-prisma.service';
+import { PrismaConferenceMinutesStore } from '../src/services/conference/conference/stores/prisma-conference-minutes.store';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 
 describe('Conference minutes (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
+  // Conference rows go through conference's own client, as the code under test does.
+  let conferenceDb: ConferencePrismaService;
   let owner: Identity;
   let guest: Identity;
   let stranger: Identity;
@@ -74,7 +80,8 @@ describe('Conference minutes (db-e2e)', () => {
     app.use(requestIdMiddleware);
     await app.init();
 
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
+    conferenceDb = app.get(ConferencePrismaService);
     owner = await registerAndLogin(app, {
       email: `owner-${run}@db-e2e.example.com`,
     });
@@ -88,9 +95,12 @@ describe('Conference minutes (db-e2e)', () => {
 
   afterAll(async () => {
     // Participants, turns and minutes all cascade with their conference.
-    await prisma.conference.deleteMany({ where: { ownerId: owner.userId } });
+    await conferenceDb.conference.deleteMany({
+      where: { ownerId: owner.userId },
+    });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   beforeEach(() => {
@@ -152,11 +162,11 @@ describe('Conference minutes (db-e2e)', () => {
 
   it('keeps a turn translated into several languages, and still writes minutes from it', async () => {
     const id = await room();
-    const speaker = await prisma.conferenceParticipant.findFirstOrThrow({
+    const speaker = await conferenceDb.conferenceParticipant.findFirstOrThrow({
       where: { conferenceId: id, sourceLanguage: 'vi' },
       select: { id: true },
     });
-    const turn = await prisma.conferenceTurn.create({
+    const turn = await conferenceDb.conferenceTurn.create({
       data: {
         conferenceId: id,
         participantId: speaker.id,
@@ -167,7 +177,7 @@ describe('Conference minutes (db-e2e)', () => {
       select: { id: true },
     });
 
-    const stored = await prisma.conferenceTurn.findUniqueOrThrow({
+    const stored = await conferenceDb.conferenceTurn.findUniqueOrThrow({
       where: { id: turn.id },
       select: { translations: true },
     });
@@ -210,7 +220,7 @@ describe('Conference minutes (db-e2e)', () => {
       .send({})
       .expect(201);
 
-    const stored = await prisma.conferenceMinutes.findUniqueOrThrow({
+    const stored = await conferenceDb.conferenceMinutes.findUniqueOrThrow({
       where: { conferenceId: id },
       include: { actionItems: true },
     });
@@ -339,10 +349,10 @@ describe('Conference minutes (db-e2e)', () => {
       .send({})
       .expect(201);
 
-    await prisma.conference.delete({ where: { id } });
+    await conferenceDb.conference.delete({ where: { id } });
 
     await expect(
-      prisma.conferenceMinutes.count({ where: { conferenceId: id } }),
+      conferenceDb.conferenceMinutes.count({ where: { conferenceId: id } }),
     ).resolves.toBe(0);
   });
 
@@ -362,7 +372,7 @@ describe('Conference minutes (db-e2e)', () => {
 
     const speakers = await Promise.all(
       [owner, guest].map((who, i) =>
-        prisma.conferenceParticipant.create({
+        conferenceDb.conferenceParticipant.create({
           data: {
             conferenceId: id,
             userId: who.userId,
@@ -375,7 +385,7 @@ describe('Conference minutes (db-e2e)', () => {
       ),
     );
     for (const [i, text] of said.entries()) {
-      await prisma.conferenceTurn.create({
+      await conferenceDb.conferenceTurn.create({
         data: {
           conferenceId: id,
           participantId: speakers[i % 2]!.id,
@@ -384,7 +394,7 @@ describe('Conference minutes (db-e2e)', () => {
         },
       });
     }
-    await prisma.conference.update({
+    await conferenceDb.conference.update({
       where: { id },
       data: {
         status: 'ended',

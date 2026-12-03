@@ -1,36 +1,41 @@
-import { StyleSheet, View } from 'react-native';
+/**
+ * A state that holds while it is true — readiness, a paused microphone, a load that
+ * failed — said in the page rather than in a toast (design guidelines, the shape
+ * table under "The app frame").
+ *
+ * A hairline region with a leading icon. An error is drawn in the `live` colour and
+ * announced as an alert; information stays in the text colours.
+ */
+
+import { View } from 'react-native';
+import { CircleAlert, Info } from 'lucide-react-native';
+import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { space, radius, fontSize } from '@chatofy/ui';
-import { useTheme } from '@/providers/theme-provider';
+import { cn } from '@/lib/utils';
 
 interface InlineNoticeProps {
   message: string;
-  /** `error` is announced to screen readers as an alert; `info` is plain text. */
   tone?: 'error' | 'info';
 }
 
-/** A short line of feedback under a form or above a list; text on the ground, not a card. */
 export function InlineNotice({ message, tone = 'info' }: InlineNoticeProps) {
-  const { colors } = useTheme();
   const isError = tone === 'error';
   return (
     <View
-      style={[styles.box, { borderColor: isError ? colors.destructive : colors.border }]}
       accessibilityRole={isError ? 'alert' : undefined}
+      className={cn(
+        'flex-row items-start gap-2 rounded-md border px-4 py-2',
+        isError ? 'border-live bg-live-subtle' : 'border-border bg-card',
+      )}
     >
-      <Text style={[styles.text, { color: isError ? colors.destructive : colors.text }]}>
+      <Icon
+        as={isError ? CircleAlert : Info}
+        size={16}
+        className={cn('mt-1', isError ? 'text-live' : 'text-muted-foreground')}
+      />
+      <Text className={cn('flex-1 text-sm leading-5', isError ? 'text-live' : 'text-foreground')}>
         {message}
       </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  box: {
-    borderLeftWidth: 3,
-    paddingLeft: space.md,
-    paddingVertical: space.xs,
-    borderRadius: radius.sm,
-  },
-  text: { fontSize: fontSize.sm },
-});

@@ -1,6 +1,6 @@
 // Reference for the server's within-turn speaker split, driven offline.
 //
-// `apps/api/src/modules/translate/session/speaker-change-split.ts` decides
+// `apps/api/src/services/realtime-translate/translate/session/speaker-change-split.ts` decides
 // whether one captured turn actually holds two voices and, if so, where to cut
 // it. `SPLIT_COSINE` — the cosine below which the next piece is judged a
 // different voice — is module-private since the pluggable-languages merge, so
@@ -31,7 +31,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BENCH_ROOT = resolve(HERE, '..');
 const REPO_ROOT = resolve(BENCH_ROOT, '..', '..');
-const SOURCE = resolve(REPO_ROOT, 'apps/api/src/modules/translate/session/speaker-change-split.ts');
+const SOURCE = resolve(
+  REPO_ROOT,
+  'apps/api/src/services/realtime-translate/translate/session/speaker-change-split.ts',
+);
 const CACHE_DIR = resolve(BENCH_ROOT, '.cache');
 
 /**

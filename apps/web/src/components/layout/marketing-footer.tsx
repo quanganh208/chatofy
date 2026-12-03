@@ -14,10 +14,11 @@ type FooterLink = { label: string } & (
 /**
  * The public footer: the mark, then four short columns.
  *
- * Every link goes somewhere that exists. Product is the three public-facing routes
+ * Every link goes somewhere that exists. Product is the four public-facing routes
  * (the translator and meetings bounce a signed-out visitor to sign in, which is the
- * right answer for them). "On this page" is the landing's own sections, absolute so they
- * still land on `/` when this footer is drawn on `/pricing`. Resources are the
+ * right answer for them; `/extension` is where the browser extension is downloaded).
+ * "On this page" is the landing's own sections, absolute so they still land on `/` when
+ * this footer is drawn on `/pricing`. Resources are the
  * machine-readable twins the pages already advertise — `/llms.txt`, `/index.md`,
  * `/pricing.md` — plain anchors, because they are files rather than routes. There are no
  * legal pages, social accounts or company links, because there are none to point at.
@@ -33,8 +34,9 @@ export async function MarketingFooter() {
       title: t('web.landing.footerProduct'),
       links: [
         { kind: 'route', href: '/translate/one-way', label: t('common.nav.translate') },
-        { kind: 'route', href: '/conference', label: t('web.chrome.navConference') },
+        { kind: 'route', href: '/conference', label: t('common.nav.meetings') },
         { kind: 'route', href: '/pricing', label: t('web.pricing.title') },
+        { kind: 'route', href: '/extension', label: t('web.extensionPage.navLabel') },
       ],
     },
     {

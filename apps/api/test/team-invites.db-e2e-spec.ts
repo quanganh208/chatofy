@@ -27,18 +27,26 @@ import {
   teamResponseSchema,
 } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
   MailBudgetClass,
   MailPurpose,
   type MailDispatch,
   type MailSender,
-} from '../src/modules/mail/interfaces/mail-sender.interface';
-import { mintInviteToken } from '../src/modules/teams/invites/team-invite-token';
+} from '../src/libs/mail/interfaces/mail-sender.interface';
+import { mintInviteToken } from '../src/services/workspace/teams/invites/team-invite-token';
+import {
+  IDENTITY_CLIENT,
+  type IdentityClientPort,
+} from '../src/libs/identity-client/identity-client.port';
+import { IdentityUnavailableError } from '../src/libs/identity-client/identity-unavailable.error';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
 import { errorBody, successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /** Namespaced per run so a reused database does not collide with itself. */
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
@@ -49,7 +57,7 @@ const ago = (ms: number) => new Date(Date.now() - ms);
 
 describe('Team invites (db-e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   const identities: Identity[] = [];
   let O: Identity;
   let A: Identity;
@@ -82,7 +90,7 @@ describe('Team invites (db-e2e)', () => {
     app.use(requestIdMiddleware);
     await app.init();
 
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     O = await who('owner');
     A = await who('admin');
     M = await who('member');
@@ -109,6 +117,7 @@ describe('Team invites (db-e2e)', () => {
     });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   beforeEach(() => {
@@ -471,6 +480,27 @@ describe('Team invites (db-e2e)', () => {
     });
     return { row, token };
   }
+
+  it('an identity outage refuses the invite before anything is written or mailed', async () => {
+    const identity = app.get<IdentityClientPort>(IDENTITY_CLIENT);
+    const outage = vi
+      .spyOn(identity, 'profilesByIds')
+      .mockRejectedValue(new IdentityUnavailableError('test outage'));
+    const email = emailFor('during-outage');
+    const mailsBefore = sentMail.length;
+    try {
+      // A 503 (the filter masks every 5xx code but one to INTERNAL_ERROR).
+      await call(A, 'post', `/teams/${T}/invites`)
+        .send({ email, role: 'member' })
+        .expect(503);
+    } finally {
+      outage.mockRestore();
+    }
+    // Every identity read happens before the transaction, so an outage leaves
+    // no invite whose one-time token could never be mailed.
+    expect(await prisma.teamInvite.count({ where: { email } })).toBe(0);
+    expect(sentMail.slice(mailsBefore).some((m) => m.to === email)).toBe(false);
+  });
 
   async function acceptedAt(token: string): Promise<Date | null> {
     const row = await prisma.teamInvite.findUniqueOrThrow({

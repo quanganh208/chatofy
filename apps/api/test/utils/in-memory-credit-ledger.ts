@@ -4,8 +4,8 @@ import {
   billingMonthKey,
   billingMonthStart,
   nextBillingMonthStart,
-} from '../../src/modules/credits/billing-period';
-import { summarizeBalance } from '../../src/modules/credits/credit-balance';
+} from '../../src/services/billing/credits/billing-period';
+import { summarizeBalance } from '../../src/services/billing/credits/credit-balance';
 import {
   LedgerUnavailableError,
   type CloseState,
@@ -21,17 +21,17 @@ import {
   type RefundResult,
   type SettleInput,
   type SettleState,
-} from '../../src/modules/credits/credit-ledger.port';
+} from '../../src/services/billing/credits/credit-ledger.port';
 import {
   LEASE_AUDIO_SECONDS,
   LEASE_GRACE_MS,
-} from '../../src/modules/credits/credit-pricing';
+} from '../../src/libs/credit-pricing/credit-pricing';
 import {
   allocate,
   assertCreditSeconds,
   distributeRelease,
   type LeaseReserve,
-} from '../../src/modules/credits/credit-spend';
+} from '../../src/services/billing/credits/credit-spend';
 
 interface Grant {
   id: string;

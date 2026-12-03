@@ -1,11 +1,16 @@
-// What one window of the API log cost: cloud LLM calls and billed tokens per
-// turn, by kind and lane, plus the waste the cuts in this directory target.
+// What one window of the service logs cost: cloud LLM calls and billed tokens
+// per turn, by kind and lane, plus the waste the cuts in this directory target.
 //
-//   docker logs chatofy_prod_api --since <ISO> --until <ISO> 2>&1 \
+//   for svc in realtime-translate workspace conference; do
+//     kubectl -n chatofy logs deploy/$svc --since-time=<start> --timestamps
+//   done | node benchmarks/utc-log-timestamps.mjs | sort -s -k1,1 | awk -v end=<end> '$1 < end' \
 //     | node benchmarks/call-budget/analyze.mjs > results/<tag>/summary.md
 //
+// (README "Running it": kubectl logs has no --until, so awk cuts the end; the
+// stamps are normalised to UTC first because nodes stamp in their own zones.)
+//
 // Reads stdin, writes Markdown to stdout, writes nothing to disk. It parses the
-// `llm kind=…` lines `apps/api/src/modules/translate/providers/llm-call-log.ts`
+// `llm kind=…` lines `apps/api/src/libs/ai-provider-registry/llm-call-log.ts`
 // writes, the `TurnMetricsRecorder` turn lines, and the existing correction
 // lines. No line carries transcript text, so neither does this report.
 import { fileURLToPath } from 'node:url';

@@ -110,6 +110,27 @@ Also dual-built via tsup for frontend+Node compatibility.
 - **API imports** pull from root barrel only (`@chatofy/types`, NOT subpaths like `@chatofy/types/http`). Ensures consistency; NestJS uses `moduleResolution: "node"` which ignores TypeScript `exports` subpaths.
 - **Output schemas stay permissive** (e.g., don't require all fields) so legacy API responses don't break client parsing. Input schemas strict (validate format, required fields).
 
+### Internal service events
+
+Services publish events for each other on Redis streams, one stream per type (`chatofy:events:<type>`). The contracts are in `packages/types/src/internal/service-events.ts`, exported from `@chatofy/types/internal` and never from the root barrel.
+
+- **Entry:** each stream entry holds one JSON envelope `{ id, type, occurredAt, payload }` in its `event` field. `SERVICE_EVENTS` maps every type to its payload schema.
+- **Publisher:** `StreamPublisher` (`apps/api/src/libs/event-streams/`) validates the payload before `XADD`. It trims to about 20k entries per stream, about 9 MiB, measured: acknowledged entries stay, so each stream sits near that size for good. With Redis down it rejects at once, and the caller decides what a lost event costs.
+- **Consumer:** `StreamConsumer` reads as one member of a consumer group, on its own duplicated connection.
+  - Delivery is at least once: a batch is acknowledged only after its handler resolves, so handlers must be idempotent.
+  - A failed batch, or one left behind by a dead consumer, is claimed again once 60 s idle, checked every 30 s.
+  - A stream or group deleted under it is recreated.
+  - `stop()` finishes a batch in hand but waits at most 5 s.
+  - A consumer that stops with nothing pending removes its own name from the group.
+  - A malformed entry is logged and acknowledged.
+  - A new group starts from the beginning of the stream.
+- **`llm-call.recorded`:** every LLM call row gets its id where it is recorded.
+  - The monolith writes rows straight to `LlmCallRecord`.
+  - A split service that makes paid calls binds `StreamLlmCallSink` (`StreamLlmCallSinkModule`), which publishes them. During a Redis outage it keeps only the unsent rows, in the same capped buffer, and retries on the timer. The schema bounds every integer to Postgres `integer`, so a row it accepts cannot be refused by the insert.
+  - Split billing runs `LlmCallConsumer` as group `billing` and inserts with `skipDuplicates`, so a redelivered row is written once. A failed insert leaves the batch pending.
+  - `requireSplitEnv` refuses a split service unless `EVENT_TRANSPORT=redis-stream`.
+- **Shutdown order:** the shared Redis connection closes in `onApplicationShutdown`, after every `onModuleDestroy`. So a final flush or ack written in `onModuleDestroy` still reaches Redis.
+
 ---
 
 ## Response Envelope Architecture
@@ -279,7 +300,7 @@ different axis entirely, see below.
 
 ### What a turn decides, and in what order
 
-**`TurnLanguagePlan`** (`apps/api/src/modules/translate/session/turn-language-plan.ts`) is what one turn does, language-wise: the conversation's full language set, what the turn was
+**`TurnLanguagePlan`** (`apps/api/src/services/realtime-translate/translate/session/turn-language-plan.ts`) is what one turn does, language-wise: the conversation's full language set, what the turn was
 actually spoken in (`sourceLanguages`), every language it must be translated
 into (`targets`), which one its audio is recognised in (`recognition`, today
 always `sourceLanguages[0]` — one STT engine per language cannot read a mixed
@@ -330,7 +351,7 @@ any language the turn may turn out to be in is one the engines serve. The
 speaker role follows the decided language (`speakerRoleFor` on
 `plan.recognition`), not the voice.
 
-**`LanguageIdentifier`** (`apps/api/src/modules/translate/session/language-identifier.ts`) is the DI seam `planForPair` asks which language(s) a
+**`LanguageIdentifier`** (`apps/api/src/services/realtime-translate/translate/session/language-identifier.ts`) is the DI seam `planForPair` asks which language(s) a
 declared turn was spoken in, with the language the CLIENT declared, not with
 audio. `DeclaredLanguageIdentifier` is still the only implementation, bound to
 `LANGUAGE_IDENTIFIER` in `translate.module.ts` and used as `TurnSession`'s
@@ -361,8 +382,18 @@ set, so a pair with zh stays declared one-way. On the web the modes are two
 pages: `/translate/one-way` sends `declared` or `detect` (Auto-detect leads its
 source list, offered only into vi or en), and `/translate/two-way` sends
 `twoWay: true`, with zh listed but not pickable. Each page stores its own pair
-(`apps/web/src/lib/translate-settings.ts`). The choice of identifier and the
-numbers are in `benchmarks/lid/README.md` and the development journey.
+(`apps/web/src/lib/translate-settings.ts`). The extension offers the same
+Auto-detect into vi or en for the meeting's audio, and the account's
+`pairs.extension` is a `sessionLanguagePairSchema` so it can store
+`{ source: 'detect', target }`; a build that reads it with
+`languagePairSchema` falls back to the default pair for that field only. Its
+outbound leg (the reader's own microphone) never detects: it runs
+`outboundPairOf(pair)` (`apps/extension/src/outbound-language-pair.ts`), the
+target into the other of vi/en, because the reader's language is the one the
+meeting is read in. The rules `canAutoDetectInto` and `representablePair` live in
+`packages/types/src/domain/languages.ts`, shared by web and the extension. The
+choice of identifier and the numbers are in `benchmarks/lid/README.md` and the
+development journey.
 
 **Admission** is decided once per start, by `admitLanguageMode`
 (`providers/speech-language-support.ts`). Identification is used only when the
@@ -397,6 +428,56 @@ are full. `LidAdmission` (`session/lid-admission.ts`) admits one identifying
 socket per user and `MAX_LID_SOCKETS` in the process. Over the cap a two-way
 start runs declared with `modeReason: 'lid_capacity'`, and a detect start is
 refused with `detail: 'lid_capacity'`.
+
+**Wrong-pair hint.** A declared session never identifies its turns, so a
+client capturing someone else's speech on a pair picked in advance (the
+extension, on a meeting tab) cannot tell a wrong pick from bad translations.
+`sessionOptions.languageMismatchHint: true` asks the server to watch for it,
+and `server.language.mismatch` — `{ detected, languagePair }`, connection-level,
+no turn ids — is the answer. `LanguageMismatchWatch`
+(`session/language-mismatch-watch.ts`) runs it:
+
+- **Who is watched.** Only a start that asked, admitted `declared`, not
+  `twoWay`, with both sides in `IDENTIFIABLE_LANGUAGES` (`watchedPair`). Detect
+  and two-way sessions already identify every turn; a zh pair cannot be told
+  apart reliably. Web and mobile never ask, so they never receive the event.
+- **Off the turn's path.** After a turn's line is out, the service hands its
+  audio to the watch and does not wait. The watch asks the sidecar's
+  identify-only route (`pipeline.identifyLanguage`, `POST /identify` with both
+  languages as `candidates` and a Silero floor): the language model alone, no
+  decode. A sidecar without the route (404/405) is asked through
+  `pipeline.transcribe` with the same candidates instead, whose text is thrown
+  away; identification off (409) is no evidence on either route. The turn's
+  declared decode, translation and speech are unchanged.
+- **What counts.** Turns with at least `MISMATCH_MIN_SPEECH_MS` (2 s) of audio
+  and of the identifier's own `lidSpeechMs`. Under 1.5 s Vietnamese is
+  identified right ~62% of the time, at or over it ~98%
+  (`benchmarks/lid/results/conv-r4-v5`). `MISMATCH_STREAK` (3) consecutive
+  turns identified as the pair's target at `LID_CONFIDENT_AT` (0.9) or above
+  send the hint; a turn identified as the source, or the target below that
+  confidence, resets the run. An unidentified answer (sidecar busy, under the
+  floor) counts for nothing.
+- **Turns that decoded to nothing count too.** On a wrong pair the declared
+  recognizer mostly answers empty rather than wrong (a replay of Vietnamese
+  on en→vi: 6 of 7 turns), so a turn that decoded to nothing
+  (`EmptyTranscriptException`, sent as `turn_failed` / `no_speech`) is checked
+  as well, after its failure is sent and on the same floor, caps and streak as
+  a decoded turn. That is usually a turn that cleared the speech gate, but a
+  sidecar that reports no `speechMs` throws it ungated too; there the identify
+  call's own 2 s Silero floor answers a short or silent turn with no
+  identification, which counts for nothing. The empty decode is no evidence by
+  itself; the identification alone extends or breaks the run. A turn the
+  speech gate refused (`NoSpeechDetectedException`, under
+  `STT_MIN_SPEECH_MS`) is never checked: it cannot clear the 2 s floor.
+- **Bounds.** At most once per connection and declared pair (a reconnect
+  carries the state over in `adoptConversation`; a new pair starts afresh). One
+  check per connection and `MISMATCH_MAX_IN_FLIGHT` (1) in the process at a
+  time, so the hint never holds more than one sidecar lane; a turn that finds
+  the slot taken is not checked. The watch stops after `MISMATCH_MAX_CHECKS`
+  (20) identified turns without a hint, and skips every turn while the engine
+  cannot identify both languages.
+
+The server never changes the pair: what to do with the hint is the client's.
 
 **Other transports.** REST `POST /translate` keeps `languagePairSchema`, so a
 detect source is a 400.
@@ -445,9 +526,10 @@ parses: `sessionOptions.twoWay`, `sessionOptions.voices`,
 `sessionOptions.voiceByLanguage`,
 `server.session.ready.mode`/`modeReason` (absent reads as `declared`),
 `language` on `server.transcript.partial`/`.delta` (present only once a decided
-turn has locked), and `server.error.detail`. The sidecar side (`candidates`,
+turn has locked), `server.error.detail`, and the opt-in pair
+`sessionOptions.languageMismatchHint` / `server.language.mismatch`. The sidecar side (`candidates`,
 `languageConfidence`, `lidSpeechMs`, the `400`/`409` rules, `lidLanguages` on
-`/healthz`) is documented in
+`/healthz`, the identify-only `POST /identify`) is documented in
 [`services/local-stt/README.md`](../../services/local-stt/README.md#candidates).
 
 **One switch.** The sidecar's `LOCAL_STT_LID` defaults on, in development and
@@ -488,7 +570,7 @@ outside the registry separately (`unknown`) rather than trusting
 sidecar-reported text as a language code; `SpeechLanguageSupport` logs those,
 and only when the served set changes.
 
-**`SpeechLanguageSupport`** (`apps/api/src/modules/translate/providers/speech-language-support.ts`) is the class with real state in this design: it probes
+**`SpeechLanguageSupport`** (`apps/api/src/services/realtime-translate/translate/providers/speech-language-support.ts`) is the class with real state in this design: it probes
 both configured providers' `supportedLanguages()` at boot (never awaited —
 a slow or absent sidecar cannot hold the API from starting) and re-probes at
 most once every 60 seconds, caching the answer between turns.
@@ -520,11 +602,12 @@ compatibility shim that filled one from the other
 (`language-fields-compat.ts`). That was safe to do at once because the only
 extension builds that exist are the maintainer's own (see
 `docs/deployment-guide.md`), so no store build could still be sending the old
-shape; a browser tab opened before the deploy is refused and recovers on
-reload. On the socket that refusal is emitted, not thrown: a start carrying any
-`direction` key gets `server.error` with code
-`client_outdated`, because a thrown one reaches the client as silence and the
-stale page would hang in "connecting". The REST `POST /translate` response keeps a `targetText` field: it is
+shape. On the socket, a start that still carries `direction` without a
+`languagePair` fails the schema parse, and a thrown parse error reaches the
+client as silence, so a page that old hangs in "connecting" until it is
+reloaded; a `direction` beside a `languagePair` is ignored. The dedicated
+`client_outdated` refusal that used to answer it was removed once no client
+from before the change remained in use. The REST `POST /translate` response keeps a `targetText` field: it is
 that call's one translation, not the legacy turn field. Glossary entries were
 already language-keyed (`translationMapSchema(glossaryTermSchema)`), and an old
 `{vi, en}` object is a valid instance of that type.

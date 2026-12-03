@@ -12,17 +12,20 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { CREDIT_SECONDS_PER_CREDIT, type ServerEvent } from '@chatofy/types';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
-import { AiProvidersFactory } from '../src/modules/translate/providers/ai-providers.factory';
-import { encodePcm16Wav } from '../src/modules/translate/audio/wav-codec';
-import { billingMonthKey } from '../src/modules/credits/billing-period';
+import { AiProvidersFactory } from '../src/libs/ai-provider-registry/ai-providers.factory';
+import { encodePcm16Wav } from '../src/services/realtime-translate/translate/audio/wav-codec';
+import { billingMonthKey } from '../src/services/billing/credits/billing-period';
 import {
   CREDIT_LEDGER,
   type CreditLedgerPort,
-} from '../src/modules/credits/credit-ledger.port';
-import { CreditLeaseReaper } from '../src/modules/credits/credit-lease-reaper';
-import { TranslateGateway } from '../src/modules/translate/translate.gateway';
+} from '../src/services/billing/credits/credit-ledger.port';
+import { CreditLeaseReaper } from '../src/services/billing/credits/credit-lease-reaper';
+import { TranslateGateway } from '../src/services/realtime-translate/translate/translate.gateway';
 import { registerAndLogin, type Identity } from './utils/auth-fixture';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 const run = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 const FREE = 120 * CREDIT_SECONDS_PER_CREDIT;
@@ -36,7 +39,7 @@ const credit = (frames: number) => Math.round(frames * FRAME_SECONDS * VOICE);
 
 describe('metered /ws/translate (db-e2e)', () => {
   let app: INestApplication<Server>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   let ledger: CreditLedgerPort;
   let reaper: CreditLeaseReaper;
   let url: string;
@@ -120,7 +123,7 @@ describe('metered /ws/translate (db-e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.useWebSocketAdapter(new WsAdapter(app));
     await app.listen(0);
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     ledger = app.get<CreditLedgerPort>(CREDIT_LEDGER);
     reaper = app.get(CreditLeaseReaper);
     const address = app.getHttpServer().address() as AddressInfo;
@@ -134,6 +137,7 @@ describe('metered /ws/translate (db-e2e)', () => {
     await prisma.creditGrant.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { email: { contains: run } } });
     await app.close();
+    await prisma.$disconnect();
   });
 
   class Client {

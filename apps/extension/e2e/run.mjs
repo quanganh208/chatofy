@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { en } from '@chatofy/i18n';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -189,6 +190,7 @@ function report(name, detail) {
  * the route, and nothing to do with what MV3 allows the extension itself.
  */
 const cspRefusals = [];
+let cspWatched = 0;
 
 const CSP_REFUSAL =
   /Content Security Policy|Refused to (evaluate|compile|load|execute)|unsafe-eval/i;
@@ -210,6 +212,7 @@ const CSP_REFUSAL =
  * already handled is not a defect; it is a feature-detect getting its answer.
  */
 function watchCsp(page, label) {
+  cspWatched += 1;
   page.on('console', (message) => {
     if (message.type() === 'error' && CSP_REFUSAL.test(message.text())) {
       cspRefusals.push(`${label}: ${message.text()}`);
@@ -228,6 +231,10 @@ const context = await chromium.launchPersistentContext(userDataDir, {
   args: [
     `--disable-extensions-except=${extensionPath}`,
     `--load-extension=${extensionPath}`,
+    // The extension speaks the browser's language, so the browser is pinned to
+    // English: the copy checked below is read from the English dictionary, and a
+    // runner whose system locale is Vietnamese would otherwise render that.
+    '--lang=en-US',
     // A fake microphone that emits a tone, and an auto-accepted prompt.
     //
     // The prompt flag stands in for the user clicking Allow on the grant page. It
@@ -248,7 +255,78 @@ const context = await chromium.launchPersistentContext(userDataDir, {
   ],
 });
 
+/**
+ * The Chatofy API the extension pages talk to, answered here.
+ *
+ * The session this harness stores is a made-up token, so whatever answers it
+ * decides what the pages show. Unanswered, that is whatever happens to listen on
+ * the developer's own machine: a local API refuses the token with a 401, the
+ * extension signs itself out, and every signed-in check below fails for a reason
+ * that has nothing to do with the build. CI has nothing listening and gets the
+ * other answer. Both are now this one, which is what a real account gets: the
+ * session is accepted and there is a balance to show. Anything not listed is
+ * refused the way an unreachable server is.
+ *
+ * Pages only. Playwright does not route a service worker's own fetches, and none
+ * of the checks below depend on one. The web app (`WEB_ORIGIN`) is not served at
+ * all: the one tab the extension opens there is checked by where it was sent.
+ */
+const API_ORIGIN = 'http://localhost:3000';
+const WEB_ORIGIN = 'http://localhost:3001';
+const apiData = (data) => ({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({ success: true, data }),
+});
+await context.route(`${API_ORIGIN}/**`, (route) => {
+  const { pathname } = new URL(route.request().url());
+  if (pathname === '/auth/me')
+    return route.fulfill(apiData({ id: 'e2e', email: 'e2e@example.com' }));
+  if (pathname === '/billing/me')
+    return route.fulfill(
+      apiData({
+        totalCredits: 84,
+        planCredits: 84,
+        topupCredits: 0,
+        planResetsAt: '2026-12-01T00:00:00.000Z',
+        plan: 'free',
+        proSource: null,
+        checkoutAllowed: false,
+        rails: { polar: 'unavailable', sepay: 'unavailable' },
+      }),
+    );
+  return route.abort('connectionrefused');
+});
+
+/** English copy by key, refusing a key the dictionary does not have. */
+function copy(key, values = {}) {
+  const text = en[key];
+  if (typeof text !== 'string')
+    throw new Error(`no English copy for ${key}: rebuild @chatofy/i18n`);
+  return text.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? `{${name}}`));
+}
+
 try {
+  // ------------------------------------------------------- the screenshot set
+  /**
+   * One still per state in the design guidelines' inventory, for a review pass a
+   * person has to do by eye. Prepared first because the first-run walk below
+   * photographs the welcome page as it goes, and that walk has to happen before
+   * anything in this run touches the microphone.
+   */
+  const shotsDir = resolve(dirname(fileURLToPath(import.meta.url)), 'screenshots');
+  rmSync(shotsDir, { recursive: true, force: true });
+  mkdirSync(shotsDir, { recursive: true });
+  const shots = [];
+
+  const save = async (node, target, name, options = {}) => {
+    const index = shots.filter((s) => s.startsWith(`${target}-`)).length + 1;
+    const file = `${target}-${String(index).padStart(2, '0')}-${name}.png`;
+    await node.screenshot({ path: resolve(shotsDir, file), ...options });
+    shots.push(file);
+    return file;
+  };
+
   // ---------------------------------------------------------------- loading
   let [worker] = context.serviceWorkers();
   worker ??= await context.waitForEvent('serviceworker', { timeout: 10_000 });
@@ -276,6 +354,383 @@ try {
     manifest.content_scripts.flatMap((s) => s.js).join(', '),
   );
 
+  // ------------------------------------------------- opening the popup, shared
+  const popupUrl = `chrome-extension://${extensionId}/popup.html`;
+  const popupReady = '#state[data-state]:not([data-state="pending"])';
+
+  /** The stand-in call's tab, as the worker sees it. */
+  const findMeetTabId = () =>
+    worker.evaluate(
+      async () => (await chrome.tabs.query({ url: 'https://meet.google.com/*' }))[0]?.id ?? null,
+    );
+
+  /**
+   * The popup, opened as a tab and told which tab it stands over.
+   *
+   * The popup here is an ordinary tab, so the tab it would be standing over is
+   * itself; `tab` replaces that one answer. `overlay` and `permission` replace the
+   * worker's capture state and Chrome's microphone answer — the two other things
+   * with no deterministic answer inside a harness — and are left real when not
+   * given. With `overlay` given, every other message to the worker resolves
+   * `undefined`, so a picture can never start anything.
+   *
+   * Waited on the rendered state rather than slept past. A fixed delay is a race
+   * that resolves differently on a loaded CI runner than on a laptop, and the
+   * direction it resolves badly is green.
+   */
+  const openPopup = async (label, { tab, overlay, permission } = {}) => {
+    const p = await context.newPage();
+    watchCsp(p, `popup.html — ${label}`);
+    // An init-script throw does not reject goto() and does not fail anything by
+    // itself — measured. Any uncaught error on the page fails by name instead.
+    p.on('pageerror', (error) => {
+      check(`no uncaught error on the popup page — ${label}`, false, String(error));
+    });
+    await p.setViewportSize({ width: 320, height: 600 });
+    await p.addInitScript(
+      (cfg) => {
+        // Before the popup's own module runs, so the first render already sees
+        // these. Deliberately unguarded: a stub that cannot be installed must throw
+        // and fail the page, not photograph the wrong state.
+        if (cfg.tab) chrome.tabs.query = () => Promise.resolve([{ ...cfg.tab, active: true }]);
+        if (cfg.overlay)
+          chrome.runtime.sendMessage = (message) =>
+            Promise.resolve(message && message.type === 'query' ? cfg.overlay : undefined);
+        if (cfg.permission)
+          navigator.permissions.query = () => Promise.resolve({ state: cfg.permission });
+      },
+      { tab: tab ?? null, overlay: overlay ?? null, permission: permission ?? null },
+    );
+    await p.goto(popupUrl);
+    await p.waitForSelector(popupReady, { timeout: 5_000 }).catch(() => {});
+    return p;
+  };
+
+  /** What the popup is showing, read off the ids its states carry. */
+  const popupView = (p) =>
+    p.evaluate(() => {
+      const text = (id) =>
+        (document.getElementById(id)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const toggle = document.getElementById('toggle');
+      return {
+        kind: document.getElementById('state')?.dataset.state ?? null,
+        toggle: toggle ? text('toggle') : null,
+        chip: text('chrome'),
+        setup: text('setup-remaining'),
+        continueSetup: text('continue-setup'),
+        siteSettings: Boolean(document.getElementById('open-site-settings')),
+        failure: document.getElementById('status') ? text('status') : null,
+      };
+    });
+
+  // ------------------------------------------------ first run: the welcome page
+  // A fresh install opens the welcome page by itself (`onInstalled`, reason
+  // `install`). It is the only place the recording notice and the sign-in live
+  // now, so a build that stopped opening it leaves a new user facing a popup that
+  // says "1 more step" and nothing else on screen.
+  //
+  // Walked first, on the untouched install, because that is the only time a
+  // reader meets it as a whole.
+  const isWelcome = (p) => p.url().startsWith(`chrome-extension://${extensionId}/welcome.html`);
+  let welcome = null;
+  for (let waited = 0; !welcome && waited < 5_000; waited += 100) {
+    welcome = context.pages().find(isWelcome) ?? null;
+    if (!welcome) await new Promise((r) => setTimeout(r, 100));
+  }
+  check(
+    'a fresh install opens the welcome page in a tab',
+    Boolean(welcome),
+    welcome?.url() ?? 'no welcome tab',
+  );
+  if (!welcome) {
+    // Opened by hand so the walk below still reports step by step, rather than
+    // every one of them failing on the missing tab.
+    welcome = await context.newPage();
+    await welcome.goto(`chrome-extension://${extensionId}/welcome.html`);
+  }
+  watchCsp(welcome, 'welcome.html');
+  welcome.on('pageerror', (error) => {
+    check('no uncaught error on the welcome page', false, String(error));
+  });
+  await welcome.setViewportSize({ width: 1280, height: 800 });
+  await welcome.waitForSelector('#consent-ok', { timeout: 5_000 }).catch(() => {});
+  const welcomeText = () =>
+    welcome.evaluate(() => (document.body.textContent ?? '').replace(/\s+/g, ' '));
+  check(
+    'the welcome page opens on the recording notice',
+    (await welcome.$('#consent-ok')) !== null &&
+      (await welcomeText()).includes(copy('extension.consent.recordsAudio')),
+    welcome.url(),
+  );
+  await save(welcome, 'welcome', 'notice', { fullPage: true });
+
+  // The popup, unstubbed, before any of that is done. It assembles itself from
+  // ids, so a render that throws leaves nothing on screen and nothing in the
+  // console anyone would think to report — reaching the URL is not evidence it
+  // rendered; asking for the one action it offers here is.
+  const probe = await context.newPage();
+  watchCsp(probe, 'popup.html');
+  await probe.goto(popupUrl);
+  await probe.waitForSelector(popupReady, { timeout: 5_000 }).catch(() => {});
+  const firstRun = await popupView(probe);
+  check(
+    'the popup renders its primary action — Continue setup, on a fresh install',
+    firstRun.kind === 'setup' && firstRun.continueSetup === copy('extension.popup.continueSetup'),
+    JSON.stringify(firstRun),
+  );
+  // Nothing starts before the notice has been read. Asserted as absence, not as
+  // a disabled button: a hidden-but-present Start is one CSS change away from a
+  // live control in front of someone who has not been told what it does.
+  check(
+    'Start is not offered before the recording notice has been read',
+    firstRun.toggle === null && firstRun.setup.includes(copy('extension.popup.setupStepNotice')),
+    firstRun.setup || 'no setup line',
+  );
+  // Waited on the welcome tab arriving at the step, not slept past: the press
+  // lands there as a navigation, and acknowledging the notice while it is still
+  // in flight would be undone by it.
+  await probe.click('#continue-setup');
+  await welcome.waitForURL(/#notice$/, { timeout: 3_000 }).catch(() => {});
+  await welcome.waitForSelector('#consent-ok', { timeout: 3_000 }).catch(() => {});
+  await probe.waitForTimeout(300);
+  const welcomeTabs = context.pages().filter(isWelcome).length;
+  check(
+    'Continue setup brings back the open welcome tab at the step left, instead of opening another',
+    welcomeTabs === 1 && welcome.url().endsWith('#notice'),
+    `${welcomeTabs} welcome tab(s), at ${welcome.url()}`,
+  );
+
+  await welcome.click('#consent-ok');
+  await welcome.waitForSelector('#sign-in-open-web', { timeout: 5_000 }).catch(() => {});
+  const noticeSeen = await worker.evaluate(
+    async () =>
+      (await chrome.storage.local.get('chatofy.recordingNoticeSeen'))[
+        'chatofy.recordingNoticeSeen'
+      ],
+  );
+  check(
+    'acknowledging the notice records it and moves on to sign-in',
+    noticeSeen === true && (await welcome.$('#sign-in-open-web')) !== null,
+    `recordingNoticeSeen=${noticeSeen}, at ${welcome.url()}`,
+  );
+  // The popup reads the same record and follows it while open.
+  await probe
+    .waitForFunction(
+      (step) => document.getElementById('setup-remaining')?.textContent?.includes(step),
+      copy('extension.popup.setupStepSignIn'),
+      { timeout: 3_000 },
+    )
+    .catch(() => {});
+  const afterNotice = await popupView(probe);
+  check(
+    'an open popup follows setup: sign-in is the step left, still with no Start',
+    afterNotice.kind === 'setup' &&
+      afterNotice.toggle === null &&
+      afterNotice.setup.includes(copy('extension.popup.setupStepSignIn')),
+    afterNotice.setup || JSON.stringify(afterNotice),
+  );
+  await save(welcome, 'welcome', 'sign-in', { fullPage: true });
+
+  const webTabOpened = context.waitForEvent('page', { timeout: 5_000 }).catch(() => null);
+  await welcome.click('#sign-in-open-web');
+  const webTab = await webTabOpened;
+  await webTab?.waitForLoadState('domcontentloaded').catch(() => {});
+  // Read from the tab's history rather than its address bar. Nothing serves the
+  // web app here, and a tab the extension opens is not one Playwright's routing
+  // reaches in time, so the tab lands on Chrome's error page — whose own URL
+  // says nothing about where it was sent. The history entry does.
+  let webUrl = '';
+  if (webTab) {
+    const session = await context.newCDPSession(webTab);
+    const { entries } = await session.send('Page.getNavigationHistory');
+    webUrl = entries.at(-1)?.url ?? '';
+    await session.detach();
+  }
+  check(
+    'Sign in opens the web sign-in with a challenge',
+    webUrl.startsWith(`${WEB_ORIGIN}/extension/connect?challenge=`),
+    webUrl || 'no tab opened',
+  );
+  await welcome.waitForSelector('#sign-in-waiting', { timeout: 3_000 }).catch(() => {});
+  check(
+    'the welcome page waits on that tab, with a way to reopen or cancel it',
+    (await welcome.$('#sign-in-waiting')) !== null &&
+      (await welcome.$('#sign-in-reopen')) !== null &&
+      (await welcome.$('#sign-in-cancel')) !== null,
+  );
+  await save(welcome, 'welcome', 'sign-in-waiting', { fullPage: true });
+  await webTab?.close();
+
+  // What the worker does when the web tab hands a session back: it stores it.
+  // The handshake itself crosses the web app and the API, neither of which runs
+  // here; what is checked is everything this extension does once it lands.
+  await worker.evaluate(() =>
+    chrome.storage.local.set({
+      'chatofy.accessToken': 'e2e-access-token',
+      'chatofy.refreshToken': 'e2e-refresh-token',
+    }),
+  );
+  await welcome
+    .waitForFunction(
+      (title) => document.body.textContent?.includes(title),
+      copy('extension.welcome.microphoneTitle'),
+      {
+        timeout: 5_000,
+      },
+    )
+    .catch(() => {});
+  check(
+    'a sign-in finished in another tab moves the welcome page on by itself',
+    welcome.url().endsWith('#microphone') &&
+      (await welcome.$('#sign-in-open-web')) === null &&
+      (await welcomeText()).includes(copy('extension.welcome.microphoneTitle')),
+    welcome.url(),
+  );
+  await probe
+    .waitForSelector('#state:not([data-state="setup"])', { timeout: 3_000 })
+    .catch(() => {});
+  check(
+    'the open popup leaves setup by itself once both required steps are done',
+    (await popupView(probe)).kind !== 'setup',
+    (await popupView(probe)).kind ?? 'nothing rendered',
+  );
+
+  // `--use-fake-ui-for-media-stream` makes Chrome answer "granted" for every
+  // origin before anything has asked, so the step arrives already answered.
+  // That is a real state of its own — someone who granted it on an earlier
+  // install — and it must say so and move on rather than offer to ask again.
+  const optionalSteps = () =>
+    worker.evaluate(
+      async () =>
+        (await chrome.storage.local.get('chatofy.setupOptionalSteps'))[
+          'chatofy.setupOptionalSteps'
+        ] ?? [],
+    );
+  await welcome.waitForSelector('#welcome-continue', { timeout: 3_000 }).catch(() => {});
+  // Settled before it is judged or pictured: the step can paint a frame before
+  // its last state lands, and a reference image of a primary caught then shows
+  // it grey, as if disabled.
+  await welcome
+    .waitForFunction(
+      () =>
+        document.getAnimations().every((animation) => animation.playState !== 'running') &&
+        document.querySelector('#welcome-continue:not(:disabled)') !== null,
+      null,
+      { timeout: 3_000 },
+    )
+    .catch(() => {});
+  const continueLook = await welcome.evaluate(() => {
+    const button = document.getElementById('welcome-continue');
+    if (!button) return null;
+    const style = getComputedStyle(button);
+    return { disabled: button.disabled, opacity: style.opacity };
+  });
+  check(
+    'with the microphone already granted, the step says so and offers Continue, not Allow',
+    (await welcome.$('#welcome-continue')) !== null &&
+      (await welcome.$('#mic-allow')) === null &&
+      (await welcomeText()).includes(copy('extension.welcome.microphoneAllowed')),
+    welcome.url(),
+  );
+  check(
+    'that Continue is enabled and fully opaque, not a disabled primary',
+    continueLook?.disabled === false && continueLook.opacity === '1',
+    JSON.stringify(continueLook),
+  );
+  await save(welcome, 'welcome', 'microphone-granted', { fullPage: true });
+
+  // The first-run case is "not asked yet", which the flag makes unreachable, so
+  // that one answer is replaced — the same stand-in the popup pictures use — and
+  // the device is watched so Skip can be shown not to ask for it.
+  await welcome.addInitScript(() => {
+    navigator.permissions.query = () => Promise.resolve({ state: 'prompt' });
+    window.__microphoneAsks = 0;
+    const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = (...args) => {
+      window.__microphoneAsks += 1;
+      return ask(...args);
+    };
+  });
+  await welcome.reload();
+  await welcome.waitForSelector('#welcome-skip', { timeout: 5_000 }).catch(() => {});
+  check(
+    'a reload resumes setup at the microphone step, offering Allow and Skip',
+    (await welcome.$('#welcome-skip')) !== null && (await welcome.$('#mic-allow')) !== null,
+    welcome.url(),
+  );
+  await save(welcome, 'welcome', 'microphone', { fullPage: true });
+  await welcome.click('#welcome-skip');
+  await welcome.waitForSelector('#welcome-finish', { timeout: 5_000 }).catch(() => {});
+  const microphoneAsks = await welcome.evaluate(() => window.__microphoneAsks);
+  check(
+    'skipping the microphone records the step without asking for the device',
+    (await optionalSteps()).includes('microphone') &&
+      microphoneAsks === 0 &&
+      (await welcome.$('#welcome-finish')) !== null,
+    `steps ${JSON.stringify(await optionalSteps())}, ${microphoneAsks} getUserMedia call(s)`,
+  );
+
+  await save(welcome, 'welcome', 'defaults', { fullPage: true });
+  // The voice is the account's, not this machine's: it goes to the account store,
+  // whose cached document and unsent changes live in `chatofy.preferences*`. The
+  // API answers nothing here, so a change that was really made is still waiting
+  // there to be sent — which is where it is looked for.
+  const accountVoiceRecord = () =>
+    worker.evaluate(async () =>
+      JSON.stringify(
+        await chrome.storage.local.get(['chatofy.preferences', 'chatofy.preferences.pending']),
+      ),
+    );
+  const voiceBefore = await accountVoiceRecord();
+  await welcome
+    .getByRole('radio', { name: copy('extension.settings.voiceMale'), exact: true })
+    .click();
+  await welcome.waitForTimeout(500);
+  const voiceAfter = await accountVoiceRecord();
+  check(
+    'a default chosen on the welcome page is saved as it changes',
+    !voiceBefore.includes('"male"') && voiceAfter.includes('"male"'),
+    `before ${voiceBefore}, after ${voiceAfter}`,
+  );
+  await welcome.click('#welcome-finish');
+  await welcome.waitForSelector('#done-title', { timeout: 5_000 }).catch(() => {});
+  check(
+    'finishing records the defaults step and shows the finish state',
+    (await optionalSteps()).includes('defaults') && (await welcome.$('#done-title')) !== null,
+    JSON.stringify(await optionalSteps()),
+  );
+  await save(welcome, 'welcome', 'done', { fullPage: true });
+
+  // And the point of all of it: on a call, the popup now offers Start.
+  const callTab = await context.newPage();
+  await callTab.route('https://meet.google.com/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: MEETING_HTML }),
+  );
+  await callTab.goto(MEETING_URL, { waitUntil: 'domcontentloaded' });
+  const readyPopup = await openPopup('after the welcome page', {
+    tab: { id: await findMeetTabId(), url: MEETING_URL },
+  });
+  const readyView = await popupView(readyPopup);
+  check(
+    'after the welcome page, the popup on a call is ready to start',
+    readyView.kind === 'ready' &&
+      readyView.toggle === copy('extension.popup.start') &&
+      readyView.chip.includes(copy('extension.popup.chipReady')),
+    JSON.stringify(readyView),
+  );
+  await save(readyPopup, 'popup', 'ready-after-welcome', { fullPage: true });
+  await readyPopup.close();
+  // Closed before the sections below open their own call: they find "the" Meet
+  // tab by URL, and a second one would be found first.
+  await callTab.close();
+  await welcome.close();
+  // Signed out again, the way the sections below were written to start: they
+  // check what a session starting and ending does, and storage reports no change
+  // for a value set to what it already is.
+  await worker.evaluate(() =>
+    chrome.storage.local.remove(['chatofy.accessToken', 'chatofy.refreshToken']),
+  );
+
   // -------------------------------------- the microphone reaches the graph
   // The page that asks for the grant, driven the way a user reaches it: opened,
   // and left to ask on its own. It is the only surface that can raise Chrome's
@@ -283,9 +738,9 @@ try {
   const grant = await context.newPage();
   watchCsp(grant, 'microphone.html');
   await grant.goto(`chrome-extension://${extensionId}/microphone.html`);
-  await grant.waitForSelector('#outcome:not([hidden])', { timeout: 5000 });
+  await grant.waitForSelector('#outcome', { timeout: 5000 }).catch(() => {});
   const outcome = await grant.evaluate(() => ({
-    ok: document.getElementById('outcome')?.className === 'ok',
+    ok: document.getElementById('outcome')?.dataset.outcome === 'ok',
     text: document.getElementById('outcome')?.textContent ?? '',
   }));
   check('the grant page asks for the microphone and reports the answer', outcome.ok, outcome.text);
@@ -293,33 +748,6 @@ try {
   // Not the permission question — see the launch flags. What this does prove is
   // that an extension document can open the device and get audio out of it,
   // which is the half that lives in our code rather than Chrome's policy.
-  const probe = await context.newPage();
-  watchCsp(probe, 'popup.html');
-  await probe.goto(`chrome-extension://${extensionId}/popup.html`);
-
-  // The popup assembles itself and its element lookup throws on a missing id. So
-  // an id dropped from the markup while a lookup for it remains does not degrade
-  // this page, it stops the script before its first line: no header, no settings,
-  // no Start, and nothing on screen or in the console anyone would think to
-  // report. Reaching the URL is not evidence it rendered — asking for the one
-  // button it exists to offer is.
-  //
-  // Waited on rather than slept past. A fixed delay is a race that resolves
-  // differently on a loaded CI runner than on a laptop, and the direction it
-  // resolves badly is green: the page had not finished, the check measured
-  // nothing, and nobody looks at a passing check. `catch` rather than `throw`
-  // because a popup that never renders should fail THIS check by name, not abort
-  // the suite twenty checks early.
-  await probe
-    .waitForFunction(() => document.getElementById('toggle')?.textContent?.trim(), null, {
-      timeout: 5_000,
-    })
-    .catch(() => {});
-  const rendered = await probe.evaluate(() => {
-    const toggle = document.getElementById('toggle');
-    return { ok: Boolean(toggle?.textContent?.trim()), text: toggle?.textContent ?? '' };
-  });
-  check('the popup renders its primary action', rendered.ok, rendered.text || 'blank');
   const micProbe = await probe.evaluate(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1067,6 +1495,11 @@ try {
   watchCsp(starter, 'popup.html (start)');
   await starter.goto(`chrome-extension://${extensionId}/popup.html`);
   await starter.waitForTimeout(300);
+  // Signed in for this one start. Without a session the worker refuses on that
+  // alone, and this check would pass with the platform gate deleted.
+  await worker.evaluate(() =>
+    chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' }),
+  );
   await starter.evaluate(
     (tabId) => chrome.runtime.sendMessage({ to: 'worker', type: 'start', tabId }),
     await worker.evaluate(
@@ -1078,42 +1511,319 @@ try {
     'the worker refuses to capture a platform that is switched off',
     (await worker.evaluate(() => chrome.offscreen.hasDocument())) === false,
   );
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.accessToken'));
   await starter.close();
 
   await setSites([]);
   await page.waitForTimeout(600);
   check('switching it back on restores the overlay', (await overlayHosts()) === 1);
 
+  // ------------------------------- the same switch, from the Settings page
+  // The checks above write `chatofy.sites` directly. This is the way a person
+  // does it: the platform's switch on the Settings page, which has to write the
+  // same record — and the popup on that call then says Chatofy is off here and
+  // sends them back to that switch, rather than offering a Start the worker would
+  // refuse.
+  //
+  // Signed in for this, because the popup checks setup before the site: without a
+  // session it would show the setup state and say nothing about the switch.
+  await worker.evaluate(() =>
+    chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' }),
+  );
+  const options = await context.newPage();
+  watchCsp(options, 'options.html');
+  options.on('pageerror', (error) => {
+    check('no uncaught error on the Settings page', false, String(error));
+  });
+  await options.setViewportSize({ width: 1280, height: 800 });
+  await options.goto(`chrome-extension://${extensionId}/options.html#sites`);
+  const meetSwitch = '[id="run-meet.google.com"]';
+  await options.waitForSelector(meetSwitch, { timeout: 5_000 }).catch(() => {});
+  const switchState = () =>
+    options.evaluate(
+      (selector) => document.querySelector(selector)?.getAttribute('aria-checked') ?? null,
+      meetSwitch,
+    );
+  check(
+    'options.html#sites opens on the platform switches, Meet on',
+    (await switchState()) === 'true',
+    `aria-checked=${await switchState()}`,
+  );
+  await options.click(meetSwitch);
+  await options
+    .waitForFunction(
+      (selector) => document.querySelector(selector)?.getAttribute('aria-checked') === 'false',
+      meetSwitch,
+      { timeout: 3_000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(600);
+  const sitesAfter = await worker.evaluate(
+    async () => (await chrome.storage.local.get('chatofy.sites'))['chatofy.sites'],
+  );
+  check(
+    'switching Meet off on the Settings page records it',
+    (await switchState()) === 'false' &&
+      (sitesAfter?.disabledSites ?? []).includes('meet.google.com'),
+    JSON.stringify(sitesAfter),
+  );
+  check(
+    'and takes the overlay off the call that is not capturing',
+    (await overlayHosts()) === 0,
+    'hosts remaining: ' + (await overlayHosts()),
+  );
+  await save(options, 'options', 'sites-meet-off', { fullPage: true });
+
+  const offPopup = await openPopup('site switched off', {
+    tab: { id: await findMeetTabId(), url: MEETING_URL },
+  });
+  const offView = await popupView(offPopup);
+  check(
+    'the popup on that call says it is off here, and offers no Start',
+    offView.kind === 'unavailable' &&
+      offView.toggle === null &&
+      offView.siteSettings &&
+      offView.chip.includes(copy('extension.popup.chipOff')),
+    JSON.stringify(offView),
+  );
+  await save(offPopup, 'popup', 'site-switched-off', { fullPage: true });
+
+  // Its one action leads back to that switch: the Settings tab already open, moved
+  // to the Sites section, not a second Settings tab.
+  await options.evaluate(() => {
+    location.hash = 'audio';
+  });
+  await options.waitForSelector(meetSwitch, { state: 'detached', timeout: 3_000 }).catch(() => {});
+  await offPopup.click('#open-site-settings');
+  await options.waitForSelector(meetSwitch, { timeout: 3_000 }).catch(() => {});
+  const optionsTabs = context
+    .pages()
+    .filter((p) => p.url().startsWith(`chrome-extension://${extensionId}/options.html`));
+  check(
+    "the popup's Open Settings brings the open Settings tab to its Sites section",
+    optionsTabs.length === 1 &&
+      options.url().endsWith('#sites') &&
+      (await options.$(meetSwitch)) !== null,
+    `${optionsTabs.length} Settings tab(s), at ${options.url()}`,
+  );
+  await offPopup.close();
+
+  await options.click(meetSwitch);
+  await page.waitForTimeout(600);
+  check(
+    'switching Meet back on from Settings restores the overlay',
+    (await switchState()) === 'true' && (await overlayHosts()) === 1,
+    `aria-checked=${await switchState()}, hosts ${await overlayHosts()}`,
+  );
+  await options.close();
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.accessToken'));
+
+  // ------------------------------------------- signing in and out, live
+  // Every overlay offers Start or Sign in by whether a session is stored, and a
+  // sign-in finishing in another tab must flip it without a reload. The panel is
+  // behind a closed shadow root, so what is checked is the render the worker
+  // sends: its own `chrome.tabs.sendMessage`, wrapped to note each one.
+  const meetTabId = await worker.evaluate(
+    async () => (await chrome.tabs.query({ url: 'https://meet.google.com/*' }))[0].id,
+  );
+  await worker.evaluate(() => {
+    self.__renders = [];
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    chrome.tabs.sendMessage = (tabId, message, ...rest) => {
+      if (message?.to === 'content' && message.type === 'render') {
+        self.__renders.push({
+          tabId,
+          signedIn: message.state?.signedIn,
+          expand: message.state?.expand,
+          capture: message.state?.errors?.capture,
+        });
+      }
+      return send(tabId, message, ...rest);
+    };
+  });
+  const lastSignedIn = () =>
+    worker.evaluate(
+      (tabId) => self.__renders.filter((r) => r.tabId === tabId).at(-1)?.signedIn,
+      meetTabId,
+    );
+  await worker.evaluate(() =>
+    chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' }),
+  );
+  await page.waitForTimeout(500);
+  check(
+    'a session starting re-renders the meeting overlay as signed in',
+    (await lastSignedIn()) === true,
+    `last render: ${await lastSignedIn()}`,
+  );
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.accessToken'));
+  await page.waitForTimeout(500);
+  check(
+    'a session ending re-renders it as signed out, offering sign-in',
+    (await lastSignedIn()) === false,
+    `last render: ${await lastSignedIn()}`,
+  );
+
+  // Signed out, a start captures nothing — not even long enough for the
+  // offscreen document to refuse — and opens that tab's panel on the prompt.
+  // Sent from an extension page: the popup's Start, which reaches the same
+  // choke point the shortcut and the menu do.
+  const asker = await context.newPage();
+  watchCsp(asker, 'popup.html (signed out)');
+  await asker.goto(`chrome-extension://${extensionId}/popup.html`);
+  await asker.waitForTimeout(300);
+  await worker.evaluate(() => {
+    self.__renders = [];
+  });
+  await asker.evaluate(
+    (tabId) => chrome.runtime.sendMessage({ to: 'worker', type: 'start', tabId }),
+    meetTabId,
+  );
+  await asker.waitForTimeout(900);
+  check(
+    'a signed-out start opens no offscreen document',
+    (await worker.evaluate(() => chrome.offscreen.hasDocument())) === false,
+  );
+  const refusal = await worker.evaluate(
+    (tabId) => self.__renders.filter((r) => r.tabId === tabId).at(-1),
+    meetTabId,
+  );
+  check(
+    'a signed-out start opens the meeting overlay on its sign-in prompt',
+    refusal?.expand === true && refusal?.signedIn === false,
+    JSON.stringify(refusal),
+  );
+
+  // The sign-in message is honoured only from the overlay. The popup page is
+  // an extension context with no tab, which is exactly the sender to refuse.
+  const tabsBefore = await worker.evaluate(async () => (await chrome.tabs.query({})).length);
+  await asker.evaluate(() => chrome.runtime.sendMessage({ to: 'worker', type: 'signIn' }));
+  await asker.waitForTimeout(600);
+  const tabsAfter = await worker.evaluate(async () => (await chrome.tabs.query({})).length);
+  check(
+    'a sign-in asked for by anything but the overlay opens no tab',
+    tabsAfter === tabsBefore,
+    `${tabsBefore} tabs before, ${tabsAfter} after`,
+  );
+  await asker.close();
+
+  // Nor before the recording notice has been read, by any route. The popup
+  // withholds Start in that state, but the keyboard shortcut, the context menu
+  // and the overlay's own Start reach the worker without it. A key sent into
+  // the page through the DevTools protocol never reaches Chrome's command
+  // handling, so the shortcut is fired by dispatching `onCommand` inside the
+  // worker: the listener it runs is the shortcut's own. Signed in for this, so
+  // the notice is
+  // the only gate left to refuse: without a session the sign-in gate would
+  // refuse on its own and these checks would pass with the notice gate deleted.
+  await worker.evaluate(() =>
+    Promise.all([
+      chrome.storage.local.remove('chatofy.recordingNoticeSeen'),
+      chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' }),
+    ]),
+  );
+  await page.waitForTimeout(500);
+  const noticeRefusal = () =>
+    worker.evaluate(
+      (tabId) => self.__renders.filter((r) => r.tabId === tabId && r.expand === true).at(-1),
+      meetTabId,
+    );
+  const noticeLine = copy('extension.error.readNoticeFirst');
+  const noticeTabOpen = () =>
+    context.pages().some((p) => isWelcome(p) && p.url().endsWith('#notice'));
+  const noticeRoutes = [
+    {
+      name: 'the keyboard shortcut',
+      run: () =>
+        worker.evaluate(async (tabId) => {
+          chrome.commands.onCommand.dispatch('toggle-capture', await chrome.tabs.get(tabId));
+        }, meetTabId),
+    },
+    {
+      // The context menu item's own listener, dispatched the same way.
+      name: 'the context menu',
+      run: () =>
+        worker.evaluate(async (tabId) => {
+          chrome.contextMenus.onClicked.dispatch(
+            { menuItemId: 'chatofy-toggle-capture', editable: false, pageUrl: '' },
+            await chrome.tabs.get(tabId),
+          );
+        }, meetTabId),
+    },
+    {
+      // The message the popup's Start sends, from an extension page.
+      name: 'a start sent to the worker',
+      run: async () => {
+        const sender = await context.newPage();
+        await sender.goto(`chrome-extension://${extensionId}/popup.html`);
+        await sender.waitForTimeout(300);
+        await sender.evaluate(
+          (tabId) => chrome.runtime.sendMessage({ to: 'worker', type: 'start', tabId }),
+          meetTabId,
+        );
+        await sender.close();
+      },
+    },
+    {
+      // The exact message the overlay's Start sends, from the content script's
+      // own world on the meeting tab, so the worker sees the same sender.
+      name: "the overlay's Start",
+      run: () =>
+        worker.evaluate(async (tabId) => {
+          await chrome.scripting.executeScript({
+            target: { tabId },
+            world: 'ISOLATED',
+            func: () =>
+              chrome.runtime
+                .sendMessage({ to: 'worker', type: 'toggle' })
+                .then(() => true)
+                .catch(() => true),
+          });
+        }, meetTabId),
+    },
+  ];
+  for (const route of noticeRoutes) {
+    await worker.evaluate(() => {
+      self.__renders = [];
+    });
+    for (const p of context.pages().filter(isWelcome)) await p.close();
+    await route.run();
+    await page.waitForTimeout(900);
+    check(
+      `${route.name} starts no capture before the recording notice has been read`,
+      (await worker.evaluate(() => chrome.offscreen.hasDocument())) === false,
+    );
+    const refused = await noticeRefusal();
+    check(
+      `${route.name}, refused for the notice, opens the overlay on why and the notice itself`,
+      refused?.capture === noticeLine && noticeTabOpen(),
+      `${JSON.stringify(refused)}; notice tab open: ${noticeTabOpen()}`,
+    );
+  }
+  for (const p of context.pages().filter(isWelcome)) await p.close();
+  await worker.evaluate(() => {
+    self.__renders = [];
+  });
+  await worker.evaluate(() => chrome.storage.local.set({ 'chatofy.recordingNoticeSeen': true }));
+  await page.waitForTimeout(600);
+  const afterRead = await worker.evaluate(
+    (tabId) => self.__renders.filter((r) => r.tabId === tabId).at(-1),
+    meetTabId,
+  );
+  check(
+    'reading the notice takes the line saying it must be read off the overlay',
+    afterRead !== undefined && afterRead.capture === undefined,
+    JSON.stringify(afterRead),
+  );
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.accessToken'));
+  await page.waitForTimeout(300);
+
   // ------------------------------------------------------ the screenshot set
-  /**
-   * One still per state in the design guidelines' inventory, for a review pass a
-   * person has to do by eye.
-   *
-   * Nothing here existed before: this file could drive the extension in detail and
-   * could not photograph any of it. The states are reached by controlling what the
-   * page is told rather than by waiting for the right moment to arrive — a set that
-   * depends on timing is a set that quietly loses a state and still writes a folder
-   * full of files.
-   *
-   * The popup is driven by replacing three answers it asks for before it renders:
-   * which tab is in front of it, what the worker says the capture is doing, and
-   * whether Chrome has given up the microphone. All three are questions with no
-   * other deterministic answer inside a harness — the popup here is an ordinary
-   * tab, so the tab it would be standing over is itself.
+  /*
+   * The rest of the stills. The states are reached by controlling what the page is
+   * told rather than by waiting for the right moment to arrive — a set that
+   * depends on timing is a set that quietly loses a state and still writes a
+   * folder full of files.
    */
-  const shotsDir = resolve(dirname(fileURLToPath(import.meta.url)), 'screenshots');
-  rmSync(shotsDir, { recursive: true, force: true });
-  mkdirSync(shotsDir, { recursive: true });
-  const shots = [];
-
-  const save = async (node, target, name, options = {}) => {
-    const index = shots.filter((s) => s.startsWith(target)).length + 1;
-    const file = `${target}-${String(index).padStart(2, '0')}-${name}.png`;
-    await node.screenshot({ path: resolve(shotsDir, file), ...options });
-    shots.push(file);
-    return file;
-  };
-
   // ---- overlay, on the meeting page it actually lives on --------------------
   const renderOverlay = (state) =>
     worker.evaluate(async (state) => {
@@ -1121,7 +1831,21 @@ try {
       await chrome.tabs.sendMessage(tab.id, { to: 'content', type: 'render', state });
     }, state);
 
-  const idle = { capturing: false, lines: [], outbound: 'off', errors: {}, patched: true };
+  // With the settings the worker sends, so the directions row and the quick
+  // settings are drawn as a reader sees them.
+  const panelSettings = (outbound) => ({
+    languagePair: { source: 'en', target: 'vi' },
+    voice: { speak: true, gender: 'female', speed: 1, volume: 1 },
+    outbound,
+  });
+  const idle = {
+    capturing: false,
+    lines: [],
+    outbound: 'off',
+    errors: {},
+    patched: true,
+    settings: panelSettings(false),
+  };
   const turns = [
     {
       sessionId: 's1',
@@ -1129,6 +1853,7 @@ try {
       targetText: 'Vậy chúng ta đã chốt về câu hỏi giá chưa?',
       final: true,
       origin: 'them',
+      language: 'en',
     },
     {
       sessionId: 's1',
@@ -1136,6 +1861,7 @@ try {
       targetText: 'I think we should hold the current price for another quarter.',
       final: true,
       origin: 'me',
+      language: 'vi',
     },
     {
       sessionId: 's1',
@@ -1143,6 +1869,7 @@ try {
       targetText: 'Được, tháng Một mình xem lại',
       final: false,
       origin: 'them',
+      language: 'en',
     },
   ];
 
@@ -1154,19 +1881,49 @@ try {
     ['panel-idle-empty', idle],
     ['panel-recording-empty', { ...idle, capturing: true }],
     ['panel-with-turns', { ...idle, capturing: true, lines: turns }],
-    ['error-capture', { ...idle, errors: { capture: 'This tab cannot be captured.' } }],
+    // Errors as the extension words them (`reader-facing-error.ts`), not
+    // stand-in literals, so the pictures show the rows a reader would see.
+    ['error-capture', { ...idle, errors: { capture: copy('extension.error.tabCaptureFailed') } }],
+    ['panel-signed-out', { ...idle, signedIn: false }],
     [
       'error-both-legs',
       {
         ...idle,
         capturing: true,
         lines: turns.slice(0, 1),
-        errors: { inbound: 'connection lost', outbound: 'connection lost' },
+        errors: {
+          inbound: copy('common.realtime.connectionLost'),
+          outbound: copy('extension.error.microphoneFailed'),
+        },
       },
     ],
     ['outbound-sending', { ...idle, capturing: true, lines: turns, outbound: 'sending' }],
     ['outbound-muted', { ...idle, capturing: true, lines: turns, outbound: 'muted' }],
     ['outbound-not-patched', { ...idle, capturing: true, outbound: 'monitor', patched: false }],
+    // Both directions on the row under the title bar, the reader's leg off then on.
+    ['panel-directions-mic-off', { ...idle, capturing: true, lines: turns }],
+    [
+      'panel-directions-mic-on',
+      {
+        ...idle,
+        capturing: true,
+        lines: turns,
+        outbound: 'sending',
+        settings: panelSettings(true),
+        microphone: 'granted',
+      },
+    ],
+    // The reader's leg on before Start, with Chrome not yet asked for the mic.
+    ['panel-mic-not-allowed', { ...idle, settings: panelSettings(true), microphone: 'prompt' }],
+    [
+      'panel-language-mismatch',
+      {
+        ...idle,
+        capturing: true,
+        lines: turns,
+        languageMismatch: { detected: 'vi', languagePair: { source: 'en', target: 'vi' } },
+      },
+    ],
   ];
 
   /**
@@ -1250,6 +2007,10 @@ try {
     return Boolean(box) && box.height > 120 === want;
   };
 
+  // The probes above look for the overlay in the bottom-right corner, which is
+  // where the panel opens until someone moves it. A frame remembered for this
+  // host would put it elsewhere, so none is left to be remembered.
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.overlayFrames'));
   await renderOverlay(idle);
   await page.waitForTimeout(150);
   const collapsed = await setExpanded(false);
@@ -1278,6 +2039,20 @@ try {
     await save(page, 'overlay', name);
   }
 
+  // The who-speaks-what menu, opened from the directions row: the first row under
+  // the title bar, found by measuring where the panel starts. The header is
+  // 40 px tall, so 56 px down is the middle of the row beneath it.
+  await renderOverlay({ ...idle, capturing: true, lines: turns });
+  await page.waitForTimeout(150);
+  const menuFrom = await overlayBox();
+  if (menuFrom) {
+    await page.mouse.click(menuFrom.minX + 80, menuFrom.minY + 56);
+    await page.waitForTimeout(200);
+    await save(page, 'overlay', 'panel-languages-menu-open');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+  }
+
   // A short viewport, because the panel is capped as a fraction of it and the row
   // carrying Stop is what gets cut when the transcript refuses to shrink. This is
   // the state the min-height rule exists for, and it is only visible in a picture.
@@ -1288,26 +2063,234 @@ try {
   await save(page, 'overlay', 'panel-short-viewport');
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  // ---- the overlay's capture timer -------------------------------------------
+  // The header says how long this call has been captured, counted from the
+  // worker's `capturingSince`. Read through the DevTools protocol, because the
+  // root is closed and nothing on the page can read inside it — which is the
+  // point of it being closed, and is not weakened by a debugger looking in.
+  const cdp = await context.newCDPSession(page);
+  const overlayText = async () => {
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
+    const texts = [];
+    const walk = (node, inShadow) => {
+      if (inShadow && node.nodeType === 3) texts.push(node.nodeValue);
+      for (const child of node.children ?? []) walk(child, inShadow);
+      for (const shadow of node.shadowRoots ?? []) walk(shadow, true);
+    };
+    walk(root, false);
+    return texts.join(' ').replace(/\s+/g, ' ');
+  };
+  const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** Seconds shown by `key`'s "… · mm:ss", or null if no such text is on screen. */
+  const elapsedShown = (text, key) => {
+    const pattern = new RegExp(
+      escapeRegExp(copy(key, { elapsed: '\u0000' })).replace('\u0000', '(\\d{2}):(\\d{2})'),
+    );
+    const match = pattern.exec(text);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  };
+
+  await renderOverlay({
+    ...idle,
+    capturing: true,
+    lines: turns,
+    capturingSince: Date.now() - 65_000,
+    expand: true,
+  });
+  await page.waitForTimeout(300);
+  const overlayTimerFirst = elapsedShown(await overlayText(), 'extension.overlay.capturingFor');
+  await save(page, 'overlay', 'panel-capture-timer');
+  await page.waitForTimeout(2_100);
+  const overlayTimerLater = elapsedShown(await overlayText(), 'extension.overlay.capturingFor');
+  check(
+    "the overlay's header counts the capture in mm:ss from when it began",
+    overlayTimerFirst !== null &&
+      overlayTimerFirst >= 65 &&
+      overlayTimerFirst <= 70 &&
+      overlayTimerLater !== null &&
+      overlayTimerLater > overlayTimerFirst,
+    `${overlayTimerFirst}s, then ${overlayTimerLater}s two seconds later`,
+  );
+
+  // ---- the call, said by who speaks what -------------------------------------
+  // Read out of the closed root the same way: the row under the title bar says
+  // both directions, and each line names its speaker and the language it was in.
+  await renderOverlay({ ...idle, capturing: true, lines: turns, expand: true });
+  await page.waitForTimeout(200);
+  const callText = await overlayText();
+  const directionsOff = `${copy('extension.overlay.directionThem', { from: 'EN', to: 'VI' })} · ${copy('extension.overlay.directionMeOff')}`;
+  const themInEnglish = copy('extension.overlay.speakerIn', {
+    who: copy('extension.overlay.them'),
+    language: 'EN',
+  });
+  check(
+    'the panel says both directions and labels each line with its speaker and language',
+    callText.includes(directionsOff) && callText.includes(themInEnglish),
+    callText.slice(0, 200),
+  );
+
+  // ---- moving and resizing the panel -----------------------------------------
+  // The panel is a floating window the reader can put anywhere on the call and
+  // size to taste, and the choice is remembered per site. Driven with real mouse
+  // input, since what is under test is the pointer handling inside the closed
+  // root, and measured from outside the same way the probes above measure it:
+  // the region that hit-tests to the host, scanned over the whole viewport now
+  // that it may be anywhere.
+  const overlayFrame = () =>
+    page.evaluate(() => {
+      const host = [...document.body.children].find(
+        (el) => el.tagName === 'DIV' && el.childElementCount === 0 && !el.textContent,
+      );
+      let minX = Infinity;
+      let maxX = -1;
+      let minY = Infinity;
+      let maxY = -1;
+      for (let y = 2; y < window.innerHeight; y += 4) {
+        for (let x = 2; x < window.innerWidth; x += 4) {
+          if (document.elementFromPoint(x, y) !== host) continue;
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y);
+        }
+      }
+      return maxX < 0 ? null : { minX, maxX, minY, maxY, w: maxX - minX, h: maxY - minY };
+    });
+  const storedFrame = () =>
+    worker.evaluate(
+      async () =>
+        (await chrome.storage.local.get('chatofy.overlayFrames'))['chatofy.overlayFrames']?.[
+          'meet.google.com'
+        ] ?? null,
+    );
+  const drag = async (from, to) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (let step = 1; step <= 10; step += 1) {
+      await page.mouse.move(
+        from.x + ((to.x - from.x) * step) / 10,
+        from.y + ((to.y - from.y) * step) / 10,
+      );
+    }
+    await page.mouse.up();
+    // Past the save's debounce, so what is measured next is what was stored.
+    await page.waitForTimeout(700);
+  };
+  const sameFrame = (a, b) =>
+    Boolean(a && b) && ['minX', 'minY', 'w', 'h'].every((side) => Math.abs(a[side] - b[side]) <= 4);
+  const live = { ...idle, capturing: true, lines: turns, capturingSince: Date.now(), expand: true };
+
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.overlayFrames'));
+  await renderOverlay(live);
+  await page.waitForTimeout(300);
+  const viewport = page.viewportSize();
+  const homeFrame = await overlayFrame();
+  check(
+    'the panel opens in the bottom-right corner while no frame is remembered',
+    Boolean(homeFrame) &&
+      homeFrame.maxX >= viewport.width - 40 &&
+      homeFrame.maxY >= viewport.height - 40 &&
+      (await storedFrame()) === null,
+    JSON.stringify(homeFrame),
+  );
+
+  // By the title bar, to the top-left.
+  await drag({ x: homeFrame.minX + 110, y: homeFrame.minY + 18 }, { x: 120, y: 40 });
+  const dragged = await overlayFrame();
+  check(
+    'dragging the title bar moves the panel, and the new place is stored',
+    Boolean(dragged) && dragged.minX < 40 && dragged.minY < 40 && (await storedFrame()) !== null,
+    `${JSON.stringify(dragged)}, stored ${JSON.stringify(await storedFrame())}`,
+  );
+  await save(page, 'overlay', 'panel-dragged');
+
+  // From the corner facing open space: the bottom-right, now it sits top-left.
+  await drag(
+    { x: dragged.maxX - 6, y: dragged.maxY - 6 },
+    { x: dragged.maxX - 6 + 160, y: dragged.maxY - 6 + 120 },
+  );
+  const resized = await overlayFrame();
+  check(
+    'dragging the free corner resizes the panel',
+    Boolean(resized) && resized.w > dragged.w + 100 && resized.h > dragged.h + 60,
+    `${JSON.stringify(dragged)} -> ${JSON.stringify(resized)}`,
+  );
+  await save(page, 'overlay', 'panel-resized');
+
+  const waitForHost = () =>
+    page
+      .waitForFunction(
+        () =>
+          [...document.body.children].filter(
+            (el) => el.tagName === 'DIV' && el.childElementCount === 0 && !el.textContent,
+          ).length === 1,
+        null,
+        { timeout: 5_000 },
+      )
+      .catch(() => {});
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForHost();
+  await page.waitForTimeout(300);
+  await renderOverlay(live);
+  await page.waitForTimeout(400);
+  const reloaded = await overlayFrame();
+  check(
+    'a reload puts the panel back where it was moved, at the size it was given',
+    sameFrame(reloaded, resized),
+    `${JSON.stringify(resized)} before, ${JSON.stringify(reloaded)} after`,
+  );
+  await save(page, 'overlay', 'panel-after-reload');
+
+  // Forgotten again, and the default comes back with it, so nothing after this
+  // inherits a moved panel.
+  await worker.evaluate(() => chrome.storage.local.remove('chatofy.overlayFrames'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForHost();
+  await page.waitForTimeout(300);
+  await renderOverlay(live);
+  await page.waitForTimeout(400);
+  const forgotten = await overlayFrame();
+  check(
+    'with the remembered frame cleared, the panel is back in its default place',
+    sameFrame(forgotten, homeFrame),
+    `${JSON.stringify(homeFrame)} default, ${JSON.stringify(forgotten)} now`,
+  );
+  await cdp.detach();
+
   // ---- popup ----------------------------------------------------------------
-  const popupUrl = `chrome-extension://${extensionId}/popup.html`;
   const BASE_SETTINGS = {
     languagePair: { source: 'en', target: 'vi' },
     voiceGender: 'female',
     reportMetrics: false,
     outbound: false,
   };
+  const SETUP_STEP_COPY = {
+    notice: 'extension.popup.setupStepNotice',
+    signIn: 'extension.popup.setupStepSignIn',
+  };
 
-  const popupShot = async (name, options = {}) => {
+  /**
+   * One popup state: storage seeded, the popup opened over `tabUrl`, then measured
+   * and photographed.
+   *
+   * `expect` is the state this seed must produce. Asserted rather than assumed, so
+   * a seed that lands somewhere else fails by name instead of filing a picture of
+   * the wrong state under this one's name.
+   */
+  const popupShot = async (name, options) => {
     const {
-      tabUrl = 'https://meet.google.com/abc-defg-hij',
+      expect,
+      setupStep,
+      tabUrl = MEETING_URL,
       overlay = { capturing: false, lines: [], outbound: 'off', errors: {}, patched: true },
       permission = 'granted',
       settings = BASE_SETTINGS,
       sites = { enabled: true, disabledSites: [] },
       consentSeen = true,
-      // Defaulted on: without a token the popup shows the sign-in form instead
-      // of the settings, and every shot below is about the settings.
       signedIn = true,
+      // The tab the worker records as captured; the popup words a capture by
+      // whether it is the tab under it.
+      capturedTabId,
       afterLoad,
     } = options;
 
@@ -1322,185 +2305,182 @@ try {
           await chrome.storage.local.set({ 'chatofy.recordingNoticeSeen': true });
         if (seed.signedIn)
           await chrome.storage.local.set({ 'chatofy.accessToken': 'e2e-access-token' });
+        await chrome.storage.session.remove('pendingWebSignIn');
+        if (seed.capturedTabId !== undefined)
+          await chrome.storage.session.set({ 'chatofy.activeTabId': seed.capturedTabId });
       },
-      { settings, sites, consentSeen, signedIn },
+      { settings, sites, consentSeen, signedIn, capturedTabId },
     );
 
-    const p = await context.newPage();
-    watchCsp(p, `popup.html — ${name}`);
-    // An init-script throw does not reject goto() and does not fail anything by
-    // itself — measured. Without this listener, a stub that failed to install would
-    // produce nine pictures of the wrong state with every check still green, which
-    // is the outcome removing the swallowing catch was supposed to prevent.
-    // Any uncaught error on the page, not only a stub that failed to install —
-    // the name used to say otherwise, which would file a render crash under
-    // "stubs installed" and send the next reader to the wrong place.
-    //
-    // Worth knowing what the stubs hand back: `sendMessage` resolves `undefined`
-    // for every message type except `query`. Anything reading a field off that
-    // result throws, and lands here.
-    p.on('pageerror', (error) => {
-      check(`no uncaught error on the popup page — ${name}`, false, String(error));
-    });
-    await p.setViewportSize({ width: 320, height: 600 });
-    await p.addInitScript(
-      (cfg) => {
-        // Before the popup's own module runs, so the first render already sees these.
-        // Deliberately unguarded: if any of the three cannot be replaced, every
-        // picture after it shows the wrong state — and a set that is wrong is worse
-        // than one that failed, because the failure gets fixed and the wrong set
-        // gets signed off.
-        chrome.tabs.query = () => Promise.resolve([{ id: 1, url: cfg.tabUrl, active: true }]);
-        chrome.runtime.sendMessage = (message) =>
-          Promise.resolve(message && message.type === 'query' ? cfg.overlay : undefined);
-        navigator.permissions.query = () => Promise.resolve({ state: cfg.permission });
-      },
-      { tabUrl, overlay, permission },
-    );
-
-    await p.goto(popupUrl);
-    // On the rendered marker, not on the clock. Every measurement below is taken
-    // after this, and a fixed delay would take them mid-assembly on a slow runner
-    // and call the result a pass.
-    await p
-      .waitForFunction(() => document.getElementById('toggle')?.textContent?.trim(), null, {
-        timeout: 5_000,
-      })
-      .catch(() => {});
+    const p = await openPopup(name, { tab: { id: 1, url: tabUrl }, overlay, permission });
     if (afterLoad) await afterLoad(p);
+    const view = await popupView(p);
+
+    check(
+      `the popup rendered — ${name}`,
+      view.kind === expect,
+      `${view.kind ?? 'nothing'}, expected ${expect}`,
+    );
+
+    // Start and Stop exist only where they can act. Absent rather than disabled
+    // everywhere else: setup in particular is where a capture before the notice
+    // or without a session would happen, and the only safe Start there is none.
+    check(
+      `Start or Stop is offered only on a call or a capture — ${name}`,
+      (view.toggle !== null) === (view.kind === 'ready' || view.kind === 'capturing'),
+      `${view.kind}: ${view.toggle === null ? 'no toggle' : `toggle "${view.toggle}"`}`,
+    );
+    if (setupStep) {
+      check(
+        `setup names the step that is left — ${name}`,
+        view.setup.includes(copy(SETUP_STEP_COPY[setupStep])),
+        view.setup || 'no setup line',
+      );
+    }
+    // The failure line is a failure line now, not a status bar that always says
+    // something: on a healthy state it is not there at all.
+    check(
+      `no failure line on a healthy state — ${name}`,
+      view.failure === null,
+      view.failure ?? 'none',
+    );
 
     /*
-     * Two measurements per state, and neither is allowed to pass on an empty page.
+     * The popup never scrolls. The inner scroller is gone: every state has to fit
+     * Chrome's 600px cap at 320 wide, and a state that does not is clipped or
+     * scrolls inside a window too small to show it is scrolling.
      *
-     * `rendered` is the precondition. Without it the check below reports on a
-     * document that never assembled — and reports it green, because an element
-     * that is absent or zero-sized overflows by zero.
-     *
-     * `sideways` is the real subject. The settings pane scrolls vertically, and a
-     * box that scrolls on one axis computes the other to "auto" as well, so
-     * anything a single pixel too wide becomes a horizontal scrollbar under
-     * content that has nowhere to go. It happened: a fieldset carries
-     * "min-inline-size: min-content" in the UA sheet, "Runs on" holds three nowrap
-     * platform details, and the group measured 327px inside a 288px column.
-     *
-     * The pane is legitimately absent during the consent step, which owns the
-     * whole popup while it is up. That case is reported, not passed — a state
-     * where nothing could be measured must not read the same as a state that was
-     * measured and came out clean.
+     * Not allowed to pass on an empty page: a document that never assembled
+     * overflows by zero, so a zero height fails here rather than reading clean.
+     * Sideways is measured on the state's own box too, because that is where it
+     * happened before: a fieldset's `min-inline-size: min-content` pushed one group
+     * to 327px inside a 288px column.
      */
-    const state = await p.evaluate(() => {
-      const toggle = document.getElementById('toggle');
-      // The VISIBLE main, not the first one: sign-in and settings are siblings
-      // and only one of them owns the popup at a time. Taking `main` outright
-      // would measure a hidden pane and report it as a zero-width layout bug.
-      const pane = [...document.querySelectorAll('main')].find((el) => !el.hidden) ?? null;
-      const consent = document.getElementById('consent');
-      const signIn = document.getElementById('sign-in');
-      const settings = document.getElementById('settings');
+    const fit = await p.evaluate(() => {
+      const doc = document.scrollingElement ?? document.documentElement;
+      const body = document.body;
+      const state = document.getElementById('state');
       return {
-        rendered: Boolean(toggle?.textContent?.trim()),
-        label: toggle?.textContent ?? '',
-        consenting: Boolean(consent && !consent.hidden),
-        signingIn: Boolean(signIn && !signIn.hidden),
-        settingsVisible: Boolean(settings && !settings.hidden),
-        // Both halves of "the notice is up": that it says something, and that the
-        // button it stands in front of cannot be pressed.
-        consentText: (consent?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-        startable: Boolean(toggle) && !toggle.disabled,
-        pane: pane ? { over: pane.scrollWidth - pane.clientWidth, width: pane.clientWidth } : null,
+        height: Math.ceil(body.getBoundingClientRect().height),
+        body: body.scrollHeight - body.clientHeight,
+        document: doc.scrollHeight - doc.clientHeight,
+        sideways: Math.max(
+          doc.scrollWidth - doc.clientWidth,
+          state ? state.scrollWidth - state.clientWidth : 0,
+        ),
+        width: state?.clientWidth ?? 0,
       };
     });
-
-    check(`the popup rendered — ${name}`, state.rendered, state.label || 'blank');
-
-    /*
-     * Nothing starts before the notice has been read.
-     *
-     * The notice is the one legally meaningful thing on this surface, and until it
-     * has been acknowledged Start must not be pressable. Asserted as state rather
-     * than as visibility on purpose: the footer is hidden during this step, and a
-     * hidden-but-enabled button is one CSS change away from being a live control
-     * in front of someone who has not been told what it does.
-     *
-     * Both legs are checked, so neither can pass by accident. A page that
-     * failed to render has no notice AND no button, which reads as "not
-     * consenting" — the second branch is what stops that from being a pass.
-     */
-    if (state.consenting) {
-      check(
-        `the notice is up and Start is not pressable — ${name}`,
-        state.consentText.includes('records the meeting') && !state.startable,
-        `${state.consentText.length} chars of notice, start ${state.startable ? 'ENABLED' : 'disabled'}`,
-      );
-    } else {
-      check(
-        `the notice is gone once it has been acknowledged — ${name}`,
-        state.consentText === '' || !state.consenting,
-        state.rendered ? 'settings own the popup' : 'nothing rendered',
-      );
-    }
-
-    // Sign-in and settings are siblings that each claim the whole popup. Both
-    // visible at once means a gate that stopped gating — Start would be on
-    // screen for someone with no token, and the failure they get is at the
-    // WebSocket upgrade, where nothing explains itself.
     check(
-      `only one pane owns the popup — ${name}`,
-      !(state.signingIn && state.settingsVisible),
-      `sign-in ${state.signingIn ? 'shown' : 'hidden'}, settings ${state.settingsVisible ? 'shown' : 'hidden'}`,
+      `the popup does not scroll — ${name}`,
+      fit.height > 0 && fit.height <= 600 && fit.body <= 0 && fit.document <= 0,
+      `${fit.height}px tall, overflowing body by ${fit.body}px, document by ${fit.document}px`,
     );
-
-    if (!state.pane || state.pane.width === 0) {
-      // Only the consent step may have no measurable pane — it owns the whole
-      // popup while it is up. Anywhere else this is a pane that failed to lay
-      // out, which is a finding.
-      check(
-        `the visible pane laid out — ${name}`,
-        state.consenting,
-        state.consenting ? 'consent step owns the popup' : 'pane missing or zero-width',
-      );
-      if (state.consenting) report(`sideways not measurable — ${name}`, 'consent step, no pane');
-    } else {
-      check(
-        `the popup does not scroll sideways — ${name}`,
-        state.pane.over <= 0,
-        `${state.pane.width}px wide, overflowing by ${state.pane.over}px`,
-      );
-    }
+    check(
+      `the popup does not scroll sideways — ${name}`,
+      fit.width > 0 && fit.sideways <= 0,
+      `${fit.width}px wide, overflowing by ${fit.sideways}px`,
+    );
 
     const file = await save(p, 'popup', name, { fullPage: true });
     await p.close();
+    // Not left for the worker to find on its next wake: no capture runs here.
+    if (capturedTabId !== undefined)
+      await worker.evaluate(() => chrome.storage.session.remove('chatofy.activeTabId'));
     return file;
   };
 
-  // Nothing can be captured without an identity, so this is the first thing a
-  // new install sees after the notice.
-  await popupShot('signed-out', { signedIn: false });
+  // Nothing can be captured before the notice, and nothing without an identity.
+  await popupShot('setup-notice', { expect: 'setup', setupStep: 'notice', consentSeen: false });
+  await popupShot('setup-sign-in', { expect: 'setup', setupStep: 'signIn', signedIn: false });
+  await popupShot('ready', { expect: 'ready' });
 
-  await popupShot('consent-unseen', { consentSeen: false });
-  await popupShot('consent-just-dismissed', {
-    consentSeen: false,
-    // The state Start once fell below the fold in, and the reason the scroll fade
-    // is re-measured here. Not the same as arriving with consent already given.
+  // The popup's own count of the running capture, in the header chip, from the
+  // worker's `capturingSince`: the same mm:ss the overlay shows.
+  await popupShot('capturing-timer', {
+    expect: 'capturing',
+    capturedTabId: 1,
+    overlay: {
+      capturing: true,
+      capturingSince: Date.now() - 65_000,
+      lines: [],
+      outbound: 'off',
+      errors: {},
+      patched: true,
+    },
     afterLoad: async (p) => {
-      await p.click('#consent-ok');
-      await p.waitForTimeout(250);
+      const chip = () => p.evaluate(() => document.getElementById('chrome')?.textContent ?? '');
+      const shown = (text) => {
+        const match = new RegExp(
+          `${escapeRegExp(copy('extension.popup.chipTranslating'))} · (\\d{2}):(\\d{2})`,
+        ).exec(text);
+        return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+      };
+      const first = shown(await chip());
+      await p.waitForTimeout(2_100);
+      const later = shown(await chip());
+      check(
+        "the popup's header counts the capture in mm:ss from when it began",
+        first !== null && first >= 65 && first <= 70 && later !== null && later > first,
+        `${first}s, then ${later}s two seconds later`,
+      );
     },
   });
-  await popupShot('meeting-tab-idle');
-  await popupShot('meeting-tab-recording', {
+  // A capture keeps its Stop whatever tab the popup is opened over.
+  await popupShot('capturing-from-another-tab', {
+    expect: 'capturing',
+    tabUrl: 'https://example.com/',
+    capturedTabId: 42,
     overlay: { capturing: true, lines: [], outbound: 'off', errors: {}, patched: true },
+    afterLoad: async (p) => {
+      const shown = await p.evaluate(() => ({
+        detail: document.getElementById('capture-detail')?.textContent ?? null,
+        button: document.getElementById('show-panel')?.textContent ?? null,
+      }));
+      check(
+        'over another tab, the popup says the call is elsewhere and offers to go there',
+        shown.detail === copy('extension.status.capturingElsewhere') &&
+          shown.button === copy('extension.popup.goToCall'),
+        JSON.stringify(shown),
+      );
+    },
   });
-  await popupShot('non-meeting-tab', { tabUrl: 'https://example.com/' });
-  await popupShot('zoom-desktop-tab', { tabUrl: 'https://zoom.us/j/9876543210' });
+  await popupShot('not-meeting', { expect: 'unavailable', tabUrl: 'https://example.com/' });
+  await popupShot('zoom-desktop', {
+    expect: 'unavailable',
+    tabUrl: 'https://zoom.us/j/9876543210',
+    afterLoad: async (p) => {
+      check(
+        'a Zoom link that is not the web client says so',
+        (await p.$('#zoom-desktop')) !== null,
+      );
+    },
+  });
   await popupShot('microphone-notice', {
+    expect: 'ready',
     settings: { ...BASE_SETTINGS, outbound: true },
     permission: 'prompt',
+    afterLoad: async (p) => {
+      check(
+        'with outbound on and no microphone, the popup offers to allow it before Start',
+        (await p.$('#mic-allow')) !== null && (await p.$('#toggle')) !== null,
+      );
+    },
   });
-  await popupShot('runs-on-switched-off', { sites: { enabled: false, disabledSites: [] } });
-  // The tallest the pane gets: the platform list is shown on a tab that is not a
-  // meeting, and the microphone notice sits above it.
-  await popupShot('settings-scrolling', {
+  await popupShot('switched-off-everywhere', {
+    expect: 'unavailable',
+    sites: { enabled: false, disabledSites: [] },
+    afterLoad: async (p) => {
+      check(
+        'switched off everywhere, the popup points at the Sites settings',
+        (await p.$('#open-site-settings')) !== null,
+      );
+    },
+  });
+  // The most the popup is asked to hold off a call: the platform list, with the
+  // microphone notice's conditions also true.
+  await popupShot('not-meeting-microphone-off', {
+    expect: 'unavailable',
     tabUrl: 'https://example.com/',
     settings: { ...BASE_SETTINGS, outbound: true },
     permission: 'prompt',
@@ -1527,7 +2507,7 @@ try {
   check(
     'no content-security-policy refusal on any extension page',
     cspRefusals.length === 0,
-    cspRefusals.length ? cspRefusals.join(' | ') : `${shots.length + 3} pages watched`,
+    cspRefusals.length ? cspRefusals.join(' | ') : `${cspWatched} pages watched`,
   );
 } finally {
   await context.close();

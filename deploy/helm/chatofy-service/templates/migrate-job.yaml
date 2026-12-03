@@ -1,0 +1,72 @@
+{{- if .Values.migrate.enabled }}
+{{- $name := include "chatofy-service.name" . -}}
+{{- if not (has $name (list "identity" "workspace" "billing" "conference")) }}
+{{- fail (printf "migrate is for the services that own a schema; %s owns none" $name) }}
+{{- end }}
+{{- $urlKey := include "chatofy-service.databaseUrlKey" . -}}
+{{- $urlSecret := .Values.migrate.databaseUrlSecretName | default .Values.envSecretName -}}
+{{- if not $urlSecret }}
+{{- fail "migrate needs migrate.databaseUrlSecretName or envSecretName: the Secret holding the database URL" }}
+{{- end }}
+# Runs `prisma migrate deploy --config prisma/<service>/prisma.config.ts` for
+# this one service before the new pods start. A hook, not part of the release:
+# a failed migration fails the upgrade, and the running pods are left as they
+# were.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-migrate
+  labels:
+    {{- include "chatofy-service.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    # Kept on failure for its logs; replaced by the next attempt.
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migrate.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrate.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}-migrate
+        app.kubernetes.io/part-of: chatofy
+        app.kubernetes.io/component: migrate
+        # Postgres admits db clients only.
+        chatofy.db-client: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "chatofy-service.podSecurityContext" . | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "chatofy-service.imageRef" (dict "image" .Values.migrate.image "fallbackTag" .Values.image.tag "what" "migrate.image") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "chatofy-service.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: SERVICE
+              value: {{ $name | quote }}
+            - name: {{ $urlKey }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $urlSecret }}
+                  key: {{ $urlKey }}
+          resources:
+            {{- toYaml .Values.migrate.resources | nindent 12 }}
+{{- end }}

@@ -7,30 +7,33 @@ import { App } from 'supertest/types';
 import { authSessionSchema } from '@chatofy/types';
 import * as argon2 from 'argon2';
 import { AppModule } from '../src/app.module';
-import { PrismaService } from '../src/prisma/prisma.service';
 import {
   USER_REPOSITORY,
   type UserRepository,
-} from '../src/modules/users/interfaces/user-repository.interface';
-import { requestIdMiddleware } from '../src/common/middleware/request-id.middleware';
+} from '../src/services/identity/users/interfaces/user-repository.interface';
+import { requestIdMiddleware } from '../src/libs/common/middleware/request-id.middleware';
 import {
   MAIL_SENDER,
   type MailSender,
-} from '../src/modules/mail/interfaces/mail-sender.interface';
-import { AVATAR_STORAGE } from '../src/modules/storage/interfaces/avatar-storage.interface';
-import { DisabledAvatarStorage } from '../src/modules/storage/disabled-avatar-storage';
+} from '../src/libs/mail/interfaces/mail-sender.interface';
+import { AVATAR_STORAGE } from '../src/libs/storage/interfaces/avatar-storage.interface';
+import { DisabledAvatarStorage } from '../src/libs/storage/disabled-avatar-storage';
 import {
   REDIS_CLIENT,
   type RedisClient,
-} from '../src/modules/redis/redis-client.provider';
+} from '../src/libs/redis/redis-client.provider';
 import {
   familyKey,
   hashRefreshToken,
   tokenKey,
-} from '../src/modules/auth/refresh/refresh-token-secret';
-import { AuthService } from '../src/modules/auth/auth.service';
-import { PurposeTokenService } from '../src/modules/auth/purpose-token';
+} from '../src/services/identity/auth/refresh/refresh-token-secret';
+import { AuthService } from '../src/services/identity/auth/auth.service';
+import { PurposeTokenService } from '../src/services/identity/auth/purpose-token';
 import { successBody } from './utils/response-body';
+import {
+  openWholeDatabaseClient,
+  type WholeDatabaseClient,
+} from './utils/whole-database-client';
 
 /**
  * Changing a password against a real Postgres and a real Redis.
@@ -47,7 +50,7 @@ import { successBody } from './utils/response-body';
  */
 describe('Password change against Postgres + Redis (e2e)', () => {
   let app: INestApplication<App>;
-  let prisma: PrismaService;
+  let prisma: WholeDatabaseClient;
   let users: UserRepository;
   let redis: RedisClient;
 
@@ -77,7 +80,7 @@ describe('Password change against Postgres + Redis (e2e)', () => {
     app.useWebSocketAdapter(new WsAdapter(app));
     app.use(requestIdMiddleware);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = openWholeDatabaseClient();
     users = app.get<UserRepository>(USER_REPOSITORY);
     redis = app.get<RedisClient>(REDIS_CLIENT);
   });
@@ -98,6 +101,7 @@ describe('Password change against Postgres + Redis (e2e)', () => {
     }
     if (keys.size > 0) await redis.del([...keys]);
     await app.close();
+    await prisma.$disconnect();
   });
 
   /** The renewable half of a token pair; the contract marks it optional. */

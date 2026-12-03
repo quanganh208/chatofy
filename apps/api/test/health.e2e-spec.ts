@@ -3,12 +3,12 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { HealthModule } from '../src/modules/health/health.module';
-import { HealthDto } from '../src/modules/health/dto/health.dto';
+import { HealthModule } from '../src/libs/health/health.module';
+import { HealthDto } from '../src/libs/health/dto/health.dto';
 import { readBody } from './utils/response-body';
 
 /**
- * Minimal e2e smoke test for the health endpoint. No PrismaModule import and no
+ * Minimal e2e smoke test for the health endpoint. No Prisma module import and no
  * database mock: liveness answers from process state alone, which is the whole
  * point of keeping it separate from anything that touches a dependency.
  */

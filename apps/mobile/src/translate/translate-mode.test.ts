@@ -4,7 +4,9 @@ import {
   asksTwoWay,
   isValidPair,
   normalizePair,
+  pairForMode,
   sourceChoices,
+  targetChoices,
   storedLanguages,
   swapPair,
   withSource,
@@ -12,15 +14,62 @@ import {
 } from './translate-mode.ts';
 
 describe('asksTwoWay', () => {
-  it('asks for two-way on a named vi↔en pair, either way round', () => {
-    assert.equal(asksTwoWay({ source: 'vi', target: 'en' }), true);
-    assert.equal(asksTwoWay({ source: 'en', target: 'vi' }), true);
+  it('asks for two-way on a named vi↔en pair in two-way mode, either way round', () => {
+    assert.equal(asksTwoWay({ source: 'vi', target: 'en' }, 'two-way'), true);
+    assert.equal(asksTwoWay({ source: 'en', target: 'vi' }, 'two-way'), true);
+  });
+
+  it('declares the source in one-way mode, even on a pair two-way could run', () => {
+    assert.equal(asksTwoWay({ source: 'vi', target: 'en' }, 'one-way'), false);
   });
 
   it('stays one-way for Auto-detect and for pairs with Chinese', () => {
-    assert.equal(asksTwoWay({ source: 'detect', target: 'en' }), false);
-    assert.equal(asksTwoWay({ source: 'vi', target: 'zh' }), false);
-    assert.equal(asksTwoWay({ source: 'zh', target: 'en' }), false);
+    assert.equal(asksTwoWay({ source: 'detect', target: 'en' }, 'two-way'), false);
+    assert.equal(asksTwoWay({ source: 'vi', target: 'zh' }, 'two-way'), false);
+    assert.equal(asksTwoWay({ source: 'zh', target: 'en' }, 'two-way'), false);
+  });
+});
+
+describe('two-way choices', () => {
+  it('offers only sources two-way can run with, and never Auto-detect', () => {
+    assert.deepEqual(sourceChoices('en', 'two-way'), ['vi']);
+    assert.deepEqual(sourceChoices('zh', 'two-way'), []);
+  });
+
+  it('offers only targets some source runs with', () => {
+    assert.deepEqual(targetChoices('two-way'), ['vi', 'en']);
+    assert.deepEqual(targetChoices('one-way'), ['vi', 'en', 'zh']);
+  });
+});
+
+describe('pairForMode', () => {
+  it('keeps a pair two-way can run, and any valid pair in one-way', () => {
+    assert.deepEqual(pairForMode({ source: 'en', target: 'vi' }, 'two-way'), {
+      source: 'en',
+      target: 'vi',
+    });
+    assert.deepEqual(pairForMode({ source: 'detect', target: 'en' }, 'one-way'), {
+      source: 'detect',
+      target: 'en',
+    });
+  });
+
+  it('keeps the output language when switching to two-way where it can', () => {
+    assert.deepEqual(pairForMode({ source: 'detect', target: 'en' }, 'two-way'), {
+      source: 'vi',
+      target: 'en',
+    });
+    assert.deepEqual(pairForMode({ source: 'zh', target: 'vi' }, 'two-way'), {
+      source: 'en',
+      target: 'vi',
+    });
+  });
+
+  it('falls back to a pair that runs when the output language cannot', () => {
+    assert.deepEqual(pairForMode({ source: 'vi', target: 'zh' }, 'two-way'), {
+      source: 'en',
+      target: 'vi',
+    });
   });
 });
 

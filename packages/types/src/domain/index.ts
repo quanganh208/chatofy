@@ -30,6 +30,10 @@ export {
   IDENTIFIABLE_LANGUAGES,
   turnCandidates,
   canIdentify,
+  canRunTwoWay,
+  canAutoDetectInto,
+  storedLanguages,
+  representablePair,
   detectConversationLanguages,
   isAutoDetectConversation,
 } from './languages.js';

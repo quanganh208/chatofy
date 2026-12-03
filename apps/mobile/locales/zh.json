@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "Chatofy",
+  "NSCameraUsageDescription": "Chatofy 在视频会议中以及扫描会议二维码时使用摄像头。",
+  "NSMicrophoneUsageDescription": "Chatofy 使用麦克风来翻译你说的话。",
+  "NSPhotoLibraryUsageDescription": "Chatofy 使用你的照片来设置头像。"
+}
