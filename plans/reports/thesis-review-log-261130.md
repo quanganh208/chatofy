@@ -255,3 +255,17 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Trang: 93.
   - Phần đầu 8, Mở đầu 2, Kết luận 2, Tài liệu tham khảo 3 (= 15).
   - Chương 1–4 là 9 + 31 + 19 + 19 = 78, vượt mức khoảng 70 vì sơ đồ to hơn và nội dung mới.
+
+## Vòng 23 (03/12/2026): đối chiếu với sơ đồ kiến trúc của nhóm
+
+- Đối chiếu báo cáo với ảnh "Chatofy: kiến trúc hiện tại" (`docs/architecture/microservices-defence-diagram.html`).
+  - Không có chỗ sai: hai node, năm service, bốn schema, REST nội bộ, hai Redis stream, +35 ms, dịch vụ ngoài đều khớp.
+- Hình 2.5 vẽ lại, thêm:
+  - Traefik chuyển `/translate`, `/ws/translate` sang realtime-translate qua Tailscale.
+  - REST nội bộ tới identity và billing.
+  - Event stream giữa realtime-translate và Redis.
+  - Chú thích taint trên máy tại chỗ, và chú giải ba loại đường.
+- Mục 4.1.2 thêm hai câu:
+  - Taint `site=onprem:NoSchedule` (nguồn: `deploy/helm/chatofy-service/values.yaml`).
+  - Tổng giới hạn bộ nhớ khoảng 4 GiB và phương án hạ xuống 2 OCPU / 12 GB (nguồn: `docs/architecture/microservices-and-k3s.md`).
+- Kiểm tra: trích dẫn 52/52, 69/69 hình và bảng được dẫn, 31/31 ảnh nhúng. Tổng 93 trang, số trang từng chương không đổi.

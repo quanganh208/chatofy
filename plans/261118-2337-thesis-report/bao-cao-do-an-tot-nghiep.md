@@ -1635,7 +1635,11 @@ Tunnel tới Traefik trên máy đám mây, nên không máy nào mở cổng ra
 | Bộ nhớ đo 01/12     | Cả node dùng 2,8 GiB                                                                | local-stt 3,4 GiB, local-tts 1,9 GiB, realtime-translate 92 MiB |
 
 Hai sidecar tiếng nói được cấp cố định 10 nhân (STT) và 4,25 nhân (TTS), là toàn bộ CPU còn lại của máy tại chỗ, và
-sidecar STT được giới hạn bộ nhớ 5 GiB. Trọng số mô hình được gắn vào pod ở chế độ chỉ đọc.
+sidecar STT được giới hạn bộ nhớ 5 GiB. Trọng số mô hình được gắn vào pod ở chế độ chỉ đọc. Máy tại chỗ được gắn taint
+`site=onprem:NoSchedule` nên chỉ nhận các pod của đường tiếng nói; mọi pod khác chạy trên máy đám mây. Mỗi pod trên máy
+đám mây đều có giới hạn bộ nhớ, tổng cộng khoảng 4 GiB, nên nếu phát sinh chi phí, máy này có thể hạ xuống 2 OCPU / 12 GB
+(trong hạn mức miễn phí của OCI) mà không phải thiết kế lại; lần hạ cấu hình khởi động lại máy nên hệ thống ngừng một
+lúc ngắn.
 
 ## 4.2 Cài đặt hệ thống
 
