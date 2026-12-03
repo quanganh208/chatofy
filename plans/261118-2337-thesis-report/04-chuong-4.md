@@ -119,8 +119,9 @@ bản chính là quyết định phát hành. Ứng dụng di động được b
 Web, ứng dụng di động và tiện ích dùng chung một bộ chuỗi giao diện tiếng Việt, tiếng Anh và tiếng Trung; ngôn ngữ
 giao diện lưu theo tài khoản. Giao diện web có chế độ sáng và tối, và tuân theo hai quy tắc được kiểm tra tự động: mỗi
 trạng thái màn hình có tối đa một nút màu nhấn và tối đa hai bề mặt nổi (mục 4.5.3). Mô tả trong mục này được đối
-chiếu với production ngày 30/11/2026 (ảnh đối chiếu ở `bang-chung/doi-chieu-giao-dien-261130/`), trừ sảnh chờ, phòng
-họp và màn hình kết thúc họp (Hình 4.8–4.10), vì phải tạo phòng họp mới; các ảnh này chụp ngày 19/11 và 28/11/2026.
+chiếu với production ngày 30/11/2026 (ảnh đối chiếu ở `bang-chung/doi-chieu-giao-dien-261130/`). Phần họp video
+(mục 4.4.4) được đối chiếu với mã nguồn bản hiện tại; Hình 4.8 và 4.9 chụp lại trên production ngày 03/12/2026 (mã
+cuộc họp đã được làm mờ).
 
 ### 4.4.1 Trang giới thiệu, đăng ký và đăng nhập
 
@@ -190,11 +191,14 @@ _Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 _Nguồn: nhóm chụp từ hệ thống Chatofy._
 
-Sảnh chờ (Hình 4.8) cho xem trước camera và chọn tên hiển thị, ngôn ngữ nói, micro, camera và giọng đọc. Trong phòng
-họp (Hình 4.9), danh sách người tham gia ghi ngôn ngữ của từng người, mỗi người thấy phụ đề bằng ngôn ngữ của mình,
-khung trò chuyện dịch tin nhắn cho người đọc, và thanh trên có mã cuộc họp, mã QR và nút sao chép liên kết. Khi chủ
-phòng kết thúc họp, mọi người được chuyển tới màn hình kết thúc (Hình 4.10) với thời lượng, người tham gia, cặp ngôn
-ngữ và biên bản.
+Sảnh chờ (Hình 4.8) cho xem trước camera kèm thanh mức âm micro, và chọn tên hiển thị, ngôn ngữ nói, micro, camera và
+giọng đọc bản dịch. Trong phòng họp (Hình 4.9), thanh trên có mã cuộc họp, mã QR để vào từ điện thoại, nút sao chép
+liên kết mời và nút ẩn hoặc hiện danh sách người tham gia; danh sách ghi ngôn ngữ của từng người, mỗi người thấy phụ đề
+bằng ngôn ngữ của mình, và khung tin nhắn dịch tin nhắn sang ngôn ngữ của người đọc. Thanh dưới có nút micro, camera,
+menu âm thanh và phụ đề (bật phụ đề, cỡ chữ, âm lượng tiếng gốc) và nút Rời họp. Người bấm Rời họp được chuyển tới màn
+hình kết thúc (Hình 4.10) với thời lượng, người tham gia, cặp ngôn ngữ và biên bản cuộc họp, sao chép hoặc tạo lại
+được. Chủ phòng kết thúc phòng qua API `DELETE /conference/:id`; khi đó mọi người còn trong phòng cũng được chuyển tới
+màn hình này. Web và ứng dụng di động hiện chưa có nút gọi API đó.
 
 ### 4.4.5 Tiện ích Chrome
 
@@ -395,12 +399,13 @@ nhật văn bản tạm, riêng tư của bản ghi âm), và hai yêu cầu ch�
 với người dùng.
 
 <!--
-Đã chụp (19/11/2026, bản local, 1440×900, chế độ sáng, tiếng Việt, tài khoản thử demo.baocao@example.com):
-4.1, 4.8, 4.9, 4.12 — thư mục anh/. 4.3, 4.7, 4.13 chụp lại 30/11/2026 trên production (tài khoản thử B22DCCN748), khi đối chiếu mô tả giao diện. 4.2 chụp lại 29/11/2026 trên production. 4.4 chụp 30/11/2026 trên production trong lần đo 10 phút (giọng tổng hợp tiếng Anh). 4.11 thay ngày 30/11/2026 bằng ảnh của bộ test e2e tiện ích (bản 0.6.1, dữ liệu mẫu). 4.5, 4.6, 4.10, 4.11 chụp ngày 28/11/2026 trên production (1440×881, riêng 4.6 ở 1440×900, tài khoản thử B22DCCN748, dữ liệu từ kịch bản đọc thật); mã cuộc họp trong 4.11 đã được làm mờ.
-Danh sách ảnh ban đầu:
-4.1 /  ·  4.2 /login  ·  4.3 /translate/one-way khi đang dịch  ·  4.4 /translate/two-way khi đang dịch
-4.5 /history  ·  4.6 /history/[id]  ·  4.7 /glossary  ·  4.8 /conference sảnh  ·  4.9 phòng họp 2 người có phụ đề
-4.10 màn hình kết thúc họp  ·  4.11 popup extension trên Google Meet  ·  4.12 hộp thoại cài đặt  ·  4.13 trang credit
-Cập nhật 30/11/2026 theo main a660e471: 4.2 đã chụp lại trên production (1440×900, bố cục chia đôi). Còn cần chụp lại
-4.11 (khung dịch mới của tiện ích, cần cuộc gọi Meet thật) và chụp mới 4.14–4.17 trên iPhone (xem ghi chú ở mục 4.4.9).
+Nguồn gốc ảnh chương 4 (cập nhật 03/12/2026):
+- 4.1, 4.12: chụp 19/11/2026 trên bản chạy cục bộ (1440×900, sáng, tiếng Việt, tài khoản thử demo.baocao@example.com).
+- 4.8, 4.9: chụp lại 03/12/2026 trên production (main df603891, 1440×900, camera giả, micro im lặng, mã cuộc họp làm mờ;
+  script ở bang-chung/doi-chieu-giao-dien-261203/).
+- 4.2: chụp lại 29/11/2026 trên production. 4.3, 4.7, 4.13: chụp lại 30/11/2026 trên production khi đối chiếu giao diện.
+- 4.4: production 30/11/2026, lần đo 10 phút (giọng tổng hợp tiếng Anh).
+- 4.5, 4.6, 4.10: production 28/11/2026 (tài khoản thử B22DCCN748); 4.10 khớp nhãn hiện tại.
+- 4.11: bộ test e2e tiện ích bản 0.7.1, 03/12/2026, dữ liệu mẫu.
+- 4.14–4.17: nhóm chụp trên iPhone, 01/12/2026.
 -->

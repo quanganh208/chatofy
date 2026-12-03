@@ -133,6 +133,11 @@ Trong Hình 2.3, chủ phòng có thêm quyền tạo và kết thúc phòng. T�
 bao gồm chọn ngôn ngữ nói ở sảnh chờ, vì ngôn ngữ này quyết định bản dịch người khác nhận. Trong phòng, người tham gia
 bật/tắt micro và camera, nhận phụ đề và giọng dịch, chat có dịch và xem biên bản; ba use case cuối dùng Dịch vụ AI đám mây.
 
+<!-- TODO nhóm (giao diện cần sửa, ghi 03/12/2026): use case "Kết thúc phòng" của chủ phòng (Bảng 2.1, Hình 2.3, dòng
+"Chủ phòng họp" ở bảng tác nhân) mới có ở API `DELETE /conference/:id` (conference.controller.ts); web và ứng dụng di
+động chưa có nút gọi API này, người tham gia chỉ có nút Rời họp. Khi giao diện có nút kết thúc phòng cho chủ phòng: bỏ câu
+"Web và ứng dụng di động hiện chưa có nút gọi API đó." ở cuối mục 4.4.4 và chụp lại Hình 4.9 nếu thanh dưới đổi. -->
+
 ### 2.2.4 Use case quản lý nhóm
 
 ![Hình 2.4. Biểu đồ use case quản lý nhóm](hinh/hinh-2-4-use-case-quan-ly-nhom.png)

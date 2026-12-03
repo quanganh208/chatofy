@@ -302,3 +302,23 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Trang: 88.
   - Phần đầu 10, Mở đầu 2, Kết luận 2, Tài liệu tham khảo 3.
   - Chương 1–4 là 8 + 30 + 16 + 17 = 71.
+
+## Vòng 25 (03/12/2026): đối chiếu Hình 4.8–4.11 với mã nguồn main df603891
+
+- Hình 4.8, 4.9 (19/11, bản cục bộ):
+  - Mã giao diện phòng họp không đổi từ 19/11, nhưng câu chữ đã sửa ngày 27/11 (2d6a49ec, 7fafad92): "Rời phòng" thành "Rời họp", "Trò chuyện" thành "Tin nhắn", "Sẵn sàng tham gia?" thành "Sẵn sàng vào họp?", "Giọng dịch" thành "Giọng đọc bản dịch".
+  - Mục 4.4 ghi rõ ảnh mang nhãn cũ, bố cục không đổi.
+- Hình 4.10 (28/11, production): khớp nhãn hiện tại.
+- Mục 4.4.4 sửa câu sai: câu cũ nói "khi chủ phòng kết thúc họp, mọi người được chuyển tới màn hình kết thúc", nhưng web và di động không có nút kết thúc phòng (chỉ API `DELETE /conference/:id`). Nút Rời họp đưa người bấm tới màn hình kết thúc (`handleLeaveCall`). Thêm mô tả thanh trên, thanh dưới và menu âm thanh/phụ đề theo `control-bar.tsx`, `listening-menu.tsx`.
+- Hình 4.11 (tiện ích 0.7.1): khớp mã. Đã đối chiếu:
+  - Ngưỡng gợi ý đổi ngôn ngữ: 3 lượt, mỗi lượt từ 2 giây, độ tin cậy từ 0,9 (`language-mismatch-watch.ts`, `turn-tuning.ts`).
+  - Công tắc dịch lời mình tắt mặc định (`settings.ts`).
+  - Viên thu gọn nhấp nháy khi thu; khung kéo được và đổi cỡ được.
+- Ghi chú ẩn cuối chương 4 viết lại theo nguồn gốc ảnh hiện tại.
+- Build: 88 trang, không TODO; trích dẫn 52/52, 69/69 hình và bảng được dẫn. Xuất PDF lỗi (tệp PDF cũ bị khoá), docx đã lưu.
+- Còn để ngỏ: chụp lại 4.8 và 4.9 trên bản hiện tại (cần tài khoản để tạo phòng). Chương 2 coi "kết thúc phòng" là chức năng của chủ phòng; đúng ở mức API.
+- Bổ sung (03–04/12/2026):
+  - Chụp lại Hình 4.8, 4.9 trên production: camera giả, micro im lặng nên không tốn credit, mã cuộc họp làm mờ. Script lưu ở `bang-chung/doi-chieu-giao-dien-261203/`; mật khẩu chỉ truyền qua biến môi trường.
+  - Bỏ câu giải thích nhãn cũ ở mục 4.4.
+  - Thêm TODO ẩn ở mục 2.2 chương 2: giao diện cần nút kết thúc phòng cho chủ phòng.
+- Build: 88 trang, 52/52 trích dẫn, 69/69 hình và bảng được dẫn. Đã kiểm trang 63–64 bằng ảnh render.
