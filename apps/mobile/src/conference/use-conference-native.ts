@@ -21,9 +21,13 @@ import {
   conferenceRoomIdSchema,
 } from '@chatofy/types/events';
 import type { ConferenceChatMessage, ConferenceIceServer } from '@chatofy/types/events';
-import type { LanguageCode, MicProcessing, VoiceGender } from '@chatofy/types/domain';
+import type { LanguageCode, MicProcessing } from '@chatofy/types/domain';
 import { NativeTranslationAudioSink } from './native-audio-playback';
-import type { ConferenceCascadeLeg, ConferenceLegEndReason } from '@chatofy/realtime-client';
+import type {
+  ConferenceCascadeLeg,
+  ConferenceLegEndReason,
+  ConferenceLegVoice,
+} from '@chatofy/realtime-client';
 import {
   createNativeConferenceLeg,
   drainLegThenClose,
@@ -121,11 +125,17 @@ function isJoinReply(data: unknown): data is JoinReply {
 
 /**
  * Camera + mic, falling back to mic only when the camera is refused or absent.
- * Returns null when even the mic is refused.
+ * Returns null when even the mic is refused. `cameraId` is the camera picked
+ * before joining; absent is the platform's default (the front camera).
  */
-async function acquireLocalMedia(): Promise<{ stream: MediaStream; audioOnly: boolean } | null> {
+async function acquireLocalMedia(
+  cameraId: string | undefined,
+): Promise<{ stream: MediaStream; audioOnly: boolean } | null> {
   try {
-    const stream = (await mediaDevices.getUserMedia({ audio: true, video: true })) as MediaStream;
+    const stream = (await mediaDevices.getUserMedia({
+      audio: true,
+      video: cameraId ? { deviceId: cameraId } : true,
+    })) as MediaStream;
     return { stream, audioOnly: false };
   } catch (mediaErr) {
     const name = (mediaErr as Error).name;
@@ -150,8 +160,13 @@ export function useConferenceNative(
   options: {
     displayName: string;
     sourceLanguage: LanguageCode;
-    /** The translated voice others hear this speaker in; chosen in the lobby. */
-    voiceGender: VoiceGender;
+    /**
+     * The voice others hear this speaker's translation in: the account's voice
+     * setup (gender and speed, written by the pre-join screen), read at join.
+     */
+    voice: ConferenceLegVoice;
+    /** The camera picked before joining; absent is the platform default. */
+    cameraId?: string;
     getToken: () => Promise<string>;
     /**
      * The processing chain the translation recorder opens with, read at each
@@ -164,7 +179,7 @@ export function useConferenceNative(
     startCameraOff?: boolean;
   },
 ): UseConferenceReturn {
-  const { displayName, sourceLanguage, voiceGender, getToken, micProcessing } = options;
+  const { displayName, sourceLanguage, voice, cameraId, getToken, micProcessing } = options;
   const startMuted = options.startMuted ?? false;
   const startCameraOff = options.startCameraOff ?? false;
 
@@ -385,7 +400,7 @@ export function useConferenceNative(
         // since then has queued its own subscribe, and a duplicate pulls nothing.
         if (joinResp.peers.some((peer) => peer.published)) subscriber.subscribe();
 
-        const media = await acquireLocalMedia();
+        const media = await acquireLocalMedia(cameraId);
         if (!isCurrent()) {
           media?.stream.getTracks().forEach((t) => t.stop());
           return;
@@ -431,7 +446,7 @@ export function useConferenceNative(
             capture: captureRef.current,
             getToken,
             sourceLanguage,
-            voiceGender,
+            voice,
             roomLanguages: peerLanguagesRef.current.values(),
             onTranslatingChange: setLocalTranslating,
             onEnded: (reason) => {
@@ -458,7 +473,8 @@ export function useConferenceNative(
       roomId,
       displayName,
       sourceLanguage,
-      voiceGender,
+      voice,
+      cameraId,
       getToken,
       micProcessing,
       onTrack,

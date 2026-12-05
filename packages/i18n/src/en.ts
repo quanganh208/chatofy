@@ -1561,17 +1561,12 @@ export const en = {
     'Open Settings and allow this app to use the camera and microphone, then try again.',
   'mobile.conference.notAuthenticated': 'Sign in to join the meeting.',
   // ---- mobile.conference: translation UX (subtitles, transcript, language) ----
-  // The picker only takes effect before joining; once in the call it is a readout.
-  'mobile.conference.sourceLanguageLocked': 'Language is fixed for this meeting.',
   'mobile.conference.showTranscript': 'Show transcript',
   'mobile.conference.hideTranscript': 'Hide transcript',
   'mobile.conference.transcriptEmpty': 'Nothing has been said yet.',
   // ---- mobile.conference: in-meeting chat (translated per recipient) ----
   'mobile.conference.showChat': 'Show chat',
   'mobile.conference.hideChat': 'Hide chat',
-  'mobile.conference.minutesGenerating': 'Summarizing the meeting…',
-  'mobile.conference.minutesEmpty':
-    'No minutes yet. Anyone who was in the meeting can generate them.',
   'mobile.auth.fillAllFields': 'Fill in every field.',
   'mobile.auth.nameTooLong': 'That name is too long.',
   'mobile.auth.invalidEmail': 'Enter a valid email address.',

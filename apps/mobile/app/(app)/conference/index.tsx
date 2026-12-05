@@ -1,133 +1,73 @@
 /**
- * The meetings lobby, in two parts chosen at the top: start a new meeting, or join
- * one by its code, link or QR code. What both need sits between the choice and the
- * action: how you look and sound (the preview with its microphone and camera
- * switches), your name, the language you will speak and the voice others hear you
- * in. Each part ends in its own action — the screen's one accent — and opens
- * `[roomId]`, which runs the call.
+ * The meetings lobby — web's `/conference`: start a new meeting, or join one by its
+ * code, link or QR code. Neither asks for a name or a language: those are chosen on
+ * the room's pre-join screen, prefilled from the account, so the link anyone shares
+ * is the room and nothing else. No room id is ever minted here — the conference
+ * socket only admits ids the API created.
  *
- * The call reads all of this once, at join. The camera preview is released while the
- * camera is switched off, and while the scanner or the call holds the camera.
+ * The two parts are a segmented choice at the top (web: two buttons and a dialog);
+ * each ends in its own action, the screen's one accent. Under them, who you join as.
+ *
+ * Two ways in that skip the choice, as on web: a link naming the room as `?room=`
+ * opens that room, and a call left without pressing Leave is reopened at its
+ * pre-join screen, one Join now away.
  */
 
-import { useCallback, useRef, useState } from 'react';
-import { PermissionsAndroid, Platform, ScrollView, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { mediaDevices, type MediaStream } from 'react-native-webrtc';
-import { DEFAULT_VOICE_GENDER, type VoiceGender } from '@chatofy/types/domain';
-import { LanguagePicker, type SourceLanguage } from '@/components/conference/language-picker';
 import { LobbyCreatePanel, LobbyJoinPanel } from '@/components/conference/lobby-panels';
-import { LobbyPreview } from '@/components/conference/lobby-preview';
 import { QrScanner } from '@/components/conference/qr-scanner';
-import { VoiceGenderPicker } from '@/components/conference/voice-gender-picker';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { activeCall } from '@/conference/active-call';
 import { CreateConferenceRoomError, createConferenceRoom } from '@/conference/conference-rooms-api';
 import { parseRoomInput } from '@/conference/parse-room-input';
-import { useLocale, useT } from '@/i18n/locale-provider';
+import { useT } from '@/i18n/locale-provider';
 import { selectionTick } from '@/native/optional-native';
 import { useAuth } from '@/providers/auth-provider';
-import { TextField } from '@/ui/components/text-field';
 
 const FILL = { flex: 1 } as const;
 
 type LobbyPart = 'new' | 'join';
 
-/** The interface language when it is one a meeting can be spoken in, else Vietnamese. */
-function defaultSpoken(locale: string): SourceLanguage {
-  return locale === 'en' || locale === 'zh' ? locale : 'vi';
-}
-
 export default function ConferenceLobbyScreen() {
   const t = useT();
-  const { locale } = useLocale();
   const router = useRouter();
   const { session } = useAuth();
+  const { room: sharedRoom } = useLocalSearchParams<{ room?: string }>();
+  const accountName = session?.user.name?.trim() || null;
 
   const [part, setPart] = useState<LobbyPart>('new');
-  // Prefilled from the account; editable for this one call.
-  const [displayName, setDisplayName] = useState(session?.user.name ?? '');
   const [code, setCode] = useState('');
-  const [sourceLanguage, setSourceLanguage] = useState<SourceLanguage>(() => defaultSpoken(locale));
-  const [voiceGender, setVoiceGender] = useState<VoiceGender>(DEFAULT_VOICE_GENDER);
-  const [micOn, setMicOn] = useState(true);
-  const [cameraOn, setCameraOn] = useState(true);
-  const [preview, setPreview] = useState<MediaStream | null>(null);
   const [creating, setCreating] = useState(false);
   const [scanning, setScanning] = useState(false);
-  // Set as a room opens, so the render that closes the scanner on a scan cannot take
-  // the camera back while the call is opening its own.
-  const [leaving, setLeaving] = useState(false);
   const [lobbyError, setLobbyError] = useState<string | undefined>(undefined);
-  const previewRef = useRef<MediaStream | null>(null);
-
-  // A local camera preview, so the reader sees themselves before joining. Held only
-  // while the lobby is in front, the camera is switched on and the scanner is shut: the
-  // scanner and the call each open a camera of their own, and a phone will not reliably
-  // run two at once. Coming back to the lobby takes the preview again.
-  const releasePreview = useCallback(() => {
-    previewRef.current?.getTracks().forEach((track) => track.stop());
-    previewRef.current = null;
-    setPreview(null);
-  }, []);
-  // Cleared on blur, once the room is in front, so the lobby takes the preview again on return.
-  useFocusEffect(useCallback(() => () => setLeaving(false), []));
-  useFocusEffect(
-    useCallback(() => {
-      if (scanning || leaving || !cameraOn) return;
-      let cancelled = false;
-      void (async () => {
-        if (Platform.OS === 'android') {
-          await PermissionsAndroid.requestMultiple([
-            PermissionsAndroid.PERMISSIONS.CAMERA,
-            PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-          ]);
-        }
-        try {
-          const stream = (await mediaDevices.getUserMedia({
-            video: true,
-            audio: false,
-          })) as MediaStream;
-          if (cancelled) {
-            stream.getTracks().forEach((track) => track.stop());
-            return;
-          }
-          previewRef.current = stream;
-          setPreview(stream);
-        } catch {
-          // The preview is optional; the call asks for media again and handles a refusal.
-        }
-      })();
-      return () => {
-        cancelled = true;
-        releasePreview();
-      };
-    }, [scanning, leaving, cameraOn, releasePreview]),
-  );
 
   const openRoom = useCallback(
-    (room: string) => {
-      // Before the push, so the call's camera never waits on the lobby's blur.
-      setLeaving(true);
-      releasePreview();
-      router.push({
-        pathname: '/(app)/conference/[roomId]',
-        params: {
-          roomId: room,
-          displayName: displayName.trim(),
-          lang: sourceLanguage,
-          voice: voiceGender,
-          ...(micOn ? {} : { mic: 'off' }),
-          ...(cameraOn ? {} : { cam: 'off' }),
-        },
-      });
-    },
-    [displayName, sourceLanguage, voiceGender, micOn, cameraOn, router, releasePreview],
+    (room: string) =>
+      router.push({ pathname: '/(app)/conference/[roomId]', params: { roomId: room } }),
+    [router],
+  );
+
+  // A shared `?room=` link goes straight to its room; otherwise, back to a call left
+  // without pressing Leave. Each time the lobby comes to the front.
+  useFocusEffect(
+    useCallback(() => {
+      const shared = parseRoomInput(typeof sharedRoom === 'string' ? sharedRoom : '');
+      if (shared) {
+        router.setParams({ room: undefined });
+        openRoom(shared);
+        return;
+      }
+      const active = activeCall();
+      if (active) openRoom(active);
+    }, [sharedRoom, router, openRoom]),
   );
 
   const onCreate = useCallback(async () => {
-    if (!displayName.trim() || creating) return;
+    if (creating) return;
     setCreating(true);
     setLobbyError(undefined);
     try {
@@ -138,12 +78,12 @@ export default function ConferenceLobbyScreen() {
       setLobbyError(
         notAuthenticated
           ? t('mobile.conference.notAuthenticated')
-          : t('common.conference.createFailed'),
+          : t('web.conference.createFailedToast'),
       );
     } finally {
       setCreating(false);
     }
-  }, [displayName, creating, openRoom, t]);
+  }, [creating, openRoom, t]);
 
   const onJoin = useCallback(() => {
     const room = parseRoomInput(code);
@@ -154,8 +94,6 @@ export default function ConferenceLobbyScreen() {
     setLobbyError(undefined);
     openRoom(room);
   }, [code, openRoom, t]);
-
-  const hasName = displayName.trim().length > 0;
 
   return (
     <View className="flex-1 bg-background">
@@ -191,36 +129,11 @@ export default function ConferenceLobbyScreen() {
             </ToggleGroupItem>
           </ToggleGroup>
 
-          <LobbyPreview
-            t={t}
-            stream={preview}
-            micOn={micOn}
-            cameraOn={cameraOn}
-            onMic={() => setMicOn((on) => !on)}
-            onCamera={() => setCameraOn((on) => !on)}
-          />
-
-          <TextField
-            label={t('common.conference.yourName')}
-            value={displayName}
-            onChangeText={setDisplayName}
-            placeholder={t('common.conference.yourNamePlaceholder')}
-            autoComplete="name"
-          />
-          <LanguagePicker
-            t={t}
-            value={sourceLanguage}
-            onChange={setSourceLanguage}
-            locked={false}
-          />
-          <VoiceGenderPicker t={t} value={voiceGender} onChange={setVoiceGender} />
-
           {part === 'new' ? (
             <LobbyCreatePanel
               t={t}
               error={lobbyError}
               creating={creating}
-              disabled={!hasName}
               onCreate={() => void onCreate()}
             />
           ) : (
@@ -233,11 +146,17 @@ export default function ConferenceLobbyScreen() {
                 setLobbyError(undefined);
               }}
               // Not while a meeting is being created: that one is about to open.
-              disabled={!hasName || creating}
+              disabled={creating}
               onJoin={onJoin}
               onScan={() => setScanning(true)}
             />
           )}
+
+          {accountName ? (
+            <Text className="border-t border-border pt-4 text-sm text-muted-foreground">
+              {t('web.conference.joiningAs', { name: accountName })}
+            </Text>
+          ) : null}
         </ScrollView>
       </SafeAreaView>
 

@@ -1215,15 +1215,12 @@ export const zh: Messages = {
     '请打开“设置”，允许这个 App 使用摄像头和麦克风，然后重试。',
   'mobile.conference.notAuthenticated': '登录后才能加入会议。',
   // ---- mobile.conference: translation UX (subtitles, transcript, language) ----
-  'mobile.conference.sourceLanguageLocked': '这场会议的语言已固定。',
   'mobile.conference.showTranscript': '显示文字记录',
   'mobile.conference.hideTranscript': '隐藏文字记录',
   'mobile.conference.transcriptEmpty': '还没有人说话。',
   // ---- mobile.conference: in-meeting chat (translated per recipient) ----
   'mobile.conference.showChat': '显示聊天',
   'mobile.conference.hideChat': '隐藏聊天',
-  'mobile.conference.minutesGenerating': '正在总结会议…',
-  'mobile.conference.minutesEmpty': '还没有纪要。参加过会议的人都可以生成。',
   'mobile.auth.fillAllFields': '请把每一项都填上。',
   'mobile.auth.nameTooLong': '名字太长了。',
   'mobile.auth.invalidEmail': '请输入有效的邮箱。',

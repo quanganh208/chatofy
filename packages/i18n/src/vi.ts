@@ -1273,15 +1273,12 @@ export const vi: Messages = {
     'Bạn mở Cài đặt, cho phép ứng dụng dùng camera và micro, rồi thử lại nhé.',
   'mobile.conference.notAuthenticated': 'Bạn đăng nhập để vào cuộc họp nhé.',
   // ---- mobile.conference: giao diện dịch (phụ đề, bản chép lời, ngôn ngữ) ----
-  'mobile.conference.sourceLanguageLocked': 'Ngôn ngữ đã cố định cho cuộc họp này.',
   'mobile.conference.showTranscript': 'Hiện bản chép lời',
   'mobile.conference.hideTranscript': 'Ẩn bản chép lời',
   'mobile.conference.transcriptEmpty': 'Chưa ai nói gì.',
   // ---- mobile.conference: in-meeting chat (translated per recipient) ----
   'mobile.conference.showChat': 'Hiện tin nhắn',
   'mobile.conference.hideChat': 'Ẩn tin nhắn',
-  'mobile.conference.minutesGenerating': 'Đang tóm tắt cuộc họp…',
-  'mobile.conference.minutesEmpty': 'Chưa có biên bản. Ai đã dự cuộc họp cũng tạo được biên bản.',
   'mobile.auth.fillAllFields': 'Điền đủ các ô.',
   'mobile.auth.nameTooLong': 'Tên này dài quá.',
   'mobile.auth.invalidEmail': 'Nhập email hợp lệ.',

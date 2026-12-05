@@ -1425,9 +1425,11 @@ The style gate reads states statically, so this table is the review list for scr
 | Teams, failed / left / deleted                         | `app/(app)/settings/team/index.tsx` — `loadFailed` + Retry; `leftToast` / `deletedToast` inline                                                          |
 | invite, every outcome                                  | `app/(app)/invite.tsx` — outcome only once refused; wrong account offers Sign out; team-cap/full park the invite                                         |
 | meeting lobby, scanner denied / missing                | `components/conference/qr-scanner.tsx` — `InlineNotice`; typing the code still works                                                                     |
-| meeting, connecting / alone / in call                  | `app/(app)/conference/[roomId].tsx` — banner, grid by `src/conference/grid-shape.ts`                                                                     |
-| meeting, dead end                                      | `app/(app)/conference/[roomId].tsx` — reason, hint, Back to lobby                                                                                        |
-| meeting ended                                          | `app/(app)/conference/ended.tsx` — summary box, minutes panel                                                                                            |
+| meeting, pre-join (lobby or a link)                    | `components/conference/pre-join-stage.tsx` — preview, meter, settings rows, Join now (accent)                                                            |
+| meeting, connecting / alone / in call                  | `components/conference/call-view.tsx` — banner, grid by `src/conference/grid-shape.ts`, Leave                                                            |
+| meeting, captions and sound / invite QR                | `listening-sheet.tsx`, `invite-qr-sheet.tsx` — sheets; Leave stays the one accent                                                                        |
+| meeting, dead end                                      | `components/conference/call-dead-end.tsx` — reason, hint, Back to lobby (accent)                                                                         |
+| meeting ended / loading / not found                    | `app/(app)/conference/ended.tsx` — Back to lobby (accent), hairline rows, Generate outline                                                               |
 
 `/history`, `/history/[conversationId]` and the AI Context states on `/translate` are
 enumerated as the `SCREENS` rows of `apps/web/src/design/accent-budget-app.spec.tsx`,
