@@ -9,8 +9,14 @@
  * reader adjusts it by the same step.
  */
 
-import { useState } from 'react';
-import { Pressable, View, type GestureResponderEvent } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 import { Pause, Play } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -31,6 +37,14 @@ export function RecordingControls({ player, totalMs }: RecordingControlsProps) {
   // Never 0: a capture that stopped the instant it started has no range to drag.
   const max = Math.max(totalMs, 1);
   const position = Math.min(player.positionMs, totalMs);
+  const failedLine = t('mobile.history.recordingLoadFailed');
+
+  // Web's line is a `role="status"`; a live region is Android-only, so iOS is told.
+  useEffect(() => {
+    if (player.failed && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(failedLine);
+    }
+  }, [player.failed, failedLine]);
 
   return (
     <View className="gap-2">
@@ -63,7 +77,7 @@ export function RecordingControls({ player, totalMs }: RecordingControlsProps) {
       </View>
       {player.failed ? (
         <Text accessibilityLiveRegion="polite" className="text-sm text-muted-foreground">
-          {t('mobile.history.recordingLoadFailed')}
+          {failedLine}
         </Text>
       ) : null}
     </View>

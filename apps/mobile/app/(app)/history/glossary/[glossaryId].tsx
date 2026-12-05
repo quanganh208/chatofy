@@ -121,7 +121,7 @@ export default function GlossaryDetailScreen() {
           ? () => (
               <HeaderAction
                 icon={Trash2}
-                label={t('web.glossary.delete')}
+                label={`${t('web.glossary.delete')} ${glossary.name}`}
                 onPress={() => {
                   remove.reset();
                   setOpen('deleteGlossary');
@@ -156,7 +156,10 @@ export default function GlossaryDetailScreen() {
 
   const all = items.data?.items ?? [];
   const shown = all.filter((item) => matches(item, filter));
-  const atLimit = all.length >= GLOSSARY_LIMITS.MAX_ITEMS_PER_GLOSSARY;
+  // From the glossary's own count, which is loaded before its terms: a full glossary
+  // never offers Add term while its terms are loading or failed to load.
+  const atLimit =
+    (items.isSuccess ? all.length : glossary.itemCount) >= GLOSSARY_LIMITS.MAX_ITEMS_PER_GLOSSARY;
 
   const openTerm = (item: GlossaryItem | null) => {
     setEditing(item);
@@ -234,15 +237,21 @@ export default function GlossaryDetailScreen() {
         ListHeaderComponent={header}
         renderItem={({ item }) => {
           const lang = t(languageNameKey(item.targetLang));
+          // The row's whole content, as web's list reads it; editing is the hint.
+          const spoken = [
+            `${item.original} ${t('web.glossary.translatesTo')} ${item.translation} (${lang})`,
+            item.notes,
+          ]
+            .filter(Boolean)
+            .join(', ');
           return (
             <Pressable
               onPress={canEdit ? () => openTerm(item) : undefined}
               disabled={!canEdit}
               accessibilityRole={canEdit ? 'button' : 'text'}
-              accessibilityLabel={
-                canEdit
-                  ? t('web.glossary.editTermNamed', { term: item.original })
-                  : `${item.original} ${t('web.glossary.translatesTo')} ${item.translation} (${lang})`
+              accessibilityLabel={spoken}
+              accessibilityHint={
+                canEdit ? t('web.glossary.editTermNamed', { term: item.original }) : undefined
               }
               className="gap-1 border-b border-border py-4 active:bg-muted"
             >

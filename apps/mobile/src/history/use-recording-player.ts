@@ -12,6 +12,10 @@
  * different intent. The position and the total are in ms; the total is the stored
  * duration the caller passes, because a recorder-made WebM carries none of its own.
  *
+ * After a failure, play (or a turn's time) tries again from scratch: a fetch that
+ * failed is fetched again, and a file the player could not open is deleted from the
+ * cache and fetched afresh — the failure line promises exactly that.
+ *
  * `expo-audio` is loaded through `optionalNative`: on a development client built
  * before it was added, the hook is a player that reports the recording as failed to
  * load rather than crashing the screen.
@@ -19,7 +23,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { optionalNative } from '@/native/optional-native';
-import { cachedRecording } from './conversation-files';
+import { cachedRecording, forgetRecording } from './conversation-files';
 
 /* eslint-disable @typescript-eslint/no-require-imports -- loaded only when the native half exists */
 type ExpoAudio = typeof import('expo-audio');
@@ -67,9 +71,14 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
   }, [lib, player]);
 
   const load = useCallback(
-    (then: { ms: number | null; play: boolean }) => {
+    (then: { ms: number | null; play: boolean }, again = false) => {
       pendingRef.current = then;
-      if (src !== null || abortRef.current !== null) return;
+      if ((src !== null && !again) || abortRef.current !== null) return;
+      if (again) {
+        // The player could not open the cached copy: drop it so the fetch is fresh.
+        if (src !== null) forgetRecording(conversationId);
+        setSrc(null);
+      }
       const controller = new AbortController();
       abortRef.current = controller;
       setFetching(true);
@@ -100,7 +109,14 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
     if (play) start();
   }, [src, status.isLoaded, player, start]);
 
+  const playerFailed = src !== null && status.error !== null;
+  const failed = fetchFailed || playerFailed;
+
   const toggle = () => {
+    if (failed) {
+      load({ ms: scrubbedMs > 0 ? scrubbedMs : null, play: true }, true);
+      return;
+    }
     if (src === null) {
       load({ ms: pendingRef.current.ms ?? (scrubbedMs > 0 ? scrubbedMs : null), play: true });
       return;
@@ -118,8 +134,8 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
 
   const seekTo = (ms: number) => {
     setScrubbedMs(ms);
-    if (src === null) {
-      load({ ms, play: true });
+    if (failed || src === null) {
+      load({ ms, play: true }, failed);
       return;
     }
     void player
@@ -140,8 +156,8 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
   const loaded = src !== null && status.isLoaded;
   return {
     playing: status.playing,
-    loading: fetching || (src !== null && !status.isLoaded && status.error === null),
-    failed: fetchFailed || status.error !== null,
+    loading: fetching || (src !== null && !status.isLoaded && !playerFailed),
+    failed,
     positionMs: loaded ? Math.round(status.currentTime * 1000) : scrubbedMs,
     toggle,
     seekTo,

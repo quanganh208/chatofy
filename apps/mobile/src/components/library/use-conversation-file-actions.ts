@@ -9,7 +9,7 @@
  * the page, costs nothing. One action at a time: `busy` turns the others off.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Share } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Conversation, ConversationSummary, MinutesContent } from '@chatofy/types';
@@ -57,6 +57,13 @@ export function useConversationFileActions({ loaded, minutes }: FileActionsInput
   const [status, setStatus] = useState<FileStatus | null>(null);
   // Two presses inside one render would both read `busy` as false.
   const runningRef = useRef(false);
+  // Aborted when the host screen goes, so no share sheet opens over a screen left.
+  const leftRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const left = new AbortController();
+    leftRef.current = left;
+    return () => left.abort();
+  }, []);
 
   const known = (summary: ConversationSummary): Conversation | undefined =>
     loaded?.conversationId === summary.conversationId
@@ -83,17 +90,18 @@ export function useConversationFileActions({ loaded, minutes }: FileActionsInput
     summary: ConversationSummary,
     work: () => Promise<string | null>,
     failure: string,
-    pending: string,
+    pending: string | null,
   ): Promise<boolean> => {
     if (runningRef.current) return false;
     runningRef.current = true;
     setBusy(true);
-    setStatus(known(summary) ? null : { tone: 'info', message: pending });
+    setStatus(known(summary) || pending === null ? null : { tone: 'info', message: pending });
     try {
       const done = await work();
       setStatus(done === null ? null : { tone: 'info', message: done });
       return true;
     } catch (error) {
+      if (leftRef.current?.signal.aborted) return false;
       setStatus({ tone: 'error', message: error instanceof Unfixable ? error.message : failure });
       return false;
     } finally {
@@ -160,12 +168,13 @@ export function useConversationFileActions({ loaded, minutes }: FileActionsInput
     run(
       summary,
       async () => {
-        // The recording is never held in memory, so it always says it is on its way.
+        // The recording is fetched unless played before, so it always says it is on its way.
         setStatus({ tone: 'info', message: t('web.history.preparingDownload') });
         await shareRecording(
           summary.conversationId,
           exportStem(summary),
           t('web.history.downloadRecording'),
+          leftRef.current?.signal,
         );
         return null;
       },
@@ -186,7 +195,8 @@ export function useConversationFileActions({ loaded, minutes }: FileActionsInput
         return null;
       },
       t('mobile.history.shareFailed'),
-      t('web.history.preparingDownload'),
+      // Not a download: the sheet's actions are already off while it is fetched.
+      null,
     );
 
   /** Whether subtitles are known to be impossible before anything is fetched. */

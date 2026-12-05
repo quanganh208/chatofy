@@ -11,7 +11,7 @@
  * host screen's `notice`, since their sheet has closed by then.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AudioLines, Copy, Download, Pencil, Share2, Trash2 } from 'lucide-react-native';
 import type { Conversation, ConversationSummary, MinutesContent } from '@chatofy/types';
@@ -50,6 +50,15 @@ export function useConversationActions(options: ConversationActionsOptions = {})
   const files = useConversationFileActions({ loaded: options.loaded, minutes: options.minutes });
 
   const close = () => setOpen(null);
+  // Bumped per opening, so an action that finishes late closes only its own sheets,
+  // not a menu opened since for another conversation.
+  const openingRef = useRef(0);
+  const closeWhenDone = (work: Promise<boolean>) => {
+    const opening = openingRef.current;
+    void work.then((ok) => {
+      if (ok && openingRef.current === opening) close();
+    });
+  };
   const name = target ? (titleOf(target) ?? t('web.history.untitled')) : '';
   const id = () => {
     if (!target) throw new Error('No conversation is open');
@@ -81,6 +90,7 @@ export function useConversationActions(options: ConversationActionsOptions = {})
 
   /** Opens the action list for `conversation`. */
   const openFor = (conversation: ConversationSummary) => {
+    openingRef.current += 1;
     setTarget(conversation);
     files.clearStatus();
     rename.reset();
@@ -94,7 +104,7 @@ export function useConversationActions(options: ConversationActionsOptions = {})
 
   const downloadAs = (format: TranscriptFormat) => {
     if (!target) return;
-    void files.download(target, format).then((ok) => ok && close());
+    closeWhenDone(files.download(target, format));
   };
 
   const sheets = (
@@ -133,16 +143,14 @@ export function useConversationActions(options: ConversationActionsOptions = {})
             icon={AudioLines}
             label={t('web.history.downloadRecording')}
             disabled={files.busy}
-            onPress={() =>
-              target && void files.downloadRecording(target).then((ok) => ok && close())
-            }
+            onPress={() => target && closeWhenDone(files.downloadRecording(target))}
           />
         ) : null}
         <ActionRow
           icon={Share2}
           label={t('mobile.history.share')}
           disabled={files.busy}
-          onPress={() => target && void files.share(target).then((ok) => ok && close())}
+          onPress={() => target && closeWhenDone(files.share(target))}
         />
         {fileStatus}
         {/* Not while a copy or download is fetching this conversation: the file
