@@ -1,14 +1,21 @@
 /**
  * AI Contexts: what the translator should know before a conversation starts, saved
- * by name. New context is the screen's one action; a row opens its editor. At the
- * ceiling the button is disabled and says why, rather than being a dead control.
+ * by name — web's AI Context tab. New context is the screen's one action; a row opens
+ * its editor and sums the context up as web's row does (topic · terms · linked
+ * glossary). At the ceiling the button is disabled and says why, rather than being a
+ * dead control. A context just saved or deleted in its editor is said here.
  */
 
+import { useCallback } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { CONTEXT_LIMITS, TEAM_LIMITS } from '@chatofy/types';
+import type { Translate } from '@chatofy/i18n';
+import { CONTEXT_LIMITS, TEAM_LIMITS, type TranslationContext } from '@chatofy/types';
+import { contextOutcome, type ContextOutcome } from '@/ai-context/context-outcome-notice';
 import { listTranslationContexts } from '@/clients/api-client';
+import { SettingsLede } from '@/components/settings/settings-lede';
+import { useTransientNotice } from '@/components/settings/use-transient-notice';
 import { WorkspaceSwitcher } from '@/components/teams/workspace-switcher';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
@@ -21,10 +28,30 @@ import { useWorkspace } from '@/teams/workspace-provider';
 import { contextKey } from '@/teams/library-keys';
 import { canEditRow } from '@/teams/team-permissions';
 
+/** Web's `summaryOf`, with the term count worded through the dictionary. */
+function summaryOf(context: TranslationContext, t: Translate): string {
+  const parts: string[] = [];
+  if (context.topic) parts.push(context.topic);
+  if (context.hotwords.length) {
+    parts.push(t('web.glossary.termCount', { count: String(context.hotwords.length) }));
+  }
+  if (context.linkedGlossaryName) parts.push(context.linkedGlossaryName);
+  if (!canEditRow(context)) parts.push(t('web.preferences.aiContext.viewOnly'));
+  return parts.join(' · ');
+}
+
 export default function AiContextListScreen() {
   const t = useT();
   const router = useRouter();
   const { teamId, team } = useWorkspace();
+  const outcome = useTransientNotice<ContextOutcome>();
+  const { show } = outcome;
+  useFocusEffect(
+    useCallback(() => {
+      const taken = contextOutcome.take();
+      if (taken) show(taken);
+    }, [show]),
+  );
   const query = useQuery({
     queryKey: contextKey(teamId),
     queryFn: () => listTranslationContexts(teamId),
@@ -48,7 +75,18 @@ export default function AiContextListScreen() {
       }
       ListHeaderComponent={
         <View className="gap-4 pb-4 pt-4">
+          <SettingsLede text={t('web.preferences.aiContextDescription')} />
           <WorkspaceSwitcher />
+          {outcome.notice ? (
+            <InlineNotice
+              message={t(
+                outcome.notice.kind === 'saved'
+                  ? 'web.settings.contextSaved'
+                  : 'web.settings.contextDeleted',
+                { name: outcome.notice.name },
+              )}
+            />
+          ) : null}
           <Text className="text-base text-prose">
             {t(team ? 'web.preferences.aiContextHintTeam' : 'web.preferences.aiContextHint')}
           </Text>
@@ -79,11 +117,7 @@ export default function AiContextListScreen() {
       renderItem={({ item }) => (
         <ListRow
           title={item.name}
-          subtitle={
-            [item.topic, canEditRow(item) ? null : t('web.preferences.aiContext.viewOnly')]
-              .filter(Boolean)
-              .join(' · ') || undefined
-          }
+          subtitle={summaryOf(item, t) || undefined}
           onPress={() => open(item.id)}
         />
       )}

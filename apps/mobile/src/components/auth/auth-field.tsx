@@ -2,7 +2,8 @@
  * A field on the sign-in screens: its label above, an icon for what it holds (an
  * envelope, a lock, a person), and — for a password — a button that shows or hides
  * what was typed, since a phone keyboard makes a typo easy and the dots hide it.
- * An optional hint sits under it (the password's minimum length on sign-up).
+ * A new password carries its requirement under it (web's `requirement`): the minimum
+ * length, ticked once what was typed reaches it.
  *
  * The icon is read from the field's `textContentType`, so a screen declares what the
  * field is once and gets the right autofill and the right glyph together.
@@ -10,16 +11,18 @@
 
 import { useId, useState } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
-import { Eye, EyeOff, Lock, Mail, UserRound, type LucideIcon } from 'lucide-react-native';
+import { Check, Eye, EyeOff, Lock, Mail, UserRound, type LucideIcon } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
+import { cn } from '@/lib/utils';
 import { useFieldRecess } from '@/ui/elevation';
 
 interface AuthFieldProps extends Omit<TextInputProps, 'accessibilityLabel'> {
   label: string;
-  hint?: string;
+  /** A rule a new password must meet, with the length that meets it. */
+  requirement?: { text: string; minLength: number };
 }
 
 function iconFor(type: TextInputProps['textContentType']): LucideIcon | null {
@@ -29,12 +32,13 @@ function iconFor(type: TextInputProps['textContentType']): LucideIcon | null {
   return null;
 }
 
-export function AuthField({ label, hint, secureTextEntry, ...input }: AuthFieldProps) {
+export function AuthField({ label, requirement, secureTextEntry, ...input }: AuthFieldProps) {
   const t = useT();
   const recess = useFieldRecess();
   const labelId = `field-${useId().replace(/[^\w-]/g, '')}`;
   const [revealed, setRevealed] = useState(false);
   const glyph = iconFor(input.textContentType);
+  const met = requirement ? (input.value ?? '').length >= requirement.minLength : false;
 
   return (
     <View className="gap-2">
@@ -64,7 +68,23 @@ export function AuthField({ label, hint, secureTextEntry, ...input }: AuthFieldP
           <View className="w-2" />
         )}
       </View>
-      {hint ? <Text className="text-sm text-prose">{hint}</Text> : null}
+      {requirement ? (
+        <View
+          className="flex-row items-center gap-2"
+          accessible
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: met }}
+        >
+          <Icon
+            as={Check}
+            size={14}
+            className={met ? 'text-foreground' : 'text-muted-foreground'}
+          />
+          <Text className={cn('text-sm', met ? 'text-foreground' : 'text-muted-foreground')}>
+            {requirement.text}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

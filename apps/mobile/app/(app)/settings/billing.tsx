@@ -3,20 +3,23 @@
  * top-up packs, and what the credits were spent on. Web's Billing tab, by its rules.
  *
  * Paying by card opens Polar's checkout in an in-app browser; closing it re-reads the
- * balance. Paying by VietQR shows the code here and watches the order until the bank
+ * balance at once and again a moment later (the webhook that grants credits races the
+ * return, as on web), and when the balance grew says web's "Payment done". A re-read
+ * that fails keeps the last figures with web's load-failed line. Paying by VietQR shows the code here and watches the order until the bank
  * transfer lands. While purchases are closed (or a rail is in test mode) a line says
  * so, and the buy buttons are disabled rather than dead.
  */
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClientError } from '@chatofy/api-client';
 import type { CreditBalance, PaymentRail, Plan } from '@chatofy/types';
 import { RAILS } from '@/billing/billing-offers';
+import { checkoutLanded } from '@/billing/credit-amount';
+import { ORDER_POLL_MS } from '@/billing/use-checkout-order';
 import { creditQueryKeys } from '@/billing/use-credit-balance';
 import {
   createCheckout,
@@ -29,8 +32,10 @@ import { PlanComparison } from '@/components/billing/plan-comparison';
 import { TopupPacks } from '@/components/billing/topup-packs';
 import { UsageList } from '@/components/billing/usage-list';
 import { VietQrSheet, type SepayOrder } from '@/components/billing/vietqr-sheet';
+import { SettingsLede } from '@/components/settings/settings-lede';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
+import { useTransientNotice } from '@/components/settings/use-transient-notice';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 
@@ -43,6 +48,14 @@ export default function BillingScreen() {
   const [refused, setRefused] = useState(false);
   const [failed, setFailed] = useState(false);
   const [order, setOrder] = useState<SepayOrder | null>(null);
+  const returned = useTransientNotice<true>();
+  const recheckRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (recheckRef.current) clearTimeout(recheckRef.current);
+    },
+    [],
+  );
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: creditQueryKeys.balance });
@@ -58,8 +71,19 @@ export default function BillingScreen() {
     try {
       const answer = await createCheckout({ planCode: plan.code, rail });
       if (answer.rail === 'polar') {
+        const before = balanceQuery.data;
         await WebBrowser.openBrowserAsync(answer.url);
         refresh();
+        if (before) {
+          if (recheckRef.current) clearTimeout(recheckRef.current);
+          recheckRef.current = setTimeout(() => {
+            recheckRef.current = null;
+            void balanceQuery.refetch().then(({ data }) => {
+              if (data && checkoutLanded(before, data)) returned.show(true);
+            });
+            void queryClient.invalidateQueries({ queryKey: creditQueryKeys.usage });
+          }, ORDER_POLL_MS);
+        }
       } else {
         setOrder(answer);
       }
@@ -100,9 +124,18 @@ export default function BillingScreen() {
         />
       }
     >
+      <SettingsLede text={t('web.settings.billingDescription')} />
+
       <Section title={t('common.billing.title')}>
+        {returned.notice ? <InlineNotice message={t('web.account.checkoutReturned')} /> : null}
         {balance ? (
-          <BalanceSummary balance={balance} />
+          <>
+            {/* A re-read that failed keeps the last figures, as web does. */}
+            {balanceQuery.isError ? (
+              <InlineNotice tone="error" message={t('common.billing.loadFailed')} />
+            ) : null}
+            <BalanceSummary balance={balance} />
+          </>
         ) : balanceQuery.isError ? (
           <View className="gap-2">
             <InlineNotice tone="error" message={t('common.billing.loadFailed')} />

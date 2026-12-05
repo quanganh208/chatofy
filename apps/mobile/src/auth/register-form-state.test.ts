@@ -6,7 +6,6 @@ const valid = {
   name: 'An',
   email: 'an@example.com',
   password: 'a long password',
-  confirmPassword: 'a long password',
 };
 
 describe('validateRegistration', () => {
@@ -31,34 +30,23 @@ describe('validateRegistration', () => {
     );
   });
 
-  it('applies the API password bounds and the confirmation', () => {
+  it('applies the API password bounds', () => {
     assert.equal(
-      validateRegistration({ ...valid, password: 'short', confirmPassword: 'short' }),
+      validateRegistration({ ...valid, password: 'short' }),
       'web.auth.passwordTooShort',
     );
     assert.equal(
-      validateRegistration({
-        ...valid,
-        password: 'x'.repeat(200),
-        confirmPassword: 'x'.repeat(200),
-      }),
+      validateRegistration({ ...valid, password: 'x'.repeat(200) }),
       'mobile.auth.passwordTooLong',
-    );
-    assert.equal(
-      validateRegistration({ ...valid, confirmPassword: 'different one' }),
-      'mobile.auth.passwordMismatch',
     );
   });
 });
 
 describe('validateNewPassword', () => {
   it('shares the registration rules', () => {
-    assert.equal(validateNewPassword('a long password', 'a long password'), null);
-    assert.equal(validateNewPassword('', ''), 'mobile.auth.fillAllFields');
-    assert.equal(validateNewPassword('short', 'short'), 'web.auth.passwordTooShort');
-    assert.equal(
-      validateNewPassword('a long password', 'another one'),
-      'mobile.auth.passwordMismatch',
-    );
+    assert.equal(validateNewPassword('a long password'), null);
+    assert.equal(validateNewPassword(''), 'mobile.auth.fillAllFields');
+    assert.equal(validateNewPassword('short'), 'web.auth.passwordTooShort');
+    assert.equal(validateNewPassword('x'.repeat(200)), 'mobile.auth.passwordTooLong');
   });
 });

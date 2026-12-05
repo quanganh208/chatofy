@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import type { Locale } from '@chatofy/i18n';
 import { authClient } from '@/clients/auth-client';
 import type { AuthClient, AuthMessage, AuthSession } from '@/clients/auth-client.interface';
 
@@ -17,9 +18,9 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   /** Resolves with what to tell the user; it does not sign them in. */
-  signUp: (email: string, password: string, name: string) => Promise<AuthMessage>;
+  signUp: (email: string, password: string, name: string, locale: Locale) => Promise<AuthMessage>;
   signOut: () => Promise<void>;
-  forgotPassword: (email: string) => Promise<AuthMessage>;
+  forgotPassword: (email: string, locale: Locale) => Promise<AuthMessage>;
   verifyEmail: (token: string) => Promise<AuthMessage>;
   resetPassword: (token: string, password: string) => Promise<AuthMessage>;
   /** Changes the password; the replacement session the API answers with becomes this one. */
@@ -94,8 +95,8 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
    * after they have followed the link.
    */
   const signUp = useCallback(
-    async (email: string, password: string, name: string) => {
-      return client.signUp(email, password, name);
+    async (email: string, password: string, name: string, locale: Locale) => {
+      return client.signUp(email, password, name, locale);
     },
     [client],
   );
@@ -107,7 +108,10 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
 
   // These begin or finish an email flow; none of them touches the session, so they
   // pass straight through to the client.
-  const forgotPassword = useCallback((email: string) => client.forgotPassword(email), [client]);
+  const forgotPassword = useCallback(
+    (email: string, locale: Locale) => client.forgotPassword(email, locale),
+    [client],
+  );
   const verifyEmail = useCallback((token: string) => client.verifyEmail(token), [client]);
   const resetPassword = useCallback(
     (token: string, password: string) => client.resetPassword(token, password),

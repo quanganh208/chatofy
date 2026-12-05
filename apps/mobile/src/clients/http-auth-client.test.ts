@@ -256,7 +256,7 @@ describe('HttpAuthClient', () => {
     assert.equal(await client(broken, impl).getSession(), null);
   });
 
-  it('sends no client field when registering or asking for a reset, so the mail links the web', async () => {
+  it('sends the interface language and no client field when registering or asking for a reset', async () => {
     const message = { code: 'REGISTRATION_ACCEPTED', message: 'ok' };
     const f = fakeFetch({
       '/auth/register': () => envelope(message, 202),
@@ -264,15 +264,16 @@ describe('HttpAuthClient', () => {
     });
     const c = client(new MemoryStore(), f.impl);
 
-    await c.signUp('a@example.com', 'a long password', 'A');
-    await c.forgotPassword('a@example.com');
+    await c.signUp('a@example.com', 'a long password', 'A', 'vi');
+    await c.forgotPassword('a@example.com', 'zh');
 
     assert.deepEqual(f.calls[0]?.body, {
       email: 'a@example.com',
       password: 'a long password',
       name: 'A',
+      locale: 'vi',
     });
-    assert.deepEqual(f.calls[1]?.body, { email: 'a@example.com' });
+    assert.deepEqual(f.calls[1]?.body, { email: 'a@example.com', locale: 'zh' });
   });
 
   it('redeems mailed tokens without signing anyone in', async () => {

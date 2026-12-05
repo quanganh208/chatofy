@@ -5,11 +5,13 @@
  * a fresh one, which the auth client adopts, so the reader stays signed in.
  *
  * Each refusal says what to do next, as web's form does: a wrong current password is
- * 403 and must never read as "your session expired" (401).
+ * 403 and must never read as "your session expired" (401). A reader who has forgotten
+ * the current one is offered the reset link, as web's form offers it.
  */
 
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useRouter } from 'expo-router';
 import type { MessageKey } from '@chatofy/i18n';
 import { AUTH_LIMITS } from '@chatofy/types';
 import { AuthRequestError } from '@/clients/http-auth-client';
@@ -42,6 +44,7 @@ export function ChangePasswordForm({
   onCancel: () => void;
 }) {
   const t = useT();
+  const router = useRouter();
   const { changePassword } = useAuth();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -115,6 +118,12 @@ export function ChangePasswordForm({
       <GhostButton
         label={t('web.account.changePasswordCancel')}
         onPress={onCancel}
+        disabled={busy}
+      />
+      <GhostButton
+        variant="link"
+        label={t('web.auth.forgotPasswordLink')}
+        onPress={() => router.push('/forgot-password')}
         disabled={busy}
       />
     </View>

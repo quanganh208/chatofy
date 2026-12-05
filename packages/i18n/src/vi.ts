@@ -1281,37 +1281,17 @@ export const vi: Messages = {
   'mobile.conference.hideChat': 'Ẩn tin nhắn',
   'mobile.conference.minutesGenerating': 'Đang tóm tắt cuộc họp…',
   'mobile.conference.minutesEmpty': 'Chưa có biên bản. Ai đã dự cuộc họp cũng tạo được biên bản.',
-  'mobile.auth.noAccountPrompt': 'Chưa có tài khoản?',
   'mobile.auth.fillAllFields': 'Điền đủ các ô.',
   'mobile.auth.nameTooLong': 'Tên này dài quá.',
   'mobile.auth.invalidEmail': 'Nhập email hợp lệ.',
   'mobile.auth.passwordTooLong': 'Mật khẩu này dài quá.',
-  'mobile.auth.passwordMismatch': 'Hai mật khẩu chưa khớp.',
-  'mobile.auth.confirmPassword': 'Nhập lại mật khẩu',
-  'mobile.auth.verifyDone': 'Đã xác minh email. Bạn đăng nhập được rồi.',
-  'mobile.auth.resetDone': 'Đã đổi mật khẩu. Bạn đăng nhập bằng mật khẩu mới nhé.',
-  'mobile.auth.linkMissingToken': 'Liên kết này chưa đầy đủ. Bạn mở lại liên kết trong email nhé.',
   'mobile.translate.micDenied':
     'Chatofy cần micro để dịch. Bạn cho phép trong Cài đặt rồi thử lại nhé.',
   'mobile.translate.micInUse': 'Cuộc họp đang dùng micro. Bạn rời cuộc họp rồi bắt đầu dịch nhé.',
   'mobile.translate.unheard': 'Không đọc thành tiếng',
-  'mobile.auth.signInTitle': 'Đăng nhập',
   'mobile.auth.missingFields': 'Nhập email và mật khẩu.',
-  'mobile.auth.invalidCredentials': 'Email hoặc mật khẩu chưa đúng.',
-  'mobile.auth.signInFailed': 'Chưa đăng nhập được. Bạn kiểm tra kết nối rồi thử lại nhé.',
-  'mobile.settings.audio.voiceProcessingHint':
-    'Bật hoặc tắt bộ xử lý giọng nói của điện thoại. Khi tắt, micro tạm dừng lúc bản dịch đang phát. Âm thanh cuộc họp không bị ảnh hưởng.',
+  'mobile.settings.audio.description': 'Điện thoại xử lý micro của bạn ra sao trước khi dịch.',
   'mobile.settings.audio.lockedHint': 'Điện thoại bật hoặc tắt mục này cùng với khử vọng.',
-
-  'mobile.settings.sync.note': 'Cài đặt dịch của bạn đồng bộ trên mọi thiết bị.',
-  'mobile.settings.sync.error': 'Chưa lưu được cài đặt. Đang thử lại…',
-  'mobile.settings.sync.refused': 'Không lưu được thay đổi này, nên đang hiện cài đặt đã lưu.',
-  'mobile.settings.sync.reset': 'Đặt lại mặc định',
-  'mobile.settings.sync.resetTitle': 'Đặt lại mọi cài đặt?',
-  'mobile.settings.sync.resetBody':
-    'Cặp ngôn ngữ, giọng đọc và tuỳ chọn cuộc họp sẽ về mặc định trên mọi thiết bị.',
-  'mobile.settings.sync.resetFailed':
-    'Chưa đặt lại được cài đặt. Bạn kiểm tra kết nối rồi thử lại nhé.',
 
   // ---- mobile.home ----
   'mobile.nav.home': 'Trang chủ',

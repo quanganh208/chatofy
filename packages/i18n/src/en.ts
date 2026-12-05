@@ -1570,42 +1570,21 @@ export const en = {
   'mobile.conference.minutesGenerating': 'Summarizing the meeting…',
   'mobile.conference.minutesEmpty':
     'No minutes yet. Anyone who was in the meeting can generate them.',
-  'mobile.auth.noAccountPrompt': 'No account yet?',
   'mobile.auth.fillAllFields': 'Fill in every field.',
   'mobile.auth.nameTooLong': 'That name is too long.',
   'mobile.auth.invalidEmail': 'Enter a valid email address.',
   'mobile.auth.passwordTooLong': 'That password is too long.',
-  'mobile.auth.passwordMismatch': 'The passwords don’t match.',
-  'mobile.auth.confirmPassword': 'Confirm password',
-  'mobile.auth.verifyDone': 'Your email is verified. You can sign in now.',
-  'mobile.auth.resetDone': 'Password changed. Sign in with your new password.',
-  'mobile.auth.linkMissingToken': 'This link is incomplete. Open the link from the email again.',
   'mobile.translate.micDenied':
     'Chatofy needs the microphone to translate. Allow it in Settings, then try again.',
   'mobile.translate.micInUse':
     'A meeting is using the microphone. Leave the meeting, then start translating.',
   'mobile.translate.unheard': 'Not read aloud',
-  'mobile.auth.signInTitle': 'Sign in',
   'mobile.auth.missingFields': 'Enter your email and password.',
-  'mobile.auth.invalidCredentials': 'Wrong email or password.',
-  'mobile.auth.signInFailed': 'Couldn’t sign in. Check your connection and try again.',
-  'mobile.settings.audio.voiceProcessingHint':
-    'Turns the phone’s voice processing on or off. When off, the microphone pauses while a translation plays. Meeting audio isn’t affected.',
+  'mobile.settings.audio.description': 'What the phone does to your microphone before translating.',
   'mobile.settings.audio.lockedHint':
     'The phone turns this on and off together with echo cancellation.',
 
   // Buying happens on the web; the phone only links there.
-
-  // Account preferences on the phone's Settings.
-  'mobile.settings.sync.note': 'Your translation settings sync across your devices.',
-  'mobile.settings.sync.error': 'Couldn’t save your settings. Retrying…',
-  'mobile.settings.sync.refused': 'Couldn’t save that change, so your saved settings are shown.',
-  'mobile.settings.sync.reset': 'Reset to defaults',
-  'mobile.settings.sync.resetTitle': 'Reset all settings?',
-  'mobile.settings.sync.resetBody':
-    'Your language pairs, voices and meeting options go back to their defaults on every device.',
-  'mobile.settings.sync.resetFailed':
-    'Couldn’t reset your settings. Check your connection and try again.',
 
   // ---- mobile.home: the first tab ----
   'mobile.nav.home': 'Home',

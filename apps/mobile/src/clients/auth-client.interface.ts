@@ -1,6 +1,7 @@
 // Auth session shape comes from the shared contract (@chatofy/types):
 // { user: User, token: AuthToken } — the same shape the api's auth endpoints
 // return, so a real client can pass responses through unchanged.
+import type { Locale } from '@chatofy/i18n';
 import type { AuthMessage, AuthSession, AuthToken } from '@chatofy/types';
 
 export type { AuthMessage, AuthSession, AuthToken };
@@ -21,15 +22,16 @@ export interface AuthClient {
    * creates no account and signs nobody in. The account exists once the mailed
    * verification link is followed, and the caller signs in afterwards.
    *
-   * Typed against the shared contract even though this client is a stub, so it
-   * cannot sit here disagreeing with what the API actually answers.
+   * `locale` is the interface language: no account row exists yet to read it from,
+   * so the verification mail is written in it, and the new account keeps it.
    */
-  signUp(email: string, password: string, name: string): Promise<AuthMessage>;
+  signUp(email: string, password: string, name: string, locale: Locale): Promise<AuthMessage>;
   /**
    * Asks for a password-reset link. Answers the same whether or not the address
-   * has an account, so the caller shows one neutral message either way.
+   * has an account, so the caller shows one neutral message either way. `locale`
+   * words the mail sent to an address with no account.
    */
-  forgotPassword(email: string): Promise<AuthMessage>;
+  forgotPassword(email: string, locale: Locale): Promise<AuthMessage>;
   /** Redeems the token from a mailed verification link; the account exists afterwards. */
   verifyEmail(token: string): Promise<AuthMessage>;
   /** Redeems the token from a mailed reset link. Signs nobody in. */

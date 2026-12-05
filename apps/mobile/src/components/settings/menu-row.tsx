@@ -20,6 +20,8 @@ interface MenuRowProps {
   destructive?: boolean;
   /** No chevron: the row acts here rather than opening a page. */
   action?: boolean;
+  /** Refuses presses, says so to a screen reader, and draws in muted ink. */
+  disabled?: boolean;
 }
 
 export function MenuRow({
@@ -30,20 +32,24 @@ export function MenuRow({
   last = false,
   destructive = false,
   action = false,
+  disabled = false,
 }: MenuRowProps) {
+  const ink = disabled ? 'text-muted-foreground' : destructive ? 'text-live' : 'text-foreground';
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       accessibilityHint={description}
       className={cn(
         'min-h-14 flex-row items-center gap-4 px-4 py-2 active:bg-muted',
         !last && 'border-b border-border',
       )}
     >
-      <Icon as={icon} className={destructive ? 'text-live' : 'text-foreground'} />
+      <Icon as={icon} className={ink} />
       <View className="flex-1 gap-1">
-        <Text className={cn('text-base font-medium', destructive && 'text-live')}>{title}</Text>
+        <Text className={cn('text-base font-medium', ink)}>{title}</Text>
         {description ? (
           <Text className="text-sm text-prose" numberOfLines={2}>
             {description}

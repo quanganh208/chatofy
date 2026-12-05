@@ -1223,37 +1223,18 @@ export const zh: Messages = {
   'mobile.conference.hideChat': '隐藏聊天',
   'mobile.conference.minutesGenerating': '正在总结会议…',
   'mobile.conference.minutesEmpty': '还没有纪要。参加过会议的人都可以生成。',
-  'mobile.auth.noAccountPrompt': '还没有账号？',
   'mobile.auth.fillAllFields': '请把每一项都填上。',
   'mobile.auth.nameTooLong': '名字太长了。',
   'mobile.auth.invalidEmail': '请输入有效的邮箱。',
   'mobile.auth.passwordTooLong': '密码太长了。',
-  'mobile.auth.passwordMismatch': '两次输入的密码不一致。',
-  'mobile.auth.confirmPassword': '确认密码',
-  'mobile.auth.verifyDone': '邮箱已验证，现在可以登录了。',
-  'mobile.auth.resetDone': '密码已更改，请用新密码登录。',
-  'mobile.auth.linkMissingToken': '这个链接不完整，请从邮件里重新打开。',
   'mobile.translate.micDenied': 'Chatofy 需要麦克风才能翻译。请在“设置”里允许，然后重试。',
   'mobile.translate.micInUse': '会议正在使用麦克风。请先离开会议，再开始翻译。',
   'mobile.translate.unheard': '未朗读',
-  'mobile.auth.signInTitle': '登录',
   'mobile.auth.missingFields': '请输入邮箱和密码。',
-  'mobile.auth.invalidCredentials': '邮箱或密码不对。',
-  'mobile.auth.signInFailed': '没能登录，请检查网络后重试。',
-  'mobile.settings.audio.voiceProcessingHint':
-    '打开或关闭手机的语音处理。关闭后，播放译文时麦克风会暂停。会议音频不受影响。',
+  'mobile.settings.audio.description': '翻译之前，手机怎么处理你的麦克风。',
   'mobile.settings.audio.lockedHint': '手机会把这一项和回声消除一起打开或关闭。',
 
   // Buying happens on the web; the phone only links there.
-
-  // Account preferences on the phone's Settings.
-  'mobile.settings.sync.note': '你的翻译设置会在所有设备间同步。',
-  'mobile.settings.sync.error': '没能保存设置，正在重试…',
-  'mobile.settings.sync.refused': '这项更改没能保存，现在显示的是已保存的设置。',
-  'mobile.settings.sync.reset': '恢复默认',
-  'mobile.settings.sync.resetTitle': '恢复所有默认设置？',
-  'mobile.settings.sync.resetBody': '语言组合、音色和会议选项会在所有设备上恢复默认。',
-  'mobile.settings.sync.resetFailed': '没能恢复默认设置，请检查网络后重试。',
 
   // ---- mobile.home ----
   'mobile.nav.home': '首页',

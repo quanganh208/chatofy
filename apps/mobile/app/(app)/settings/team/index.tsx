@@ -1,21 +1,27 @@
 /**
- * Teams: the ones the reader is in, with their role and size; a way to create one;
- * and a field for an invite link received by email, since a phone opens that link in
- * the browser rather than here. With no team yet, the screen says what a team shares
- * and what it never does.
+ * Teams — web's Settings › Team in the personal workspace: the teams the reader is
+ * in, with their role and size, and a way to create one. With no team yet, the screen
+ * says what a team shares and what it never does. A team list that failed to load
+ * offers a retry; a team just left or deleted is said here, where the reader lands.
+ *
+ * Below, a field for an invite link received by email, which the phone has no
+ * address bar to open (a phone-only addition).
  */
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TEAM_LIMITS } from '@chatofy/types';
 import { createTeam } from '@/clients/teams-api-client';
 import { SettingsGroup } from '@/components/settings/settings-group';
+import { SettingsLede } from '@/components/settings/settings-lede';
+import { useTransientNotice } from '@/components/settings/use-transient-notice';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { inviteTokenFrom } from '@/teams/invite-token';
 import { ROLE_KEY, refusalKey } from '@/teams/team-copy';
+import { teamOutcome, type TeamOutcome } from '@/teams/team-outcome-notice';
 import { teamsQueryKey, useWorkspace } from '@/teams/workspace-provider';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
@@ -27,14 +33,25 @@ export default function TeamsScreen() {
   const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { teams, teamsLoading, select } = useWorkspace();
+  const { teams, teamsLoading, teamsFailed, retryTeams, select } = useWorkspace();
+  const outcome = useTransientNotice<TeamOutcome>();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [link, setLink] = useState('');
   const [linkInvalid, setLinkInvalid] = useState(false);
-  const full = teams.length >= TEAM_LIMITS.MAX_TEAMS_PER_USER;
-  const open = (teamId: string) =>
-    router.push(`/settings/team/${encodeURIComponent(teamId)}` as Href);
+  const open = (teamId: string, created = false) =>
+    router.push(
+      `/settings/team/${encodeURIComponent(teamId)}${created ? '?created=1' : ''}` as Href,
+    );
+
+  // A team left or deleted on its own screen is said here, once.
+  const { show } = outcome;
+  useFocusEffect(
+    useCallback(() => {
+      const taken = teamOutcome.take();
+      if (taken) show(taken);
+    }, [show]),
+  );
 
   const create = useMutation({
     mutationFn: () => createTeam({ name: name.trim() }),
@@ -44,7 +61,7 @@ export default function TeamsScreen() {
       setName('');
       // A new team is where the reader wants to work next, as on web.
       select(team.id);
-      open(team.id);
+      open(team.id, true);
     },
   });
 
@@ -66,7 +83,25 @@ export default function TeamsScreen() {
       contentContainerClassName="gap-8 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"
     >
-      {teams.length === 0 && !teamsLoading ? (
+      <SettingsLede text={t('web.team.tabDescriptionPersonal')} />
+
+      {outcome.notice ? (
+        <InlineNotice
+          message={t(
+            outcome.notice.kind === 'left' ? 'web.team.leftToast' : 'web.team.deletedToast',
+            { name: outcome.notice.name },
+          )}
+        />
+      ) : null}
+
+      {teamsFailed && teams.length === 0 ? (
+        <View className="gap-2">
+          <InlineNotice tone="error" message={t('web.team.loadFailed')} />
+          <GhostButton label={t('web.team.retry')} onPress={retryTeams} />
+        </View>
+      ) : null}
+
+      {teams.length === 0 && !teamsLoading && !teamsFailed ? (
         <View className="gap-2">
           <Text className="text-md font-semibold">{t('web.team.none')}</Text>
           <Text className="text-base text-prose">{t('web.team.noneHint')}</Text>
@@ -110,7 +145,9 @@ export default function TeamsScreen() {
           {create.isError ? (
             <InlineNotice
               tone="error"
-              message={t(refusalKey(create.error, { 409: 'web.team.createRefused' }))}
+              message={t(refusalKey(create.error, { 409: 'web.team.createRefused' }), {
+                max: String(TEAM_LIMITS.MAX_TEAMS_PER_USER),
+              })}
             />
           ) : null}
           <PrimaryButton
@@ -119,8 +156,11 @@ export default function TeamsScreen() {
             disabled={name.trim().length === 0}
             onPress={() => create.mutate()}
           />
+          {/* Not while Create is in flight: the request would still land and move the
+              reader who cancelled into the new team. */}
           <GhostButton
             label={t('web.team.cancel')}
+            disabled={create.isPending}
             onPress={() => {
               setCreating(false);
               create.reset();
@@ -128,9 +168,10 @@ export default function TeamsScreen() {
           />
         </View>
       ) : (
+        // Not disabled at the team cap: as on web, the refusal says why.
         <GhostButton
           label={t('web.team.create')}
-          disabled={full || teamsLoading}
+          disabled={teamsLoading}
           onPress={() => setCreating(true)}
         />
       )}

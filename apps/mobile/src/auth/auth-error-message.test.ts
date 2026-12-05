@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { AuthRequestError } from '../clients/http-auth-client.ts';
-import { authFlowFailure } from './auth-error-message.ts';
+import { ZodError } from 'zod';
+import { authFlowFailure, signInFailure } from './auth-error-message.ts';
 
 describe('authFlowFailure', () => {
   it('asks the user to wait on a throttle, in every flow', () => {
@@ -44,5 +45,35 @@ describe('authFlowFailure', () => {
       'web.auth.serverUnreachable',
     );
     assert.equal(authFlowFailure('resetPassword', 'boom'), 'web.auth.resetFailed');
+  });
+
+  it('words a body the contract refuses as an unexpected response', () => {
+    assert.equal(authFlowFailure('signUp', new ZodError([])), 'web.auth.unexpectedResponse');
+    assert.equal(
+      authFlowFailure('verifyEmail', new SyntaxError('Unexpected token')),
+      'web.auth.unexpectedResponse',
+    );
+  });
+});
+
+describe('signInFailure', () => {
+  it('reads every refusal, a throttle included, as credentials that do not match', () => {
+    for (const status of [400, 401, 429]) {
+      assert.equal(
+        signInFailure(new AuthRequestError('/auth/login', status)),
+        'web.auth.credentialsRejected',
+      );
+    }
+  });
+
+  it('never calls a server fault or a dropped connection a wrong password', () => {
+    assert.equal(
+      signInFailure(new AuthRequestError('/auth/login', 503)),
+      'web.auth.signInServerFault',
+    );
+    assert.equal(
+      signInFailure(new TypeError('Network request failed')),
+      'web.auth.signInServerFault',
+    );
   });
 });
