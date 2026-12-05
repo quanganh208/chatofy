@@ -103,9 +103,10 @@ export function PlanComparison({ balance, plans, pending, onBuy, onManage }: Pla
           const label = pending === key ? t('web.account.checkoutOpening') : t(option.label);
           const press = () => onBuy(option.plan, option.rail);
           const disabled = closed || pending !== null;
-          // The column above shows the price; the button's spoken name carries it too.
+          // The column above shows the price; the button's spoken name carries it too,
+          // and keeps naming the offer while its checkout opens.
           const accessibilityLabel = offerAccessibilityLabel(
-            label,
+            t(option.label),
             option.plan,
             option.rail,
             locale,

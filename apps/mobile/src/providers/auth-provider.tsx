@@ -4,6 +4,7 @@ import {
   use,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -43,6 +44,24 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const queryClient = useQueryClient();
+  const sessionRef = useRef<AuthSession | null>(null);
+  // Set by a sign-out that hands its held invite to the next account.
+  const keepInviteRef = useRef(false);
+
+  /**
+   * Every session change goes through here. The moment a session ends — a chosen
+   * sign-out (the client clears it before its best-effort revoke) or a refresh the
+   * server refused — what this phone kept for that account is forgotten, before the
+   * sign-in screen can be used, so nothing saved after it is touched.
+   */
+  const applySession = useCallback((next: AuthSession | null) => {
+    if (sessionRef.current !== null && next === null) {
+      forgetSignedOutAccount({ keepPendingInvite: keepInviteRef.current });
+      keepInviteRef.current = false;
+    }
+    sessionRef.current = next;
+    setSession(next);
+  }, []);
 
   // Query keys do not name the account, so what one person fetched must not be
   // there for the next to sign in on this phone.
@@ -54,14 +73,14 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
     let cancelled = false;
     // Subscribed before the first read, so a refresh that ends the session (401)
     // while the store loads still signs the app out.
-    const unsubscribe = client.onAuthChange(setSession);
+    const unsubscribe = client.onAuthChange(applySession);
 
     const init = async () => {
       try {
         const stored = await client.getSession();
-        if (!cancelled) setSession(stored);
+        if (!cancelled) applySession(stored);
       } catch {
-        if (!cancelled) setSession(null);
+        if (!cancelled) applySession(null);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -72,20 +91,20 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
       cancelled = true;
       unsubscribe();
     };
-  }, [client]);
+  }, [client, applySession]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      setSession(await client.signIn(email, password));
+      applySession(await client.signIn(email, password));
     },
-    [client],
+    [client, applySession],
   );
 
   const signInWithGoogle = useCallback(
     async (idToken: string) => {
-      setSession(await client.signInWithGoogle(idToken));
+      applySession(await client.signInWithGoogle(idToken));
     },
-    [client],
+    [client, applySession],
   );
 
   /**
@@ -105,11 +124,16 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
 
   const signOut = useCallback(
     async (options?: SignOutOptions) => {
-      await client.signOut();
-      forgetSignedOutAccount(options);
-      setSession(null);
+      keepInviteRef.current = options?.keepPendingInvite ?? false;
+      try {
+        await client.signOut();
+        applySession(null);
+      } finally {
+        // A sign-out that failed must not let a later expiry keep the invite.
+        keepInviteRef.current = false;
+      }
     },
-    [client],
+    [client, applySession],
   );
 
   // These begin or finish an email flow; none of them touches the session, so they
@@ -126,9 +150,9 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
-      setSession(await client.changePassword(currentPassword, newPassword));
+      applySession(await client.changePassword(currentPassword, newPassword));
     },
-    [client],
+    [client, applySession],
   );
 
   // Referentially stable context value — consumers only re-render when the

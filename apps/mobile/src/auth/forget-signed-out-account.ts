@@ -5,6 +5,8 @@
  * and the invite held across sign-in. None of it may reach the next person to sign in
  * on this phone.
  *
+ * Run by the auth provider the moment a session ends, chosen or expired.
+ *
  * A recording whose upload is in flight is left to that upload, which removes it when
  * it ends. The held invite is kept when the sign-out is the invite screen's "switch
  * account", which signs out precisely so the invitee can sign in to it.
