@@ -36,4 +36,10 @@ describe('document entry', () => {
     assert.equal(documentFromEntry(raw, 'u2'), null);
     assert.equal(documentFromEntry(null, 'u1'), null);
   });
+
+  it("keeps reading, so an offline cold start opens in the account's own layout", () => {
+    const reading = { displayMode: 'list', transcriptOrder: 'newest-first', textSize: 6 };
+    const raw = documentEntry('u1', { theme: 'dark', reading });
+    assert.deepEqual(documentFromEntry(raw, 'u1'), { theme: 'dark', reading });
+  });
 });

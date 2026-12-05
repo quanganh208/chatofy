@@ -42,6 +42,7 @@ import { pairForMode } from '@/translate/translate-mode';
 import { useConversationPersistence } from '@/translate/use-conversation-persistence';
 import { useDisplaySettings } from '@/translate/use-display-settings';
 import { useLanguageVoices } from '@/translate/use-language-voices';
+import { useLiveVolumes } from '@/translate/use-live-volumes';
 import { useTranslateConversation } from '@/translate/use-translate-conversation';
 import { useTranslateMode } from '@/translate/use-translate-mode';
 import { useTranslateSettings } from '@/translate/use-translate-settings';
@@ -99,6 +100,13 @@ export default function TranslateScreen() {
     audioOffsetMs,
     display,
     scheme,
+  });
+  // A volume moved mid-conversation, here or in Settings, reaches its gain stage.
+  useLiveVolumes({
+    running,
+    setupFor: voices.setupFor,
+    oneWayTarget: view.voiceTarget,
+    setVolume: conversation.setVolume,
   });
 
   async function start() {
@@ -226,6 +234,7 @@ export default function TranslateScreen() {
         running={running}
         setupFor={voices.setupFor}
         onChange={voices.change}
+        // Heard as it is dragged; `useLiveVolumes` then pushes the saved value again, harmlessly.
         onVolume={(language, volume) => {
           conversation.setVolume(volume, language);
           // A one-way reply carries no language tag: its stage is the target's.

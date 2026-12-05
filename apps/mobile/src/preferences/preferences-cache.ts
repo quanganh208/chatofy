@@ -27,9 +27,9 @@ export function createPreferencesCache(userId: string): PreferencesCache {
     },
 
     async write(preferences: UserPreferences) {
-      // `reading` is the web's transcript look and can be large; the phone never
-      // renders it, and the server copy is what web reads, so it is not cached.
-      await SecureStore.setItemAsync(KEY, documentEntry(userId, { ...preferences, reading: {} }));
+      // Whole, `reading` included: Translate leaves its skeleton on this copy, so a
+      // cold start offline must open in the account's own layout and look.
+      await SecureStore.setItemAsync(KEY, documentEntry(userId, preferences));
     },
 
     async readPending() {

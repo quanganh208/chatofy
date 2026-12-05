@@ -45,6 +45,11 @@ only the features that need the camera, photos or sharing are missing.
 opens upright: iOS through the orientation plugin's `initialOrientation`, Android
 through `lockPortrait()` at launch, because that plugin setting is iOS only.
 
+Every plugin in `app.json` that takes a microphone or camera usage string gets the
+same text, never `false`. `expo-image-picker`'s `microphonePermission: false` strips
+`RECORD_AUDIO` from the Android manifest, which silences translation and meetings;
+on iOS the string is only the shared usage text.
+
 ## iOS development build
 
 iOS dev clients build on EAS (no Mac needed); the `development` profile in `eas.json`

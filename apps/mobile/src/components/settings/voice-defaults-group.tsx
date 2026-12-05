@@ -8,8 +8,9 @@
  * renders — speak, voice, speed and volume — so the two surfaces cannot offer
  * different controls. As on web, a running conversation freezes everything but
  * volume, because the rest rides the session's start. Nothing plays here, so a
- * dragged volume is only saved; the running conversation reads the saved value as
- * it builds its next speaker stage.
+ * dragged volume is only saved; the Translate screen underneath, which owns the
+ * running conversation, sees the saved value and moves its gain stage
+ * (`use-live-volumes.ts`), as web's panel does under its Settings dialog.
  */
 
 import { useState } from 'react';
