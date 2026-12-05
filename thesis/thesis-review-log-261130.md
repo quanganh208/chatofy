@@ -1,7 +1,7 @@
 # Nhật ký rà soát báo cáo đồ án (30/11/2026)
 
 Mục tiêu: quét văn phong giống AI, kiểm tra đúng đắn với main (a660e471), hoàn thiện báo cáo đến 07:00 30/11/2026.
-Báo cáo: `plans/261118-2337-thesis-report/`. Chỉ sửa các chương nguồn; `bao-cao-do-an-tot-nghiep.md` và
+Báo cáo: `thesis/`. Chỉ sửa các chương nguồn; `bao-cao-do-an-tot-nghiep.md` và
 `BCĐATN.docx` được sinh lại sau mỗi vòng.
 
 ## Kế hoạch theo vòng
