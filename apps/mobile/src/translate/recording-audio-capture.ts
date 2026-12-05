@@ -33,6 +33,7 @@ import {
   type NativeRecorderApi,
   type NativeRecorderHandle,
 } from '@/conference/native-pcm-recorder';
+import { FilePauseSequencer } from './file-pause-sequencer';
 
 /** A finished recording on this phone's disk, with the recorder's own timings. */
 export interface ConversationRecording {
@@ -139,11 +140,16 @@ function recordingApi(log: RecordingLog): NativeRecorderApi {
 
 export class RecordingAudioCapture extends NativePcmRecorder {
   private readonly log: RecordingLog;
+  private readonly filePause: FilePauseSequencer;
 
   constructor(mic: () => MicProcessing) {
     const log = new RecordingLog();
     super(recordingApi(log), mic);
     this.log = log;
+    this.filePause = new FilePauseSequencer(
+      () => log.filing,
+      (message) => console.log(message),
+    );
   }
 
   /** Before a run starts: names its file and forgets the last run's recording. */
@@ -158,26 +164,13 @@ export class RecordingAudioCapture extends NativePcmRecorder {
     return this.log.startedAtMs;
   }
 
-  /** Pauses the file with the conversation; nothing without one. */
-  async pauseFile(): Promise<void> {
-    const recorder = this.log.filing;
-    if (!recorder || recorder.isPaused()) return;
-    try {
-      await recorder.pause();
-    } catch (err) {
-      console.log(`[translate] recording not paused: ${String(err)}`);
-    }
-  }
-
-  /** Resumes the file; awaited before the session listens again. */
-  async resumeFile(): Promise<void> {
-    const recorder = this.log.filing;
-    if (!recorder?.isPaused()) return;
-    try {
-      await recorder.resume();
-    } catch (err) {
-      console.log(`[translate] recording not resumed: ${String(err)}`);
-    }
+  /**
+   * Pauses (true) or resumes (false) the file with the conversation, one native call
+   * at a time and ending on the latest request; nothing without a file. Settles once
+   * that request has been applied, so a resume can be awaited before listening again.
+   */
+  setFilePaused(paused: boolean): Promise<void> {
+    return this.filePause.request(paused);
   }
 
   /** The finished recording, once the recorder has stopped; null without one. */

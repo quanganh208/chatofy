@@ -207,10 +207,10 @@ export function useTranslateConversation(): UseTranslateConversation {
   // resumes before the session listens again.
   const pause = useCallback(() => {
     session.pause();
-    void capture.pauseFile();
+    void capture.setFilePaused(true);
   }, [session, capture]);
   const resume = useCallback(() => {
-    void capture.resumeFile().then(() => session.resume());
+    void capture.setFilePaused(false).then(() => session.resume());
   }, [session, capture]);
   const setVolume = useCallback(
     (volume: number, language?: LanguageCode) => live.sink?.setVolume(volume, language),

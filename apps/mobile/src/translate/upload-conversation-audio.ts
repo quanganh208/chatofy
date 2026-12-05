@@ -22,7 +22,29 @@ function refusal(status: number, message: string): ApiClientError {
   return new ApiClientError({ code: 'audio_upload_refused', message } as never, status);
 }
 
+/**
+ * Recordings being uploaded now, by file name (the recorder's uri and the cache
+ * listing's may spell the directory differently). An upload outlives the screen that
+ * started it, so a screen mounted meanwhile must not sweep its file away.
+ */
+const uploading = new Set<string>();
+const fileNameOf = (uri: string): string => uri.slice(uri.lastIndexOf('/') + 1);
+
 export async function uploadConversationAudio(
+  conversationId: string,
+  recording: ConversationRecording,
+  offsetMs: number,
+): Promise<void> {
+  const name = fileNameOf(recording.uri);
+  uploading.add(name);
+  try {
+    await send(conversationId, recording, offsetMs);
+  } finally {
+    uploading.delete(name);
+  }
+}
+
+async function send(
   conversationId: string,
   recording: ConversationRecording,
   offsetMs: number,
@@ -70,7 +92,7 @@ function sweep(directory: Directory, depth: number): void {
   for (const entry of directory.list()) {
     if (entry instanceof Directory) {
       if (depth > 1) sweep(entry, depth - 1);
-    } else if (RECORDING_NAME.test(entry.name)) {
+    } else if (RECORDING_NAME.test(entry.name) && !uploading.has(entry.name)) {
       entry.delete();
     }
   }

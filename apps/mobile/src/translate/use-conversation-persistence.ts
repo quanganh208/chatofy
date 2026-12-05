@@ -35,12 +35,9 @@ export function useConversationPersistence(
     startedAt: identity?.startedAt ?? null,
     recording: conversation.recording,
     saved: save.saved,
-    // Nothing said (so nothing saved), or the save refused for good: no upload will come.
-    abandoned:
-      !running &&
-      identity !== null &&
-      (conversation.conversation.turns.length === 0 ||
-        (save.failure === 'terminal' && !save.saved)),
+    // Nothing said, so nothing is ever saved: no upload will come. A refused save is
+    // not this: a later speaker edit saves again, and the upload follows it.
+    abandoned: !running && identity !== null && conversation.conversation.turns.length === 0,
   });
   return { audioOffsetMs, save, upload };
 }

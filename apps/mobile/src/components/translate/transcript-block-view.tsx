@@ -43,8 +43,9 @@ interface TranscriptBlockViewProps {
 }
 
 /**
- * Memoised: a block whose turns did not change keeps its object across a rebuild of the
- * transcript, so only the blocks that moved redraw.
+ * Memoised: when the screen re-renders without the transcript changing (status, a
+ * sheet opening), the rows keep their props and skip the redraw. A transcript change
+ * rebuilds every block object, so then every visible row redraws.
  */
 export const TranscriptBlockView = memo(function TranscriptBlockView({
   block,

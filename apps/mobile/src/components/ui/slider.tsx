@@ -40,6 +40,9 @@ interface SliderProps {
 
 const THUMB = 24;
 
+/** How far a finger travels sideways before a touch counts as a drag, px. */
+const DRAG_SLOP = 8;
+
 export function Slider({
   value,
   min,
@@ -88,8 +91,8 @@ export function Slider({
         if (event.nativeEvent.actionName === 'increment') set(value + step);
         if (event.nativeEvent.actionName === 'decrement') set(value - step);
       }}
-      // A tap sets the value at once; a drag stays the slider's only once it runs
-      // sideways, so a vertical swipe that starts on the track still scrolls the sheet.
+      // A tap sets the value at once; a drag is the slider's only once it runs
+      // sideways past the slop, so a vertical swipe that starts on the track still scrolls the sheet.
       onStartShouldSetResponder={() => !disabled}
       onMoveShouldSetResponder={() => !disabled}
       onResponderGrant={(event) => {
@@ -100,8 +103,9 @@ export function Slider({
       onResponderMove={(event) => {
         const dx = Math.abs(event.nativeEvent.pageX - originRef.current.x);
         const dy = Math.abs(event.nativeEvent.pageY - originRef.current.y);
-        if (dx > dy) draggingRef.current = true;
-        fromTouch(event);
+        if (!draggingRef.current && dx > DRAG_SLOP && dx > dy) draggingRef.current = true;
+        // A vertical swipe on its way to the scroll view moves nothing.
+        if (draggingRef.current) fromTouch(event);
       }}
       // Until it drags sideways, a scroll may take the touch.
       onResponderTerminationRequest={() => !draggingRef.current}

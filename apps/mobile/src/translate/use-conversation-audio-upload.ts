@@ -6,8 +6,7 @@
  *
  * It also owns the file on disk. A recording is removed once stored or refused for
  * good, and also when it can never be sent: a newer conversation superseded it,
- * nothing was said so nothing was saved, the save failed for good, or the screen went
- * away. Whatever an earlier launch left behind is swept as the screen mounts.
+ * nothing was said so nothing was saved, or the screen went away. Whatever an earlier launch left behind is swept as the screen mounts.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -32,7 +31,7 @@ interface Input {
   startedAt: string | null;
   recording: ConversationRecording | null;
   saved: boolean;
-  /** No save will ever exist for this conversation: nothing said, or refused for good. */
+  /** No save will ever exist for this conversation: nothing was said. */
   abandoned: boolean;
 }
 

@@ -13,12 +13,14 @@ import { displaySettingsPatch, migratedTextSize } from './display-settings';
 const KEY = 'chatofy.readingSize';
 
 export function useMigrateRememberedReadingSize(): void {
-  const { preferences, hydrated } = useAccountPreferences();
+  // The server's answer, not a cached copy: a cache older than a size chosen on web
+  // would read as "no size yet" and let the old phone size overwrite it.
+  const { preferences, loaded } = useAccountPreferences();
   const reading: unknown = preferences.reading;
   const accountHasSize = typeof reading === 'object' && reading !== null && 'textSize' in reading;
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!loaded) return;
     let stored: string | null;
     try {
       stored = SecureStore.getItem(KEY);
@@ -31,5 +33,5 @@ export function useMigrateRememberedReadingSize(): void {
     SecureStore.deleteItemAsync(KEY).catch((err: unknown) =>
       console.log(`[translate] old reading size not cleared: ${String(err)}`),
     );
-  }, [hydrated, accountHasSize]);
+  }, [loaded, accountHasSize]);
 }
