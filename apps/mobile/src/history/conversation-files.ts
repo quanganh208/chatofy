@@ -157,8 +157,9 @@ async function fetchIntoCache(
   const stem = encodeURIComponent(conversationId);
   const folder = new fs.Directory(fs.Paths.cache, 'recordings');
   folder.create({ intermediates: true, idempotent: true });
-  // Parts of this recording left by an earlier run the app did not finish. None is
-  // being written now: a fetch for this id in this run would have been joined.
+  // Parts of this recording a run did not finish: an earlier app run killed mid-write,
+  // or a fetch aborted when its last caller left that may still be unwinding. Sweeping
+  // the latter is fine — it checks its signal before `move` and removes its own part.
   for (const entry of folder.list()) {
     if (entry.name.startsWith(`${stem}.`) && entry.name.endsWith('.part')) remove(entry);
   }

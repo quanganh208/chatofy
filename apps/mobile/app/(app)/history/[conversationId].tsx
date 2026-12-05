@@ -171,8 +171,8 @@ export default function ConversationDetailScreen() {
               turn={item}
               languages={conversation.languages}
               audioOffsetMs={conversation.audioOffsetMs}
-              // Only when there is something to seek; otherwise the time is plain text.
-              onSeek={conversation.hasRecording ? player.seekTo : undefined}
+              // Only when there is something to seek and play; otherwise plain text.
+              onSeek={conversation.hasRecording && !player.unplayable ? player.seekTo : undefined}
             />
           )}
         />

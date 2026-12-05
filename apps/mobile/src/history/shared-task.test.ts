@@ -75,6 +75,37 @@ describe('createSharedTasks', () => {
     assert.equal(work.calls[0]?.aborted, true);
   });
 
+  it('starts new work for a caller who joins after everyone left, ignoring the old run', async () => {
+    const tasks = createSharedTasks<string>();
+    const resolvers: ((value: string) => void)[] = [];
+    const calls: AbortSignal[] = [];
+    // The old run ignores its abort and settles late, as a fetch still unwinding would.
+    const start = (signal: AbortSignal) => {
+      calls.push(signal);
+      return new Promise<string>((done) => resolvers.push(done));
+    };
+    const a = new AbortController();
+    const b = new AbortController();
+    const first = tasks.join('a', start, a.signal);
+    const second = tasks.join('a', start, b.signal);
+    await tick();
+    a.abort();
+    b.abort();
+    await assert.rejects(first, { name: 'AbortError' });
+    await assert.rejects(second, { name: 'AbortError' });
+    const third = tasks.join('a', start);
+    await tick();
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0]?.aborted, true);
+    assert.equal(calls[1]?.aborted, false);
+    resolvers[0]?.('old');
+    await tick();
+    assert.equal(tasks.isRunning('a'), true);
+    resolvers[1]?.('new');
+    assert.equal(await third, 'new');
+    assert.equal(tasks.isRunning('a'), false);
+  });
+
   it('cancel aborts the work for everyone, a caller without a signal included', async () => {
     const tasks = createSharedTasks<string>();
     const work = controllable();

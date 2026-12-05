@@ -65,6 +65,14 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
   const [freshRetryUsed, setFreshRetryUsed] = useState(false);
   // The player's status when a retry began: its error is the old file's, not news.
   const [staleStatus, setStaleStatus] = useState<typeof status | null>(null);
+  // Latched: Android reports a decode error for one status update and clears it on
+  // the next, so the live field alone would read as "still loading" for good.
+  const [playerError, setPlayerError] = useState(false);
+  if (src !== null && status.error !== null && status !== staleStatus && !playerError) {
+    // Adjusting state while rendering, from the status just received (React's
+    // documented alternative to an effect); it settles in one extra render.
+    setPlayerError(true);
+  }
 
   useEffect(
     () => () => {
@@ -87,6 +95,7 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
     if ((src !== null && retry === null) || abortRef.current !== null) return;
     if (retry !== null) {
       setStaleStatus(status);
+      setPlayerError(false);
       setSrc(null);
     }
     if (retry === 'refetch-fresh') {
@@ -122,7 +131,7 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
     if (play) start();
   }, [src, status.isLoaded, player, start]);
 
-  const playerFailed = src !== null && status.error !== null && status !== staleStatus;
+  const playerFailed = src !== null && playerError;
   const failed = fetchFailed || playerFailed;
   const retry = () => recordingRetry({ fetchFailed, playerFailed, freshRetryUsed });
 
