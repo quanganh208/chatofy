@@ -3,7 +3,8 @@
  *
  * Two quiet buttons with a caption over the language, and a round swap between them
  * that stays above both, as on web. Each side opens a sheet of choices. In two-way
- * mode only the languages two-way can run with are offered, and Auto-detect is not,
+ * mode only the languages two-way can run with are pressable — the rest are listed with
+ * the reason — and Auto-detect is not offered,
  * since every turn is identified anyway. Locked while a conversation runs, because the
  * pair is stamped into the session at start.
  */
@@ -11,7 +12,12 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ArrowLeftRight } from 'lucide-react-native';
-import { AUTO_DETECT, type LanguageCode, type SessionLanguagePair } from '@chatofy/types';
+import {
+  AUTO_DETECT,
+  LANGUAGE_CODES,
+  type LanguageCode,
+  type SessionLanguagePair,
+} from '@chatofy/types';
 import type { Translate } from '@chatofy/i18n';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -58,6 +64,19 @@ export function LanguageBar({ pair, mode, locked, onChange }: LanguageBarProps) 
     onChange(pairForMode(next, mode));
     setOpen(null);
   };
+
+  // Two-way lists the languages it cannot run yet, unpressable and saying why, as web
+  // does: a language that simply vanished would read as never supported.
+  const unavailable = (offered: readonly SourceChoice[], except?: LanguageCode) =>
+    mode === 'two-way'
+      ? LANGUAGE_CODES.filter((code) => code !== except && !offered.includes(code)).map((code) => (
+          <ListRow
+            key={code}
+            title={t(languageNameKey(code))}
+            subtitle={t('web.translate.twoWayLanguageUnavailable')}
+          />
+        ))
+      : null;
 
   const side = (which: 'source' | 'target', label: string, caption: string) => (
     <Pressable
@@ -125,6 +144,7 @@ export function LanguageBar({ pair, mode, locked, onChange }: LanguageBarProps) 
             onPress={() => choose(withSource(pair, choice))}
           />
         ))}
+        {unavailable(sourceChoices(pair.target, mode), pair.target)}
       </BottomSheet>
 
       <BottomSheet
@@ -141,6 +161,7 @@ export function LanguageBar({ pair, mode, locked, onChange }: LanguageBarProps) 
             onPress={() => choose(withTarget(pair, code))}
           />
         ))}
+        {unavailable(targetChoices(mode))}
       </BottomSheet>
     </View>
   );

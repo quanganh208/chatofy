@@ -125,3 +125,21 @@ describe('creditErrorCopy', () => {
     assert.equal(creditErrorCopy(undefined, opened), null);
   });
 });
+
+describe('startFailureKey for the native recorder', () => {
+  const failedStart = (message: string) => ({
+    source: 'client' as const,
+    code: 'start_failed',
+    thrown: new Error(message),
+  });
+
+  it('says another app holds the microphone when the recorder will not start', () => {
+    const message = 'recorder start failed: AVAudioSession activation failed';
+    assert.equal(startFailureKey(message, failedStart(message)), 'web.translate.micBusy');
+  });
+
+  it('says there is no microphone when the recorder finds no input', () => {
+    const message = 'recorder start failed: no input device available';
+    assert.equal(startFailureKey(message, failedStart(message)), 'web.translate.micNotFound');
+  });
+});

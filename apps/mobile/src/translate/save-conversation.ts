@@ -12,8 +12,14 @@ import {
   type PauseInterval,
   type TurnKeyedTranscript,
 } from '@chatofy/realtime-client';
-import type { SaveConversationRequest, SessionLanguagePair } from '@chatofy/types';
+import type {
+  ConversationTurn,
+  LanguageCode,
+  SaveConversationRequest,
+  SessionLanguagePair,
+} from '@chatofy/types';
 import { ApiClientError } from '@chatofy/api-client';
+import type { MessageKey } from '@chatofy/i18n';
 import { storedLanguages } from './translate-mode.ts';
 
 export type SaveFailure = 'retryable' | 'terminal';
@@ -40,11 +46,22 @@ export interface SaveInput {
   conversation: Pick<
     TurnKeyedTranscript,
     'turns' | 'speakers' | 'attributions' | 'captures' | 'displays'
-  >;
+  > &
+    Partial<Pick<TurnKeyedTranscript, 'blockTranslations'>>;
   identity: { startedAt: string; pair: SessionLanguagePair; askedTwoWay: boolean };
+  /** Every pause, for the paused total History takes off the duration. */
   pauses: readonly PauseInterval[];
+  /**
+   * The pauses a stored offset leaves out: `pauses` when the recording paused with the
+   * conversation, none when it recorded through them. Defaults to `pauses`.
+   */
+  offsetPauses?: readonly PauseInterval[];
   /** The instant the conversation ended; the first save decides it and retries repeat it. */
   endedAt: string;
+  /** Where the recording began relative to the conversation; null without one. */
+  audioOffsetMs?: number | null;
+  /** The language the title is written in: the reader's, like the minutes. */
+  titleLanguage?: LanguageCode;
 }
 
 /** The save body, or null when nothing was said (there is nothing to keep). */
@@ -57,12 +74,47 @@ export function buildSaveRequest(input: SaveInput): SaveConversationRequest | nu
     languages: storedLanguages(identity.pair),
     startedAt: identity.startedAt,
     endedAt,
-    turns: toConversationTurns(conversation, startedAtMs, pauses),
-    audioOffsetMs: null,
+    turns: conversationTurnsOf(input),
+    audioOffsetMs: input.audioOffsetMs ?? null,
     // Bounded by the span: a clock that steps mid-pause could push the total past the
     // conversation's length, which the API refuses with a 400 that is never retried.
     pausedMs: Math.min(Math.max(0, Math.round(pausedMsOf(pauses))), spanMs),
     mode: identity.askedTwoWay ? 'two-way' : 'one-way',
-    titleLanguage: 'en',
+    titleLanguage: input.titleLanguage ?? 'en',
   };
+}
+
+/** The turns as History stores them: display blocks, grouped and repaired. */
+export function conversationTurnsOf(
+  input: Pick<SaveInput, 'conversation' | 'identity' | 'pauses' | 'offsetPauses'>,
+): ConversationTurn[] {
+  return toConversationTurns(
+    input.conversation,
+    Date.parse(input.identity.startedAt),
+    input.offsetPauses ?? input.pauses,
+  );
+}
+
+/**
+ * What an edit after the save changes: who spoke and what was said. A rename or a
+ * re-attribution after the conversation ended changes it, and is saved again.
+ */
+export function saveSignature(turns: readonly ConversationTurn[]): string {
+  return turns
+    .map(
+      (turn) =>
+        `${turn.speakerLabel ?? ''}|${turn.displayText ?? turn.sourceText}|${JSON.stringify(turn.translations)}`,
+    )
+    .join('\0');
+}
+
+/**
+ * The sentence for a failed save. With the conversation already stored, only the
+ * edits after it are missing, and "has not been saved" would be false.
+ */
+export function saveFailureKey(failure: SaveFailure, saved: boolean): MessageKey {
+  if (saved) return 'web.translate.saveEditsFailed';
+  return failure === 'retryable'
+    ? 'web.translate.saveFailedRetryable'
+    : 'web.translate.saveFailedTerminal';
 }

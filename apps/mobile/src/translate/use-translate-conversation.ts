@@ -4,149 +4,99 @@
  * contract web runs) fed by the native microphone and speaking through the
  * phone's speaker.
  *
- * What it adds on top of the session is only the platform: mic + permission,
- * the access token, the microphone lock shared with meetings, and turning the
- * session's events into state a screen can render. It does not group, label or
- * save turns — see `save-conversation.ts` for the save.
+ * What it adds on top of the session is only the platform: mic + permission, the
+ * recording, the access token, the microphone lock shared with meetings, the volume
+ * per language, and turning the session's events into state a screen can render. The
+ * people in the conversation are edited through the same reducer the socket feeds.
  */
 
 import { useCallback, useEffect, useReducer, useState } from 'react';
-import type { MessageKey } from '@chatofy/i18n';
 import {
   CASCADE_STREAM_COMMITTED,
   ConversationSession,
   TranslateSocket,
+  attributionStats,
   cascadeRuntimeFor,
   initialTurnKeyedTranscript,
   liveTurnsInOrder,
   pushedCaptureDeps,
   turnKeyedTranscriptReducer,
+  type AttributionStats,
   type ConversationStatus,
   type LiveTurn,
   type PauseInterval,
   type TurnKeyedTranscript,
 } from '@chatofy/realtime-client';
-import type { ServerEvent } from '@chatofy/types';
-import {
-  DEFAULT_MIC_PROCESSING,
-  type MicProcessing,
-  type SessionLanguageMode,
-  type SessionLanguagePair,
-  type SessionOptions,
-  type TranslationHints,
-} from '@chatofy/types';
+import type { LanguageCode, MicProcessing, SessionOptions, TranslationHints } from '@chatofy/types';
+import { useT } from '@/i18n/locale-provider';
 import { authClient } from '@/clients/auth-client';
-import { NativeAudioCapture } from '@/conference/native-audio-capture';
+import { SignedOutError } from '@/clients/auth-client.interface';
 import { TRANSLATE_WS_URL } from '@/conference/conference-config';
+import type {
+  ConversationIdentity,
+  LanguageModeAnswer,
+  TranslateError,
+} from './conversation-identity';
 import { micLock } from './mic-lock';
 import { NativeTranslateAudioSink } from './native-translate-audio-sink';
+import { RecordingAudioCapture, type ConversationRecording } from './recording-audio-capture';
+import { SessionEnv } from './session-env';
 import { asksTwoWay, type ConversationMode } from './translate-mode';
-import type { CreditMessage } from '@/billing/credit-amount';
 import { creditErrorCopy, startFailureKey } from './translate-refusal';
-import type { TranslateSettings } from './translate-settings';
+import type { SessionSpeakerActions } from './speaker-actions';
 
-/**
- * What went wrong, as a catalogue key: never the session's own message, which is
- * English for logs. `notice` marks something to tell the reader that is not a
- * failure: the conversation is still running (a low credit balance).
- */
-export interface TranslateError {
-  key: MessageKey;
-  amount?: CreditMessage;
-  notice?: boolean;
-}
-
-/** Which conversation is on screen: stamped once at start, read by the save. */
-export interface ConversationIdentity {
-  id: string;
-  startedAt: string;
-  pair: SessionLanguagePair;
-  /** What was ASKED for; the server's answer is `languageMode`. */
-  askedTwoWay: boolean;
-}
-
-export interface LanguageModeAnswer {
-  mode: SessionLanguageMode;
-  reason?: string;
-}
+export type { ConversationIdentity, LanguageModeAnswer, TranslateError };
 
 const NO_PAUSES: readonly PauseInterval[] = [];
 
-/** Values the session's callbacks read when they run, long after the render that built them. */
-class SessionEnv {
-  token = '';
-  sink: NativeTranslateAudioSink | null = null;
-  /** The processing chain of the run being started: the recorder and the duplex both read it. */
-  mic: MicProcessing = DEFAULT_MIC_PROCESSING;
-  /** Bumped by every stop, so a start still waiting for its token can tell it was left. */
-  stops = 0;
-  /** The history id of the run being started, sent on every turn start to label its credit usage. */
-  conversationId: string | undefined;
-  /** Whether this run opened a turn; a credit refusal before one is a refused start. */
-  turnOpened = false;
-
-  setToken(token: string): void {
-    this.token = token;
-  }
-
-  setSink(sink: NativeTranslateAudioSink | null): void {
-    this.sink = sink;
-  }
-
-  setMic(mic: MicProcessing): void {
-    this.mic = mic;
-  }
-
-  noteStop(): void {
-    this.stops += 1;
-  }
-
-  setConversationId(id: string): void {
-    this.conversationId = id;
-  }
-
-  /** A run starting over has opened no turn yet. */
-  resetCredits(): void {
-    this.turnOpened = false;
-  }
-
-  /**
-   * The session hands every server event here BEFORE it reports a server error to
-   * `onError`, so a credit refusal knows whether any turn had opened. The balance
-   * the error carried arrives on `onError`'s cause itself.
-   */
-  observe(event: ServerEvent): void {
-    if (event.type === 'server.session.ready') this.turnOpened = true;
-  }
+export interface StartRequest {
+  pair: SessionOptions['languagePair'];
+  mode: ConversationMode;
+  /** The voice fields, per language: `sessionVoiceOptions`. */
+  voice: Pick<
+    SessionOptions,
+    'voiceGender' | 'voiceOutput' | 'speed' | 'voice' | 'voiceByLanguage'
+  >;
+  micProcessing: MicProcessing;
+  /** The chosen AI Context; absent starts without one. */
+  hints?: TranslationHints;
+  /** A language's playback volume, the untagged (one-way) stage's when absent. */
+  volumeFor: (language?: LanguageCode) => number;
 }
 
-export interface UseTranslateConversation {
+export interface UseTranslateConversation extends SessionSpeakerActions {
   status: ConversationStatus;
-  /** The reducer's state: finished turns, their captures and display text. */
+  /** The reducer's state: finished turns, their captures, speakers and display text. */
   conversation: TurnKeyedTranscript;
   liveTurns: (LiveTurn & { sessionId: string })[];
   /** Microphone level, 0..1. */
   level: number;
+  /** Half duplex: the microphone is ignored while a translation plays. */
+  micPaused: boolean;
   error: TranslateError | null;
   languageMode: LanguageModeAnswer | null;
   identity: ConversationIdentity | null;
   pauses: readonly PauseInterval[];
-  /** Starts in `mode`: two-way asks the server to identify each turn, where the pair allows. */
-  /** `hints`: the chosen AI Context; absent starts without one. */
-  start: (
-    settings: TranslateSettings,
-    mode: ConversationMode,
-    hints?: TranslationHints,
-  ) => Promise<void>;
+  /** The pauses a stored offset leaves out: none when the recording ran through them. */
+  offsetPauses: readonly PauseInterval[];
+  /** When the recorder started for the conversation on screen, epoch ms. */
+  recordingStartedAtMs: number | null;
+  /** The finished recording, once the conversation has stopped. */
+  recording: ConversationRecording | null;
+  stats: AttributionStats;
+  start: (request: StartRequest) => Promise<void>;
   /** Stops now. Turns still being translated are lost. */
   stop: () => void;
   /** Lets turns in flight finish and be spoken, then stops. */
   end: () => void;
   pause: () => void;
   resume: () => void;
+  /** Moves one language's playback volume now (the untagged stage when absent). */
+  setVolume: (volume: number, language?: LanguageCode) => void;
 }
 
 export function useTranslateConversation(): UseTranslateConversation {
+  const t = useT();
   const [status, setStatus] = useState<ConversationStatus>('idle');
   const [conversation, dispatch] = useReducer(
     turnKeyedTranscriptReducer,
@@ -154,43 +104,40 @@ export function useTranslateConversation(): UseTranslateConversation {
   );
   const [error, setError] = useState<TranslateError | null>(null);
   const [level, setLevel] = useState(0);
+  const [micPaused, setMicPaused] = useState(false);
   const [languageMode, setLanguageMode] = useState<LanguageModeAnswer | null>(null);
   const [identity, setIdentity] = useState<ConversationIdentity | null>(null);
   const [pauses, setPauses] = useState<readonly PauseInterval[]>(NO_PAUSES);
+  const [recordingStartedAtMs, setRecordingStartedAtMs] = useState<number | null>(null);
+  const [recording, setRecording] = useState<ConversationRecording | null>(null);
 
-  // What the session's callbacks read at call time, held in one mutable object that
-  // lives as long as the screen: the access token for the next socket, and the
-  // sink currently speaking. A holder rather than refs, because the session is
-  // built once in an initializer and its callbacks run long after render.
   const [live] = useState(() => new SessionEnv());
-
-  // One recorder and one session for the life of the screen; both are rebuilt
-  // never, because the session starts and tears down its own resources per run.
-  const [capture] = useState(() => new NativeAudioCapture(() => live.mic));
+  // One recorder and one session for the life of the screen: the session starts and
+  // tears down its own resources per run.
+  const [capture] = useState(() => new RecordingAudioCapture(() => live.mic));
   const [session] = useState(
     () =>
       new ConversationSession(
         {
           ...pushedCaptureDeps(capture),
-          // The token is read when the run starts (`start` below), a moment before the
-          // socket opens, so it has at least the refresh skew left at the handshake. A
-          // reconnect reads it again; `onStatus` refreshes it as reconnecting begins.
+          // Read when the run starts, a moment before the socket opens; a reconnect
+          // reads it again, refreshed as reconnecting begins.
           createSocket: (handlers, connection) =>
             new TranslateSocket(TRANSLATE_WS_URL, handlers, live.token, connection?.resumeKey),
-          // The session's own "context" is the pushed-capture shim, which cannot play
-          // anything; translations go to the phone's speaker through a native sink.
+          // Translations go to the phone's speaker through a native sink, a gain
+          // stage per language in front of it.
           createPlaybackSink: (_context, onTurnDrained) => {
-            const sink = new NativeTranslateAudioSink(onTurnDrained);
+            const sink = new NativeTranslateAudioSink(onTurnDrained, (language) =>
+              live.volumeFor(language),
+            );
             live.setSink(sink);
             return sink;
           },
         },
         {
           onStatus: (next) => {
-            // A dropped socket is replaced with one opened a moment from now, and the
-            // run's token may have expired since it started: an app back from the
-            // background is the usual case. Fetched now, it is in place for the first
-            // attempt or, if that one is too soon, for the next.
+            // A dropped socket is replaced a moment from now, and the run's token may
+            // have expired since it started (an app back from the background).
             if (next === 'reconnecting') {
               void authClient
                 .getAccessToken()
@@ -199,10 +146,17 @@ export function useTranslateConversation(): UseTranslateConversation {
                   console.log(`[translate] token refresh failed: ${String(err)}`),
                 );
             }
+            // The recorder is open once the session listens: its start is the origin
+            // every position in the recording is measured from.
+            if (next !== 'idle' && next !== 'connecting') {
+              setRecordingStartedAtMs((known) => known ?? capture.startedAtMs);
+            }
             setStatus(next);
           },
           onLevel: setLevel,
-          onMuted: () => {},
+          // Fires only in half duplex (echo cancellation off): the pump ignores the
+          // microphone while a translation is audible, and the screen says so.
+          onMuted: setMicPaused,
           onError: (message, cause) => {
             if (message === null) {
               setError(null);
@@ -248,11 +202,11 @@ export function useTranslateConversation(): UseTranslateConversation {
               preRollMs,
             }),
           // The last moment to give everything back: the transcript's unplaced turns,
-          // the microphone owner, and the iOS audio session. The session also lands
-          // here when stopped idle, which every blur of this tab does; the audio
-          // session is shared with a meeting, so only the lock's holder lets it go.
+          // the microphone owner, and the iOS audio session. The audio session is
+          // shared with a meeting, so only the lock's holder lets it go.
           onStopped: () => {
             live.setSink(null);
+            setMicPaused(false);
             dispatch({ type: 'transcript.settled' });
             if (!micLock.release('translate')) return;
             capture
@@ -264,14 +218,10 @@ export function useTranslateConversation(): UseTranslateConversation {
           onLog: (message) => console.log(`[translate] ${message}`),
         },
         // The phone's loudspeaker is next to its microphone: while a translation is
-        // sounding it must not open a turn of its own, whatever the echo canceller lets by.
-        // With echo cancellation off nothing removes that voice from the microphone,
-        // so the run is half-duplex: the microphone pauses while a translation plays.
+        // sounding it must not open a turn of its own.
         () => ({
           ...cascadeRuntimeFor(live.mic),
-          // A dropped socket is replaced rather than ending the conversation; on a
-          // phone the usual drop is the app going to the background, which the
-          // server's 15 s heartbeat ends within about 30 s.
+          // A dropped socket is replaced rather than ending the conversation.
           reconnectOnDrop: true,
           receivedSounding: () => live.sink?.isPlaying ?? false,
           ...(live.conversationId === undefined ? {} : { conversationId: live.conversationId }),
@@ -280,60 +230,74 @@ export function useTranslateConversation(): UseTranslateConversation {
   );
 
   const start = useCallback(
-    async (settings: TranslateSettings, mode: ConversationMode, hints?: TranslationHints) => {
+    async (request: StartRequest) => {
       if (session.isRunning) return;
       if (!micLock.acquire('translate')) {
         setError({ key: 'mobile.translate.micInUse' });
         return;
       }
-      // Before the session opens the recorder, which reads it: a change in Settings
-      // applies from the next start, never to a running conversation.
-      live.setMic(settings.micProcessing);
+      // Read by the recorder as it opens: a change in Settings applies from the next start.
+      live.setMic(request.micProcessing);
+      live.setVolumeReader(request.volumeFor);
       const stopsBefore = live.stops;
       try {
         live.setToken(await authClient.getAccessToken());
-      } catch {
+      } catch (err) {
         micLock.release('translate');
-        setError({ key: 'mobile.conference.notAuthenticated' });
+        setError({
+          key:
+            err instanceof SignedOutError
+              ? 'common.auth.signInAgain'
+              : 'common.realtime.unreachable',
+        });
         return;
       }
-      // Left while the token was on its way: the session never saw this start, so
-      // its own guard cannot catch it and the microphone would open off screen.
+      // Left while the token was on its way: the microphone would open off screen.
       if (live.stops !== stopsBefore) return;
 
-      const { pair } = settings;
-      const askedTwoWay = asksTwoWay(pair, mode);
-      // Before `session.start`, which dispatches the reset: the id and the
-      // transcript it names must change together.
+      const { pair } = request;
+      const askedTwoWay = asksTwoWay(pair, request.mode);
+      // Before `session.start`, which dispatches the reset: the id and the transcript
+      // it names must change together.
       const id = globalThis.crypto.randomUUID();
-      // The same id the save stores the conversation under, so a usage row links to it.
       live.setConversationId(id);
-      setIdentity({
-        id,
-        startedAt: new Date().toISOString(),
-        pair,
-        askedTwoWay,
-      });
+      capture.prepare(id);
+      setIdentity({ id, startedAt: new Date().toISOString(), pair, askedTwoWay });
       setLanguageMode(null);
+      setMicPaused(false);
+      setRecording(null);
+      setRecordingStartedAtMs(null);
 
-      const options: SessionOptions = {
+      await session.start({
         languagePair: pair,
         ...(askedTwoWay ? { twoWay: true } : {}),
-        voiceGender: settings.voiceGender,
-        voiceOutput: settings.speak,
-        ...(Object.keys(settings.voices).length > 0 ? { voices: settings.voices } : {}),
+        ...request.voice,
         streamCommitted: CASCADE_STREAM_COMMITTED,
         repairDisplay: true,
-        // The chosen AI Context, resolved by the screen; absent starts without one.
-        ...(hints ? { hints } : {}),
-      };
-      await session.start(options);
-      // A start abandoned part-way has no run to stop, so the lock is freed here
-      // when nothing is running.
+        ...(request.hints ? { hints: request.hints } : {}),
+      });
+      // A start abandoned part-way has no run to stop, so the lock is freed here.
       if (!session.isRunning) micLock.release('translate');
     },
-    [session, live],
+    [session, live, capture],
   );
+
+  // Collect the recording on the falling edge, whatever caused it: the recorder's own
+  // stop is what finalises the file, so it is awaited before the file is read.
+  useEffect(() => {
+    if (status !== 'idle') return;
+    let cancelled = false;
+    void capture
+      .stop()
+      .then(() => {
+        const finished = capture.takeRecording();
+        if (!cancelled && finished) setRecording(finished);
+      })
+      .catch((err: unknown) => console.log(`[translate] recording not kept: ${String(err)}`));
+    return () => {
+      cancelled = true;
+    };
+  }, [status, capture]);
 
   const stop = useCallback(() => {
     live.noteStop();
@@ -342,9 +306,42 @@ export function useTranslateConversation(): UseTranslateConversation {
   const end = useCallback(() => session.finish(), [session]);
   const pause = useCallback(() => session.pause(), [session]);
   const resume = useCallback(() => session.resume(), [session]);
+  const setVolume = useCallback(
+    (volume: number, language?: LanguageCode) => live.sink?.setVolume(volume, language),
+    [live],
+  );
+
+  // The placeholder name is written here, in the reader's language: the shared reducer
+  // holds no dictionary. The number comes from the roster's counter.
+  const { nextSpeakerNumber } = conversation;
+  const addSpeaker = useCallback(
+    () =>
+      dispatch({
+        type: 'transcript.speakerAdded',
+        label: t('web.translate.speakerDefault', { number: nextSpeakerNumber }),
+      }),
+    [t, nextSpeakerNumber],
+  );
+  const renameSpeaker = useCallback(
+    (speakerId: string, label: string) =>
+      dispatch({ type: 'transcript.speakerRenamed', speakerId, label }),
+    [],
+  );
+  const removeSpeaker = useCallback(
+    (speakerId: string) => dispatch({ type: 'transcript.speakerRemoved', speakerId }),
+    [],
+  );
+  const attributeTurn = useCallback(
+    (sessionId: string, speakerId: string) =>
+      dispatch({ type: 'transcript.turnAttributed', sessionId, speakerId }),
+    [],
+  );
+  const unattributeTurn = useCallback(
+    (sessionId: string) => dispatch({ type: 'transcript.turnUnattributed', sessionId }),
+    [],
+  );
 
   // Unmounting ends the conversation, so the microphone cannot outlive the screen.
-  // Sending the app to the background does not unmount it.
   useEffect(() => stop, [stop]);
 
   return {
@@ -352,14 +349,25 @@ export function useTranslateConversation(): UseTranslateConversation {
     conversation,
     liveTurns: liveTurnsInOrder(conversation),
     level,
+    micPaused,
     error,
     languageMode,
     identity,
     pauses,
+    offsetPauses: recordingStartedAtMs === null ? pauses : NO_PAUSES,
+    recordingStartedAtMs,
+    recording,
+    stats: attributionStats(conversation),
     start,
     stop,
     end,
     pause,
     resume,
+    setVolume,
+    addSpeaker,
+    renameSpeaker,
+    removeSpeaker,
+    attributeTurn,
+    unattributeTurn,
   };
 }

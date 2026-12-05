@@ -175,6 +175,8 @@ export const en = {
   // ---- common.auth: account-flow failures web and mobile both show ----
   'common.auth.linkExpired': 'This link has expired or was already used. Ask for a new one.',
   'common.auth.tooManyAttempts': 'Too many attempts. Wait a minute and try again.',
+  // A conversation cannot open without a session; said in place of the failure.
+  'common.auth.signInAgain': 'You’ve been signed out. Sign in again to start translating.',
 
   // ---- common.billing: the credits words web and mobile both show ----
   // The section and block title on web Settings › Billing and mobile settings.
@@ -1578,7 +1580,6 @@ export const en = {
     'Chatofy needs the microphone to translate. Allow it in Settings, then try again.',
   'mobile.translate.micInUse':
     'A meeting is using the microphone. Leave the meeting, then start translating.',
-  'mobile.translate.unheard': 'Not read aloud',
   'mobile.auth.missingFields': 'Enter your email and password.',
   'mobile.settings.audio.description': 'What the phone does to your microphone before translating.',
   'mobile.settings.audio.lockedHint':
@@ -1597,8 +1598,6 @@ export const en = {
   'mobile.home.recentTitle': 'Recent',
   'mobile.home.seeAll': 'See all',
   'mobile.home.recentEmpty': 'Your conversations will appear here once you finish one.',
-  'mobile.translate.saved': 'Saved to your history',
-  'mobile.translate.openSaved': 'View conversation',
   'mobile.translate.modeLabel': 'Conversation mode',
   'mobile.home.oneWayHint': 'One person speaks; the other reads and hears the translation.',
   'mobile.home.twoWayHint': 'Two people take turns on one phone, in Vietnamese and English.',
