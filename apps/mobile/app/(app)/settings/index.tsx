@@ -91,9 +91,11 @@ export default function MoreScreen() {
                     </Text>
                     {balance.data ? <PlanPill plan={balance.data.plan} /> : null}
                   </View>
-                  <Text className="text-sm text-prose" numberOfLines={1}>
-                    {user.email}
-                  </Text>
+                  {user.name?.trim() ? (
+                    <Text className="text-sm text-prose" numberOfLines={1}>
+                      {user.email}
+                    </Text>
+                  ) : null}
                 </View>
               </Pressable>
               <CreditLine showPlan={false} />

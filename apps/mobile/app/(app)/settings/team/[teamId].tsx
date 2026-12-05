@@ -21,6 +21,7 @@ import {
 } from '@/clients/teams-api-client';
 import { SettingsGroup, SettingsRow } from '@/components/settings/settings-group';
 import { SettingsLede } from '@/components/settings/settings-lede';
+import { useTransientNotice } from '@/components/settings/use-transient-notice';
 import { TeamInvites } from '@/components/teams/team-invites';
 import { membersQueryKey, TeamMembers } from '@/components/teams/team-members';
 import { WorkspaceTile } from '@/components/teams/workspace-tile';
@@ -74,6 +75,12 @@ function TeamDetail({ team }: { team: TeamSummary }) {
   const t = useT();
   const router = useRouter();
   const { created } = useLocalSearchParams<{ created?: string }>();
+  // Said once on arrival, then cleared like every other outcome on these screens.
+  const createdNotice = useTransientNotice<true>();
+  const { show: showCreated } = createdNotice;
+  useEffect(() => {
+    if (created === '1') showCreated(true);
+  }, [created, showCreated]);
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const teamId = team.id;
@@ -137,7 +144,7 @@ function TeamDetail({ team }: { team: TeamSummary }) {
     >
       <SettingsLede text={t('web.team.tabDescriptionTeam')} />
 
-      {created === '1' ? (
+      {createdNotice.notice ? (
         <InlineNotice
           message={`${t('web.team.createdToast', { name: team.name })} ${t('web.team.createdHint')}`}
         />

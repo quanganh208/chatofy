@@ -6,7 +6,8 @@
  * where the session already lives.
  *
  * Cleared once the invite is used or reaches a final status; parked when the team is
- * full or the reader is at the team cap. A failed read or write only costs the
+ * full, the reader is at the team cap, the invite was sent to another address, or a
+ * sign-in has already been steered to it once. A failed read or write only costs the
  * return trip: the invite still opens again from its email.
  */
 
@@ -43,9 +44,23 @@ export function readPendingInvite(): string | null {
   return read()?.token ?? null;
 }
 
-/** Where a fresh sign-in should continue for a held invite that is not parked. */
+/**
+ * Where a sign-in should continue for a held invite that is not parked, without
+ * using it up: the email check's hand-off to sign-in, which carries it as `next`.
+ */
 export function pendingInviteResumePath(): string | null {
   return inviteResumePath(read());
+}
+
+/**
+ * The same path, once: the invite is parked as it is taken, so it steers this one
+ * sign-in (the reader who verified in the browser and came back to the app) and no
+ * later one — web resumes an invite only on the first sign-in after verifying.
+ */
+export function takePendingInviteResumePath(): string | null {
+  const path = pendingInviteResumePath();
+  if (path) parkPendingInvite();
+  return path;
 }
 
 /** Keep the invite for the invite screen, but stop it steering later sign-ins there. */
@@ -60,5 +75,11 @@ export function parkPendingInvite(): void {
 }
 
 export function clearPendingInvite(): void {
-  void SecureStore.deleteItemAsync(KEY).catch(() => undefined);
+  // Emptied synchronously, as save and park write, so a save straight after cannot be
+  // erased by a late asynchronous delete; an empty value reads as no invite.
+  try {
+    SecureStore.setItem(KEY, '');
+  } catch {
+    // The entry still expires after 7 days.
+  }
 }

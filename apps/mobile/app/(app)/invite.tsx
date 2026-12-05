@@ -7,8 +7,8 @@
  * Every way an invite can no longer be accepted ends in an outcome with its own
  * words and at most one next step: Open glossaries when the reader is in the team,
  * Sign out when it was sent to another address. A final outcome drops the held
- * invite; a full team or the team cap only parks it, since a freed seat makes the
- * same invite good again.
+ * invite; a full team, the team cap or another address only parks it (the rules live
+ * in `src/teams/invite-outcome.ts`).
  *
  * Joining switches the workspace to the new team, so its glossaries are what the
  * reader sees next.
@@ -21,7 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MessageKey } from '@chatofy/i18n';
 import { ApiClientError } from '@chatofy/api-client';
-import { TEAM_LIMITS, type InvitePreviewStatus } from '@chatofy/types';
+import { TEAM_LIMITS } from '@chatofy/types';
 import {
   acceptTeamInvite,
   inviteRefusalStatus,
@@ -32,6 +32,12 @@ import { WorkspaceTile } from '@/components/teams/workspace-tile';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { useAuth } from '@/providers/auth-provider';
+import {
+  acceptRefusalOutcome,
+  heldInviteAction,
+  inviteOutcome,
+  type InviteOutcome,
+} from '@/teams/invite-outcome';
 import { inviteTokenFrom } from '@/teams/invite-token';
 import {
   clearPendingInvite,
@@ -46,10 +52,7 @@ import { PrimaryButton } from '@/ui/components/primary-button';
 
 const FILL = { flex: 1 } as const;
 
-/** Where the invite ends once there is nothing left to decide — web's `Outcome`. */
-type Outcome = Exclude<InvitePreviewStatus, 'pending'> | 'invalid' | 'joined';
-
-const OUTCOME_COPY: Record<Outcome, MessageKey> = {
+const OUTCOME_COPY: Record<InviteOutcome, MessageKey> = {
   accepted: 'web.invite.used',
   revoked: 'web.invite.revoked',
   expired: 'web.invite.expired',
@@ -61,18 +64,8 @@ const OUTCOME_COPY: Record<Outcome, MessageKey> = {
   joined: 'web.invite.joined',
 };
 
-/** Over for good: the held token is dropped. See web's `FINAL_OUTCOMES`. */
-const FINAL_OUTCOMES: ReadonlySet<Outcome> = new Set([
-  'accepted',
-  'revoked',
-  'expired',
-  'already-member',
-  'invalid',
-  'joined',
-]);
-
-const isStatus = (err: unknown, status: number) =>
-  err instanceof ApiClientError && err.status === status;
+/** The HTTP status of a failed request, or null for one that never got an answer. */
+const statusOf = (err: unknown) => (err instanceof ApiClientError ? err.status : null);
 
 export default function InviteScreen() {
   const router = useRouter();
@@ -98,7 +91,7 @@ function Invite({ token }: { token: string | null }) {
   const queryClient = useQueryClient();
   const { signOut } = useAuth();
   const { select } = useWorkspace();
-  const [refusal, setRefusal] = useState<Outcome | null>(null);
+  const [refusal, setRefusal] = useState<InviteOutcome | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
@@ -118,30 +111,21 @@ function Invite({ token }: { token: string | null }) {
       await queryClient.invalidateQueries({ queryKey: teamsQueryKey });
       select(team.id);
     },
-    onError: (err) => {
-      const refused = inviteRefusalStatus(err);
-      if (refused) setRefusal(refused);
-      else if (isStatus(err, 403)) setRefusal('wrong-account');
-      else if (isStatus(err, 404)) setRefusal('invalid');
-    },
+    onError: (err) => setRefusal(acceptRefusalOutcome(statusOf(err), inviteRefusalStatus(err))),
   });
 
-  const previewGone = isStatus(preview.error, 404) || isStatus(preview.error, 400);
-  const outcome: Outcome | null =
-    token === null
-      ? 'invalid'
-      : accept.isSuccess
-        ? 'joined'
-        : (refusal ??
-          (previewGone
-            ? 'invalid'
-            : preview.data && preview.data.status !== 'pending'
-              ? preview.data.status
-              : null));
+  const outcome = inviteOutcome({
+    token,
+    accepted: accept.isSuccess,
+    refusal,
+    previewErrorStatus: preview.isError ? statusOf(preview.error) : null,
+    previewStatus: preview.data?.status ?? null,
+  });
 
   useEffect(() => {
-    if (outcome && FINAL_OUTCOMES.has(outcome)) clearPendingInvite();
-    else if (outcome === 'team-cap' || outcome === 'team-full') parkPendingInvite();
+    const action = heldInviteAction(outcome);
+    if (action === 'clear') clearPendingInvite();
+    else if (action === 'park') parkPendingInvite();
   }, [outcome]);
 
   // Signing out leaves the held invite for the right account to sign in to.

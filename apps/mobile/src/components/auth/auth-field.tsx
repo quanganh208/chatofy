@@ -72,6 +72,7 @@ export function AuthField({ label, requirement, secureTextEntry, ...input }: Aut
         <View
           className="flex-row items-center gap-2"
           accessible
+          accessibilityRole="checkbox"
           accessibilityState={{ checked: met }}
         >
           <Icon

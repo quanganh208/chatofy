@@ -11,8 +11,8 @@
  * read-only. Saving or deleting goes back to the list, which says so.
  */
 
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,6 +45,7 @@ import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
+import { impactTick } from '@/native/optional-native';
 import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
@@ -173,7 +174,16 @@ function Editor({
   // Web refuses to close Settings over an unsaved draft; Back here is refused the same
   // way, and Save or Cancel is the way on.
   const unsaved = !readOnly && draftChanged(opened, draft);
-  usePreventRemove(unsaved && !released, () => setBlockedLeave(true));
+  // The refusal must be seen wherever the reader is in the form, as web's toast is:
+  // the notice sits at the top, the form scrolls to it, a screen reader hears it, and
+  // the phone ticks.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  usePreventRemove(unsaved && !released, () => {
+    setBlockedLeave(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    AccessibilityInfo.announceForAccessibility(t('web.settings.unsavedDraft'));
+    impactTick();
+  });
 
   useEffect(() => {
     navigation.setOptions({
@@ -215,11 +225,13 @@ function Editor({
 
   return (
     <ScrollView
+      ref={scrollRef}
       contentInsetAdjustmentBehavior="automatic"
       className="flex-1 bg-background"
       contentContainerClassName="gap-6 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"
     >
+      {blockedLeave ? <InlineNotice tone="error" message={t('web.settings.unsavedDraft')} /> : null}
       <TextField
         label={t('web.preferences.aiContext.name')}
         value={draft.name}
@@ -307,9 +319,6 @@ function Editor({
         <InlineNotice message={t('web.preferences.aiContext.viewOnly')} />
       ) : (
         <View className="gap-2">
-          {blockedLeave ? (
-            <InlineNotice tone="error" message={t('web.settings.unsavedDraft')} />
-          ) : null}
           {save.isError ? (
             <InlineNotice tone="error" message={t('web.preferences.aiContext.saveFailed')} />
           ) : null}

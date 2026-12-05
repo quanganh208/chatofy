@@ -103,9 +103,8 @@ export function VoiceDefaultsGroup({
                 <MenuRow
                   icon={AudioLines}
                   title={t('web.translate.voiceSettings')}
-                  onPress={() => {
-                    if (!locked) setSheetFor(language);
-                  }}
+                  onPress={() => setSheetFor(language)}
+                  disabled={locked}
                   last
                 />
               </View>

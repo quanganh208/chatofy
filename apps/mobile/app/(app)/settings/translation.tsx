@@ -158,9 +158,8 @@ export default function TranslationSettingsScreen() {
             icon={Sparkles}
             title={aiContext.chosen?.name ?? t('web.translate.contextNone')}
             description={aiContext.chosen?.topic ?? undefined}
-            onPress={() => {
-              if (!running) setContextOpen(true);
-            }}
+            onPress={() => setContextOpen(true)}
+            disabled={running}
             last
           />
         </SettingsGroup>

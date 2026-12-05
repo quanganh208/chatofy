@@ -22,6 +22,9 @@ import { useLocale, useT } from '@/i18n/locale-provider';
 export default function ForgotPasswordScreen() {
   const t = useT();
   const router = useRouter();
+  // Opened from Account (signed in), Back returns there, as the browser's would on
+  // web; sign-in would only send a session on to Home. From sign-in it is a replace.
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/sign-in'));
   const { forgotPassword } = useAuth();
   const { locale } = useLocale();
 
@@ -53,10 +56,7 @@ export default function ForgotPasswordScreen() {
       <AuthScreen title={t('web.auth.forgotPasswordLink')}>
         <AuthForm>
           <AuthStatus message={t('web.auth.resetLinkSent')} />
-          <AuthNextStep
-            label={t('web.auth.backToSignIn')}
-            onPress={() => router.replace('/sign-in')}
-          />
+          <AuthNextStep label={t('web.auth.backToSignIn')} onPress={back} />
         </AuthForm>
       </AuthScreen>
     );
@@ -89,7 +89,7 @@ export default function ForgotPasswordScreen() {
       </AuthForm>
 
       <AuthFooter>
-        <Button variant="link" onPress={() => router.replace('/sign-in')}>
+        <Button variant="link" onPress={back}>
           <Text>{t('web.auth.backToSignIn')}</Text>
         </Button>
       </AuthFooter>

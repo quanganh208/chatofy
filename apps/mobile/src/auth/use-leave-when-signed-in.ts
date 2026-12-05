@@ -1,9 +1,10 @@
 /**
  * Sign-in and sign-up have nothing to offer a session: one that already exists when
  * the screen opens, or one just made by its form or by Google. Either way the screen
- * leaves for where the reader was headed (`?next=`), else an invite this phone is
- * holding for them, else Home — web's `/login` redirect, and its first sign-in after
- * verifying that continues to `/invite`.
+ * leaves for where the reader was headed (`?next=`), else Home — web's `/login`
+ * redirect. An invite this phone is holding steers one sign-in only (taking it parks
+ * it): the reader who verified in the browser and came back, as web's first sign-in
+ * after verifying continues to `/invite`. Later sign-ins go Home.
  *
  * Also holds an invite the `next` path carries, so it survives the reader leaving
  * the app to confirm a new address.
@@ -13,7 +14,7 @@ import { useEffect } from 'react';
 import { useRouter, type Href } from 'expo-router';
 import { useAuth } from '@/providers/auth-provider';
 import { inviteTokenInNext } from '@/teams/pending-invite-entry';
-import { pendingInviteResumePath, savePendingInvite } from '@/teams/pending-invite';
+import { savePendingInvite, takePendingInviteResumePath } from '@/teams/pending-invite';
 import { HOME_PATH, safeNextPath } from './route-guard';
 
 /** Returns whether `next` is an invite, which words the screen for it. */
@@ -29,7 +30,10 @@ export function useLeaveWhenSignedIn(next: string | undefined): { forInvite: boo
   const signedIn = !isLoading && session !== null;
   useEffect(() => {
     if (!signedIn) return;
-    router.replace(safeNextPath(next, pendingInviteResumePath() ?? HOME_PATH) as Href);
+    // The held invite is taken only when there is no `next`, so it is spent only by
+    // the sign-in it actually steers.
+    const target = safeNextPath(next, '') || takePendingInviteResumePath() || HOME_PATH;
+    router.replace(target as Href);
   }, [signedIn, next, router]);
 
   return { forInvite: inviteToken !== null };
