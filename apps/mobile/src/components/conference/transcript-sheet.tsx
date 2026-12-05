@@ -7,14 +7,8 @@
 import { View } from 'react-native';
 import type { Translate } from '@chatofy/i18n';
 import { Text } from '@/components/ui/text';
+import type { TranscriptEntry } from '@/conference/transcript-fold';
 import { BottomSheet } from '@/ui/components/bottom-sheet';
-
-export interface TranscriptEntry {
-  /** Stable key for the turn — `${speakerSocketId}:${n}` from the call view. */
-  id: string;
-  speaker: string;
-  text: string;
-}
 
 interface TranscriptSheetProps {
   t: Translate;

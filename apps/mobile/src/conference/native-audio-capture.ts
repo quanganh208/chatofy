@@ -22,16 +22,20 @@ import { AudioManager, AudioRecorder as RNAudioRecorder } from 'react-native-aud
 import { NativePcmRecorder, type NativeRecorderApi } from './native-pcm-recorder';
 
 /**
- * The platform cannot run echo cancellation, noise suppression and gain control
- * apart, so `echoCancellation` alone picks the chain; the settings keep the other
- * two equal to it.
+ * The audio-session half of a recorder, shared by every native recorder in the app
+ * (this capture, the meeting pre-join meter and the translate tab's recording
+ * capture), so they all open the session the same way.
+ *
+ * iOS: a playAndRecord session so capture coexists with TTS playback and the
+ * call audio. `videoChat` turns voice processing on for the whole session, so
+ * with echo cancellation off the mode is `default`, or the switch would do
+ * nothing on iOS. With no `android` entry Android keeps its audio mode (the
+ * call's own), and reads the permission from the manifest (already declared).
  */
-const nativeRecorderApi: NativeRecorderApi = {
-  // iOS: a playAndRecord session so capture coexists with TTS playback and the
-  // call audio. `videoChat` turns voice processing on for the whole session, so
-  // with echo cancellation off the mode is `default`, or the switch would do
-  // nothing on iOS. With no `android` entry Android keeps its audio mode (the
-  // call's own), and reads the permission from the manifest (already declared).
+export const recorderSessionApi: Pick<
+  NativeRecorderApi,
+  'configureSession' | 'deactivateSession' | 'requestPermission'
+> = {
   configureSession: (mic) =>
     AudioManager.setSystemOptions({
       ios: {
@@ -42,6 +46,15 @@ const nativeRecorderApi: NativeRecorderApi = {
     }),
   deactivateSession: () => AudioManager.setAudioSessionActivity(false),
   requestPermission: () => AudioManager.requestRecordingPermissions(),
+};
+
+/**
+ * The platform cannot run echo cancellation, noise suppression and gain control
+ * apart, so `echoCancellation` alone picks the chain; the settings keep the other
+ * two equal to it.
+ */
+const nativeRecorderApi: NativeRecorderApi = {
+  ...recorderSessionApi,
   // Android: VOICE_COMMUNICATION runs the platform echo canceller and noise
   // suppressor (the patch adds the session id it needs to attach);
   // VOICE_RECOGNITION is the raw capture path. iOS: the recorder's own

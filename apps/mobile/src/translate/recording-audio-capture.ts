@@ -20,7 +20,6 @@
 import type { MicProcessing } from '@chatofy/types';
 import { HISTORY_LIMITS } from '@chatofy/types';
 import {
-  AudioManager,
   AudioRecorder as RNAudioRecorder,
   BitDepth,
   FileDirectory,
@@ -33,6 +32,7 @@ import {
   type NativeRecorderApi,
   type NativeRecorderHandle,
 } from '@/conference/native-pcm-recorder';
+import { recorderSessionApi } from '@/conference/native-audio-capture';
 import { FilePauseSequencer } from './file-pause-sequencer';
 
 /** A finished recording on this phone's disk, with the recorder's own timings. */
@@ -67,16 +67,7 @@ function startError(message: string): Error {
 
 function recordingApi(log: RecordingLog): NativeRecorderApi {
   return {
-    configureSession: (mic) =>
-      AudioManager.setSystemOptions({
-        ios: {
-          category: 'playAndRecord',
-          mode: mic.echoCancellation ? 'videoChat' : 'default',
-          options: ['defaultToSpeaker', 'allowBluetoothHFP'],
-        },
-      }),
-    deactivateSession: () => AudioManager.setAudioSessionActivity(false),
-    requestPermission: () => AudioManager.requestRecordingPermissions(),
+    ...recorderSessionApi,
     createRecorder: (mic: MicProcessing): NativeRecorderHandle => {
       const recorder = new RNAudioRecorder({
         androidInputPreset: mic.echoCancellation ? 'voiceCommunication' : 'voiceRecognition',

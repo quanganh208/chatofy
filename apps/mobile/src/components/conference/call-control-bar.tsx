@@ -1,11 +1,9 @@
 /**
- * The call's controls, in thumb reach: microphone, camera, chat, transcript and
- * people as round buttons, then Leave in the live colour. A toggle that is off reads
- * as off at a glance — the icon crosses out and the button fills with ink — because
- * "am I muted?" must never need a second look.
- *
- * Leave is filled with `live`, not the accent: ending a call is not what the call
- * screen exists for, and the style gate counts `primary`.
+ * The call's controls, in thumb reach, as web's control bar: microphone, camera and
+ * captions-and-sound as round buttons, then chat and the transcript (the phone's own
+ * sheets), then Leave — the screen's one accent, with its word showing, as on web. A
+ * toggle that is off reads as off at a glance — the icon crosses out and the button
+ * fills with ink — because "am I muted?" must never need a second look.
  */
 
 import { Pressable, View } from 'react-native';
@@ -14,8 +12,7 @@ import {
   MessageSquare,
   Mic,
   MicOff,
-  PhoneOff,
-  Users,
+  SlidersHorizontal,
   Video,
   VideoOff,
   type LucideIcon,
@@ -30,12 +27,11 @@ interface CallControlBarProps {
   t: Translate;
   muted: boolean;
   videoEnabled: boolean;
-  participantCount: number;
   onToggleMute: () => void;
   onToggleVideo: () => void;
+  onShowListening: () => void;
   onShowChat: () => void;
   onShowTranscript: () => void;
-  onShowParticipants: () => void;
   onLeave: () => void;
 }
 
@@ -43,16 +39,15 @@ export function CallControlBar({
   t,
   muted,
   videoEnabled,
-  participantCount,
   onToggleMute,
   onToggleVideo,
+  onShowListening,
   onShowChat,
   onShowTranscript,
-  onShowParticipants,
   onLeave,
 }: CallControlBarProps) {
   return (
-    <View className="flex-row items-center justify-between gap-2 border-t border-border bg-background px-4 py-2">
+    <View className="flex-row items-center justify-between gap-1 border-t border-border bg-background px-2 py-2">
       <RoundButton
         icon={muted ? MicOff : Mic}
         label={muted ? t('common.conference.unmuteMic') : t('common.conference.muteMic')}
@@ -71,6 +66,11 @@ export function CallControlBar({
         onPress={onToggleVideo}
       />
       <RoundButton
+        icon={SlidersHorizontal}
+        label={t('web.conference.soundCaptionsTitle')}
+        onPress={onShowListening}
+      />
+      <RoundButton
         icon={MessageSquare}
         label={t('mobile.conference.showChat')}
         onPress={onShowChat}
@@ -80,19 +80,14 @@ export function CallControlBar({
         label={t('mobile.conference.showTranscript')}
         onPress={onShowTranscript}
       />
-      <RoundButton
-        icon={Users}
-        label={`${t('common.conference.participants')} (${participantCount})`}
-        badge={participantCount}
-        onPress={onShowParticipants}
-      />
       <Pressable
         onPress={onLeave}
         accessibilityRole="button"
-        accessibilityLabel={t('common.conference.leave')}
-        className="h-12 min-w-16 flex-row items-center justify-center rounded-full bg-live-fill px-4 active:opacity-90"
+        className="h-12 min-w-16 items-center justify-center rounded-full bg-primary px-4 active:bg-accent-hover"
       >
-        <Icon as={PhoneOff} size={20} className="text-on-live-fill" />
+        <Text className="text-base font-semibold text-primary-foreground" numberOfLines={1}>
+          {t('common.conference.leave')}
+        </Text>
       </Pressable>
     </View>
   );
@@ -103,13 +98,11 @@ function RoundButton({
   label,
   onPress,
   off = false,
-  badge,
 }: {
   icon: LucideIcon;
   label: string;
   onPress: () => void;
   off?: boolean;
-  badge?: number;
 }) {
   return (
     <Pressable
@@ -124,11 +117,6 @@ function RoundButton({
       )}
     >
       <Icon as={icon} size={20} className={off ? 'text-background' : 'text-foreground'} />
-      {badge !== undefined && badge > 1 ? (
-        <View className="absolute -right-1 -top-1 h-5 min-w-5 items-center justify-center rounded-full border border-border bg-background px-1">
-          <Text className="text-xs font-semibold">{badge}</Text>
-        </View>
-      ) : null}
     </Pressable>
   );
 }

@@ -2,16 +2,29 @@
  * The meeting's chat, as a sheet: messages newest last — each already in the reader's
  * language, since the gateway translates per recipient — and a composer held above
  * the keyboard. The reader's own messages sit on the right in a muted bubble; others
- * on the left under their name. Send is an icon button, never the accent.
+ * on the left. As on web, consecutive messages from one sender share a single
+ * name-and-time line (`chat-groups.ts`), and the list follows the newest message
+ * unless the reader has scrolled up to read. Send is an icon button, never the accent.
  */
 
-import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SendHorizontal } from 'lucide-react-native';
 import type { Translate } from '@chatofy/i18n';
 import type { ConferenceChatMessage } from '@chatofy/types/events';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { chatClock, startsChatGroup } from '@/conference/chat-groups';
+import { useLocale } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { InlineNotice } from '@/ui/components/inline-notice';
@@ -28,6 +41,9 @@ interface ChatPanelProps {
   notice?: 'rate-limited' | 'not-sent';
 }
 
+/** Within this many points of the bottom counts as "reading the newest". */
+const FOLLOW_SLACK = 48;
+
 export function ChatPanel({
   t,
   visible,
@@ -38,14 +54,31 @@ export function ChatPanel({
   notice,
 }: ChatPanelProps) {
   const recess = useFieldRecess();
+  const { locale } = useLocale();
+  const { height } = useWindowDimensions();
   const [draft, setDraft] = useState('');
   const canSend = draft.trim().length > 0;
+  const listRef = useRef<ScrollViewInstance>(null);
+  const followingRef = useRef(true);
+  // The sheet is a Modal, so its list remounts at the top each time it opens: reopen
+  // at the newest message, following it, whatever the reader scrolled to last time.
+  useEffect(() => {
+    if (visible) followingRef.current = true;
+  }, [visible]);
 
   const submit = () => {
     const text = draft.trim();
     if (!text) return;
     onSend(text);
     setDraft('');
+    // Sending is reading: back to the newest whatever the scroll position was.
+    followingRef.current = true;
+  };
+
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    followingRef.current =
+      contentSize.height - contentOffset.y - layoutMeasurement.height <= FOLLOW_SLACK;
   };
 
   const composer = (
@@ -109,26 +142,53 @@ export function ChatPanel({
           <Text className="text-sm text-prose">{t('web.conference.chatEmptyHint')}</Text>
         </View>
       ) : (
-        messages.map((m) => {
-          const own = m.socketId === mySocketId;
-          return (
-            <View key={m.id} className={cn('max-w-[85%] gap-1', own ? 'self-end' : 'self-start')}>
-              {own ? null : (
-                <Text className="text-xs font-semibold text-muted-foreground" numberOfLines={1}>
-                  {m.displayName}
-                </Text>
-              )}
+        <ScrollView
+          ref={listRef}
+          nestedScrollEnabled
+          style={{ maxHeight: height * 0.5 }}
+          contentContainerClassName="gap-1 py-2"
+          onScroll={onScroll}
+          scrollEventThrottle={100}
+          // Follow the newest message, unless the reader scrolled up: a new line must
+          // not pull them away from what they are reading.
+          onContentSizeChange={() => {
+            if (followingRef.current) listRef.current?.scrollToEnd({ animated: true });
+          }}
+          accessibilityLiveRegion="polite"
+        >
+          {messages.map((m, i) => {
+            const own = m.socketId === mySocketId;
+            const opens = startsChatGroup(messages, i);
+            return (
               <View
+                key={m.id}
                 className={cn(
-                  'rounded-lg px-4 py-2',
-                  own ? 'bg-muted' : 'border border-border bg-background',
+                  'max-w-[85%] gap-1',
+                  own ? 'self-end' : 'self-start',
+                  opens && i > 0 && 'mt-2',
                 )}
               >
-                <Text className="text-base leading-6">{m.text}</Text>
+                {opens ? (
+                  <Text
+                    className={cn('text-sm text-muted-foreground', own && 'self-end')}
+                    numberOfLines={1}
+                  >
+                    {own ? '' : `${m.displayName} · `}
+                    {chatClock(m.sentAt, locale)}
+                  </Text>
+                ) : null}
+                <View
+                  className={cn(
+                    'rounded-lg px-4 py-2',
+                    own ? 'bg-muted' : 'border border-border bg-background',
+                  )}
+                >
+                  <Text className="text-base leading-6">{m.text}</Text>
+                </View>
               </View>
-            </View>
-          );
-        })
+            );
+          })}
+        </ScrollView>
       )}
     </BottomSheet>
   );

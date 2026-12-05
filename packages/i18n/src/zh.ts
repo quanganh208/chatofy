@@ -87,7 +87,6 @@ export const zh: Messages = {
   'common.conference.you': '你',
   // The translated voice: what others hear this speaker's translation in.
   'common.conference.translatedVoice': '译文音色',
-  'common.conference.translatedVoiceHint': '别人会用这个音色听到你的译文。',
   'common.conference.voiceFemale': '女声',
   'common.conference.voiceMale': '男声',
   'common.conference.muteMic': '静音',
@@ -95,7 +94,6 @@ export const zh: Messages = {
   'common.conference.disableCamera': '关闭摄像头',
   'common.conference.enableCamera': '打开摄像头',
   'common.conference.participants': '参会者',
-  'common.conference.cameraOff': '摄像头已关闭',
   'common.conference.rosterTitle': '会议中的人',
   'common.conference.hideRoster': '隐藏参会者',
   // Flat side region — ghost/outline controls only; Leave stays the one accent control.
@@ -125,7 +123,6 @@ export const zh: Messages = {
   // A room exists only once POST /conference created it; the socket refuses a
   // join to an id it does not know, or to a meeting its owner ended.
   'common.conference.creating': '正在创建…',
-  'common.conference.createFailed': '没能创建会议，请重试。',
   'common.conference.roomNotFound': '这个会议不存在。',
   'common.conference.roomEnded': '这场会议已经结束了。',
   // The minutes strings themselves are `common.minutes.*`: the end screen
@@ -1215,15 +1212,12 @@ export const zh: Messages = {
     '请打开“设置”，允许这个 App 使用摄像头和麦克风，然后重试。',
   'mobile.conference.notAuthenticated': '登录后才能加入会议。',
   // ---- mobile.conference: translation UX (subtitles, transcript, language) ----
-  'mobile.conference.sourceLanguageLocked': '这场会议的语言已固定。',
   'mobile.conference.showTranscript': '显示文字记录',
   'mobile.conference.hideTranscript': '隐藏文字记录',
   'mobile.conference.transcriptEmpty': '还没有人说话。',
   // ---- mobile.conference: in-meeting chat (translated per recipient) ----
   'mobile.conference.showChat': '显示聊天',
   'mobile.conference.hideChat': '隐藏聊天',
-  'mobile.conference.minutesGenerating': '正在总结会议…',
-  'mobile.conference.minutesEmpty': '还没有纪要。参加过会议的人都可以生成。',
   'mobile.auth.fillAllFields': '请把每一项都填上。',
   'mobile.auth.nameTooLong': '名字太长了。',
   'mobile.auth.invalidEmail': '请输入有效的邮箱。',
