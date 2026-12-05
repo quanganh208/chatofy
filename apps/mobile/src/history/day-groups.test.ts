@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { dayLabel, groupByDay } from './day-groups.ts';
+import { dayLabel, groupByDay, historyDayLabel } from './day-groups.ts';
 
 const NOW = new Date(2026, 10, 29, 10, 0);
 
@@ -21,6 +21,27 @@ describe('groupByDay', () => {
       groups.map((g) => g.key),
       ['2026-11-29', '2026-11-28', '2026-10-03'],
     );
+  });
+
+  it('heads a day that comes back after another a second time, under its own key', () => {
+    const items = [
+      { id: 'a', startedAt: new Date(2026, 10, 29, 9, 0).toISOString() },
+      { id: 'b', startedAt: new Date(2026, 10, 28, 9, 0).toISOString() },
+      { id: 'c', startedAt: new Date(2026, 10, 29, 8, 0).toISOString() },
+    ];
+    assert.deepEqual(
+      groupByDay(items, 'en', NOW).map((g) => g.key),
+      ['2026-11-29', '2026-11-28', '2026-11-29#2'],
+    );
+  });
+});
+
+describe('historyDayLabel', () => {
+  it('names an older day by weekday and date without the year, as web does', () => {
+    assert.equal(historyDayLabel(new Date(2026, 10, 29, 7), NOW, 'en'), 'Today');
+    assert.match(historyDayLabel(new Date(2026, 9, 3), NOW, 'en'), /Oct 3/);
+    assert.doesNotMatch(historyDayLabel(new Date(2025, 9, 3), NOW, 'en'), /2025/);
+    assert.match(historyDayLabel(new Date(2026, 9, 3), NOW, 'vi'), /tháng 10/);
   });
 });
 

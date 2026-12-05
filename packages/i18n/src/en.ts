@@ -1625,6 +1625,7 @@ export const en = {
   'mobile.home.twoWayHint': 'Two people take turns on one phone, in Vietnamese and English.',
   'mobile.history.share': 'Share transcript',
   'mobile.history.shareFailed': 'Couldn’t share the transcript. Try again.',
+  'mobile.history.recordingLoadFailed': 'Couldn’t load the recording. Press play to try again.',
   'mobile.settings.signOutPhoneTitle': 'Sign out of this phone?',
   'mobile.settings.signOutHint':
     'Signs out this phone only. Other devices stay signed in until their sign-in expires.',

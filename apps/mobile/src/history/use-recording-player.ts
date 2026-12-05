@@ -1,0 +1,172 @@
+/**
+ * Plays a stored conversation's recording: web's `useConversationPlayer`, on
+ * `expo-audio`.
+ *
+ * Nothing is fetched on mount. Most readers open a conversation to read it, so the
+ * first press of play (or of a turn's time) fetches the recording into the cache
+ * (`cachedRecording`) and plays the local copy — the route needs a bearer token,
+ * which is sent once by that fetch instead of by the player on every range read.
+ *
+ * A time pressed means "play from here", so `seekTo` starts playback even from a
+ * stop; dragging the scrubber only moves the position (`scrubTo`), which is a
+ * different intent. The position and the total are in ms; the total is the stored
+ * duration the caller passes, because a recorder-made WebM carries none of its own.
+ *
+ * `expo-audio` is loaded through `optionalNative`: on a development client built
+ * before it was added, the hook is a player that reports the recording as failed to
+ * load rather than crashing the screen.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { optionalNative } from '@/native/optional-native';
+import { cachedRecording } from './conversation-files';
+
+/* eslint-disable @typescript-eslint/no-require-imports -- loaded only when the native half exists */
+type ExpoAudio = typeof import('expo-audio');
+const audio = optionalNative<ExpoAudio>('ExpoAudio', () => require('expo-audio'));
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+export interface RecordingPlayer {
+  playing: boolean;
+  /** Fetching the bytes or waiting for the player to load them. */
+  loading: boolean;
+  /** The recording could not be fetched or played. */
+  failed: boolean;
+  /** Position in the recording, in ms. */
+  positionMs: number;
+  /** Play if paused, pause if playing; loads on the first call. */
+  toggle: () => void;
+  /** Jump to `ms` and play, loading first if necessary. */
+  seekTo: (ms: number) => void;
+  /** Move to `ms` without starting playback. */
+  scrubTo: (ms: number) => void;
+}
+
+function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPlayer {
+  const player = lib.useAudioPlayer(null, { updateInterval: 250 });
+  const status = lib.useAudioPlayerStatus(player);
+  const [src, setSrc] = useState<string | null>(null);
+  const [fetching, setFetching] = useState(false);
+  const [fetchFailed, setFetchFailed] = useState(false);
+  const [scrubbedMs, setScrubbedMs] = useState(0);
+  // What to do once the bytes are in the player: where to jump, and whether to play.
+  const pendingRef = useRef<{ ms: number | null; play: boolean }>({ ms: null, play: false });
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+    },
+    [],
+  );
+
+  const start = useCallback(() => {
+    // Heard through the silent switch: pressing play is an explicit request.
+    void lib.setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+    player.play();
+  }, [lib, player]);
+
+  const load = useCallback(
+    (then: { ms: number | null; play: boolean }) => {
+      pendingRef.current = then;
+      if (src !== null || abortRef.current !== null) return;
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setFetching(true);
+      setFetchFailed(false);
+      cachedRecording(conversationId, controller.signal)
+        .then(({ uri }) => {
+          if (controller.signal.aborted) return;
+          player.replace({ uri });
+          setSrc(uri);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setFetchFailed(true);
+        })
+        .finally(() => {
+          if (abortRef.current === controller) abortRef.current = null;
+          if (!controller.signal.aborted) setFetching(false);
+        });
+    },
+    [conversationId, player, src],
+  );
+
+  // Once the player has the bytes, apply what was asked before they arrived.
+  useEffect(() => {
+    if (src === null || !status.isLoaded) return;
+    const { ms, play } = pendingRef.current;
+    pendingRef.current = { ms: null, play: false };
+    if (ms !== null) void player.seekTo(ms / 1000).catch(() => undefined);
+    if (play) start();
+  }, [src, status.isLoaded, player, start]);
+
+  const toggle = () => {
+    if (src === null) {
+      load({ ms: pendingRef.current.ms ?? (scrubbedMs > 0 ? scrubbedMs : null), play: true });
+      return;
+    }
+    if (status.playing) {
+      player.pause();
+      return;
+    }
+    // Pressed again after the end: from the start, as a browser's audio does.
+    if (status.didJustFinish || (status.duration > 0 && status.currentTime >= status.duration)) {
+      void player.seekTo(0).catch(() => undefined);
+    }
+    start();
+  };
+
+  const seekTo = (ms: number) => {
+    setScrubbedMs(ms);
+    if (src === null) {
+      load({ ms, play: true });
+      return;
+    }
+    void player
+      .seekTo(ms / 1000)
+      .catch(() => undefined)
+      .then(start);
+  };
+
+  const scrubTo = (ms: number) => {
+    setScrubbedMs(ms);
+    if (src === null || !status.isLoaded) {
+      pendingRef.current = { ...pendingRef.current, ms };
+      return;
+    }
+    void player.seekTo(ms / 1000).catch(() => undefined);
+  };
+
+  const loaded = src !== null && status.isLoaded;
+  return {
+    playing: status.playing,
+    loading: fetching || (src !== null && !status.isLoaded && status.error === null),
+    failed: fetchFailed || status.error !== null,
+    positionMs: loaded ? Math.round(status.currentTime * 1000) : scrubbedMs,
+    toggle,
+    seekTo,
+    scrubTo,
+  };
+}
+
+/** The player on a client without `expo-audio`: every press says it could not load. */
+function useUnavailablePlayer(): RecordingPlayer {
+  const [failed, setFailed] = useState(false);
+  const fail = () => setFailed(true);
+  return {
+    playing: false,
+    loading: false,
+    failed,
+    positionMs: 0,
+    toggle: fail,
+    seekTo: fail,
+    scrubTo: () => undefined,
+  };
+}
+
+/** The recording player for `conversationId`, chosen once for this build. */
+export const useRecordingPlayer: (conversationId: string) => RecordingPlayer = audio
+  ? function useAudioRecordingPlayer(conversationId: string) {
+      return useExpoAudioPlayer(audio, conversationId);
+    }
+  : useUnavailablePlayer;

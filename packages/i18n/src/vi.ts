@@ -1332,6 +1332,7 @@ export const vi: Messages = {
     'Hai người nói luân phiên trên một điện thoại, bằng tiếng Việt và tiếng Anh.',
   'mobile.history.share': 'Chia sẻ bản chép lời',
   'mobile.history.shareFailed': 'Chưa chia sẻ được bản chép lời. Bạn thử lại nhé.',
+  'mobile.history.recordingLoadFailed': 'Chưa tải được bản ghi âm. Bạn bấm phát để thử lại nhé.',
   'mobile.settings.signOutPhoneTitle': 'Đăng xuất khỏi điện thoại này?',
   'mobile.settings.signOutHint':
     'Chỉ đăng xuất trên điện thoại này. Các thiết bị khác vẫn đăng nhập đến khi phiên của chúng hết hạn.',
