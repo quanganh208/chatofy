@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ApiClientError } from '@chatofy/api-client';
 import { initialTurnKeyedTranscript } from '@chatofy/realtime-client';
-import { buildSaveRequest, classifySaveFailure, pausedMsOf } from './save-conversation.ts';
+import {
+  buildSaveRequest,
+  classifySaveFailure,
+  pausedMsOf,
+  saveFailureKey,
+  saveSignature,
+} from './save-conversation.ts';
 
 const identity = {
   startedAt: '2026-11-05T10:00:00.000Z',
@@ -94,5 +100,31 @@ describe('classifySaveFailure', () => {
     assert.equal(classifySaveFailure(refused(429)), 'retryable');
     assert.equal(classifySaveFailure(refused(503)), 'retryable');
     assert.equal(classifySaveFailure(new TypeError('network')), 'retryable');
+  });
+});
+
+describe('saveFailureKey', () => {
+  it('says only the edits are missing once the conversation is stored', () => {
+    assert.equal(saveFailureKey('retryable', true), 'web.translate.saveEditsFailed');
+    assert.equal(saveFailureKey('terminal', true), 'web.translate.saveEditsFailed');
+    assert.equal(saveFailureKey('retryable', false), 'web.translate.saveFailedRetryable');
+    assert.equal(saveFailureKey('terminal', false), 'web.translate.saveFailedTerminal');
+  });
+});
+
+describe('saveSignature', () => {
+  it('changes with a rename or a new translation, and not otherwise', () => {
+    const turn = {
+      speakerLabel: 'An',
+      sourceText: 'xin chào',
+      translations: { en: 'hello' },
+    } as never;
+    const same = saveSignature([turn]);
+    assert.equal(saveSignature([turn]), same);
+    assert.notEqual(saveSignature([{ ...(turn as object), speakerLabel: 'Bình' } as never]), same);
+    assert.notEqual(
+      saveSignature([{ ...(turn as object), translations: { en: 'hi' } } as never]),
+      same,
+    );
   });
 });

@@ -158,6 +158,7 @@ export const zh: Messages = {
   // ---- common.auth: account-flow failures web and mobile both show ----
   'common.auth.linkExpired': '这个链接已过期或已用过，请重新获取。',
   'common.auth.tooManyAttempts': '尝试次数太多，请等一分钟再试。',
+  'common.auth.signInAgain': '你已退出登录。请重新登录后再开始翻译。',
 
   // ---- common.billing: the credits words web and mobile both show ----
   // The section and block title on web Settings › Billing and mobile settings.
@@ -1229,7 +1230,6 @@ export const zh: Messages = {
   'mobile.auth.passwordTooLong': '密码太长了。',
   'mobile.translate.micDenied': 'Chatofy 需要麦克风才能翻译。请在“设置”里允许，然后重试。',
   'mobile.translate.micInUse': '会议正在使用麦克风。请先离开会议，再开始翻译。',
-  'mobile.translate.unheard': '未朗读',
   'mobile.auth.missingFields': '请输入邮箱和密码。',
   'mobile.settings.audio.description': '翻译之前，手机怎么处理你的麦克风。',
   'mobile.settings.audio.lockedHint': '手机会把这一项和回声消除一起打开或关闭。',
@@ -1247,8 +1247,6 @@ export const zh: Messages = {
   'mobile.home.recentTitle': '最近',
   'mobile.home.seeAll': '查看全部',
   'mobile.home.recentEmpty': '完成一次对话后，它会显示在这里。',
-  'mobile.translate.saved': '已保存到历史记录',
-  'mobile.translate.openSaved': '查看对话',
   'mobile.translate.modeLabel': '对话模式',
   'mobile.home.oneWayHint': '一人说话，另一人阅读并收听译文。',
   'mobile.home.twoWayHint': '两人在一部手机上轮流说越南语和英语。',

@@ -22,12 +22,23 @@ export function useAiContextChoice() {
     enabled: session !== null,
   });
   const chosen = resolveContext(allContexts(available.data), preferences.contextId);
+  const stored = preferences.contextId !== null;
 
   return {
     available,
     chosen,
     /** What the session sends; undefined while none is chosen or it no longer exists. */
     hints: toHints(chosen),
+    /**
+     * A stored choice resolves against a list that is not here yet: Start waits for
+     * it, or the conversation would run with no context and nothing would say so.
+     */
+    awaitingContext: stored && available.isLoading,
+    /**
+     * The list failed: Start stays pressable — a reader may start unhinted on
+     * purpose — and the screen says that is what pressing it does.
+     */
+    contextUnready: stored && available.isError,
     choose: (contextId: string | null) => updateAccountPreferences({ contextId }),
   };
 }

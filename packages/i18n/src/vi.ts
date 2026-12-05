@@ -163,6 +163,7 @@ export const vi: Messages = {
   // ---- common.auth ----
   'common.auth.linkExpired': 'Liên kết này đã hết hạn hoặc đã dùng rồi. Bạn xin liên kết mới nhé.',
   'common.auth.tooManyAttempts': 'Bạn thử nhiều lần quá. Đợi một phút rồi thử lại nhé.',
+  'common.auth.signInAgain': 'Bạn đã bị đăng xuất. Đăng nhập lại để bắt đầu dịch nhé.',
 
   // ---- common.billing ----
   'common.billing.title': 'Điểm và gói',
@@ -1288,7 +1289,6 @@ export const vi: Messages = {
   'mobile.translate.micDenied':
     'Chatofy cần micro để dịch. Bạn cho phép trong Cài đặt rồi thử lại nhé.',
   'mobile.translate.micInUse': 'Cuộc họp đang dùng micro. Bạn rời cuộc họp rồi bắt đầu dịch nhé.',
-  'mobile.translate.unheard': 'Không đọc thành tiếng',
   'mobile.auth.missingFields': 'Nhập email và mật khẩu.',
   'mobile.settings.audio.description': 'Điện thoại xử lý micro của bạn ra sao trước khi dịch.',
   'mobile.settings.audio.lockedHint': 'Điện thoại bật hoặc tắt mục này cùng với khử vọng.',
@@ -1304,8 +1304,6 @@ export const vi: Messages = {
   'mobile.home.recentTitle': 'Gần đây',
   'mobile.home.seeAll': 'Xem tất cả',
   'mobile.home.recentEmpty': 'Hội thoại sẽ hiện ở đây sau khi bạn kết thúc một cuộc.',
-  'mobile.translate.saved': 'Đã lưu vào lịch sử',
-  'mobile.translate.openSaved': 'Xem hội thoại',
   'mobile.translate.modeLabel': 'Chế độ trò chuyện',
   'mobile.home.oneWayHint': 'Một người nói, người kia đọc và nghe bản dịch.',
   'mobile.home.twoWayHint':
