@@ -126,14 +126,15 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
     async (options?: SignOutOptions) => {
       keepInviteRef.current = options?.keepPendingInvite ?? false;
       try {
+        // The client clears the session and tells its listener (applySession)
+        // before the revoke round trip, so nothing here runs after a new sign-in.
         await client.signOut();
-        applySession(null);
       } finally {
         // A sign-out that failed must not let a later expiry keep the invite.
         keepInviteRef.current = false;
       }
     },
-    [client, applySession],
+    [client],
   );
 
   // These begin or finish an email flow; none of them touches the session, so they
