@@ -7,19 +7,29 @@
  * This exists to answer "can they see me, can they hear me" before joining, and
  * `release()` lets go of all of it before the call opens its own.
  *
- * The camera is react-native-webrtc's, opened only while the camera is on and the
- * screen is in front (a phone will not reliably run two cameras). The meter is the
- * app's PCM recorder — the one the call's translation reads — under the microphone
- * lock, so a conversation running on the translate tab keeps its microphone and the
- * meter simply reads nothing.
+ * Both are held only while the screen is in front AND the app is in the foreground:
+ * a backgrounded pre-join must not keep recording (iOS would, under the app's audio
+ * background mode), and Android cuts the camera off there, so coming back reopens it.
+ *
+ * The camera is react-native-webrtc's, opened only while the camera is on (a phone will
+ * not reliably run two cameras). The meter is the app's PCM recorder — the one the
+ * call's translation reads — under its own meetings hold on the microphone
+ * (`conference-mic-holders.ts`), so a conversation on the translate tab keeps its
+ * microphone and a call still draining does not take the meter's away. The level lives
+ * in a small store so only the meter re-renders as it moves.
+ *
+ * Android allows one permission request at a time, so camera and microphone are asked
+ * for once, together, and both openings wait for that answer.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { mediaDevices, type MediaStream } from 'react-native-webrtc';
 import type { MicProcessing } from '@chatofy/types';
-import { micLock } from '@/translate/mic-lock';
+import { conferenceMic, newConferenceMicHolder } from './conference-mic-holders';
 import { requestAndroidPermissions } from './conference-signaling';
+import { createLevelStore, type LevelStore } from './level-store';
 import { NativeAudioCapture } from './native-audio-capture';
 import { micMeterLevel, pickerDevices, type MediaDeviceEntry } from './pre-join-choice';
 
@@ -36,16 +46,26 @@ export interface PreJoinMedia {
   camId?: string;
   setCamId: (id?: string) => void;
   /** Microphone loudness, 0–1. 0 while the microphone is off or held elsewhere. */
-  level: number;
-  /** Stops the preview and the meter, resolving once the recorder has let go. */
+  level: LevelStore;
+  /** Stops the preview and the meter, resolving once both have let go. */
   release: () => Promise<void>;
 }
 
-/** Every third buffer (~64 ms at 48 kHz): fast enough to follow speech, not a render per buffer. */
+/** Every third buffer (~64 ms at 48 kHz): fast enough to follow speech. */
 const METER_EVERY = 3;
 
 function stopStream(stream: MediaStream | null): void {
   stream?.getTracks().forEach((track) => track.stop());
+}
+
+/** Whether the app is in the foreground, as state. */
+function useAppActive(): boolean {
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  return active;
 }
 
 export function usePreJoinMedia(micProcessing: () => MicProcessing): PreJoinMedia {
@@ -54,11 +74,24 @@ export function usePreJoinMedia(micProcessing: () => MicProcessing): PreJoinMedi
   const [camId, setCamId] = useState<string | undefined>(undefined);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [devices, setDevices] = useState<MediaDeviceEntry[]>([]);
-  const [level, setLevel] = useState(0);
+  const [level] = useState(createLevelStore);
   const [released, setReleased] = useState(false);
+  const [holder] = useState(() => newConferenceMicHolder('pre-join'));
+  const appActive = useAppActive();
   const streamRef = useRef<MediaStream | null>(null);
+  /** Set by `release` at once, before the render that cancels the effects. */
+  const releasedRef = useRef(false);
+  /** The one permission request, shared by the preview and the meter. */
+  const permissionsRef = useRef<Promise<void> | null>(null);
+  /** A preview still opening, awaited by `release` so the call never races it for the camera. */
+  const openingRef = useRef<Promise<void>>(Promise.resolve());
   /** The meter's last stop, awaited by `release` so the call never races it for the mic. */
   const meterStopRef = useRef<Promise<void>>(Promise.resolve());
+
+  const permissions = useCallback(() => {
+    permissionsRef.current ??= requestAndroidPermissions().catch(() => undefined);
+    return permissionsRef.current;
+  }, []);
 
   const enumerate = useCallback(() => {
     void mediaDevices
@@ -69,19 +102,20 @@ export function usePreJoinMedia(micProcessing: () => MicProcessing): PreJoinMedi
       });
   }, []);
 
-  // The camera preview, (re)opened when the camera or its device changes.
+  // The camera preview, (re)opened when the camera, its device or the foreground changes.
   useFocusEffect(
     useCallback(() => {
-      if (!camOn || released) return;
+      if (!camOn || released || !appActive) return;
       let cancelled = false;
-      void (async () => {
-        await requestAndroidPermissions();
+      openingRef.current = (async () => {
+        await permissions();
+        if (cancelled || releasedRef.current) return;
         try {
           const next = (await mediaDevices.getUserMedia({
             video: camId ? { deviceId: camId } : true,
             audio: false,
           })) as MediaStream;
-          if (cancelled) {
+          if (cancelled || releasedRef.current) {
             stopStream(next);
             return;
           }
@@ -99,7 +133,7 @@ export function usePreJoinMedia(micProcessing: () => MicProcessing): PreJoinMedi
         streamRef.current = null;
         setStream(null);
       };
-    }, [camOn, camId, released, enumerate]),
+    }, [camOn, camId, released, appActive, permissions, enumerate]),
   );
 
   // The microphone meter. Stopping it is idempotent: the effect's cleanup and
@@ -109,43 +143,62 @@ export function usePreJoinMedia(micProcessing: () => MicProcessing): PreJoinMedi
     const capture = meterRef.current;
     if (!capture) return;
     meterRef.current = null;
-    setLevel(0);
-    // Given back at once, not after the stop: the call takes the same lock as it joins.
-    micLock.release('conference');
-    meterStopRef.current = capture
-      .releaseSession()
-      .catch((err: unknown) => console.log(`[pre-join] meter release failed: ${String(err)}`));
-  }, []);
+    level.set(0);
+    // The session goes back only when no call holds the microphone by now.
+    const last = conferenceMic.release(holder);
+    meterStopRef.current = (last ? capture.releaseSession() : capture.stop()).catch(
+      (err: unknown) => console.log(`[pre-join] meter release failed: ${String(err)}`),
+    );
+  }, [level, holder]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!micOn || released) return;
-      if (!micLock.acquire('conference')) return;
-      const capture = new NativeAudioCapture(micProcessing);
-      meterRef.current = capture;
-      let buffers = 0;
-      capture
-        .start((samples) => {
-          buffers += 1;
-          if (meterRef.current === capture && buffers % METER_EVERY === 0) {
-            setLevel(micMeterLevel(samples));
-          }
-        })
-        .then(enumerate)
-        .catch((err: unknown) => {
-          console.log(`[pre-join] microphone meter unavailable: ${String(err)}`);
-          if (meterRef.current === capture) stopMeter();
-        });
-      return stopMeter;
-    }, [micOn, released, micProcessing, enumerate, stopMeter]),
+      if (!micOn || released || !appActive) return;
+      let cancelled = false;
+      void permissions().then(() => {
+        if (cancelled || releasedRef.current || !conferenceMic.acquire(holder)) return;
+        const capture = new NativeAudioCapture(micProcessing);
+        meterRef.current = capture;
+        let buffers = 0;
+        capture
+          .start((samples) => {
+            buffers += 1;
+            if (meterRef.current === capture && buffers % METER_EVERY === 0) {
+              level.set(micMeterLevel(samples));
+            }
+          })
+          .then(enumerate)
+          .catch((err: unknown) => {
+            console.log(`[pre-join] microphone meter unavailable: ${String(err)}`);
+            if (meterRef.current === capture) stopMeter();
+          });
+      });
+      return () => {
+        cancelled = true;
+        stopMeter();
+      };
+    }, [
+      micOn,
+      released,
+      appActive,
+      permissions,
+      micProcessing,
+      enumerate,
+      stopMeter,
+      level,
+      holder,
+    ]),
   );
 
   const release = useCallback(async () => {
+    releasedRef.current = true;
     setReleased(true);
     stopStream(streamRef.current);
     streamRef.current = null;
     setStream(null);
     stopMeter();
+    // A preview still opening sees `releasedRef` and stops what it opens.
+    await openingRef.current;
     await meterStopRef.current;
   }, [stopMeter]);
 

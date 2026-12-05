@@ -99,7 +99,6 @@ export const vi: Messages = {
   'common.conference.you': 'Bạn',
   // The translated voice: what others hear this speaker's translation in.
   'common.conference.translatedVoice': 'Giọng đọc bản dịch',
-  'common.conference.translatedVoiceHint': 'Người khác nghe bản dịch lời bạn bằng giọng đọc này.',
   'common.conference.voiceFemale': 'Nữ',
   'common.conference.voiceMale': 'Nam',
   'common.conference.muteMic': 'Tắt micro',
@@ -107,7 +106,6 @@ export const vi: Messages = {
   'common.conference.disableCamera': 'Tắt camera',
   'common.conference.enableCamera': 'Bật camera',
   'common.conference.participants': 'Người tham gia',
-  'common.conference.cameraOff': 'Camera đang tắt',
   'common.conference.rosterTitle': 'Trong cuộc họp',
   'common.conference.hideRoster': 'Ẩn người tham gia',
   'common.conference.chatTitle': 'Tin nhắn',
@@ -129,7 +127,6 @@ export const vi: Messages = {
   'common.conference.translating': 'Đang dịch…',
   'common.conference.reconnecting': 'Đang kết nối lại ({attempt}/{cap})…',
   'common.conference.creating': 'Đang tạo…',
-  'common.conference.createFailed': 'Chưa tạo được cuộc họp. Bạn thử lại nhé.',
   'common.conference.roomNotFound': 'Không có cuộc họp này.',
   'common.conference.roomEnded': 'Cuộc họp này đã kết thúc.',
   'common.conference.endedTitle': 'Cuộc họp đã kết thúc',

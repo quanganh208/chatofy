@@ -95,7 +95,6 @@ export const en = {
   'common.conference.you': 'You',
   // The translated voice: what others hear this speaker's translation in.
   'common.conference.translatedVoice': 'Translation voice',
-  'common.conference.translatedVoiceHint': 'Others hear your translation in this voice.',
   'common.conference.voiceFemale': 'Female',
   'common.conference.voiceMale': 'Male',
   'common.conference.muteMic': 'Mute microphone',
@@ -103,7 +102,6 @@ export const en = {
   'common.conference.disableCamera': 'Turn off camera',
   'common.conference.enableCamera': 'Turn on camera',
   'common.conference.participants': 'Participants',
-  'common.conference.cameraOff': 'Camera off',
   'common.conference.rosterTitle': 'In this meeting',
   'common.conference.hideRoster': 'Hide participants',
   // Flat side region — ghost/outline controls only; Leave stays the one accent control.
@@ -133,7 +131,6 @@ export const en = {
   // A room exists only once POST /conference created it; the socket refuses a
   // join to an id it does not know, or to a meeting its owner ended.
   'common.conference.creating': 'Creating…',
-  'common.conference.createFailed': 'Couldn’t create the meeting. Try again.',
   'common.conference.roomNotFound': 'This meeting doesn’t exist.',
   'common.conference.roomEnded': 'This meeting has ended.',
   // The minutes strings themselves are `common.minutes.*`: the end screen

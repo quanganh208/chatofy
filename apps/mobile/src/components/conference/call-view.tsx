@@ -11,7 +11,7 @@
  * preferences so a change on another device lands after it, not in the middle.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
@@ -29,6 +29,7 @@ import { useOriginalVoicesVolume } from '@/conference/use-original-voices-volume
 import { useT } from '@/i18n/locale-provider';
 import { updateAccountPreferences, useAccountPreferences } from '@/preferences/account-preferences';
 import { useHoldAccountPreferences } from '@/preferences/use-hold-account-preferences';
+import { CallBanner } from './call-banner';
 import { CallControlBar } from './call-control-bar';
 import { CallDeadEnd } from './call-dead-end';
 import { CallHeader } from './call-header';
@@ -117,19 +118,6 @@ export function CallView({ roomId, choice, onBackToLobby, onEnded }: CallViewPro
     if (errorReason === 'room-ended' && wasInCallRef.current) onLeave();
   }, [errorReason, onLeave]);
 
-  const banner = useMemo(() => {
-    if (status === 'connecting') return t('common.conference.connecting');
-    if (status === 'reconnecting') {
-      return t('common.conference.reconnecting', {
-        attempt: conference.reconnectAttempt,
-        cap: conference.reconnectCap,
-      });
-    }
-    if (status === 'in-call' && peers.size === 0) return t('common.conference.waiting');
-    if (errorReason === 'audio-only') return t('common.conference.permissionDeniedAudioOnly');
-    return undefined;
-  }, [status, conference.reconnectAttempt, conference.reconnectCap, peers.size, errorReason, t]);
-
   if (status === 'error' || status === 'disconnected') {
     return (
       <CallDeadEnd
@@ -158,17 +146,15 @@ export function CallView({ roomId, choice, onBackToLobby, onEnded }: CallViewPro
           onShowQr={() => setSheet('qr')}
           onShowRoster={() => setSheet('roster')}
         />
-        {banner ? <Readout text={banner} /> : null}
-        {/* Translation ended for good: a readout; the call goes on untranslated. */}
-        {conference.translationEnded ? (
-          <Readout
-            text={t(
-              conference.translationEnded === 'credits_exhausted'
-                ? 'common.conference.translationEndedNoCredits'
-                : 'common.conference.translationEnded',
-            )}
-          />
-        ) : null}
+        <CallBanner
+          t={t}
+          status={status}
+          reconnectAttempt={conference.reconnectAttempt}
+          reconnectCap={conference.reconnectCap}
+          peerCount={peers.size}
+          errorReason={errorReason}
+          translationEnded={conference.translationEnded}
+        />
 
         {localStream ? (
           <VideoGrid
@@ -216,13 +202,5 @@ export function CallView({ roomId, choice, onBackToLobby, onEnded }: CallViewPro
         onCallPrefs={changeCallPrefs}
       />
     </View>
-  );
-}
-
-function Readout({ text }: { text: string }) {
-  return (
-    <Text className="px-4 py-2 text-center text-sm text-prose" accessibilityLiveRegion="polite">
-      {text}
-    </Text>
   );
 }

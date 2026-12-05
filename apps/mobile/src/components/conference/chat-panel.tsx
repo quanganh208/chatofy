@@ -7,7 +7,7 @@
  * unless the reader has scrolled up to read. Send is an icon button, never the accent.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -60,6 +60,11 @@ export function ChatPanel({
   const canSend = draft.trim().length > 0;
   const listRef = useRef<ScrollViewInstance>(null);
   const followingRef = useRef(true);
+  // The sheet is a Modal, so its list remounts at the top each time it opens: reopen
+  // at the newest message, following it, whatever the reader scrolled to last time.
+  useEffect(() => {
+    if (visible) followingRef.current = true;
+  }, [visible]);
 
   const submit = () => {
     const text = draft.trim();

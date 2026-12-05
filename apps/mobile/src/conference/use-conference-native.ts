@@ -33,7 +33,7 @@ import {
   drainLegThenClose,
   releaseCapture,
 } from './conference-cascade-leg-native';
-import { micLock } from '@/translate/mic-lock';
+import { conferenceMic, newConferenceMicHolder } from './conference-mic-holders';
 import { NativeAudioCapture } from './native-audio-capture';
 import { PeerLanguages, peerSourceLanguage } from './conference-room-peer-language';
 import { CONFERENCE_WS_URL } from './conference-config';
@@ -198,6 +198,9 @@ export function useConferenceNative(
   const [chatNotice, setChatNotice] = useState<ChatRefusal | undefined>(undefined);
 
   const wsRef = useRef<WebSocket | null>(null);
+  /** This call's own hold on the microphone, apart from a draining call or a pre-join meter. */
+  const [micHolder] = useState(() => newConferenceMicHolder('call'));
+  const micHolderRef = useRef(micHolder);
   /** Ordered per-speaker TTS playback sink; created on join, closed on leave. */
   const audioSinkRef = useRef<NativeTranslationAudioSink | null>(null);
   /** This speaker's translation (mic → /ws/translate cascade → broadcast). */
@@ -295,7 +298,7 @@ export function useConferenceNative(
       reconnectAttemptRef.current = 0;
       setReconnectAttempt(0);
       teardownMediaResources();
-      releaseCapture(captureRef.current);
+      releaseCapture(captureRef.current, micHolderRef.current);
       captureRef.current = null;
       const ws = wsRef.current;
       wsRef.current = null;
@@ -437,7 +440,7 @@ export function useConferenceNative(
         try {
           // One microphone owner at a time: translation on the translate tab holds it
           // while it runs. The call carries on without translating if it does.
-          if (!micLock.acquire('conference')) {
+          if (!conferenceMic.acquire(micHolderRef.current)) {
             throw new Error('the microphone is in use by the translate screen');
           }
           captureRef.current ??= new NativeAudioCapture(micProcessing);
@@ -565,7 +568,7 @@ export function useConferenceNative(
     wsRef.current = null;
     const capture = captureRef.current;
     captureRef.current = null;
-    drainLegThenClose(leg, ws, capture);
+    drainLegThenClose(leg, ws, capture, micHolderRef.current);
     localMutedRef.current = false;
     localVideoEnabledRef.current = true;
     pausedForBackgroundRef.current = false;
@@ -650,7 +653,7 @@ export function useConferenceNative(
       pubPcRef.current?.close();
       audioSinkRef.current?.close();
       audioSinkRef.current = null;
-      drainLegThenClose(legRef.current, wsRef.current, captureRef.current);
+      drainLegThenClose(legRef.current, wsRef.current, captureRef.current, micHolderRef.current);
       captureRef.current = null;
       legRef.current = null;
       wsRef.current = null;

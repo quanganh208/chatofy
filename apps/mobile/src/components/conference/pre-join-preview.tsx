@@ -14,6 +14,7 @@ import { Mic, MicOff, Video, VideoOff, type LucideIcon } from 'lucide-react-nati
 import type { Translate } from '@chatofy/i18n';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import type { LevelStore } from '@/conference/level-store';
 import { cn } from '@/lib/utils';
 import { onVideoText, overVideo } from '@/ui/elevation';
 import { DawnInitials } from './dawn-initials';
@@ -74,7 +75,7 @@ export function PreJoinPreview({
   stream: MediaStream | null;
   micOn: boolean;
   camOn: boolean;
-  level: number;
+  level: LevelStore;
   onMic: () => void;
   onCamera: () => void;
 }) {
@@ -125,7 +126,7 @@ export function PreJoinPreview({
           />
         </View>
       </View>
-      <MicLevelMeter level={micOn ? level : 0} label={t('web.conference.micLevel')} />
+      <MicLevelMeter level={level} on={micOn} label={t('web.conference.micLevel')} />
     </View>
   );
 }
