@@ -13,10 +13,11 @@
  */
 
 import type { ColorValue } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, useSegments } from 'expo-router';
 import { Ellipsis, House, Library, Mic, Video, type LucideIcon } from 'lucide-react-native';
 import type { MessageKey } from '@chatofy/i18n';
 import { Text } from '@/components/ui/text';
+import { tabsGuardOwnsRoute } from '@/auth/route-guard';
 import { useSignedInGuard } from '@/auth/use-signed-in-guard';
 import { selectionTick } from '@/native/optional-native';
 import { useT } from '@/i18n/locale-provider';
@@ -84,7 +85,9 @@ export default function AppLayout() {
   const immersive = useImmersiveChromeState();
 
   // A signed-out reader is sent to sign-in; the tabs stay mounted until they are gone.
-  useSignedInGuard();
+  // Under a pushed invite the invite's own guard answers, keeping its token.
+  const segments = useSegments();
+  useSignedInGuard(undefined, tabsGuardOwnsRoute(segments));
 
   return (
     <ImmersiveChromeContext value={immersive}>

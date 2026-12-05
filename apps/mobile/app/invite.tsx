@@ -20,9 +20,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MessageKey } from '@chatofy/i18n';
 import { ApiClientError } from '@chatofy/api-client';
@@ -32,7 +31,7 @@ import {
   inviteRefusalStatus,
   previewTeamInvite,
 } from '@/clients/teams-api-client';
-import { BrandMark } from '@/components/brand/brand-mark';
+import { InviteFrame } from '@/components/teams/invite-frame';
 import { WorkspaceTile } from '@/components/teams/workspace-tile';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
@@ -55,8 +54,6 @@ import { teamsQueryKey, useWorkspace } from '@/teams/workspace-provider';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
-
-const FILL = { flex: 1 } as const;
 
 const OUTCOME_COPY: Record<InviteOutcome, MessageKey> = {
   accepted: 'web.invite.used',
@@ -155,7 +152,8 @@ function Invite({ token }: { token: string | null }) {
           {outcome === 'joined' || outcome === 'already-member' ? (
             <GhostButton
               label={t('web.invite.openGlossary')}
-              onPress={() => router.replace('/history/glossary' as Href)}
+              // Back to the tabs below, if any, rather than a second copy of them.
+              onPress={() => router.dismissTo('/history/glossary' as Href)}
             />
           ) : null}
           {outcome === 'wrong-account' ? (
@@ -205,19 +203,5 @@ function Invite({ token }: { token: string | null }) {
     );
   })();
 
-  return (
-    <View className="flex-1 bg-background">
-      <SafeAreaView style={FILL}>
-        <ScrollView contentContainerClassName="grow gap-8 px-4 pb-8 pt-8">
-          <View className="items-center gap-4">
-            <BrandMark size={48} />
-            <Text accessibilityRole="header" className="text-lg font-semibold">
-              {t('web.invite.heading')}
-            </Text>
-          </View>
-          {body}
-        </ScrollView>
-      </SafeAreaView>
-    </View>
-  );
+  return <InviteFrame>{body}</InviteFrame>;
 }

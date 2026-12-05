@@ -12,9 +12,13 @@ describe('accountInitials', () => {
     assert.equal(accountInitials('Lan', 'a@example.test'), 'LA');
   });
 
-  it('falls back to the email when the name is missing or blank', () => {
+  it('takes the first two characters when the first and last words are the same', () => {
+    assert.equal(accountInitials('Anh Anh', 'a@example.test'), 'AN');
+  });
+
+  it('falls back to the email only when there is no name, as web does', () => {
     assert.equal(accountInitials(null, 'parity@example.test'), 'PA');
-    assert.equal(accountInitials('   ', 'parity@example.test'), 'PA');
+    assert.equal(accountInitials('   ', 'parity@example.test'), '');
   });
 
   it('never splits a character made of two code units', () => {

@@ -15,20 +15,29 @@ import { appGuardRedirect } from './route-guard';
 
 /**
  * `search` is the query to keep with the path, without `?` — an invite's token, say.
+ * `enabled: false` stands this guard down while another screen's guard owns the route.
  * Returns whether there is a session to render for.
  */
-export function useSignedInGuard(search?: string): boolean {
+export function useSignedInGuard(search?: string, enabled = true): boolean {
   const router = useRouter();
   const pathname = usePathname();
   const { session, isLoading } = useAuth();
-  const redirect = appGuardRedirect({
-    isLoading,
-    signedIn: session !== null,
-    pathname,
-    ...(search ? { search } : {}),
-  });
+  const redirect = !enabled
+    ? null
+    : appGuardRedirect({
+        isLoading,
+        signedIn: session !== null,
+        pathname,
+        ...(search ? { search } : {}),
+      });
   useEffect(() => {
-    if (redirect) router.replace(redirect as Href);
+    if (!redirect) return;
+    // Sign-in becomes the only screen: whatever the stack held under this one (the
+    // tabs under an invite, a sign-in under an invite link) would otherwise stay
+    // there — back would return to signed-in screens that bounce again, and two
+    // sign-in screens would both leave when the reader signs in.
+    if (router.canDismiss()) router.dismissAll();
+    router.replace(redirect as Href);
   }, [redirect, router]);
   return !isLoading && session !== null;
 }
