@@ -9,7 +9,8 @@
  * The account's choice is read from `/auth/me`, not from the stored session, so a
  * language picked on web since this phone signed in is honoured here too. Changing it
  * writes `User.locale` — the field web reads — and is applied at once, before the
- * request returns; a refused write puts the previous language back.
+ * request returns; a refused write puts the previous language back and says so
+ * (`saveFailed`) until the next pick, which is also how it is retried.
  */
 
 import {
@@ -50,6 +51,8 @@ interface LocaleContextValue {
   t: Translate;
   /** Applies `next` now and saves it to the account when signed in. */
   setLocale: (next: Locale) => void;
+  /** The last pick did not reach the account, so the previous language is back. */
+  saveFailed: boolean;
 }
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -86,7 +89,12 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     // The account kept the old value, so the phone goes back to showing it.
     onError: () => setChosen(null),
   });
-  const mutate = save.mutate;
+  const { mutate, reset: resetSave, isError: saveFailed } = save;
+
+  // A failure belongs to the account it happened on, not the next one to sign in.
+  useEffect(() => {
+    if (!signedIn) resetSave();
+  }, [signedIn, resetSave]);
 
   const setLocale = useCallback(
     (next: Locale) => {
@@ -97,8 +105,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ locale, t: translatorFor(locale), setLocale }),
-    [locale, setLocale],
+    () => ({ locale, t: translatorFor(locale), setLocale, saveFailed }),
+    [locale, setLocale, saveFailed],
   );
 
   return <LocaleContext value={value}>{children}</LocaleContext>;
@@ -116,7 +124,7 @@ export function useT(): Translate {
 }
 
 /** The interface language, and the way to change it. */
-export function useLocale(): Pick<LocaleContextValue, 'locale' | 'setLocale'> {
-  const { locale, setLocale } = useLocaleContext();
-  return { locale, setLocale };
+export function useLocale(): Pick<LocaleContextValue, 'locale' | 'setLocale' | 'saveFailed'> {
+  const { locale, setLocale, saveFailed } = useLocaleContext();
+  return { locale, setLocale, saveFailed };
 }

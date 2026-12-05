@@ -4,7 +4,7 @@
  * Microphone, and the line that says where changes go. Every change is saved at
  * once, confirmed in the page, and applies from the next conversation.
  *
- * While a conversation runs, the pairs, the voices and the context are frozen, as on
+ * While a conversation runs, the pairs, the voices (all but volume) and the context are frozen, as on
  * web — they ride the session's start — and a line at the top says so. Display and
  * the microphone stay live.
  *
@@ -20,7 +20,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Lock, Sparkles } from 'lucide-react-native';
 import type { Translate } from '@chatofy/i18n';
-import type { LanguageCode, UserPreferencesPatch } from '@chatofy/types';
+import type { LanguageCode } from '@chatofy/types';
 import { allContexts } from '@/ai-context/context-hints';
 import { useAiContextChoice } from '@/ai-context/use-ai-context-choice';
 import { ContextChoiceSheet } from '@/components/ai-context/context-choice-sheet';
@@ -42,9 +42,11 @@ import {
   displaySettingsFrom,
   type DisplaySettings,
 } from '@/preferences/reading-display-preferences';
+import type { LanguageVoiceSetup } from '@/translate/language-voice';
 import { micLock } from '@/translate/mic-lock';
 import { languageNameKey, sentenceLanguageName } from '@/translate/status-text';
 import { pairForMode } from '@/translate/translate-mode';
+import { useLanguageVoices } from '@/translate/use-language-voices';
 import { useTranslateSettings } from '@/translate/use-translate-settings';
 import { InlineNotice } from '@/ui/components/inline-notice';
 
@@ -64,6 +66,7 @@ export default function TranslationSettingsScreen() {
   const { locale } = useLocale();
   const { settings, loaded, update } = useTranslateSettings();
   const { preferences } = useAccountPreferences();
+  const voices = useLanguageVoices();
   const aiContext = useAiContextChoice();
   const running = useConversationRunning();
   const saved = useTransientNotice<SavedSetting>();
@@ -75,8 +78,8 @@ export default function TranslationSettingsScreen() {
 
   const confirm = (name: SavedSetting) => saved.show(name);
 
-  const saveVoice = (language: LanguageCode, patch: UserPreferencesPatch) => {
-    updateAccountPreferences(patch);
+  const saveVoice = (language: LanguageCode, patch: Partial<LanguageVoiceSetup>) => {
+    voices.change(language, patch);
     confirm((tr) =>
       tr('web.translate.voiceSettingsFor', {
         language: sentenceLanguageName(locale, tr(languageNameKey(language))),
@@ -145,9 +148,9 @@ export default function TranslationSettingsScreen() {
       </View>
 
       <VoiceDefaultsGroup
-        preferences={preferences}
+        setupFor={voices.setupFor}
         openFirst={oneWay.target}
-        locked={running}
+        running={running}
         onChange={saveVoice}
       />
 

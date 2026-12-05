@@ -49,3 +49,8 @@ export function useLibraryNotice(slot: NoticeSlot) {
   );
   return [notice, setNotice] as const;
 }
+
+/** Drops every sentence not yet taken; for signing out, so none reaches the next account. */
+export function clearLibraryNotices(): void {
+  pending.clear();
+}

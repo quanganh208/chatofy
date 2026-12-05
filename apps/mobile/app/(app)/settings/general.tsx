@@ -49,7 +49,7 @@ type Confirmed = { setting: MessageKey } | 'reset';
 
 export default function GeneralSettingsScreen() {
   const t = useT();
-  const { locale, setLocale } = useLocale();
+  const { locale, setLocale, saveFailed: localeSaveFailed } = useLocale();
   const { loaded, preferences } = useAccountPreferences();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -78,8 +78,12 @@ export default function GeneralSettingsScreen() {
     >
       <SettingsLede text={t('web.settings.appearanceDescription')} />
 
-      {/* Drawn in the language now in use, so a language change confirms in the new one. */}
-      {confirmed.notice ? (
+      {/* Drawn in the language now in use, so a language change confirms in the new one.
+          A language the account refused is back to the previous one, and the notice
+          says so in place of the confirmation; picking again retries. */}
+      {localeSaveFailed ? (
+        <InlineNotice tone="error" message={t('common.preferences.saveRefused')} />
+      ) : confirmed.notice ? (
         <InlineNotice
           message={
             confirmed.notice === 'reset'

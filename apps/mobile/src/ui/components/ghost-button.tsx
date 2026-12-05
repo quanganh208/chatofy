@@ -18,6 +18,8 @@ interface GhostButtonProps {
   disabled?: boolean;
   variant?: 'outline' | 'link';
   destructive?: boolean;
+  /** The spoken name when it must say more than the label (a price, say). */
+  accessibilityLabel?: string;
 }
 
 export function GhostButton({
@@ -26,6 +28,7 @@ export function GhostButton({
   disabled = false,
   variant = 'outline',
   destructive = false,
+  accessibilityLabel,
 }: GhostButtonProps) {
   const lift = useElevation('sm');
   const outline = variant === 'outline';
@@ -34,6 +37,7 @@ export function GhostButton({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       style={outline && !disabled ? lift : undefined}
       className={cn(

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Locale } from '@chatofy/i18n';
+import { forgetSignedOutAccount, type SignOutOptions } from '@/auth/forget-signed-out-account';
 import { authClient } from '@/clients/auth-client';
 import type { AuthClient, AuthMessage, AuthSession } from '@/clients/auth-client.interface';
 
@@ -19,7 +20,8 @@ interface AuthContextValue {
   signInWithGoogle: (idToken: string) => Promise<void>;
   /** Resolves with what to tell the user; it does not sign them in. */
   signUp: (email: string, password: string, name: string, locale: Locale) => Promise<AuthMessage>;
-  signOut: () => Promise<void>;
+  /** Ends the session and forgets what this phone kept for the account. */
+  signOut: (options?: SignOutOptions) => Promise<void>;
   forgotPassword: (email: string, locale: Locale) => Promise<AuthMessage>;
   verifyEmail: (token: string) => Promise<AuthMessage>;
   resetPassword: (token: string, password: string) => Promise<AuthMessage>;
@@ -101,10 +103,14 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
     [client],
   );
 
-  const signOut = useCallback(async () => {
-    await client.signOut();
-    setSession(null);
-  }, [client]);
+  const signOut = useCallback(
+    async (options?: SignOutOptions) => {
+      await client.signOut();
+      forgetSignedOutAccount(options);
+      setSession(null);
+    },
+    [client],
+  );
 
   // These begin or finish an email flow; none of them touches the session, so they
   // pass straight through to the client.
