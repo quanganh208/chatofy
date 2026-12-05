@@ -1,0 +1,392 @@
+[
+  {
+    "scheme": "light",
+    "width": 375,
+    "path": "/translate/one-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 375,
+    "path": "/translate/two-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 375,
+    "path": "/history",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 60,
+      "incomplete": 23,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 375,
+    "path": "/glossary",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 9,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 375,
+    "path": "/conference",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 13,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 768,
+    "path": "/translate/one-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 28,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 768,
+    "path": "/translate/two-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 28,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 768,
+    "path": "/history",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 76,
+      "incomplete": 27,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 768,
+    "path": "/glossary",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 21,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 768,
+    "path": "/conference",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 25,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 1440,
+    "path": "/translate/one-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 31,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 1440,
+    "path": "/translate/two-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 31,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 1440,
+    "path": "/history",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 117,
+      "incomplete": 32,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 1440,
+    "path": "/glossary",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 22,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "light",
+    "width": 1440,
+    "path": "/conference",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 25,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 375,
+    "path": "/translate/one-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 375,
+    "path": "/translate/two-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 375,
+    "path": "/history",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 60,
+      "incomplete": 23,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 375,
+    "path": "/glossary",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 9,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 375,
+    "path": "/conference",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 13,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 768,
+    "path": "/translate/one-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 28,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 768,
+    "path": "/translate/two-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 28,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 768,
+    "path": "/history",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 76,
+      "incomplete": 27,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 768,
+    "path": "/glossary",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 21,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 768,
+    "path": "/conference",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 25,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/translate/one-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 31,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/translate/two-way",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 31,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/history",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 117,
+      "incomplete": 32,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/glossary",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 22,
+      "incomplete": 0,
+      "samples": []
+    }
+  },
+  {
+    "scheme": "dark",
+    "width": 1440,
+    "path": "/conference",
+    "status": 200,
+    "overflowPx": 0,
+    "contrast": {
+      "violations": 0,
+      "passes": 25,
+      "incomplete": 0,
+      "samples": []
+    }
+  }
+]

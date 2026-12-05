@@ -1,0 +1,41 @@
+stateDiagram-v2
+  direction TB
+  state "Chờ cấp phép" as ChoCapPhep
+  state "Đang nghe" as DangNghe
+  state "Đang suy đoán" as DangSuyDoan
+  state "Đang chốt" as DangChot
+  state "Đang phát" as DangPhat
+  state "Bị từ chối" as TuChoi
+  state "Hoàn tất" as HoanTat
+  state "Hoàn tất,<br/>không có tiếng" as KhongTieng
+  state "Lỗi" as Loi
+  state "Bị huỷ" as Huy
+  DangNghe: nhận khung âm thanh,
+  DangNghe: gửi văn bản và bản dịch tạm
+  DangSuyDoan: nhận dạng và dịch trước
+  DangSuyDoan: phần đã có
+  DangChot: nhận dạng cuối, ngôn ngữ,
+  DangChot: người nói, dùng lại hoặc dịch lại
+  DangPhat: gửi văn bản cuối, bản dịch,
+  DangPhat: rồi stream âm thanh
+
+  [*] --> ChoCapPhep: client.session.start
+  ChoCapPhep --> TuChoi: hết credit, lỗi sổ cái<br/>hoặc đủ 6 lượt
+  ChoCapPhep --> DangNghe: server.session.ready
+  DangNghe --> DangSuyDoan: client.turn.speculate<br/>(tối đa 4 lần)
+  DangSuyDoan --> DangNghe: có âm thanh mới,<br/>bỏ bản suy đoán
+  DangNghe --> DangChot: client.session.end
+  DangSuyDoan --> DangChot: client.session.end
+  DangChot --> DangPhat: server.transcript.final
+  DangChot --> Loi: lỗi nhận dạng<br/>hoặc dịch máy
+  DangPhat --> HoanTat: phát hết âm thanh
+  DangPhat --> KhongTieng: bộ tổng hợp<br/>bận quá 15 s
+  DangPhat --> Loi: lỗi tổng hợp
+  DangNghe --> Huy: client rời đi
+  DangChot --> Huy: client rời đi
+  DangPhat --> Huy: client rời đi
+  TuChoi --> [*]: server.error
+  HoanTat --> [*]: server.session.ended
+  KhongTieng --> [*]: session.ended<br/>(engine_busy)
+  Loi --> [*]: server.error
+  Huy --> [*]

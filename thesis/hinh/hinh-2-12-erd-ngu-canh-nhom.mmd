@@ -1,0 +1,63 @@
+erDiagram
+  User ||..o{ TranslationContext : "ownerId"
+  User ||..o{ Glossary : "ownerId"
+  User ||..o{ TeamMember : "userId"
+  Team ||--o{ TeamMember : "gồm"
+  Team ||--o{ TeamInvite : "có"
+  Team |o--o{ Glossary : "sở hữu"
+  Team |o--o{ TranslationContext : "sở hữu"
+  Glossary |o--o{ TranslationContext : "liên kết"
+  Glossary ||--o{ GlossaryItem : "gồm"
+  TranslationContext ||--o{ GlossaryTerm : "gồm"
+
+  User {
+    string id PK
+  }
+  Team {
+    string id PK
+    string name
+  }
+  TeamMember {
+    string id PK
+    string teamId FK
+    string userId
+    string role
+  }
+  TeamInvite {
+    string id PK
+    string teamId FK
+    string email
+    string role
+    string tokenHash UK
+    datetime expiresAt
+  }
+  Glossary {
+    string id PK
+    string ownerId
+    string teamId FK
+    string name
+    string sourceLang
+    boolean isActive
+  }
+  GlossaryItem {
+    string id PK
+    string glossaryId FK
+    string original
+    string translation
+    string targetLang
+  }
+  TranslationContext {
+    string id PK
+    string ownerId
+    string teamId FK
+    string glossaryId FK
+    string name
+    string topic
+    string[] hotwords
+    string style
+  }
+  GlossaryTerm {
+    string id PK
+    string contextId FK
+    json terms
+  }
