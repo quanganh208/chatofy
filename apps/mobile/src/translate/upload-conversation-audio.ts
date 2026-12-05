@@ -8,7 +8,7 @@
  * status, so the caller classifies it the way every other API failure is classified.
  */
 
-import { File, UploadType } from 'expo-file-system';
+import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import { ApiClientError } from '@chatofy/api-client';
 import { HISTORY_LIMITS } from '@chatofy/types';
 import { authClient } from '@/clients/auth-client';
@@ -58,5 +58,34 @@ export function discardRecording(recording: ConversationRecording): void {
     if (file.exists) file.delete();
   } catch (err) {
     console.log(`[translate] recording not removed: ${String(err)}`);
+  }
+}
+
+/** A recording this screen names: `conversation-<uuid>.m4a`. */
+const RECORDING_NAME = /^conversation-[0-9a-f-]+\.m4a$/i;
+/** The recorder may file under a folder of its own inside the cache. */
+const SWEEP_DEPTH = 2;
+
+function sweep(directory: Directory, depth: number): void {
+  for (const entry of directory.list()) {
+    if (entry instanceof Directory) {
+      if (depth > 1) sweep(entry, depth - 1);
+    } else if (RECORDING_NAME.test(entry.name)) {
+      entry.delete();
+    }
+  }
+}
+
+/**
+ * Removes recordings an earlier run left in the cache — the app killed before an
+ * upload, a screen closed mid-save. Run as the screen mounts, when no recording of
+ * its own exists yet. Each can be as large as the stored ceiling, and nothing else
+ * ever clears them.
+ */
+export function sweepRecordings(): void {
+  try {
+    sweep(Paths.cache, SWEEP_DEPTH);
+  } catch (err) {
+    console.log(`[translate] recordings not swept: ${String(err)}`);
   }
 }

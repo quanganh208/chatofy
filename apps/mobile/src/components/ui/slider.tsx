@@ -16,7 +16,7 @@
  * Accessible as `adjustable`: a screen reader's swipe up and down moves it one step.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { cn } from '@/lib/utils';
 import { useElevation } from '@/ui/elevation';
@@ -54,6 +54,8 @@ export function Slider({
 }: SliderProps) {
   const lift = useElevation('sm');
   const [width, setWidth] = useState(0);
+  const draggingRef = useRef(false);
+  const originRef = useRef({ x: 0, y: 0 });
   const span = max - min || 1;
   const fraction = Math.min(1, Math.max(0, (value - min) / span));
   // The thumb travels inside the track, so its centre never leaves it.
@@ -86,12 +88,29 @@ export function Slider({
         if (event.nativeEvent.actionName === 'increment') set(value + step);
         if (event.nativeEvent.actionName === 'decrement') set(value - step);
       }}
+      // A tap sets the value at once; a drag stays the slider's only once it runs
+      // sideways, so a vertical swipe that starts on the track still scrolls the sheet.
       onStartShouldSetResponder={() => !disabled}
       onMoveShouldSetResponder={() => !disabled}
-      // A horizontal drag inside a scrolling sheet stays the slider's.
-      onResponderTerminationRequest={() => false}
-      onResponderGrant={fromTouch}
-      onResponderMove={fromTouch}
+      onResponderGrant={(event) => {
+        draggingRef.current = false;
+        originRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+        fromTouch(event);
+      }}
+      onResponderMove={(event) => {
+        const dx = Math.abs(event.nativeEvent.pageX - originRef.current.x);
+        const dy = Math.abs(event.nativeEvent.pageY - originRef.current.y);
+        if (dx > dy) draggingRef.current = true;
+        fromTouch(event);
+      }}
+      // Until it drags sideways, a scroll may take the touch.
+      onResponderTerminationRequest={() => !draggingRef.current}
+      onResponderRelease={() => {
+        draggingRef.current = false;
+      }}
+      onResponderTerminate={() => {
+        draggingRef.current = false;
+      }}
     >
       <View pointerEvents="none" className="h-1 justify-center rounded-full bg-border">
         <View

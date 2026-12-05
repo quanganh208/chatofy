@@ -2,8 +2,9 @@
  * Captions, full screen: the phone's answer to web's fullscreen stage. Held out to the
  * other person, or set down on a table, it shows only the latest turn — the
  * translation large, the words as spoken under it — in the captions' own look (black
- * ground, bold, larger) unless the reader set it to follow the page, and lets the
- * phone turn sideways while it is open.
+ * ground, bold, three steps up) unless the reader set it to follow the page — sized
+ * by the stage's own step exactly as web scales it — and lets the phone turn sideways
+ * while it is open.
  *
  * Its Display button opens the display sheet on the captions tab, inside this window
  * so the sheet stacks over it. It closes with its own button or the system back
@@ -46,16 +47,6 @@ interface CaptionViewProps {
 }
 
 const FILL = { flex: 1 } as const;
-/** Captions are read from across a table: a step above the page at the same setting. */
-const STAGE_FACTOR = 1.3;
-
-function grow(style: { fontSize: number; lineHeight: number }) {
-  return {
-    fontSize: Math.round(style.fontSize * STAGE_FACTOR),
-    lineHeight: Math.round(style.lineHeight * STAGE_FACTOR),
-  };
-}
-
 function RoundButton({
   icon,
   label,
@@ -140,7 +131,6 @@ export function CaptionView({
                     className={line.live ? 'text-prose' : 'text-foreground'}
                     style={[
                       reading.target,
-                      grow(reading.target),
                       line.live ? { color: undefined } : null,
                       align,
                       { fontFamily },
@@ -151,10 +141,7 @@ export function CaptionView({
                   </Text>
                 ) : null}
                 {line.source ? (
-                  <Text
-                    className="text-prose"
-                    style={[reading.source, grow(reading.source), align, { fontFamily }]}
-                  >
+                  <Text className="text-prose" style={[reading.source, align, { fontFamily }]}>
                     {line.source}
                   </Text>
                 ) : null}

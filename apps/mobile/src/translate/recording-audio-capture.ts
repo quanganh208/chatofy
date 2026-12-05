@@ -4,10 +4,13 @@
  * stream, as web taps its microphone stream with a `MediaRecorder`.
  *
  * The recording is never the transcript's concern. A phone whose encoder refuses the
- * file still translates exactly as before; it just has no recording to upload. The
- * file records through a pause (the session drops paused buffers, the recorder keeps
- * running), so the screen reads offsets without leaving pauses out, as web does when
- * its recorder cannot pause.
+ * file still translates exactly as before; it just has no recording to upload.
+ *
+ * A pause pauses the file, as web pauses its `MediaRecorder`: Paused tells the reader
+ * the microphone is off, so nothing said then may reach the recording kept in
+ * History. The recorder is paused as a whole (its PCM stops too, which the paused
+ * session ignores anyway), and resumed before the session listens again. Positions in
+ * the file therefore leave the pauses out, like every stored offset.
  *
  * The recorder's start result is checked here: a microphone held by another app, or
  * no input at all, answers with an error rather than a throw, and a start that
@@ -53,6 +56,8 @@ class RecordingLog {
   fileName = 'conversation';
   startedAtMs: number | null = null;
   finished: ConversationRecording | null = null;
+  /** The recorder writing this run's file, while it runs; null without a file. */
+  filing: RNAudioRecorder | null = null;
 }
 
 function startError(message: string): Error {
@@ -103,18 +108,24 @@ function recordingApi(log: RecordingLog): NativeRecorderApi {
             result = await recorder.start();
           }
           if (result.status === 'error') throw startError(result.message);
-          if (filing) log.startedAtMs = Date.now();
+          if (filing) {
+            log.startedAtMs = Date.now();
+            log.filing = recorder;
+          }
           return result;
         },
         stop: async () => {
+          log.filing = null;
+          // Read before the await: a next run's `prepare` may reset it meanwhile.
+          const began = log.startedAtMs;
           const result = await recorder.stop();
-          if (result.status === 'success' && filing && log.startedAtMs !== null) {
+          if (result.status === 'success' && filing && began !== null) {
             const uri = result.paths[0];
             if (uri) {
               log.finished = {
                 uri,
                 durationMs: Math.max(0, Math.round(result.duration * 1000)),
-                startedAtMs: log.startedAtMs,
+                startedAtMs: began,
               };
             }
           }
@@ -145,6 +156,28 @@ export class RecordingAudioCapture extends NativePcmRecorder {
   /** When this run's recorder started, or null before the microphone opened. */
   get startedAtMs(): number | null {
     return this.log.startedAtMs;
+  }
+
+  /** Pauses the file with the conversation; nothing without one. */
+  async pauseFile(): Promise<void> {
+    const recorder = this.log.filing;
+    if (!recorder || recorder.isPaused()) return;
+    try {
+      await recorder.pause();
+    } catch (err) {
+      console.log(`[translate] recording not paused: ${String(err)}`);
+    }
+  }
+
+  /** Resumes the file; awaited before the session listens again. */
+  async resumeFile(): Promise<void> {
+    const recorder = this.log.filing;
+    if (!recorder?.isPaused()) return;
+    try {
+      await recorder.resume();
+    } catch (err) {
+      console.log(`[translate] recording not resumed: ${String(err)}`);
+    }
   }
 
   /** The finished recording, once the recorder has stopped; null without one. */

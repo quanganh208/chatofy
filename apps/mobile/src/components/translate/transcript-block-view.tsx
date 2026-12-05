@@ -8,7 +8,7 @@
  * A block spoken in the language it would be translated into is said once.
  */
 
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Platform, Pressable, View, type TextStyle } from 'react-native';
 import { VolumeX } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
@@ -39,10 +39,14 @@ interface TranscriptBlockViewProps {
   font: ReadingFont;
   speakerLabels: boolean;
   /** Opens the speaker sheet for this block; absent where the pane does not attribute. */
-  onSpeaker?: () => void;
+  onSpeaker?: (block: TranscriptBlock) => void;
 }
 
-export function TranscriptBlockView({
+/**
+ * Memoised: a block whose turns did not change keeps its object across a rebuild of the
+ * transcript, so only the blocks that moved redraw.
+ */
+export const TranscriptBlockView = memo(function TranscriptBlockView({
   block,
   side,
   reading,
@@ -68,7 +72,7 @@ export function TranscriptBlockView({
               speaker={block.speaker}
               origin={block.origin}
               color={reading.speakerColor}
-              {...(onSpeaker ? { onPress: onSpeaker } : {})}
+              {...(onSpeaker ? { onPress: () => onSpeaker(block) } : {})}
             />
           ) : null}
           {block.tagged ? (
@@ -135,4 +139,4 @@ export function TranscriptBlockView({
       ) : null}
     </View>
   );
-}
+});

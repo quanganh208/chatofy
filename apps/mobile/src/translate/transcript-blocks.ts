@@ -72,7 +72,7 @@ export type TranscriptState = Pick<
 export interface BlockTiming {
   /** The conversation's start, epoch ms; null before the first start. */
   startedAtMs: number | null;
-  /** The pauses a stored offset leaves out. */
+  /** Every pause: positions leave them out, as the recording does. */
   pauses: readonly PauseInterval[];
   /** Where the recording began relative to the conversation. */
   audioOffsetMs: number | null;

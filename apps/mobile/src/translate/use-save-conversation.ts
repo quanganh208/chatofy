@@ -43,7 +43,6 @@ interface Input {
   conversation: TurnKeyedTranscript;
   identity: ConversationIdentity | null;
   pauses: readonly PauseInterval[];
-  offsetPauses: readonly PauseInterval[];
   audioOffsetMs: number | null;
   titleLanguage: LanguageCode;
 }
@@ -73,14 +72,7 @@ export function useSaveConversation(input: Input): ConversationSave {
   const inFlightRef = useRef<Promise<void>>(Promise.resolve());
 
   const enqueue = useCallback(() => {
-    const {
-      conversation,
-      identity: who,
-      pauses,
-      offsetPauses,
-      audioOffsetMs,
-      titleLanguage,
-    } = latestRef.current;
+    const { conversation, identity: who, pauses, audioOffsetMs, titleLanguage } = latestRef.current;
     if (!who) return;
     if (endedAtRef.current?.id !== who.id) {
       endedAtRef.current = { id: who.id, at: new Date().toISOString() };
@@ -89,7 +81,6 @@ export function useSaveConversation(input: Input): ConversationSave {
       conversation,
       identity: who,
       pauses,
-      offsetPauses,
       endedAt: endedAtRef.current.at,
       audioOffsetMs,
       titleLanguage,
@@ -125,9 +116,8 @@ export function useSaveConversation(input: Input): ConversationSave {
             conversation: input.conversation,
             identity,
             pauses: input.pauses,
-            offsetPauses: input.offsetPauses,
           }),
-    [running, identity, input.conversation, input.pauses, input.offsetPauses],
+    [running, identity, input.conversation, input.pauses],
   );
   const signature = running ? '' : saveSignature(turns);
   const conversationId = identity?.id ?? null;

@@ -144,7 +144,18 @@ export function SpeakerSheet({
             title={t('web.translate.speakerNobody')}
             onPress={() => choose(actions.unattributeTurn)}
           />
-          <ListRow title={addLabel} {...(full ? {} : { onPress: actions.addSpeaker })} />
+          {/* As web: adding a person closes the picker; the new name is chosen next. */}
+          <ListRow
+            title={addLabel}
+            {...(full
+              ? {}
+              : {
+                  onPress: () => {
+                    actions.addSpeaker();
+                    close();
+                  },
+                })}
+          />
           {speakers.length > 0 ? (
             <ListRow title={t('web.translate.speakerManage')} onPress={() => setManaging(true)} />
           ) : null}

@@ -32,7 +32,7 @@ export interface LanguageVoiceSetup {
   speed: number;
   /** An opaque token from this language's catalog; absent is the gender default. */
   voice?: string;
-  /** Playback gain, 0..1, on this phone's speaker. Never sent to the server. */
+  /** Playback gain, 0..1: synced in `voices` like web's, applied on this phone's speaker. */
   volume: number;
 }
 

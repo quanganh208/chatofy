@@ -121,7 +121,7 @@ export function TranscriptPane({
               reading={reading}
               font={font}
               speakerLabels={speakerLabels}
-              {...(onSpeaker ? { onSpeaker: () => onSpeaker(item.block) } : {})}
+              {...(onSpeaker ? { onSpeaker } : {})}
             />
           ) : (
             <LiveLineView line={item.line} side={side} reading={reading} font={font} />

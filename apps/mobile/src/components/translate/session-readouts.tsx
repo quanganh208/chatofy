@@ -5,13 +5,14 @@
  * still bars beside "Not listening" answers no question.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import type { ConversationStatus, PauseInterval } from '@chatofy/realtime-client';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { elapsedSeconds, formatElapsed, isPausedNow } from '@/translate/elapsed-time';
+import type { LevelStore } from '@/translate/level-store';
 import { statusKey } from '@/translate/status-text';
 
 /** Web's bar profile: a centred peak, so a level reads as a shape, not a bar chart. */
@@ -25,8 +26,10 @@ const BARS = [
   { id: 'r3', factor: 0.34 },
 ] as const;
 
-function MicMeter({ level }: { level: number }) {
+/** Subscribes to the level itself: ten reports a second redraw seven bars, not the page. */
+function MicMeter({ levels }: { levels: LevelStore }) {
   const t = useT();
+  const level = useSyncExternalStore(levels.subscribe, levels.get);
   // Speech sits low in the 0..1 range; web scales it the same way before drawing.
   const value = Math.min(1, Math.max(0, level * 3));
   return (
@@ -96,12 +99,12 @@ const DOT: Record<ConversationStatus, string> = {
 
 export function SessionReadouts({
   status,
-  level,
+  levels,
   startedAt,
   pauses,
 }: {
   status: ConversationStatus;
-  level: number;
+  levels: LevelStore;
   startedAt: string | null;
   pauses: readonly PauseInterval[];
 }) {
@@ -116,7 +119,7 @@ export function SessionReadouts({
       </View>
       {status !== 'idle' ? (
         <>
-          <MicMeter level={level} />
+          <MicMeter levels={levels} />
           <ElapsedClock startedAt={startedAt} pauses={pauses} />
         </>
       ) : null}

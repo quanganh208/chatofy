@@ -9,7 +9,7 @@
  * so a tap on a name means one thing. The speaker sheet opens from it.
  */
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import type { AttributionsBySession, SessionSpeaker } from '@chatofy/realtime-client';
 import { useT } from '@/i18n/locale-provider';
@@ -59,8 +59,11 @@ export function TranscriptView({
     freeScroll: display.freeScroll,
     running,
   };
-  const openSpeaker = (block: TranscriptBlock) =>
-    setTarget({ sessionIds: block.sessionIds, speakerId: block.speaker?.id ?? null });
+  const openSpeaker = useCallback(
+    (block: TranscriptBlock) =>
+      setTarget({ sessionIds: block.sessionIds, speakerId: block.speaker?.id ?? null }),
+    [],
+  );
 
   const split = drawsSplit(display);
   const sideBySide = split && display.paneLayout === 'row' && width >= SIDE_BY_SIDE_MIN_WIDTH;

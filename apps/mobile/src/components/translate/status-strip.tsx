@@ -16,6 +16,7 @@ import type {
   LanguageModeAnswer,
   TranslateError,
 } from '@/translate/conversation-identity';
+import type { LevelStore } from '@/translate/level-store';
 import { saveFailureKey, type SaveFailure } from '@/translate/save-conversation';
 import { languageNameKey, oneWayNotice, sentenceLanguageName } from '@/translate/status-text';
 import { GhostButton } from '@/ui/components/ghost-button';
@@ -52,7 +53,7 @@ function FailureNotice({
 interface StatusStripProps {
   status: ConversationStatus;
   /** Microphone level, 0..1; drawn while a conversation is open. */
-  level: number;
+  levels: LevelStore;
   pauses: readonly PauseInterval[];
   micPaused: boolean;
   error: TranslateError | null;
@@ -64,7 +65,7 @@ interface StatusStripProps {
 
 export function StatusStrip({
   status,
-  level,
+  levels,
   pauses,
   micPaused,
   error,
@@ -83,7 +84,7 @@ export function StatusStrip({
     <View className="gap-2">
       <SessionReadouts
         status={status}
-        level={level}
+        levels={levels}
         startedAt={status === 'idle' ? null : (identity?.startedAt ?? null)}
         pauses={pauses}
       />

@@ -116,3 +116,17 @@ export function effectiveStageAppearance(settings: DisplaySettings): {
 export function drawsSplit(settings: DisplaySettings): boolean {
   return settings.displayMode === 'split' && !settings.translationOnly;
 }
+
+/** The phone's old three reading sizes on the shared scale: 1×, about 1.2×, about 1.45×. */
+const OLD_SIZE_STEP: Readonly<Record<string, number>> = { regular: 3, large: 5, largest: 7 };
+
+/**
+ * The account step a size this phone once kept locally maps to; null when there is
+ * nothing to carry: no old size, the account already has one, or the old size is the
+ * account's default anyway.
+ */
+export function migratedTextSize(stored: string | null, accountHasSize: boolean): number | null {
+  if (stored === null || accountHasSize) return null;
+  const step = OLD_SIZE_STEP[stored];
+  return step === undefined || step === DEFAULT_ARRANGEMENT.textSize ? null : step;
+}

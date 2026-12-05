@@ -6,6 +6,7 @@ import {
   displaySettingsPatch,
   drawsSplit,
   effectiveStageAppearance,
+  migratedTextSize,
   parseDisplaySettings,
   textSizeScale,
 } from './display-settings.ts';
@@ -56,5 +57,19 @@ describe('display helpers', () => {
   it('maps step 3 to the page size', () => {
     assert.equal(textSizeScale(3), 1);
     assert.equal(textSizeScale(10), 2);
+  });
+});
+
+describe('migratedTextSize', () => {
+  it('carries an old larger size onto the shared scale once', () => {
+    assert.equal(migratedTextSize('large', false), 5);
+    assert.equal(migratedTextSize('largest', false), 7);
+  });
+
+  it('writes nothing for the default, an unknown value, no old size, or an account size', () => {
+    assert.equal(migratedTextSize('regular', false), null);
+    assert.equal(migratedTextSize('huge', false), null);
+    assert.equal(migratedTextSize(null, false), null);
+    assert.equal(migratedTextSize('largest', true), null);
   });
 });

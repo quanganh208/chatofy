@@ -49,13 +49,11 @@ export interface SaveInput {
   > &
     Partial<Pick<TurnKeyedTranscript, 'blockTranslations'>>;
   identity: { startedAt: string; pair: SessionLanguagePair; askedTwoWay: boolean };
-  /** Every pause, for the paused total History takes off the duration. */
-  pauses: readonly PauseInterval[];
   /**
-   * The pauses a stored offset leaves out: `pauses` when the recording paused with the
-   * conversation, none when it recorded through them. Defaults to `pauses`.
+   * Every pause: History takes their total off the duration, and every stored offset
+   * leaves them out, as the recording does (it pauses with the conversation).
    */
-  offsetPauses?: readonly PauseInterval[];
+  pauses: readonly PauseInterval[];
   /** The instant the conversation ended; the first save decides it and retries repeat it. */
   endedAt: string;
   /** Where the recording began relative to the conversation; null without one. */
@@ -86,12 +84,12 @@ export function buildSaveRequest(input: SaveInput): SaveConversationRequest | nu
 
 /** The turns as History stores them: display blocks, grouped and repaired. */
 export function conversationTurnsOf(
-  input: Pick<SaveInput, 'conversation' | 'identity' | 'pauses' | 'offsetPauses'>,
+  input: Pick<SaveInput, 'conversation' | 'identity' | 'pauses'>,
 ): ConversationTurn[] {
   return toConversationTurns(
     input.conversation,
     Date.parse(input.identity.startedAt),
-    input.offsetPauses ?? input.pauses,
+    input.pauses,
   );
 }
 
