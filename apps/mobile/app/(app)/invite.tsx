@@ -133,7 +133,7 @@ function Invite({ token }: { token: string | null }) {
     // Parked for this account only: the one signing in or up next may be the invitee.
     if (token) savePendingInvite(token, { unpark: true });
     setSigningOut(true);
-    signOut().catch(() => setSigningOut(false));
+    signOut({ keepPendingInvite: true }).catch(() => setSigningOut(false));
   };
 
   const body = (() => {

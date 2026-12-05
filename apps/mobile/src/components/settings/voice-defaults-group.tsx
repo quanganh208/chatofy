@@ -4,55 +4,45 @@
  * into any of them. A folded row still says whether that language is spoken; the
  * one-way target, the voice a new conversation most likely uses, starts open.
  *
- * Open, a row holds that language's speak switch and its voice (gender and voice,
- * in the Translate screen's voice sheet). Everything is frozen while a conversation
- * runs, because it rides the session's start.
+ * Open, a row holds the same `LanguageVoicePanel` the Translate screen's voice sheet
+ * renders — speak, voice, speed and volume — so the two surfaces cannot offer
+ * different controls. As on web, a running conversation freezes everything but
+ * volume, because the rest rides the session's start. Nothing plays here, so a
+ * dragged volume is only saved; the running conversation reads the saved value as
+ * it builds its next speaker stage.
  */
 
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AudioLines, ChevronDown, ChevronUp } from 'lucide-react-native';
-import {
-  LANGUAGE_CODES,
-  type LanguageCode,
-  type UserPreferences,
-  type UserPreferencesPatch,
-} from '@chatofy/types';
-import { VoiceSheet } from '@/components/translate/voice-sheet';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { LANGUAGE_CODES, type LanguageCode } from '@chatofy/types';
+import { LanguageVoicePanel } from '@/components/translate/language-voice-panel';
 import { Icon } from '@/components/ui/icon';
-import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
-import {
-  genderPatch,
-  languageVoiceFrom,
-  speakPatch,
-  voicePatch,
-} from '@/preferences/language-voice-preferences';
+import type { LanguageVoiceSetup } from '@/translate/language-voice';
 import { languageNameKey } from '@/translate/status-text';
-import { MenuRow } from './menu-row';
 import { SettingsGroup } from './settings-group';
 
 interface VoiceDefaultsGroupProps {
-  preferences: UserPreferences;
+  setupFor: (language: LanguageCode) => LanguageVoiceSetup;
   /** The one-way target, open when the page opens. */
   openFirst: LanguageCode;
-  locked: boolean;
+  /** A conversation is running: everything but volume is frozen. */
+  running: boolean;
   /** Saves one language's change; `language` names it in the confirmation. */
-  onChange: (language: LanguageCode, patch: UserPreferencesPatch) => void;
+  onChange: (language: LanguageCode, patch: Partial<LanguageVoiceSetup>) => void;
 }
 
 export function VoiceDefaultsGroup({
-  preferences,
+  setupFor,
   openFirst,
-  locked,
+  running,
   onChange,
 }: VoiceDefaultsGroupProps) {
   const t = useT();
   const [open, setOpen] = useState<ReadonlySet<LanguageCode>>(() => new Set([openFirst]));
-  const [sheetFor, setSheetFor] = useState<LanguageCode | null>(null);
-  const sheetVoice = sheetFor ? languageVoiceFrom(preferences, sheetFor) : null;
 
   const toggle = (language: LanguageCode) =>
     setOpen((current) => {
@@ -65,7 +55,7 @@ export function VoiceDefaultsGroup({
   return (
     <SettingsGroup title={t('web.settings.groupVoice')}>
       {LANGUAGE_CODES.map((language, index) => {
-        const voice = languageVoiceFrom(preferences, language);
+        const setup = setupFor(language);
         const expanded = open.has(language);
         const last = index === LANGUAGE_CODES.length - 1;
         return (
@@ -81,7 +71,7 @@ export function VoiceDefaultsGroup({
               </Text>
               <Text className="text-sm text-muted-foreground">
                 {`${t('web.translate.speakTranslation')}: ${t(
-                  voice.speak ? 'web.translate.speakOn' : 'web.translate.speakOff',
+                  setup.speak ? 'web.translate.speakOn' : 'web.translate.speakOff',
                 )}`}
               </Text>
               <Icon
@@ -91,41 +81,19 @@ export function VoiceDefaultsGroup({
               />
             </Pressable>
             {expanded ? (
-              <View>
-                <View className="px-4">
-                  <Switch
-                    label={t('web.translate.speakTranslation')}
-                    value={voice.speak}
-                    disabled={locked}
-                    onValueChange={(speak) => onChange(language, speakPatch(language, speak))}
-                  />
-                </View>
-                <MenuRow
-                  icon={AudioLines}
-                  title={t('web.translate.voiceSettings')}
-                  onPress={() => setSheetFor(language)}
-                  disabled={locked}
-                  last
+              <View className="px-4 pb-4">
+                <LanguageVoicePanel
+                  language={language}
+                  setup={setup}
+                  running={running}
+                  onChange={(patch) => onChange(language, patch)}
+                  onVolume={() => undefined}
                 />
               </View>
             ) : null}
           </View>
         );
       })}
-
-      {sheetFor && sheetVoice ? (
-        <VoiceSheet
-          visible
-          onClose={() => setSheetFor(null)}
-          languages={[sheetFor]}
-          voiceGender={sheetVoice.gender}
-          voices={sheetVoice.voice ? { [sheetFor]: sheetVoice.voice } : {}}
-          onGender={(gender) => {
-            if (gender !== sheetVoice.gender) onChange(sheetFor, genderPatch(sheetFor, gender));
-          }}
-          onVoice={(language, token) => onChange(language, voicePatch(language, token))}
-        />
-      ) : null}
     </SettingsGroup>
   );
 }

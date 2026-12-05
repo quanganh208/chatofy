@@ -1,26 +1,26 @@
 /**
  * General — web's General tab, in its order: Appearance (the theme), Language (the
- * interface language, which Chatofy's emails use too), then the account-wide
- * preferences with Reset to defaults, and the line that says where changes go.
- * Each change applies at once, is saved to the account, and says so in the page.
+ * interface language, `InterfaceLanguageGroup`), then the account-wide preferences
+ * with Reset to defaults, and the line that says where changes go. Each change
+ * applies at once, is saved to the account, and says so in the page.
  *
- * The language is a list of three named in their own language (Tiếng Việt, English,
- * 中文), as web's switcher names them. The theme is three tiles. Nothing here is
- * filled with the accent: a chosen option is drawn with an ink edge and a check.
+ * The theme is three tiles. Nothing here is filled with the accent: a chosen option
+ * is drawn with an ink edge.
  */
 
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Check, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react-native';
-import { LOCALES, type Locale, type MessageKey } from '@chatofy/i18n';
+import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react-native';
+import type { MessageKey } from '@chatofy/i18n';
 import type { ThemeChoice } from '@chatofy/types';
+import { InterfaceLanguageGroup } from '@/components/settings/interface-language-group';
 import { PreferencesSyncNote } from '@/components/settings/preferences-sync-note';
 import { SettingsGroup, SettingsRow } from '@/components/settings/settings-group';
 import { SettingsLede } from '@/components/settings/settings-lede';
 import { useTransientNotice } from '@/components/settings/use-transient-notice';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { useLocale, useT } from '@/i18n/locale-provider';
+import { useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
 import { selectionTick } from '@/native/optional-native';
 import {
@@ -32,24 +32,20 @@ import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 
-const LOCALE_NAME = {
-  vi: 'common.language.vietnamese',
-  en: 'common.language.english',
-  zh: 'common.language.chinese',
-} as const satisfies Record<Locale, string>;
-
 const THEMES: { value: ThemeChoice; icon: LucideIcon }[] = [
   { value: 'light', icon: Sun },
   { value: 'dark', icon: Moon },
   { value: 'system', icon: Monitor },
 ];
 
-/** What a confirmation names: the setting that changed, or the whole reset. */
-type Confirmed = { setting: MessageKey } | 'reset';
+/**
+ * What the page's one notice says: the setting that changed, the whole reset, or a
+ * language the account refused. Each clears itself and a newer one replaces it.
+ */
+type Confirmed = { setting: MessageKey } | 'reset' | 'languageRefused';
 
 export default function GeneralSettingsScreen() {
   const t = useT();
-  const { locale, setLocale } = useLocale();
   const { loaded, preferences } = useAccountPreferences();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -78,8 +74,11 @@ export default function GeneralSettingsScreen() {
     >
       <SettingsLede text={t('web.settings.appearanceDescription')} />
 
-      {/* Drawn in the language now in use, so a language change confirms in the new one. */}
-      {confirmed.notice ? (
+      {/* Drawn in the language now in use, so a language change confirms in the new one.
+          A refused language replaces its confirmation, and clears like any other. */}
+      {confirmed.notice === 'languageRefused' ? (
+        <InlineNotice tone="error" message={t('common.preferences.saveRefused')} />
+      ) : confirmed.notice ? (
         <InlineNotice
           message={
             confirmed.notice === 'reset'
@@ -127,39 +126,10 @@ export default function GeneralSettingsScreen() {
         </View>
       </View>
 
-      <View className="gap-2">
-        <Text
-          accessibilityRole="header"
-          className="px-1 text-xs font-semibold uppercase text-muted-foreground"
-        >
-          {t('common.language.label')}
-        </Text>
-        <Text className="px-1 text-sm font-medium">{t('web.settings.interfaceLanguage')}</Text>
-        <SettingsGroup footer={t('web.settings.languageNote')}>
-          {LOCALES.map((code, index) => (
-            <Pressable
-              key={code}
-              onPress={() => {
-                if (code === locale) return;
-                selectionTick();
-                setLocale(code);
-                confirmed.show({ setting: 'common.language.label' });
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: code === locale }}
-              className={cn(
-                'min-h-14 flex-row items-center justify-between px-4 active:bg-muted',
-                index < LOCALES.length - 1 && 'border-b border-border',
-              )}
-            >
-              {/* Each name is in its own language, so a reader lost in the wrong
-                  interface still finds theirs. */}
-              <Text className="text-base">{t(LOCALE_NAME[code])}</Text>
-              {code === locale ? <Icon as={Check} className="text-foreground" /> : null}
-            </Pressable>
-          ))}
-        </SettingsGroup>
-      </View>
+      <InterfaceLanguageGroup
+        onPicked={() => confirmed.show({ setting: 'common.language.label' })}
+        onRefused={() => confirmed.show('languageRefused')}
+      />
 
       {/* As on web, the reset exists only once the account's own settings are here. */}
       {loaded ? (

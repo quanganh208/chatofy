@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CreditBalance, Plan } from '@chatofy/types';
-import { canBuyOn, topupPacks, topupRails, upgradeOptions } from './billing-offers.ts';
+import {
+  canBuyOn,
+  offerAccessibilityLabel,
+  topupPacks,
+  topupRails,
+  upgradeOptions,
+} from './billing-offers.ts';
 
 const plan = (overrides: Partial<Plan>): Plan => ({
   code: 'x',
@@ -80,5 +86,15 @@ describe('billing offers', () => {
       topupPacks(balance(), PLANS, 'polar').map((p) => p.code),
       ['big'],
     );
+  });
+
+  it("names the price after the visible words, in the rail's currency", () => {
+    const card = PLANS.find((p) => p.code === 'pro-card')!;
+    const pass = PLANS.find((p) => p.code === 'pro-pass')!;
+    assert.equal(
+      offerAccessibilityLabel('Upgrade by card', card, 'polar', 'en'),
+      'Upgrade by card $5.00',
+    );
+    assert.match(offerAccessibilityLabel('Gia hạn', pass, 'sepay', 'vi'), /^Gia hạn 120\.000\s₫$/);
   });
 });

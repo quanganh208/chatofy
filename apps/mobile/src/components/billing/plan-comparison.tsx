@@ -8,7 +8,12 @@
 import { View } from 'react-native';
 import type { CreditBalance, PaymentRail, Plan } from '@chatofy/types';
 import { creditDate } from '@/billing/credit-amount';
-import { formatUsd, formatVnd, upgradeOptions } from '@/billing/billing-offers';
+import {
+  formatUsd,
+  formatVnd,
+  offerAccessibilityLabel,
+  upgradeOptions,
+} from '@/billing/billing-offers';
 import { Text } from '@/components/ui/text';
 import { useLocale, useT } from '@/i18n/locale-provider';
 import { cn } from '@/lib/utils';
@@ -98,6 +103,14 @@ export function PlanComparison({ balance, plans, pending, onBuy, onManage }: Pla
           const label = pending === key ? t('web.account.checkoutOpening') : t(option.label);
           const press = () => onBuy(option.plan, option.rail);
           const disabled = closed || pending !== null;
+          // The column above shows the price; the button's spoken name carries it too,
+          // and keeps naming the offer while its checkout opens.
+          const accessibilityLabel = offerAccessibilityLabel(
+            t(option.label),
+            option.plan,
+            option.rail,
+            locale,
+          );
           return option.primary ? (
             <PrimaryButton
               key={key}
@@ -105,9 +118,16 @@ export function PlanComparison({ balance, plans, pending, onBuy, onManage }: Pla
               onPress={press}
               disabled={disabled}
               busy={pending === key}
+              accessibilityLabel={accessibilityLabel}
             />
           ) : (
-            <GhostButton key={key} label={label} onPress={press} disabled={disabled} />
+            <GhostButton
+              key={key}
+              label={label}
+              onPress={press}
+              disabled={disabled}
+              accessibilityLabel={accessibilityLabel}
+            />
           );
         })}
       </PlanColumn>

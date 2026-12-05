@@ -17,6 +17,8 @@ interface PrimaryButtonProps {
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
+  /** The spoken name when it must say more than the label (a price, say). */
+  accessibilityLabel?: string;
 }
 
 export function PrimaryButton({
@@ -24,6 +26,7 @@ export function PrimaryButton({
   onPress,
   busy = false,
   disabled = false,
+  accessibilityLabel,
 }: PrimaryButtonProps) {
   const lift = useElevation('sm');
   const inactive = busy || disabled;
@@ -32,6 +35,7 @@ export function PrimaryButton({
       onPress={onPress}
       disabled={inactive}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: inactive, busy }}
       style={disabled ? undefined : lift}
       className={cn(

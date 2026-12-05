@@ -84,3 +84,17 @@ export function priceOn(plan: Plan, rail: PaymentRail, locale: string): string {
     ? formatUsd(plan.priceUsdCents ?? 0, locale)
     : formatVnd(plan.priceVnd ?? 0, locale);
 }
+
+/**
+ * What an Upgrade or Renew button says to a screen reader: its visible words, then the
+ * price, as web's `aria-labelledby` reads them. The visible words already name the
+ * rail ("by card", "by VietQR"), so only the price is added.
+ */
+export function offerAccessibilityLabel(
+  label: string,
+  plan: Plan,
+  rail: PaymentRail,
+  locale: string,
+): string {
+  return `${label} ${priceOn(plan, rail, locale)}`;
+}
