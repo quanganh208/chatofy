@@ -1397,12 +1397,12 @@ The style gate reads states statically, so this table is the review list for scr
 | Translate, idle / running / paused       | `app/(app)/translate.tsx` — dock: microphone (the accent), End in `live-fill`, Pause/Resume        |
 | Translate, saved / save failed           | `components/translate/status-strip.tsx` — link to the conversation, or the retry                   |
 | Translate, captions full screen          | `components/translate/caption-view.tsx` — latest turn, may turn landscape                          |
-| History, loading / empty / no match      | `components/library/history-list.tsx` — spinner, empty words, Clear search                         |
-| History, a page failed                   | `components/library/history-list.tsx` — Load more in place, rows kept                              |
-| conversation, transcript / minutes       | `app/(app)/history/[conversationId].tsx` — segmented panes; `components/minutes/minutes-panel.tsx` |
-| minutes none / generating / failed       | `components/minutes/minutes-panel.tsx` — Generate (accent), spinner line, `InlineNotice`           |
-| glossaries, empty / at the ceiling       | `components/library/glossary-list.tsx` — empty words; New glossary disabled                        |
-| glossary, view only                      | `app/(app)/history/glossary/[glossaryId].tsx` — no Add term, rows not pressable                    |
+| History, loading / empty / no match      | `components/library/history-list-states.tsx` — skeleton rows, icon, Clear search                   |
+| History, a page failed                   | `components/library/history-list.tsx` — Load more kept, its failure above it                       |
+| conversation, transcript / minutes       | `app/(app)/history/[conversationId].tsx` — facts line, Play (outline), segmented panes, turn times |
+| minutes none / generating / failed       | `components/minutes/minutes-panel.tsx` — Generate (accent unless `quiet`)                          |
+| glossaries, empty / at the ceiling       | `components/library/glossary-list.tsx` — icon and words; New (outline) hidden                      |
+| glossary, view only                      | `app/(app)/history/glossary/[glossaryId].tsx` — View only mark, no controls                        |
 | More, signed in                          | `app/(app)/settings/index.tsx` — identity, credit line, groups, sign out                           |
 | AI Context, new / editing / view only    | `app/(app)/settings/ai-context/[contextId].tsx` — Save is the accent; read-only fields             |
 | Account, photo unavailable               | `app/(app)/settings/account.tsx` — `mobile.settings.photoUnavailable` on an older client           |

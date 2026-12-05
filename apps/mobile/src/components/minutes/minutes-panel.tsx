@@ -4,9 +4,11 @@
  * minutes panel divides them. Shared by a saved conversation and a meeting's end
  * screen; only the words for "nothing yet" and "working" differ between them.
  *
- * Generate is the accent while there are no minutes — it is what the reader came for.
- * Once minutes exist, Copy and Share hand them on as plain text and Regenerate drops
- * to a link: the minutes are now the point.
+ * Generate is the accent while there are no minutes — it is what the reader came for —
+ * unless the host passes `emphasis="quiet"` because the screen already spends its accent
+ * on something else, as web's panel does on `/translate`. Once minutes exist, Copy puts
+ * them on the clipboard as web's Markdown, Share hands the same text on, and
+ * Regenerate drops to a link: the minutes are now the point.
  */
 
 import { useState, type ReactNode } from 'react';
@@ -15,7 +17,7 @@ import type { MessageKey } from '@chatofy/i18n';
 import type { MinutesContent } from '@chatofy/types';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
-import { minutesText } from '@/minutes/minutes-text';
+import { minutesMarkdown } from '@/minutes/minutes-markdown';
 import { copyText } from '@/native/optional-native';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
@@ -30,8 +32,13 @@ interface MinutesPanelProps {
   onGenerate: () => void;
   emptyText: string;
   generatingText: string;
-  /** The first line of the copied or shared text: the conversation or meeting. */
+  /** The title of the share sheet: the conversation or meeting. */
   title: string;
+  /**
+   * Whether Generate is this screen's action (`accent`, the default) or a second one
+   * on a screen that already has one (`quiet`: drawn outline).
+   */
+  emphasis?: 'accent' | 'quiet';
 }
 
 export function MinutesPanel({
@@ -43,6 +50,7 @@ export function MinutesPanel({
   emptyText,
   generatingText,
   title,
+  emphasis = 'accent',
 }: MinutesPanelProps) {
   const t = useT();
   const ready = minutes?.status === 'ready' ? minutes : null;
@@ -75,7 +83,7 @@ export function MinutesPanel({
                 label={t('web.translate.minutesCopy')}
                 disabled={generating}
                 onPress={() => {
-                  void copyText(minutesText(title, ready, t)).then(setCopied);
+                  void copyText(minutesMarkdown(ready, t)).then(setCopied);
                 }}
               />
             </View>
@@ -84,7 +92,7 @@ export function MinutesPanel({
                 label={t('mobile.minutes.share')}
                 disabled={generating}
                 onPress={() => {
-                  void Share.share({ title, message: minutesText(title, ready, t) }).catch(
+                  void Share.share({ title, message: minutesMarkdown(ready, t) }).catch(
                     () => undefined,
                   );
                 }}
@@ -106,6 +114,12 @@ export function MinutesPanel({
             disabled={generating}
           />
         </View>
+      ) : emphasis === 'quiet' ? (
+        <GhostButton
+          label={t('common.minutes.generate')}
+          onPress={onGenerate}
+          disabled={generating}
+        />
       ) : (
         <PrimaryButton
           label={t('common.minutes.generate')}

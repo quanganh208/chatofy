@@ -82,6 +82,7 @@
       ],
       ["expo-screen-orientation", { "initialOrientation": "PORTRAIT_UP" }],
       "expo-localization",
+      ["expo-audio", { "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
       [
         "expo-font",
         {
