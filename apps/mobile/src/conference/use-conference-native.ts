@@ -439,11 +439,12 @@ export function useConferenceNative(
         // webrtc) must not drop the video call — translation just doesn't start.
         try {
           // One microphone owner at a time: translation on the translate tab holds it
-          // while it runs. The call carries on without translating if it does.
+          // while it runs. The call carries on without translating if it does. The
+          // capture exists before the hold, so every hold has a capture to release it with.
+          captureRef.current ??= new NativeAudioCapture(micProcessing);
           if (!conferenceMic.acquire(micHolderRef.current)) {
             throw new Error('the microphone is in use by the translate screen');
           }
-          captureRef.current ??= new NativeAudioCapture(micProcessing);
           const leg = createNativeConferenceLeg({
             confWs: ws,
             capture: captureRef.current,

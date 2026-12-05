@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { MicLock } from '../translate/mic-lock.ts';
-import { ConferenceMicHolders } from './conference-mic-holders.ts';
+import { ConferenceMicHolders, releaseHeldCapture } from './conference-mic-holders.ts';
 
 describe('ConferenceMicHolders', () => {
   it('takes the lock with the first holder and gives it back with the last', () => {
@@ -35,6 +35,40 @@ describe('ConferenceMicHolders', () => {
     assert.equal(mic.acquire('pre-join-1'), false);
     assert.equal(mic.release('pre-join-1'), false, 'never held, nothing to give back');
     assert.equal(lock.heldBy(), 'translate');
+  });
+
+  it('a second teardown with no capture keeps the hold, so the drain gives the session back', async () => {
+    const lock = new MicLock();
+    const mic = new ConferenceMicHolders(lock);
+    const calls: string[] = [];
+    const capture = {
+      stop: async () => void calls.push('stop'),
+      releaseSession: async () => void calls.push('releaseSession'),
+    };
+    mic.acquire('call-1');
+    // Leave handed the capture to a draining leg; the unmount then tears down with none.
+    assert.equal(releaseHeldCapture(null, 'call-1', mic), null);
+    assert.equal(lock.heldBy(), 'conference', 'the drain still records');
+    assert.equal(lock.acquire('translate'), false);
+    // The drain ends: last holder, so the session goes back.
+    await releaseHeldCapture(capture, 'call-1', mic);
+    assert.deepEqual(calls, ['releaseSession']);
+    assert.equal(lock.heldBy(), null);
+  });
+
+  it('a holder that is not the last only stops its own recorder', async () => {
+    const lock = new MicLock();
+    const mic = new ConferenceMicHolders(lock);
+    const calls: string[] = [];
+    const capture = {
+      stop: async () => void calls.push('stop'),
+      releaseSession: async () => void calls.push('releaseSession'),
+    };
+    mic.acquire('pre-join-1');
+    mic.acquire('call-2');
+    await releaseHeldCapture(capture, 'pre-join-1', mic);
+    assert.deepEqual(calls, ['stop']);
+    assert.equal(lock.heldBy(), 'conference');
   });
 
   it('acquiring twice is one hold, and releasing twice is a no-op', () => {

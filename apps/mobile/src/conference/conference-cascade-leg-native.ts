@@ -20,7 +20,7 @@ import {
 import type { LanguageCode } from '@chatofy/types/domain';
 import type { NativeAudioCapture } from './native-audio-capture';
 import { TRANSLATE_WS_URL } from './conference-config';
-import { conferenceMic } from './conference-mic-holders';
+import { conferenceMic, releaseHeldCapture } from './conference-mic-holders';
 import { send } from './conference-signaling';
 
 export interface NativeConferenceLegOptions {
@@ -112,10 +112,7 @@ export function drainLegThenClose(
  * microphone by now — a left call drains for a few seconds before it gets here.
  */
 export function releaseCapture(capture: NativeAudioCapture | null, holder: string): void {
-  // This call no longer holds the microphone, whether or not a recorder was opened.
-  const last = conferenceMic.release(holder);
-  if (!capture) return;
-  (last ? capture.releaseSession() : capture.stop()).catch((err: unknown) =>
+  releaseHeldCapture(capture, holder, conferenceMic)?.catch((err: unknown) =>
     console.error('[conference] microphone release failed', err),
   );
 }

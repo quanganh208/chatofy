@@ -39,6 +39,31 @@ export class ConferenceMicHolders {
   }
 }
 
+/** What a holder records with: stop the recorder, or stop it and give the session back. */
+export interface HeldCapture {
+  stop: () => Promise<void>;
+  releaseSession: () => Promise<void>;
+}
+
+/**
+ * Lets go of `holder`'s hold together with the capture it recorded with: the session
+ * goes back only when it was the last meetings holder, otherwise just its recorder stops.
+ *
+ * A hold is only ever taken with a capture in hand, so a teardown without one is not
+ * that holder's release: a call torn down twice (leave, then unmount) hands its capture
+ * to a draining leg the first time and has none the second, and dropping the hold then
+ * would make the drain's own release find it gone and never give the session back.
+ * Returns null when there was nothing to release.
+ */
+export function releaseHeldCapture(
+  capture: HeldCapture | null,
+  holder: string,
+  mic: Pick<ConferenceMicHolders, 'release'>,
+): Promise<void> | null {
+  if (!capture) return null;
+  return mic.release(holder) ? capture.releaseSession() : capture.stop();
+}
+
 /** The app's one. */
 export const conferenceMic = new ConferenceMicHolders(micLock);
 
