@@ -12,9 +12,11 @@
  * different intent. The position and the total are in ms; the total is the stored
  * duration the caller passes, because a recorder-made WebM carries none of its own.
  *
- * After a failure, play (or a turn's time) tries again from scratch: a fetch that
- * failed is fetched again, and a file the player could not open is deleted from the
- * cache and fetched afresh — the failure line promises exactly that.
+ * After a failure, play (or a turn's time) tries again (`recordingRetry`): a fetch
+ * that failed is fetched again; a file the player could not open is deleted and
+ * fetched afresh once per visit, since a second failure is the file's format, which
+ * the same bytes again cannot fix. The failed line goes the moment a retry starts:
+ * the old error is ignored until the player reports on the new file.
  *
  * `expo-audio` is loaded through `optionalNative`: on a development client built
  * before it was added, the hook is a player that reports the recording as failed to
@@ -24,6 +26,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { optionalNative } from '@/native/optional-native';
 import { cachedRecording, forgetRecording } from './conversation-files';
+import { recordingRetry } from './recording-retry';
 
 /* eslint-disable @typescript-eslint/no-require-imports -- loaded only when the native half exists */
 type ExpoAudio = typeof import('expo-audio');
@@ -36,6 +39,8 @@ export interface RecordingPlayer {
   loading: boolean;
   /** The recording could not be fetched or played. */
   failed: boolean;
+  /** It failed to open again after a fresh copy: this phone cannot play it, no retry. */
+  unplayable: boolean;
   /** Position in the recording, in ms. */
   positionMs: number;
   /** Play if paused, pause if playing; loads on the first call. */
@@ -56,6 +61,10 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
   // What to do once the bytes are in the player: where to jump, and whether to play.
   const pendingRef = useRef<{ ms: number | null; play: boolean }>({ ms: null, play: false });
   const abortRef = useRef<AbortController | null>(null);
+  // This visit already deleted an unplayable copy and fetched it again.
+  const [freshRetryUsed, setFreshRetryUsed] = useState(false);
+  // The player's status when a retry began: its error is the old file's, not news.
+  const [staleStatus, setStaleStatus] = useState<typeof status | null>(null);
 
   useEffect(
     () => () => {
@@ -70,35 +79,39 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
     player.play();
   }, [lib, player]);
 
-  const load = useCallback(
-    (then: { ms: number | null; play: boolean }, again = false) => {
-      pendingRef.current = then;
-      if ((src !== null && !again) || abortRef.current !== null) return;
-      if (again) {
-        // The player could not open the cached copy: drop it so the fetch is fresh.
-        if (src !== null) forgetRecording(conversationId);
-        setSrc(null);
-      }
-      const controller = new AbortController();
-      abortRef.current = controller;
-      setFetching(true);
-      setFetchFailed(false);
-      cachedRecording(conversationId, controller.signal)
-        .then(({ uri }) => {
-          if (controller.signal.aborted) return;
-          player.replace({ uri });
-          setSrc(uri);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setFetchFailed(true);
-        })
-        .finally(() => {
-          if (abortRef.current === controller) abortRef.current = null;
-          if (!controller.signal.aborted) setFetching(false);
-        });
-    },
-    [conversationId, player, src],
-  );
+  const load = (
+    then: { ms: number | null; play: boolean },
+    retry: 'refetch' | 'refetch-fresh' | null = null,
+  ) => {
+    pendingRef.current = then;
+    if ((src !== null && retry === null) || abortRef.current !== null) return;
+    if (retry !== null) {
+      setStaleStatus(status);
+      setSrc(null);
+    }
+    if (retry === 'refetch-fresh') {
+      // The player could not open the cached copy: drop it so the fetch is fresh.
+      setFreshRetryUsed(true);
+      forgetRecording(conversationId);
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setFetching(true);
+    setFetchFailed(false);
+    cachedRecording(conversationId, controller.signal)
+      .then(({ uri }) => {
+        if (controller.signal.aborted) return;
+        player.replace({ uri });
+        setSrc(uri);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFetchFailed(true);
+      })
+      .finally(() => {
+        if (abortRef.current === controller) abortRef.current = null;
+        if (!controller.signal.aborted) setFetching(false);
+      });
+  };
 
   // Once the player has the bytes, apply what was asked before they arrived.
   useEffect(() => {
@@ -109,12 +122,14 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
     if (play) start();
   }, [src, status.isLoaded, player, start]);
 
-  const playerFailed = src !== null && status.error !== null;
+  const playerFailed = src !== null && status.error !== null && status !== staleStatus;
   const failed = fetchFailed || playerFailed;
+  const retry = () => recordingRetry({ fetchFailed, playerFailed, freshRetryUsed });
 
   const toggle = () => {
     if (failed) {
-      load({ ms: scrubbedMs > 0 ? scrubbedMs : null, play: true }, true);
+      const how = retry();
+      if (how !== 'none') load({ ms: scrubbedMs > 0 ? scrubbedMs : null, play: true }, how);
       return;
     }
     if (src === null) {
@@ -134,8 +149,13 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
 
   const seekTo = (ms: number) => {
     setScrubbedMs(ms);
-    if (failed || src === null) {
-      load({ ms, play: true }, failed);
+    if (failed) {
+      const how = retry();
+      if (how !== 'none') load({ ms, play: true }, how);
+      return;
+    }
+    if (src === null) {
+      load({ ms, play: true });
       return;
     }
     void player
@@ -158,6 +178,7 @@ function useExpoAudioPlayer(lib: ExpoAudio, conversationId: string): RecordingPl
     playing: status.playing,
     loading: fetching || (src !== null && !status.isLoaded && !playerFailed),
     failed,
+    unplayable: playerFailed && freshRetryUsed,
     positionMs: loaded ? Math.round(status.currentTime * 1000) : scrubbedMs,
     toggle,
     seekTo,
@@ -173,6 +194,7 @@ function useUnavailablePlayer(): RecordingPlayer {
     playing: false,
     loading: false,
     failed,
+    unplayable: false,
     positionMs: 0,
     toggle: fail,
     seekTo: fail,

@@ -13,7 +13,7 @@
  * so this shelf draws no workspace pill.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -22,6 +22,7 @@ import { SEARCH_LIMITS } from '@chatofy/types';
 import { listConversations } from '@/clients/api-client';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { clearExports } from '@/history/conversation-files';
 import { groupByDay } from '@/history/day-groups';
 import { searchTerm } from '@/history/history-format';
 import { useLibraryNotice } from '@/history/library-notice';
@@ -43,6 +44,8 @@ export function HistoryList({ header }: { header: React.ReactElement }) {
   const { locale } = useLocale();
   const recess = useFieldRecess();
   const [notice, setNotice] = useLibraryNotice('history');
+  // Exports shared in an earlier visit (or left by a killed app) have been read by now.
+  useEffect(() => clearExports(), []);
   const actions = useConversationActions({
     onRenamed: setNotice,
     onDeleted: () => setNotice(t('web.history.deleted')),

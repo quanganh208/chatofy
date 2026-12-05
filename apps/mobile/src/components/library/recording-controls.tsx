@@ -37,7 +37,11 @@ export function RecordingControls({ player, totalMs }: RecordingControlsProps) {
   // Never 0: a capture that stopped the instant it started has no range to drag.
   const max = Math.max(totalMs, 1);
   const position = Math.min(player.positionMs, totalMs);
-  const failedLine = t('mobile.history.recordingLoadFailed');
+  // After a second failure to open it, play cannot help: say so, and turn play off.
+  const failedLine = t(
+    player.unplayable ? 'mobile.history.recordingUnplayable' : 'mobile.history.recordingLoadFailed',
+  );
+  const playDisabled = player.loading || player.unplayable;
 
   // Web's line is a `role="status"`; a live region is Android-only, so iOS is told.
   useEffect(() => {
@@ -51,18 +55,18 @@ export function RecordingControls({ player, totalMs }: RecordingControlsProps) {
       <View className="flex-row items-center gap-4">
         <Pressable
           onPress={player.toggle}
-          disabled={player.loading}
+          disabled={playDisabled}
           accessibilityRole="button"
           accessibilityLabel={t(
             player.playing ? 'web.history.pauseRecording' : 'web.history.playRecording',
           )}
-          accessibilityState={{ disabled: player.loading, busy: player.loading }}
+          accessibilityState={{ disabled: playDisabled, busy: player.loading }}
           className="h-12 w-12 items-center justify-center rounded-md border border-border bg-secondary active:bg-accent-subtle"
         >
           <Icon
             as={player.playing ? Pause : Play}
             size={18}
-            className={player.loading ? 'text-muted-foreground' : 'text-foreground'}
+            className={playDisabled ? 'text-muted-foreground' : 'text-foreground'}
           />
         </Pressable>
         <Scrubber

@@ -4,15 +4,18 @@
  * phone saves a file: to Files, Drive, a chat. Web's browser download, in the
  * phone's shape.
  *
- * An export lives only as long as its share sheet: each is written into a folder of
- * its own (so two exports of the same name never overwrite each other) and that
- * folder is deleted once the sheet returns.
+ * Each export is written into a folder of its own, so two exports of the same name
+ * never overwrite each other. The folder outlives its share sheet — on Android the
+ * sheet returns while the chosen app (Drive, a chat) may still be reading the file —
+ * and is cleared when the next export starts, or when the library opens
+ * (`clearExports`), which also clears folders a killed app left.
  *
  * The recording is also what the detail screen plays, so it is fetched once per
  * conversation into the cache and both uses read that copy. It is written under a
  * unique `.part` name and moved into place only once complete, so a fetch cut short
- * — an error, or the app killed mid-write — never leaves a file that looks whole;
- * and callers asking for the same recording at once share one fetch.
+ * — an error, or the app killed mid-write — never leaves a file that looks whole.
+ * Callers asking for the same recording at once share one fetch; it is aborted, and
+ * writes nothing, once every caller has left or the conversation was deleted.
  *
  * `expo-file-system` and `expo-sharing` are loaded through `optionalNative`: a
  * development client built before they were added still starts, and an export from
@@ -22,6 +25,7 @@
 import { fetchConversationAudio } from '@/clients/conversation-audio-client';
 import { optionalNative } from '@/native/optional-native';
 import { recordingExtension } from './conversation-export-filename';
+import { abortError, createSharedTasks } from './shared-task';
 
 /* eslint-disable @typescript-eslint/no-require-imports -- loaded only when the native half exists */
 type FileSystem = typeof import('expo-file-system');
@@ -62,12 +66,6 @@ function extensionOf(filename: string): string {
   return filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
 }
 
-function abortError(): Error {
-  const error = new Error('Aborted');
-  error.name = 'AbortError';
-  return error;
-}
-
 /** Deletes a file or folder if it is there; a failure leaves it for the system to clear. */
 function remove(target: { exists: boolean; delete: () => void }): void {
   try {
@@ -78,9 +76,27 @@ function remove(target: { exists: boolean; delete: () => void }): void {
 }
 
 /**
- * Gives `write` a fresh folder under `cache/exports`, shares the file it returns, and
- * deletes the folder once the share sheet has returned (or anything failed).
- * `signal` cancels before the sheet opens: a screen left meanwhile shows nothing.
+ * Deletes every export folder but `keep`. Each export starts with this, and the
+ * library calls it once on opening: the previous share has finished by then.
+ */
+export function clearExports(keep?: string): void {
+  if (!fileSystem) return;
+  try {
+    const exports = new fileSystem.Directory(fileSystem.Paths.cache, 'exports');
+    if (!exports.exists) return;
+    for (const entry of exports.list()) {
+      if (entry.name !== keep) remove(entry);
+    }
+  } catch {
+    // Listing failed: the next export or opening tries again.
+  }
+}
+
+/**
+ * Gives `write` a fresh folder under `cache/exports` and shares the file it returns.
+ * The folder stays after the sheet returns (see the module note); it is deleted at
+ * once only if the export never reached the sheet. `signal` cancels before the sheet
+ * opens: a screen left meanwhile shows nothing.
  */
 async function shareFromExportFolder(
   write: (folder: InstanceType<FileSystem['Directory']>) => Promise<string>,
@@ -88,15 +104,19 @@ async function shareFromExportFolder(
   signal?: AbortSignal,
 ): Promise<void> {
   const { fs, share } = modules();
-  const folder = new fs.Directory(fs.Paths.cache, 'exports', globalThis.crypto.randomUUID());
+  const name = globalThis.crypto.randomUUID();
+  clearExports(name);
+  const folder = new fs.Directory(fs.Paths.cache, 'exports', name);
+  let uri: string;
   try {
     folder.create({ intermediates: true, idempotent: true });
-    const uri = await write(folder);
+    uri = await write(folder);
     if (signal?.aborted) throw abortError();
-    await share.shareAsync(uri, { mimeType: options.mimeType, dialogTitle: options.dialogTitle });
-  } finally {
+  } catch (error) {
     remove(folder);
+    throw error;
   }
+  await share.shareAsync(uri, { mimeType: options.mimeType, dialogTitle: options.dialogTitle });
 }
 
 /**
@@ -127,9 +147,13 @@ interface CachedRecording {
 }
 
 /** Fetches in flight, by conversation: a second caller waits on the first. */
-const inFlight = new Map<string, Promise<CachedRecording>>();
+const fetches = createSharedTasks<CachedRecording>();
 
-async function fetchIntoCache(fs: FileSystem, conversationId: string): Promise<CachedRecording> {
+async function fetchIntoCache(
+  fs: FileSystem,
+  conversationId: string,
+  signal: AbortSignal,
+): Promise<CachedRecording> {
   const stem = encodeURIComponent(conversationId);
   const folder = new fs.Directory(fs.Paths.cache, 'recordings');
   folder.create({ intermediates: true, idempotent: true });
@@ -138,14 +162,21 @@ async function fetchIntoCache(fs: FileSystem, conversationId: string): Promise<C
   for (const entry of folder.list()) {
     if (entry.name.startsWith(`${stem}.`) && entry.name.endsWith('.part')) remove(entry);
   }
-  const audio = await fetchConversationAudio(conversationId);
+  const audio = await fetchConversationAudio(conversationId, signal);
+  if (signal.aborted) throw abortError();
   const extension = recordingExtension(audio.contentType);
   const part = new fs.File(folder, `${stem}.${globalThis.crypto.randomUUID()}.part`);
   try {
     part.create({ overwrite: true });
     await part.write(audio.bytes);
     const final = new fs.File(folder, `${stem}.${extension}`);
+    // Left or deleted while the bytes were written: nothing of it may stay.
+    if (signal.aborted) throw abortError();
     await part.move(final, { overwrite: true });
+    if (signal.aborted) {
+      remove(final);
+      throw abortError();
+    }
     return { uri: final.uri, extension };
   } catch (error) {
     remove(part);
@@ -153,22 +184,11 @@ async function fetchIntoCache(fs: FileSystem, conversationId: string): Promise<C
   }
 }
 
-/** Resolves with `promise`, or rejects as soon as `signal` aborts (the work goes on). */
-function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise;
-  if (signal.aborted) return Promise.reject(abortError());
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(abortError());
-    signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
-  });
-}
-
 /**
  * The recording of `conversationId` in the cache, fetched on first use. Its
  * extension comes from the type the API answered with; a copy already fetched under
- * any known extension is reused. `signal` stops this caller waiting; the fetch itself
- * finishes into the cache, since another caller may be waiting on it too.
+ * any known extension is reused. `signal` stops this caller waiting; the fetch stops
+ * (writing nothing) once no caller is left waiting on it.
  */
 export function cachedRecording(
   conversationId: string,
@@ -185,12 +205,11 @@ export function cachedRecording(
     const held = new fs.File(fs.Paths.cache, 'recordings', `${stem}.${extension}`);
     if (held.exists && (held.size ?? 0) > 0) return Promise.resolve({ uri: held.uri, extension });
   }
-  let fetching = inFlight.get(conversationId);
-  if (!fetching) {
-    fetching = fetchIntoCache(fs, conversationId).finally(() => inFlight.delete(conversationId));
-    inFlight.set(conversationId, fetching);
-  }
-  return untilAborted(fetching, signal);
+  return fetches.join(
+    conversationId,
+    (shared) => fetchIntoCache(fs, conversationId, shared),
+    signal,
+  );
 }
 
 /**
@@ -198,6 +217,8 @@ export function cachedRecording(
  * or the player could not open it, so the next try fetches it afresh.
  */
 export function forgetRecording(conversationId: string): void {
+  // A fetch still running would otherwise move the recording back in afterwards.
+  fetches.cancel(conversationId);
   if (!fileSystem) return;
   const stem = encodeURIComponent(conversationId);
   for (const extension of RECORDING_EXTENSIONS) {
@@ -207,8 +228,8 @@ export function forgetRecording(conversationId: string): void {
 
 /**
  * Shares the recording under the name web downloads it as, `stem.ext`. The cached
- * copy is named by id, so it is copied to that name first; the copy goes when the
- * sheet returns, the cached recording stays for playback.
+ * copy is named by id, so it is copied to that name first; the cached recording
+ * stays for playback.
  */
 export async function shareRecording(
   conversationId: string,

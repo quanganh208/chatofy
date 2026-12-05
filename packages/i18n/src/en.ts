@@ -1626,6 +1626,7 @@ export const en = {
   'mobile.history.share': 'Share transcript',
   'mobile.history.shareFailed': 'Couldn’t share the transcript. Try again.',
   'mobile.history.recordingLoadFailed': 'Couldn’t load the recording. Press play to try again.',
+  'mobile.history.recordingUnplayable': 'This recording can’t be played on this phone.',
   'mobile.settings.signOutPhoneTitle': 'Sign out of this phone?',
   'mobile.settings.signOutHint':
     'Signs out this phone only. Other devices stay signed in until their sign-in expires.',

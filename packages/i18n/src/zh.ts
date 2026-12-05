@@ -1274,6 +1274,7 @@ export const zh: Messages = {
   'mobile.history.share': '分享转写',
   'mobile.history.shareFailed': '没能分享转写，请重试。',
   'mobile.history.recordingLoadFailed': '没能加载录音，请点播放重试。',
+  'mobile.history.recordingUnplayable': '这段录音无法在这部手机上播放。',
   'mobile.settings.signOutPhoneTitle': '要在这部手机上退出登录吗？',
   'mobile.settings.signOutHint': '仅在这部手机上退出登录。其他设备在登录过期前仍保持登录。',
   'mobile.settings.changePasswordHint':

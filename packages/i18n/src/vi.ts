@@ -1333,6 +1333,7 @@ export const vi: Messages = {
   'mobile.history.share': 'Chia sẻ bản chép lời',
   'mobile.history.shareFailed': 'Chưa chia sẻ được bản chép lời. Bạn thử lại nhé.',
   'mobile.history.recordingLoadFailed': 'Chưa tải được bản ghi âm. Bạn bấm phát để thử lại nhé.',
+  'mobile.history.recordingUnplayable': 'Bản ghi âm này không phát được trên điện thoại này.',
   'mobile.settings.signOutPhoneTitle': 'Đăng xuất khỏi điện thoại này?',
   'mobile.settings.signOutHint':
     'Chỉ đăng xuất trên điện thoại này. Các thiết bị khác vẫn đăng nhập đến khi phiên của chúng hết hạn.',
