@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CONTEXT_LIMITS } from '@chatofy/types';
-import { canSave, emptyDraft, keywordsOf, requestOf, tooManyKeywords } from './context-draft.ts';
+import {
+  canSave,
+  draftChanged,
+  emptyDraft,
+  keywordsOf,
+  requestOf,
+  tooManyKeywords,
+} from './context-draft.ts';
 
 describe('AI Context draft', () => {
   it('reads keywords one per line, trimmed, without blank lines', () => {
@@ -35,5 +42,13 @@ describe('AI Context draft', () => {
         glossaryId: null,
       },
     );
+  });
+
+  it('counts any edited field as an unsaved change, and nothing else', () => {
+    const draft = emptyDraft('c1');
+    assert.equal(draftChanged(draft, { ...draft }), false);
+    assert.equal(draftChanged(draft, { ...draft, topic: 'Clinic visits' }), true);
+    assert.equal(draftChanged(draft, { ...draft, style: 'casual' }), true);
+    assert.equal(draftChanged(draft, { ...draft, glossaryId: 'g1' }), true);
   });
 });

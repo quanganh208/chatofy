@@ -1,23 +1,34 @@
 /**
- * One team: its name and size, its members, inviting people, and the way out — web's
- * Settings › Team for a single team. What is drawn follows the reader's role: the
- * owner renames and deletes (typing the name to confirm, as on web); anyone else leaves.
+ * One team, top to bottom as web's team view: which team this is (its tile, role and
+ * seats), who is in it, how to add people, its name, and the acts that cannot be
+ * undone, last and in the destructive colour. What is drawn follows the reader's
+ * role: the owner renames and deletes (typing the name to confirm, as on web);
+ * anyone else leaves. A team already gone (404) counts as done, and the list it goes
+ * back to says what happened.
  */
 
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiClientError } from '@chatofy/api-client';
 import { TEAM_LIMITS, type TeamSummary } from '@chatofy/types';
-import { deleteTeam, removeTeamMember, renameTeam } from '@/clients/teams-api-client';
-import { listTeamMembers } from '@/clients/teams-api-client';
-import { SettingsGroup } from '@/components/settings/settings-group';
+import {
+  deleteTeam,
+  listTeamMembers,
+  removeTeamMember,
+  renameTeam,
+} from '@/clients/teams-api-client';
+import { SettingsGroup, SettingsRow } from '@/components/settings/settings-group';
+import { SettingsLede } from '@/components/settings/settings-lede';
 import { TeamInvites } from '@/components/teams/team-invites';
-import { TeamMembers } from '@/components/teams/team-members';
+import { membersQueryKey, TeamMembers } from '@/components/teams/team-members';
+import { WorkspaceTile } from '@/components/teams/workspace-tile';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { canInvite, canLeave, canRenameOrDelete } from '@/teams/team-permissions';
 import { ROLE_KEY, refusalKey } from '@/teams/team-copy';
+import { teamOutcome, type TeamOutcome } from '@/teams/team-outcome-notice';
 import { teamsQueryKey, useWorkspace } from '@/teams/workspace-provider';
 import { ConfirmSheet } from '@/ui/components/confirm-sheet';
 import { GhostButton } from '@/ui/components/ghost-button';
@@ -47,9 +58,22 @@ export default function TeamScreen() {
   return <TeamDetail key={team.id} team={team} />;
 }
 
+/** The team is already gone for this reader: what they asked for has happened. */
+const isTeamGone = (err: unknown) => err instanceof ApiClientError && err.status === 404;
+
+/** Runs a write that ends the reader's place in the team; a 404 means it already ended. */
+async function orGone(write: () => Promise<unknown>): Promise<void> {
+  try {
+    await write();
+  } catch (err) {
+    if (!isTeamGone(err)) throw err;
+  }
+}
+
 function TeamDetail({ team }: { team: TeamSummary }) {
   const t = useT();
   const router = useRouter();
+  const { created } = useLocalSearchParams<{ created?: string }>();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const teamId = team.id;
@@ -62,8 +86,17 @@ function TeamDetail({ team }: { team: TeamSummary }) {
     navigation.setOptions({ title: team.name });
   }, [navigation, team.name]);
 
-  const gone = async () => {
+  // The loaded members' count once there is one, the summary's until then, as on web.
+  const members = useQuery({
+    queryKey: membersQueryKey(teamId),
+    queryFn: () => listTeamMembers(teamId),
+  });
+  const count = members.data?.members.length || team.memberCount;
+
+  /** Back to the list, out of the team's workspace, with what happened (or nothing). */
+  const gone = async (outcome: TeamOutcome | null) => {
     if (current?.id === teamId) select(null);
+    if (outcome) teamOutcome.announce(outcome);
     await queryClient.invalidateQueries({ queryKey: teamsQueryKey });
     setConfirm(null);
     router.back();
@@ -72,17 +105,24 @@ function TeamDetail({ team }: { team: TeamSummary }) {
   const rename = useMutation({
     mutationFn: () => renameTeam(teamId, { name: name.trim() }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: teamsQueryKey }),
+    onError: (err) => {
+      if (isTeamGone(err)) void gone(null);
+    },
   });
-  const remove = useMutation({ mutationFn: () => deleteTeam(teamId), onSuccess: gone });
+  const remove = useMutation({
+    mutationFn: () => orGone(() => deleteTeam(teamId)),
+    onSuccess: () => gone({ kind: 'deleted', name: team.name }),
+  });
   const leave = useMutation({
     // Leaving is removing one's own membership: find this reader's member id first.
-    mutationFn: async () => {
-      const { members } = await listTeamMembers(teamId);
-      const self = members.find((member) => member.isSelf);
-      if (!self) throw new Error('Not a member');
-      await removeTeamMember(teamId, self.id);
-    },
-    onSuccess: gone,
+    mutationFn: () =>
+      orGone(async () => {
+        const { members: list } = await listTeamMembers(teamId);
+        const self = list.find((member) => member.isSelf);
+        if (!self) throw new Error('Not a member');
+        await removeTeamMember(teamId, self.id);
+      }),
+    onSuccess: () => gone({ kind: 'left', name: team.name }),
   });
 
   const owner = canRenameOrDelete(team.role);
@@ -95,35 +135,27 @@ function TeamDetail({ team }: { team: TeamSummary }) {
       contentContainerClassName="gap-8 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"
     >
-      <Text className="text-base text-prose">
-        {t('web.team.headerSubline', {
-          role: t(ROLE_KEY[team.role]),
-          count: String(team.memberCount),
-          max: String(TEAM_LIMITS.MAX_SEATS_PER_TEAM),
-        })}
-      </Text>
+      <SettingsLede text={t('web.team.tabDescriptionTeam')} />
 
-      {owner ? (
-        <View className="gap-2">
-          <TextField
-            label={t('web.team.nameHeading')}
-            value={name}
-            onChangeText={(text) => {
-              setName(text);
-              rename.reset();
-            }}
-            maxLength={TEAM_LIMITS.MAX_NAME_CHARS}
-          />
-          {rename.isError ? (
-            <InlineNotice tone="error" message={t(refusalKey(rename.error))} />
-          ) : null}
-          <GhostButton
-            label={t('web.team.renameSubmit')}
-            disabled={name.trim().length === 0 || name.trim() === team.name || rename.isPending}
-            onPress={() => rename.mutate()}
-          />
-        </View>
+      {created === '1' ? (
+        <InlineNotice
+          message={`${t('web.team.createdToast', { name: team.name })} ${t('web.team.createdHint')}`}
+        />
       ) : null}
+
+      <View className="flex-row items-center gap-4 px-1">
+        <WorkspaceTile name={team.name} size="lg" />
+        <View className="flex-1 gap-1">
+          <Text className="text-base font-medium">{team.name}</Text>
+          <Text className="text-sm text-muted-foreground">
+            {t('web.team.headerSubline', {
+              role: t(ROLE_KEY[team.role]),
+              count: String(count),
+              max: String(TEAM_LIMITS.MAX_SEATS_PER_TEAM),
+            })}
+          </Text>
+        </View>
+      </View>
 
       <View className="gap-2">
         <Text
@@ -147,32 +179,65 @@ function TeamDetail({ team }: { team: TeamSummary }) {
         </View>
       ) : null}
 
-      <SettingsGroup
-        title={t('web.team.dangerZone')}
-        footer={owner ? t('web.team.deleteRowNote') : t('web.team.leaveRowNote')}
-      >
-        <View className="p-4">
-          {owner ? (
-            <GhostButton
-              destructive
-              label={t('web.team.delete')}
-              onPress={() => {
-                setTyped('');
-                remove.reset();
-                setConfirm('delete');
-              }}
-            />
-          ) : canLeave(team.role) ? (
-            <GhostButton
-              destructive
-              label={t('web.team.leave')}
-              onPress={() => {
-                leave.reset();
-                setConfirm('leave');
-              }}
-            />
+      {owner ? (
+        <View className="gap-2">
+          <Text
+            accessibilityRole="header"
+            className="px-1 text-xs font-semibold uppercase text-muted-foreground"
+          >
+            {t('web.team.nameHeading')}
+          </Text>
+          <TextField
+            label={t('web.team.rename')}
+            value={name}
+            onChangeText={(text) => {
+              setName(text);
+              rename.reset();
+            }}
+            maxLength={TEAM_LIMITS.MAX_NAME_CHARS}
+          />
+          {rename.isError ? (
+            <InlineNotice tone="error" message={t(refusalKey(rename.error))} />
           ) : null}
+          <GhostButton
+            label={t('web.team.renameSubmit')}
+            disabled={name.trim().length === 0 || name.trim() === team.name || rename.isPending}
+            onPress={() => rename.mutate()}
+          />
         </View>
+      ) : null}
+
+      <SettingsGroup title={t('web.team.dangerZone')}>
+        <SettingsRow last>
+          <View className="gap-2 py-2">
+            <Text className="text-base font-medium">
+              {t(owner ? 'web.team.deleteRowLabel' : 'web.team.leaveRowLabel')}
+            </Text>
+            <Text className="text-sm text-prose">
+              {t(owner ? 'web.team.deleteRowNote' : 'web.team.leaveRowNote')}
+            </Text>
+            {owner ? (
+              <GhostButton
+                destructive
+                label={t('web.team.delete')}
+                onPress={() => {
+                  setTyped('');
+                  remove.reset();
+                  setConfirm('delete');
+                }}
+              />
+            ) : canLeave(team.role) ? (
+              <GhostButton
+                destructive
+                label={t('web.team.leave')}
+                onPress={() => {
+                  leave.reset();
+                  setConfirm('leave');
+                }}
+              />
+            ) : null}
+          </View>
+        </SettingsRow>
       </SettingsGroup>
 
       <ConfirmSheet

@@ -4,7 +4,8 @@
  * Workspace, Account). Sign out sits last, behind a confirm, with the app's version.
  *
  * No accent here: every row is its own way in, and the identity row is a readout that
- * opens Account.
+ * opens Account — the name (else the email), the plan pill beside it and the credit
+ * line under it, as web's footer identity.
  */
 
 import { useState } from 'react';
@@ -22,7 +23,9 @@ import {
   UserRound,
   Users,
 } from 'lucide-react-native';
-import { getMe } from '@/clients/api-client';
+import { creditQueryKeys } from '@/billing/use-credit-balance';
+import { getCreditBalance, getMe } from '@/clients/api-client';
+import { PlanPill } from '@/components/billing/plan-pill';
 import { AccountAvatar } from '@/components/account/account-avatar';
 import { CreditLine } from '@/components/home/credit-line';
 import { MenuRow } from '@/components/settings/menu-row';
@@ -42,6 +45,7 @@ export default function MoreScreen() {
   const { team } = useWorkspace();
   const me = useQuery({ queryKey: meQueryKey, queryFn: getMe, enabled: session !== null });
   const user = me.data ?? session?.user ?? null;
+  const balance = useQuery({ queryKey: creditQueryKeys.balance, queryFn: getCreditBalance });
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
@@ -81,15 +85,18 @@ export default function MoreScreen() {
                   size={56}
                 />
                 <View className="flex-1 gap-1">
-                  <Text className="text-md font-semibold" numberOfLines={1}>
-                    {user.name?.trim() || t('web.account.nameUnset')}
-                  </Text>
+                  <View className="flex-row items-center gap-2">
+                    <Text className="shrink text-md font-semibold" numberOfLines={1}>
+                      {user.name?.trim() || user.email}
+                    </Text>
+                    {balance.data ? <PlanPill plan={balance.data.plan} /> : null}
+                  </View>
                   <Text className="text-sm text-prose" numberOfLines={1}>
                     {user.email}
                   </Text>
                 </View>
               </Pressable>
-              <CreditLine />
+              <CreditLine showPlan={false} />
             </View>
           ) : null}
 
@@ -113,7 +120,9 @@ export default function MoreScreen() {
             <MenuRow
               icon={Users}
               title={t('web.settings.team')}
-              description={team ? team.name : t('web.team.tabDescriptionPersonal')}
+              description={t(
+                team ? 'web.team.tabDescriptionTeam' : 'web.team.tabDescriptionPersonal',
+              )}
               onPress={() => go('team')}
             />
             <MenuRow

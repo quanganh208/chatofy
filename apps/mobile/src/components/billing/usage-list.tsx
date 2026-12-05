@@ -18,9 +18,9 @@ import {
   Video,
   type LucideIcon,
 } from 'lucide-react-native';
-import type { MessageKey } from '@chatofy/i18n';
+import type { MessageKey, Translate } from '@chatofy/i18n';
 import type { CreditUsageEntry, CreditUsageKind } from '@chatofy/types';
-import { creditAmountMessage, creditSign } from '@/billing/credit-amount';
+import { creditAmountMessage, creditDate, creditSign, usageDayWord } from '@/billing/credit-amount';
 import { creditQueryKeys } from '@/billing/use-credit-balance';
 import { listCreditUsage } from '@/clients/api-client';
 import { Icon } from '@/components/ui/icon';
@@ -40,6 +40,14 @@ const KIND: Record<CreditUsageKind, { label: MessageKey; icon: LucideIcon }> = {
   void: { label: 'common.billing.usageKind.void', icon: Ban },
 };
 
+/** Web's usage day heading: "Today", "Yesterday", else the date as Billing writes it. */
+function dayHeading(at: string, locale: string, t: Translate): string {
+  const word = usageDayWord(at);
+  if (word === 'today') return t('web.billing.usageToday');
+  if (word === 'yesterday') return t('web.billing.usageYesterday');
+  return creditDate(at, locale);
+}
+
 export function UsageList() {
   const t = useT();
   const { locale } = useLocale();
@@ -51,7 +59,8 @@ export function UsageList() {
   });
 
   if (query.isPending) return <ActivityIndicator className="text-muted-foreground" />;
-  if (query.isError) {
+  // A failed next page keeps what was read; only a first read that failed replaces it.
+  if (query.isError && !query.data) {
     return (
       <View className="gap-2">
         <InlineNotice tone="error" message={t('common.billing.usageLoadFailed')} />
@@ -68,7 +77,9 @@ export function UsageList() {
     <View className="gap-4">
       {groupByDayOf(entries, (entry) => entry.at, locale).map((day) => (
         <View key={day.key} className="gap-1">
-          <Text className="text-xs font-semibold uppercase text-muted-foreground">{day.label}</Text>
+          <Text className="text-xs font-semibold uppercase text-muted-foreground">
+            {dayHeading(day.items[0]?.at ?? '', locale, t)}
+          </Text>
           {day.items.map((entry, index) => (
             <UsageRow key={entry.id} entry={entry} last={index === day.items.length - 1} />
           ))}
@@ -80,6 +91,9 @@ export function UsageList() {
           disabled={query.isFetchingNextPage}
           onPress={() => void query.fetchNextPage()}
         />
+      ) : null}
+      {query.isFetchNextPageError ? (
+        <InlineNotice tone="error" message={t('common.billing.usageLoadFailed')} />
       ) : null}
     </View>
   );

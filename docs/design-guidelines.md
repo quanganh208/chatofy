@@ -1389,31 +1389,39 @@ a state here only with its gate row.
 
 The style gate reads states statically, so this table is the review list for screenshots.
 
-| State                                    | Renders at                                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| cold start, session loading              | `app/index.tsx` — the lotus and a spinner                                                          |
-| a link to no screen                      | `app/+not-found.tsx` — lotus, words, Go home                                                       |
-| Home, no conversations / loaded / error  | `app/(app)/home.tsx` — empty line, three latest rows, `InlineNotice`                               |
-| Translate, idle / running / paused       | `app/(app)/translate.tsx` — dock: microphone (the accent), End in `live-fill`, Pause/Resume        |
-| Translate, saved / save failed           | `components/translate/status-strip.tsx` — link to the conversation, or the retry                   |
-| Translate, captions full screen          | `components/translate/caption-view.tsx` — latest turn, may turn landscape                          |
-| History, loading / empty / no match      | `components/library/history-list-states.tsx` — skeleton rows, icon, Clear search                   |
-| History, a page failed                   | `components/library/history-list.tsx` — Load more kept, its failure above it                       |
-| conversation, transcript / minutes       | `app/(app)/history/[conversationId].tsx` — facts line, Play (outline), segmented panes, turn times |
-| minutes none / generating / failed       | `components/minutes/minutes-panel.tsx` — Generate (accent unless `quiet`)                          |
-| glossaries, empty / at the ceiling       | `components/library/glossary-list.tsx` — icon and words; New (outline) hidden                      |
-| glossary, view only                      | `app/(app)/history/glossary/[glossaryId].tsx` — View only mark, no controls                        |
-| More, signed in                          | `app/(app)/settings/index.tsx` — identity, credit line, groups, sign out                           |
-| AI Context, new / editing / view only    | `app/(app)/settings/ai-context/[contextId].tsx` — Save is the accent; read-only fields             |
-| Account, photo unavailable               | `app/(app)/settings/account.tsx` — `mobile.settings.photoUnavailable` on an older client           |
-| Billing, Free / Pro / checkout closed    | `components/billing/plan-comparison.tsx` — first upgrade filled only on Free while open            |
-| Billing, VietQR waiting / paid / expired | `components/billing/vietqr-sheet.tsx` — status line from the order poll                            |
-| Team, owner / admin / member             | `app/(app)/settings/team/[teamId].tsx` — controls by `src/teams/team-permissions.ts`               |
-| invite, every outcome                    | `app/(app)/invite.tsx` — one return per state; refusals worded as web's `/invite`                  |
-| meeting lobby, scanner denied / missing  | `components/conference/qr-scanner.tsx` — `InlineNotice`; typing the code still works               |
-| meeting, connecting / alone / in call    | `app/(app)/conference/[roomId].tsx` — banner, grid by `src/conference/grid-shape.ts`               |
-| meeting, dead end                        | `app/(app)/conference/[roomId].tsx` — reason, hint, Back to lobby                                  |
-| meeting ended                            | `app/(app)/conference/ended.tsx` — summary box, minutes panel                                      |
+| State                                                  | Renders at                                                                                                                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cold start, session loading                            | `app/index.tsx` — the lotus and a spinner                                                                                                                |
+| a link to no screen                                    | `app/+not-found.tsx` — lotus, words, Go home                                                                                                             |
+| sign-in / sign-up, signed in already                   | `src/auth/use-leave-when-signed-in.ts` — leaves for the parked invite or Home                                                                            |
+| sign-in, after verify / reset / from an invite         | `app/(auth)/sign-in.tsx` — `noticeVerified`, `noticeReset` or `invite.signInPrompt`                                                                      |
+| verify email, waiting / redeeming / account exists     | `app/(auth)/verify-email.tsx` — body and button; redeems on tap                                                                                          |
+| auth screen crashed                                    | `app/(auth)/_layout.tsx` — `ErrorBoundary` with `web.error.*` and Retry                                                                                  |
+| Home, no conversations / loaded / error                | `app/(app)/home.tsx` — empty line, three latest rows, `InlineNotice`                                                                                     |
+| Translate, idle / running / paused                     | `app/(app)/translate.tsx` — dock: microphone (the accent), End in `live-fill`, Pause/Resume                                                              |
+| Translate, saved / save failed                         | `components/translate/status-strip.tsx` — link to the conversation, or the retry                                                                         |
+| Translate, captions full screen                        | `components/translate/caption-view.tsx` — latest turn, may turn landscape                                                                                |
+| History, loading / empty / no match                    | `components/library/history-list-states.tsx` — skeleton rows, icon, Clear search                                                                         |
+| History, a page failed                                 | `components/library/history-list.tsx` — Load more kept, its failure above it                                                                             |
+| conversation, transcript / minutes                     | `app/(app)/history/[conversationId].tsx` — facts line, Play (outline), segmented panes, turn times                                                       |
+| minutes none / generating / failed                     | `components/minutes/minutes-panel.tsx` — Generate (accent unless `quiet`)                                                                                |
+| glossaries, empty / at the ceiling                     | `components/library/glossary-list.tsx` — icon and words; New (outline) hidden                                                                            |
+| glossary, view only                                    | `app/(app)/history/glossary/[glossaryId].tsx` — View only mark, no controls                                                                              |
+| More, signed in                                        | `app/(app)/settings/index.tsx` — identity with plan pill, credit line with meter, groups, sign out                                                       |
+| Settings, saved / syncing / reset                      | `components/settings/preferences-sync-note.tsx`, `use-transient-notice.ts` — `web.settings.saved`, sync line, reset done                                 |
+| AI Context, new / editing / view only / at the ceiling | `app/(app)/settings/ai-context/[contextId].tsx` — Save is the accent, Cancel ghost; leaving unsaved refused with `unsavedDraft`; Save off at the ceiling |
+| AI Contexts, saved / deleted                           | `app/(app)/settings/ai-context/index.tsx` — `InlineNotice` on the list                                                                                   |
+| Account, photo unavailable                             | `app/(app)/settings/account.tsx` — `mobile.settings.photoUnavailable` on an older client                                                                 |
+| Billing, Free / Pro / checkout closed                  | `components/billing/plan-comparison.tsx` — first upgrade filled only on Free while open                                                                  |
+| Billing, VietQR waiting / paid / expired               | `components/billing/vietqr-sheet.tsx` — status line from the order poll                                                                                  |
+| Billing, card return / stale balance                   | `app/(app)/settings/billing.tsx` — `checkoutReturned` when the balance grew; last figures kept with `loadFailed`                                         |
+| Team, owner / admin / member / just created            | `app/(app)/settings/team/[teamId].tsx` — controls by `src/teams/team-permissions.ts`; created notice                                                     |
+| Teams, failed / left / deleted                         | `app/(app)/settings/team/index.tsx` — `loadFailed` + Retry; `leftToast` / `deletedToast` inline                                                          |
+| invite, every outcome                                  | `app/(app)/invite.tsx` — outcome only once refused; wrong account offers Sign out; team-cap/full park the invite                                         |
+| meeting lobby, scanner denied / missing                | `components/conference/qr-scanner.tsx` — `InlineNotice`; typing the code still works                                                                     |
+| meeting, connecting / alone / in call                  | `app/(app)/conference/[roomId].tsx` — banner, grid by `src/conference/grid-shape.ts`                                                                     |
+| meeting, dead end                                      | `app/(app)/conference/[roomId].tsx` — reason, hint, Back to lobby                                                                                        |
+| meeting ended                                          | `app/(app)/conference/ended.tsx` — summary box, minutes panel                                                                                            |
 
 `/history`, `/history/[conversationId]` and the AI Context states on `/translate` are
 enumerated as the `SCREENS` rows of `apps/web/src/design/accent-budget-app.spec.tsx`,

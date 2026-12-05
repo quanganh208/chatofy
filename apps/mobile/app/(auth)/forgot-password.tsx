@@ -2,7 +2,8 @@
  * Asks for a password-reset link. The API answers the same for an address with
  * no account, so the notice is neutral: it never says whether the address exists.
  * The mailed link is a web link: the new password is set in the browser, and the
- * reader signs in here afterwards.
+ * reader signs in here afterwards. The interface language goes with the request, so
+ * the mail to an address with no account is in the reader's language too.
  */
 
 import { useState } from 'react';
@@ -16,12 +17,13 @@ import { AuthError, AuthStatus } from '@/components/auth/auth-notice';
 import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/auth-screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { useT } from '@/i18n/locale-provider';
+import { useLocale, useT } from '@/i18n/locale-provider';
 
 export default function ForgotPasswordScreen() {
   const t = useT();
   const router = useRouter();
   const { forgotPassword } = useAuth();
+  const { locale } = useLocale();
 
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -37,7 +39,7 @@ export default function ForgotPasswordScreen() {
     setError(null);
     setSubmitting(true);
     try {
-      await forgotPassword(email.trim());
+      await forgotPassword(email.trim(), locale);
       setSent(true);
     } catch (err) {
       setError(authFlowFailure('forgotPassword', err));

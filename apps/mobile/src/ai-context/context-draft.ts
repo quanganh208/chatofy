@@ -67,3 +67,14 @@ export const requestOf = (draft: ContextDraft): SaveTranslationContextRequest =>
   style: draft.style,
   glossaryId: draft.glossaryId,
 });
+
+/**
+ * Whether the reader has written anything since the editor opened — what web's
+ * unsaved-draft guard asks before the editor may be left without Save or Cancel.
+ */
+export const draftChanged = (from: ContextDraft, to: ContextDraft): boolean =>
+  from.name !== to.name ||
+  from.topic !== to.topic ||
+  from.hotwords !== to.hotwords ||
+  from.glossaryId !== to.glossaryId ||
+  from.style !== to.style;

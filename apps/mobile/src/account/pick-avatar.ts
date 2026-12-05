@@ -16,6 +16,8 @@ export type PickAvatarResult =
   | { kind: 'picked'; image: string }
   | { kind: 'cancelled' }
   | { kind: 'unavailable' }
+  /** The library handed back something that is not a still image (a video, say). */
+  | { kind: 'notAnImage' }
   | { kind: 'failed' };
 
 type Picker = typeof import('expo-image-picker');
@@ -48,6 +50,12 @@ export async function pickAvatar(): Promise<PickAvatarResult> {
     asset = result.assets[0];
   } catch {
     return { kind: 'unavailable' };
+  }
+  if (
+    (asset.type && asset.type !== 'image') ||
+    (asset.mimeType && !asset.mimeType.startsWith('image/'))
+  ) {
+    return { kind: 'notAnImage' };
   }
 
   try {

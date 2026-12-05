@@ -30,7 +30,8 @@ import { useT } from '@/i18n/locale-provider';
 WebBrowser.maybeCompleteAuthSession();
 
 interface GoogleSignInButtonProps {
-  onSignedIn: () => void;
+  /** A refusal to show under the form, or null to clear it. A success is the new
+   * session itself: the screen moves on when it sees one. */
   onError: (message: MessageKey | null) => void;
 }
 
@@ -49,7 +50,7 @@ export function GoogleSignInButton(props: GoogleSignInButtonProps) {
   );
 }
 
-function ConfiguredGoogleButton({ onSignedIn, onError }: GoogleSignInButtonProps) {
+function ConfiguredGoogleButton({ onError }: GoogleSignInButtonProps) {
   const t = useT();
   const { signInWithGoogle } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -82,10 +83,8 @@ function ConfiguredGoogleButton({ onSignedIn, onError }: GoogleSignInButtonProps
       },
       signIn: signInWithGoogle,
     });
-    if (result.kind === 'signedIn') {
-      onSignedIn();
-      return;
-    }
+    // Signed in: the screen leaves on the new session, so the button stays busy.
+    if (result.kind === 'signedIn') return;
     if (result.kind === 'failed') onError(result.message);
     setBusy(false);
   }

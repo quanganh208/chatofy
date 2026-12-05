@@ -1,6 +1,7 @@
 /**
- * A team's members: each with their photo, name (or "Unnamed member"), their email when
- * the reader may see it, and their role; the reader's own row says "You". A member the
+ * A team's members, as web's rows: each with their photo, name (else their email, else
+ * "Unnamed member"), the email under a name when the reader may see it, and their
+ * role; the reader's own row reads "Name (You)". A member the
  * reader may act on opens a sheet — the owner changes admin/member roles, and the
  * owner or an admin removes, behind a confirm — by the table in `team-permissions.ts`.
  */
@@ -64,7 +65,8 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
     },
   });
 
-  const nameOf = (member: TeamMemberEntry) => member.name?.trim() || t('web.team.unnamed');
+  const nameOf = (member: TeamMemberEntry) =>
+    member.name?.trim() || member.email || t('web.team.unnamed');
   const actionable = (member: TeamMemberEntry) =>
     !member.isSelf &&
     ((canChangeRoles(team.role) && member.role !== 'owner') ||
@@ -114,9 +116,14 @@ export function TeamMembers({ team }: { team: TeamSummary }) {
               />
               <View className="flex-1 gap-1">
                 <Text className="text-base font-medium" numberOfLines={1}>
-                  {member.isSelf ? `${nameOf(member)} · ${t('web.team.you')}` : nameOf(member)}
+                  {nameOf(member)}
+                  {member.isSelf ? (
+                    <Text className="text-base text-muted-foreground">
+                      {` (${t('web.team.you')})`}
+                    </Text>
+                  ) : null}
                 </Text>
-                {member.email ? (
+                {member.email && member.name?.trim() ? (
                   <Text className="text-sm text-prose" numberOfLines={1}>
                     {member.email}
                   </Text>
