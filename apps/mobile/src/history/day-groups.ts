@@ -2,9 +2,10 @@
  * Conversations grouped under the day they started — "Today", "Yesterday", then the
  * date — as web's History groups them, in the interface language.
  *
- * Words come from `Intl.RelativeTimeFormat` where the engine has it, and fall back to
- * the plain date where it does not (an older Hermes), so a phone never shows an
- * English word in a Vietnamese list. Pure apart from `Intl`, so it is checkable.
+ * The two named days come from the dictionary (Billing's usage headings, the same
+ * words web's `Intl.RelativeTimeFormat` writes), never from `RelativeTimeFormat`
+ * itself: Hermes on Android does not have it, and the date fallback then ran for
+ * every day. Pure apart from `Intl.DateTimeFormat`, so it is checkable.
  */
 
 import { formatDateWithMonth } from './conversation-formatting.ts';
@@ -28,26 +29,16 @@ function daysAgo(then: Date, now: Date): number {
   return Math.round((start(now) - start(then)) / 86_400_000);
 }
 
-function capitalise(text: string, locale: string): string {
-  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+/** The translated names of the two days that have one. */
+export interface DayNames {
+  today: string;
+  yesterday: string;
 }
 
-export function dayLabel(then: Date, now: Date, locale: string): string {
+/** The name of `then` when it is today or yesterday, else null. */
+function namedDay(then: Date, now: Date, names: DayNames): string | null {
   const ago = daysAgo(then, now);
-  if ((ago === 0 || ago === 1) && typeof Intl.RelativeTimeFormat === 'function') {
-    const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-ago, 'day');
-    return capitalise(relative, locale);
-  }
-  const sameYear = then.getFullYear() === now.getFullYear();
-  return capitalise(
-    new Intl.DateTimeFormat(locale, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      ...(sameYear ? {} : { year: 'numeric' }),
-    }).format(then),
-    locale,
-  );
+  return ago === 0 ? names.today : ago === 1 ? names.yesterday : null;
 }
 
 /**
@@ -55,19 +46,25 @@ export function dayLabel(then: Date, now: Date, locale: string): string {
  * the day with its month and no year — the list runs newest first, so its order
  * already says which year a heading belongs to.
  */
-export function historyDayLabel(then: Date, now: Date, locale: string): string {
-  const ago = daysAgo(then, now);
-  if (ago === 0 || ago === 1) return dayLabel(then, now, locale);
-  return formatDateWithMonth(locale, then, { weekday: 'long', day: 'numeric' });
+export function historyDayLabel(then: Date, now: Date, locale: string, names: DayNames): string {
+  return (
+    namedDay(then, now, names) ??
+    formatDateWithMonth(locale, then, { weekday: 'long', day: 'numeric' })
+  );
 }
 
 /** Groups `items` (newest first, as the API lists them) under the day each started. */
 export function groupByDay<T extends { startedAt: string }>(
   items: readonly T[],
   locale: string,
+  names: DayNames,
   now: Date = new Date(),
 ): DayGroup<T>[] {
-  return groupByDayOf(items, (item) => item.startedAt, locale, now, historyDayLabel);
+  return groupByDayOf(
+    items,
+    (item) => item.startedAt,
+    (then) => historyDayLabel(then, now, locale, names),
+  );
 }
 
 /**
@@ -81,9 +78,7 @@ export function groupByDay<T extends { startedAt: string }>(
 export function groupByDayOf<T>(
   items: readonly T[],
   at: (item: T) => string,
-  locale: string,
-  now: Date = new Date(),
-  label: (then: Date, now: Date, locale: string) => string = dayLabel,
+  label: (then: Date) => string,
 ): DayGroup<T>[] {
   const groups: DayGroup<T>[] = [];
   const seen = new Map<string, number>();
@@ -100,7 +95,7 @@ export function groupByDayOf<T>(
     const count = (seen.get(day) ?? 0) + 1;
     seen.set(day, count);
     const key = count === 1 ? day : `${day}#${count}`;
-    groups.push({ key, label: label(started, now, locale), items: [item] });
+    groups.push({ key, label: label(started), items: [item] });
   }
   return groups;
 }

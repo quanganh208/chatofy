@@ -12,12 +12,16 @@
  *
  * Joining switches the workspace to the new team, so its glossaries are what the
  * reader sees next.
+ *
+ * A screen of the root stack, not a tab: Expo Router turns a tab hidden with
+ * `href: null` into one it redirects away from, so a hidden invite tab sent every
+ * invite link to Home. Being outside the tabs, it carries its own sign-in guard,
+ * which keeps the token for the trip to sign-in.
  */
 
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MessageKey } from '@chatofy/i18n';
 import { ApiClientError } from '@chatofy/api-client';
@@ -27,11 +31,12 @@ import {
   inviteRefusalStatus,
   previewTeamInvite,
 } from '@/clients/teams-api-client';
-import { BrandMark } from '@/components/brand/brand-mark';
+import { InviteFrame } from '@/components/teams/invite-frame';
 import { WorkspaceTile } from '@/components/teams/workspace-tile';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { useSignedInGuard } from '@/auth/use-signed-in-guard';
 import {
   acceptRefusalOutcome,
   heldInviteAction,
@@ -49,8 +54,6 @@ import { teamsQueryKey, useWorkspace } from '@/teams/workspace-provider';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
-
-const FILL = { flex: 1 } as const;
 
 const OUTCOME_COPY: Record<InviteOutcome, MessageKey> = {
   accepted: 'web.invite.used',
@@ -70,18 +73,21 @@ const statusOf = (err: unknown) => (err instanceof ApiClientError ? err.status :
 export default function InviteScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ token?: string }>();
+  const signedIn = useSignedInGuard(
+    typeof params.token === 'string' ? `token=${encodeURIComponent(params.token)}` : undefined,
+  );
   // A link names its own token. A bare `/invite` (signing back in for an invite)
   // opens the one this phone is holding, by putting it in the address; a malformed
   // link is that link's answer and never falls back to an older invite.
-  const held = params.token === undefined ? readPendingInvite() : null;
+  const held = signedIn && params.token === undefined ? readPendingInvite() : null;
   useEffect(() => {
     if (held) router.setParams({ token: held });
   }, [held, router]);
-  if (held) return <View className="flex-1 bg-background" />;
+  if (!signedIn || held) return <View className="flex-1 bg-background" />;
 
   const token = inviteTokenFrom(params.token);
-  // A hidden tab stays mounted between visits: keyed by token, a second invite starts
-  // fresh instead of inheriting the first one's "joined" or refusal state.
+  // Keyed by token: a second invite opened over this one starts fresh instead of
+  // inheriting the first one's "joined" or refusal state.
   return <Invite key={token ?? ''} token={token} />;
 }
 
@@ -146,7 +152,8 @@ function Invite({ token }: { token: string | null }) {
           {outcome === 'joined' || outcome === 'already-member' ? (
             <GhostButton
               label={t('web.invite.openGlossary')}
-              onPress={() => router.replace('/history/glossary' as Href)}
+              // Back to the tabs below, if any, rather than a second copy of them.
+              onPress={() => router.dismissTo('/history/glossary' as Href)}
             />
           ) : null}
           {outcome === 'wrong-account' ? (
@@ -196,19 +203,5 @@ function Invite({ token }: { token: string | null }) {
     );
   })();
 
-  return (
-    <View className="flex-1 bg-background">
-      <SafeAreaView style={FILL}>
-        <ScrollView contentContainerClassName="grow gap-8 px-4 pb-8 pt-8">
-          <View className="items-center gap-4">
-            <BrandMark size={48} />
-            <Text accessibilityRole="header" className="text-lg font-semibold">
-              {t('web.invite.heading')}
-            </Text>
-          </View>
-          {body}
-        </ScrollView>
-      </SafeAreaView>
-    </View>
-  );
+  return <InviteFrame>{body}</InviteFrame>;
 }

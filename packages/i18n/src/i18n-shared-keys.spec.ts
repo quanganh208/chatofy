@@ -21,6 +21,10 @@ const PLATFORM_WORDED = new Set<string>([
   'conference.permissionDeniedHint',
   // A browser's site permission prompt against the phone's Settings app.
   'translate.micDenied',
+  // What the browser, or the phone, does to the microphone.
+  'settings.translationDescription',
+  // Sign-in on this browser, or on this phone.
+  'settings.accountDescription',
 ]);
 
 const keys = Object.keys(en) as MessageKey[];

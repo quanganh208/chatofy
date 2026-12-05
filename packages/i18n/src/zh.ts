@@ -1227,6 +1227,8 @@ export const zh: Messages = {
   'mobile.auth.missingFields': '请输入邮箱和密码。',
   'mobile.settings.audio.description': '翻译之前，手机怎么处理你的麦克风。',
   'mobile.settings.audio.lockedHint': '手机会把这一项和回声消除一起打开或关闭。',
+  'mobile.settings.translationDescription': '新对话的默认设置，以及手机怎么处理你的麦克风。',
+  'mobile.settings.accountDescription': '头像、名字、邮箱、密码，以及这部手机的登录。',
 
   // Buying happens on the web; the phone only links there.
 

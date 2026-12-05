@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { appGuardRedirect, entryRedirect, safeNextPath } from './route-guard.ts';
+import {
+  appGuardRedirect,
+  entryRedirect,
+  safeNextPath,
+  tabsGuardOwnsRoute,
+} from './route-guard.ts';
 
 describe('safeNextPath', () => {
   it('keeps an in-app path', () => {
@@ -55,5 +60,13 @@ describe('entryRedirect', () => {
   it('picks the destination from the session', () => {
     assert.equal(entryRedirect(true), '/home');
     assert.equal(entryRedirect(false), '/sign-in');
+  });
+});
+
+describe('tabsGuardOwnsRoute', () => {
+  it('acts for a tab, and leaves the invite pushed over the tabs to its own guard', () => {
+    assert.equal(tabsGuardOwnsRoute(['(app)', 'settings', 'team']), true);
+    assert.equal(tabsGuardOwnsRoute(['invite']), false);
+    assert.equal(tabsGuardOwnsRoute(['(auth)', 'sign-in']), false);
   });
 });

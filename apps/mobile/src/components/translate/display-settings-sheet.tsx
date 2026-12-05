@@ -186,6 +186,7 @@ export function DisplaySettingsSheet({
       <View className="gap-6 pt-2">
         <SettingsSegment
           label={t('web.translate.displaySettings')}
+          hideLabel
           value={open}
           options={TABS.map((value) => ({ value, label: t(TAB_LABEL[value]) }))}
           onChange={onTab}

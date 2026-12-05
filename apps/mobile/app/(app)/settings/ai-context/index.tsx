@@ -1,6 +1,6 @@
 /**
  * AI Contexts: what the translator should know before a conversation starts, saved
- * by name — web's AI Context tab. New context is the screen's one action; a row opens
+ * by name — web's AI Context tab. New context is an outline button, as web's; a row opens
  * its editor and sums the context up as web's row does (topic · terms · linked
  * glossary). At the ceiling the button is disabled and says why, rather than being a
  * dead control. A context just saved or deleted in its editor is said here.
@@ -22,7 +22,6 @@ import { useT } from '@/i18n/locale-provider';
 import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { ListRow } from '@/ui/components/list-row';
-import { PrimaryButton } from '@/ui/components/primary-button';
 
 import { useWorkspace } from '@/teams/workspace-provider';
 import { contextKey } from '@/teams/library-keys';
@@ -92,7 +91,7 @@ export default function AiContextListScreen() {
           </Text>
           {query.isSuccess ? (
             <>
-              <PrimaryButton
+              <GhostButton
                 label={t('web.preferences.aiContext.new')}
                 disabled={full}
                 onPress={() => open('new')}

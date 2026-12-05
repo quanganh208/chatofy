@@ -45,6 +45,16 @@ export function appGuardRedirect({
   return `/sign-in?next=${encodeURIComponent(next)}`;
 }
 
+/**
+ * Whether the tabs' guard owns the route on top. The tabs stay mounted under a screen
+ * pushed over them (the invite), and the path is global, so without this both guards
+ * would answer one sign-out, and the tabs' answer drops the invite's token from `next`.
+ * Only the guard of the area on top acts.
+ */
+export function tabsGuardOwnsRoute(segments: readonly string[]): boolean {
+  return segments[0] === '(app)';
+}
+
 /** The first screen of a cold start: the app for a session, sign-in without one. */
 export function entryRedirect(signedIn: boolean): string {
   return signedIn ? HOME_PATH : '/sign-in';
