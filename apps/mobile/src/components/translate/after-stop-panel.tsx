@@ -85,6 +85,7 @@ export function AfterStopPanel({
           )}
           {saved && conversationId ? (
             <MinutesPanel
+              emphasis="quiet"
               minutes={generate.data?.minutes ?? null}
               generating={generate.isPending}
               failed={generate.isError || generate.data?.minutes.status === 'failed'}
