@@ -138,6 +138,15 @@ overrides:
   # their ^1.x ranges admit the patch, but a lockfile refresh left three of
   # them on 1.2.1, so the floor is what moves all four.
   source-map-js: '>=1.2.2 <2'
+  # GHSA-37g9-w4hg-h9qr — high, ws >=7.0.0 <7.5.14 and >=8.0.0 <8.23.0. Reached
+  # through Expo's CLI, metro and React Native's dev middleware (the 7 line) and
+  # the API's socket stack (the 8 line). Scoped per major so neither consumer is
+  # moved across one.
+  'ws@^7': '>=7.5.14 <8'
+  'ws@^8': '>=8.23.0 <9'
+  # GHSA-cf2h-pxjq-68xw — high, minimatch >=11.0.0 <=11.0.6. Three parents still
+  # resolve 11.0.5; scoped to the 11 line so the 3.x and 10.x consumers stay put.
+  'minimatch@^11': '>=11.0.7 <12'
 # Which dependency install/build scripts pnpm may run (supply-chain policy).
 # true  = native binary / engine needed at runtime; skipping breaks the app.
 # false = telemetry, donation banner, or optional codegen; safe to skip.
