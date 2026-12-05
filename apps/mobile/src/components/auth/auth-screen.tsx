@@ -89,10 +89,19 @@ interface AuthSubmitProps {
  * it. Pressability ignores `aria-disabled`, so a press still arrives — every
  * caller's submit returns early while its request is out, which is what keeps a
  * second request from being sent.
+ *
+ * The spoken name is set from the words on the button. Without one, Android builds
+ * the button's description from its state and kept "busy" after the request had
+ * ended, so TalkBack went on announcing an idle button as busy.
  */
 export function AuthSubmit({ label, busyLabel, busy, onPress }: AuthSubmitProps) {
   return (
-    <Button onPress={onPress} aria-disabled={busy} aria-busy={busy}>
+    <Button
+      onPress={onPress}
+      aria-label={busy ? busyLabel : label}
+      aria-disabled={busy}
+      aria-busy={busy}
+    >
       {busy ? <ActivityIndicator className="text-primary-foreground" /> : null}
       <Text>{busy ? busyLabel : label}</Text>
     </Button>

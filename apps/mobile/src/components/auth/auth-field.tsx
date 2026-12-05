@@ -23,6 +23,11 @@ interface AuthFieldProps extends Omit<TextInputProps, 'accessibilityLabel'> {
   label: string;
   /** A rule a new password must meet, with the length that meets it. */
   requirement?: { text: string; minLength: number };
+  /**
+   * The form was refused: the box takes the error colour. Web flags every field of a
+   * refused form, since the API's answer does not say which one it was.
+   */
+  invalid?: boolean;
 }
 
 function iconFor(type: TextInputProps['textContentType']): LucideIcon | null {
@@ -32,7 +37,13 @@ function iconFor(type: TextInputProps['textContentType']): LucideIcon | null {
   return null;
 }
 
-export function AuthField({ label, requirement, secureTextEntry, ...input }: AuthFieldProps) {
+export function AuthField({
+  label,
+  requirement,
+  invalid = false,
+  secureTextEntry,
+  ...input
+}: AuthFieldProps) {
   const t = useT();
   const recess = useFieldRecess();
   const labelId = `field-${useId().replace(/[^\w-]/g, '')}`;
@@ -45,7 +56,10 @@ export function AuthField({ label, requirement, secureTextEntry, ...input }: Aut
       <Label nativeID={labelId}>{label}</Label>
       <View
         style={recess}
-        className="h-12 flex-row items-center gap-2 rounded-md border border-input bg-card pl-4"
+        className={cn(
+          'h-12 flex-row items-center gap-2 rounded-md border bg-card pl-4',
+          invalid ? 'border-live' : 'border-input',
+        )}
       >
         {glyph ? <Icon as={glyph} size={18} className="text-muted-foreground" /> : null}
         <TextInput

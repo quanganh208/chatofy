@@ -99,7 +99,7 @@ export default function TranslationSettingsScreen() {
       className="flex-1 bg-background"
       contentContainerClassName="gap-8 px-4 pb-8 pt-4"
     >
-      <SettingsLede text={t('web.settings.translationDescription')} />
+      <SettingsLede text={t('mobile.settings.translationDescription')} />
 
       {running ? (
         <View className="flex-row items-start gap-2 px-1">

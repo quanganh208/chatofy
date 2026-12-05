@@ -83,6 +83,7 @@ export default function SignInScreen() {
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
+          invalid={error !== null}
         />
         <AuthField
           label={t('common.auth.password')}
@@ -91,6 +92,7 @@ export default function SignInScreen() {
           secureTextEntry
           autoComplete="password"
           textContentType="password"
+          invalid={error !== null}
           returnKeyType="go"
           onSubmitEditing={() => void submit()}
         />

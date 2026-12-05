@@ -77,7 +77,7 @@
         {
           "photosPermission": "Chatofy uses your photos to set your profile picture.",
           "cameraPermission": "Chatofy uses the camera in video meetings and to scan a meeting's QR code.",
-          "microphonePermission": false
+          "microphonePermission": "Chatofy uses the microphone in video meetings."
         }
       ],
       ["expo-screen-orientation", { "initialOrientation": "PORTRAIT_UP" }],

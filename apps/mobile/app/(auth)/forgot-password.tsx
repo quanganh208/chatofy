@@ -12,7 +12,6 @@ import { type MessageKey } from '@chatofy/i18n';
 import { authFlowFailure } from '@/auth/auth-error-message';
 import { useAuth } from '@/providers/auth-provider';
 import { AuthField } from '@/components/auth/auth-field';
-import { AuthNextStep } from '@/components/auth/auth-next-step';
 import { AuthError, AuthStatus } from '@/components/auth/auth-notice';
 import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/auth-screen';
 import { Button } from '@/components/ui/button';
@@ -51,42 +50,37 @@ export default function ForgotPasswordScreen() {
     }
   }
 
-  if (sent) {
-    return (
-      <AuthScreen title={t('web.auth.forgotPasswordLink')}>
-        <AuthForm>
-          <AuthStatus message={t('web.auth.resetLinkSent')} />
-          <AuthNextStep label={t('web.auth.backToSignIn')} onPress={back} />
-        </AuthForm>
-      </AuthScreen>
-    );
-  }
-
+  // Once the link is sent the form gives way to the notice; the description and the
+  // way back stay, as web's page keeps them around its form.
   return (
     <AuthScreen
       title={t('web.auth.forgotPasswordLink')}
       description={t('web.auth.forgotPasswordBody')}
     >
-      <AuthForm>
-        <AuthField
-          label={t('common.auth.email')}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="emailAddress"
-          returnKeyType="go"
-          onSubmitEditing={() => void submit()}
-        />
-        {error ? <AuthError message={t(error)} /> : null}
-        <AuthSubmit
-          label={t('web.auth.sendResetLink')}
-          busyLabel={t('web.auth.sending')}
-          busy={submitting}
-          onPress={() => void submit()}
-        />
-      </AuthForm>
+      {sent ? (
+        <AuthStatus message={t('web.auth.resetLinkSent')} />
+      ) : (
+        <AuthForm>
+          <AuthField
+            label={t('common.auth.email')}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            returnKeyType="go"
+            onSubmitEditing={() => void submit()}
+          />
+          {error ? <AuthError message={t(error)} /> : null}
+          <AuthSubmit
+            label={t('web.auth.sendResetLink')}
+            busyLabel={t('web.auth.sending')}
+            busy={submitting}
+            onPress={() => void submit()}
+          />
+        </AuthForm>
+      )}
 
       <AuthFooter>
         <Button variant="link" onPress={back}>

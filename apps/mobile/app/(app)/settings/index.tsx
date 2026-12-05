@@ -112,7 +112,7 @@ export default function MoreScreen() {
             <MenuRow
               icon={Languages}
               title={t('web.settings.translation')}
-              description={t('web.settings.translationDescription')}
+              description={t('mobile.settings.translationDescription')}
               onPress={() => go('translation')}
               last
             />
@@ -140,7 +140,7 @@ export default function MoreScreen() {
             <MenuRow
               icon={UserRound}
               title={t('web.settings.account')}
-              description={t('web.settings.accountDescription')}
+              description={t('mobile.settings.accountDescription')}
               onPress={() => go('account')}
             />
             <MenuRow

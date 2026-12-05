@@ -14,6 +14,11 @@ interface SettingsSegmentProps<V extends string> {
   options: readonly { value: V; label: string }[];
   onChange: (value: V) => void;
   disabled?: boolean;
+  /**
+   * Keeps the label for screen readers only, where a title right above already says
+   * it — the Display settings sheet's tabs, which web draws without a caption.
+   */
+  hideLabel?: boolean;
 }
 
 export function SettingsSegment<V extends string>({
@@ -22,10 +27,11 @@ export function SettingsSegment<V extends string>({
   options,
   onChange,
   disabled = false,
+  hideLabel = false,
 }: SettingsSegmentProps<V>) {
   return (
     <View className="gap-2">
-      <Text className="font-medium">{label}</Text>
+      {hideLabel ? null : <Text className="font-medium">{label}</Text>}
       <ToggleGroup
         type="single"
         value={value}

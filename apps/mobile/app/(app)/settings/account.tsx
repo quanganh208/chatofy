@@ -52,7 +52,7 @@ export default function AccountScreen() {
       contentContainerClassName="gap-8 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"
     >
-      <SettingsLede text={t('web.settings.accountDescription')} />
+      <SettingsLede text={t('mobile.settings.accountDescription')} />
 
       {/* On the page ground, not in a box: it is who this is, not a setting. */}
       <View className="gap-4 px-1">

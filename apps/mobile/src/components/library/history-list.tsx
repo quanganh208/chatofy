@@ -65,7 +65,10 @@ export function HistoryList({ header }: { header: React.ReactElement }) {
   });
 
   const conversations = query.data?.pages.flatMap((page) => page.conversations) ?? [];
-  const sections = groupByDay(conversations, locale).map((group) => ({
+  const sections = groupByDay(conversations, locale, {
+    today: t('web.billing.usageToday'),
+    yesterday: t('web.billing.usageYesterday'),
+  }).map((group) => ({
     key: group.key,
     title: group.label,
     data: group.items,

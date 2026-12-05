@@ -56,8 +56,14 @@ export function MinutesPanel({
   const ready = minutes?.status === 'ready' ? minutes : null;
   const [copied, setCopied] = useState<boolean | null>(null);
 
+  // Nothing to summarise: web still shows Generate, disabled, beside the reason.
   if (!canGenerate) {
-    return <Text className="text-base text-prose">{t('common.minutes.nothingSaid')}</Text>;
+    return (
+      <View className="gap-4">
+        <Text className="text-base text-prose">{t('common.minutes.nothingSaid')}</Text>
+        <GhostButton label={t('common.minutes.generate')} disabled onPress={onGenerate} />
+      </View>
+    );
   }
 
   return (

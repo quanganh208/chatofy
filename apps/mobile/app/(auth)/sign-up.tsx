@@ -63,7 +63,10 @@ export default function SignUpScreen() {
 
   if (sent) {
     return (
-      <AuthScreen title={t('web.auth.createAccountHeading')}>
+      <AuthScreen
+        title={t('web.auth.createAccountHeading')}
+        description={t('web.auth.accountRequired')}
+      >
         <AuthForm>
           <AuthStatus message={t('web.auth.checkYourEmail')} />
           <AuthNextStep
@@ -76,7 +79,10 @@ export default function SignUpScreen() {
   }
 
   return (
-    <AuthScreen title={t('web.auth.createAccountHeading')}>
+    <AuthScreen
+      title={t('web.auth.createAccountHeading')}
+      description={t('web.auth.accountRequired')}
+    >
       <GoogleSignInButton onError={setError} />
 
       <AuthForm>

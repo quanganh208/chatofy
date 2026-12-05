@@ -16,7 +16,9 @@ import { validateNewPassword } from '@/auth/register-form-state';
 import { useAuth } from '@/providers/auth-provider';
 import { AuthField } from '@/components/auth/auth-field';
 import { AuthError } from '@/components/auth/auth-notice';
-import { AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/auth-screen';
+import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/auth-screen';
+import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 
 export default function ResetPasswordScreen() {
@@ -49,42 +51,48 @@ export default function ResetPasswordScreen() {
     }
   }
 
-  const title = t('web.auth.resetPasswordHeading');
+  const body = token ? (
+    <AuthForm>
+      <AuthField
+        label={t('web.auth.newPassword')}
+        requirement={{
+          text: t('web.auth.passwordRequirement', { min: String(AUTH_LIMITS.minPassword) }),
+          minLength: AUTH_LIMITS.minPassword,
+        }}
+        value={password}
+        onChangeText={setPassword}
+        maxLength={AUTH_LIMITS.maxPassword}
+        secureTextEntry
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="go"
+        onSubmitEditing={() => void submit()}
+      />
+      {error ? <AuthError message={t(error)} /> : null}
+      <AuthSubmit
+        label={t('web.auth.resetPasswordSubmit')}
+        busyLabel={t('web.auth.resetting')}
+        busy={submitting}
+        onPress={() => void submit()}
+      />
+    </AuthForm>
+  ) : (
+    <AuthError message={t('web.auth.resetLinkMissingCode')} />
+  );
 
-  if (!token) {
-    return (
-      <AuthScreen title={title}>
-        <AuthError message={t('web.auth.resetLinkMissingCode')} />
-      </AuthScreen>
-    );
-  }
-
+  // Web's page: the same heading, line and way back whether or not the link
+  // carried its token; only what sits between them changes.
   return (
-    <AuthScreen title={title} description={t('web.auth.chooseNewPassword')}>
-      <AuthForm>
-        <AuthField
-          label={t('web.auth.newPassword')}
-          requirement={{
-            text: t('web.auth.passwordRequirement', { min: String(AUTH_LIMITS.minPassword) }),
-            minLength: AUTH_LIMITS.minPassword,
-          }}
-          value={password}
-          onChangeText={setPassword}
-          maxLength={AUTH_LIMITS.maxPassword}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          returnKeyType="go"
-          onSubmitEditing={() => void submit()}
-        />
-        {error ? <AuthError message={t(error)} /> : null}
-        <AuthSubmit
-          label={t('web.auth.resetPasswordSubmit')}
-          busyLabel={t('web.auth.resetting')}
-          busy={submitting}
-          onPress={() => void submit()}
-        />
-      </AuthForm>
+    <AuthScreen
+      title={t('web.auth.resetPasswordHeading')}
+      description={t('web.auth.chooseNewPassword')}
+    >
+      {body}
+      <AuthFooter>
+        <Button variant="link" onPress={() => router.replace('/sign-in')}>
+          <Text>{t('web.auth.backToSignIn')}</Text>
+        </Button>
+      </AuthFooter>
     </AuthScreen>
   );
 }

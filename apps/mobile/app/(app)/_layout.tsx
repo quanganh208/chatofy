@@ -12,16 +12,14 @@
  * with `useImmersiveChrome`.
  */
 
-import { useEffect } from 'react';
 import type { ColorValue } from 'react-native';
-import { Tabs, useGlobalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
+import { Tabs } from 'expo-router';
 import { Ellipsis, House, Library, Mic, Video, type LucideIcon } from 'lucide-react-native';
 import type { MessageKey } from '@chatofy/i18n';
 import { Text } from '@/components/ui/text';
-import { appGuardRedirect } from '@/auth/route-guard';
+import { useSignedInGuard } from '@/auth/use-signed-in-guard';
 import { selectionTick } from '@/native/optional-native';
 import { useT } from '@/i18n/locale-provider';
-import { useAuth } from '@/providers/auth-provider';
 import { useTheme } from '@/providers/theme-provider';
 import { tabBarAppearance } from '@/ui/navigation-colors';
 import { ImmersiveChromeContext, useImmersiveChromeState } from '@/navigation/use-immersive-chrome';
@@ -79,33 +77,14 @@ const TAB_BY_NAME = new Map(TABS.map((tab) => [tab.name, tab]));
 const TAB_ICONS = new Map(TABS.map((tab) => [tab.name, tabIcon(tab.icon)]));
 
 export default function AppLayout() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const { session, isLoading } = useAuth();
   const { scheme } = useTheme();
   const t = useT();
   const bar = tabBarAppearance(scheme);
   const hiddenBar = tabBarAppearance(scheme, true).style;
   const immersive = useImmersiveChromeState();
 
-  // An effect rather than `<Redirect>`: swapping the tab navigator out from
-  // under a mounted tab crashes Fabric ("addViewAt: View already has a parent").
-  // This also covers a sign-out, or a refresh the API refuses, while a screen is open.
-  // An invite link names its token in the query; it must survive the trip to sign-in.
-  const params = useGlobalSearchParams<{ token?: string }>();
-  const search =
-    pathname === '/invite' && typeof params.token === 'string'
-      ? `token=${encodeURIComponent(params.token)}`
-      : undefined;
-  const redirect = appGuardRedirect({
-    isLoading,
-    signedIn: session !== null,
-    pathname,
-    ...(search ? { search } : {}),
-  });
-  useEffect(() => {
-    if (redirect) router.replace(redirect as Href);
-  }, [redirect, router]);
+  // A signed-out reader is sent to sign-in; the tabs stay mounted until they are gone.
+  useSignedInGuard();
 
   return (
     <ImmersiveChromeContext value={immersive}>
@@ -139,8 +118,6 @@ export default function AppLayout() {
         {TABS.map((tab) => (
           <Tabs.Screen key={tab.name} name={tab.name} />
         ))}
-        {/* Opened from an invite link, never from the bar. */}
-        <Tabs.Screen name="invite" options={{ href: null, headerShown: false }} />
       </Tabs>
     </ImmersiveChromeContext>
   );

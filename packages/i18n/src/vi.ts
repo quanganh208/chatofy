@@ -1286,6 +1286,10 @@ export const vi: Messages = {
   'mobile.auth.missingFields': 'Nhập email và mật khẩu.',
   'mobile.settings.audio.description': 'Điện thoại xử lý micro của bạn ra sao trước khi dịch.',
   'mobile.settings.audio.lockedHint': 'Điện thoại bật hoặc tắt mục này cùng với khử vọng.',
+  'mobile.settings.translationDescription':
+    'Thiết lập sẵn cho mỗi cuộc trò chuyện mới, và cách điện thoại xử lý micro của bạn.',
+  'mobile.settings.accountDescription':
+    'Ảnh đại diện, tên, email, mật khẩu và đăng nhập trên điện thoại này.',
 
   // ---- mobile.home ----
   'mobile.nav.home': 'Trang chủ',

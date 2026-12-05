@@ -141,7 +141,6 @@ export default function GeneralSettingsScreen() {
                 <Text className="text-sm text-prose">{t('common.preferences.resetNote')}</Text>
                 <GhostButton
                   label={t('common.preferences.reset')}
-                  destructive
                   onPress={() => {
                     setResetFailed(false);
                     setConfirmReset(true);

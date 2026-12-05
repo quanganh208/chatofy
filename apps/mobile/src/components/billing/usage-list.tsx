@@ -75,11 +75,13 @@ export function UsageList() {
 
   return (
     <View className="gap-4">
-      {groupByDayOf(entries, (entry) => entry.at, locale).map((day) => (
+      {groupByDayOf(
+        entries,
+        (entry) => entry.at,
+        (then) => dayHeading(then.toISOString(), locale, t),
+      ).map((day) => (
         <View key={day.key} className="gap-1">
-          <Text className="text-xs font-semibold uppercase text-muted-foreground">
-            {dayHeading(day.items[0]?.at ?? '', locale, t)}
-          </Text>
+          <Text className="text-xs font-semibold uppercase text-muted-foreground">{day.label}</Text>
           {day.items.map((entry, index) => (
             <UsageRow key={entry.id} entry={entry} last={index === day.items.length - 1} />
           ))}

@@ -1576,6 +1576,10 @@ export const en = {
   'mobile.settings.audio.description': 'What the phone does to your microphone before translating.',
   'mobile.settings.audio.lockedHint':
     'The phone turns this on and off together with echo cancellation.',
+  'mobile.settings.translationDescription':
+    'What a new conversation starts with, and what the phone does to your microphone.',
+  'mobile.settings.accountDescription':
+    'Your photo, name, email, password and sign-in on this phone.',
 
   // Buying happens on the web; the phone only links there.
 

@@ -12,6 +12,11 @@
  *
  * Joining switches the workspace to the new team, so its glossaries are what the
  * reader sees next.
+ *
+ * A screen of the root stack, not a tab: Expo Router turns a tab hidden with
+ * `href: null` into one it redirects away from, so a hidden invite tab sent every
+ * invite link to Home. Being outside the tabs, it carries its own sign-in guard,
+ * which keeps the token for the trip to sign-in.
  */
 
 import { useEffect, useState } from 'react';
@@ -32,6 +37,7 @@ import { WorkspaceTile } from '@/components/teams/workspace-tile';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 import { useAuth } from '@/providers/auth-provider';
+import { useSignedInGuard } from '@/auth/use-signed-in-guard';
 import {
   acceptRefusalOutcome,
   heldInviteAction,
@@ -70,18 +76,21 @@ const statusOf = (err: unknown) => (err instanceof ApiClientError ? err.status :
 export default function InviteScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ token?: string }>();
+  const signedIn = useSignedInGuard(
+    typeof params.token === 'string' ? `token=${encodeURIComponent(params.token)}` : undefined,
+  );
   // A link names its own token. A bare `/invite` (signing back in for an invite)
   // opens the one this phone is holding, by putting it in the address; a malformed
   // link is that link's answer and never falls back to an older invite.
-  const held = params.token === undefined ? readPendingInvite() : null;
+  const held = signedIn && params.token === undefined ? readPendingInvite() : null;
   useEffect(() => {
     if (held) router.setParams({ token: held });
   }, [held, router]);
-  if (held) return <View className="flex-1 bg-background" />;
+  if (!signedIn || held) return <View className="flex-1 bg-background" />;
 
   const token = inviteTokenFrom(params.token);
-  // A hidden tab stays mounted between visits: keyed by token, a second invite starts
-  // fresh instead of inheriting the first one's "joined" or refusal state.
+  // Keyed by token: a second invite opened over this one starts fresh instead of
+  // inheriting the first one's "joined" or refusal state.
   return <Invite key={token ?? ''} token={token} />;
 }
 
