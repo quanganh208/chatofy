@@ -10,7 +10,7 @@
  * the app to confirm a new address.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter, type Href } from 'expo-router';
 import { useAuth } from '@/providers/auth-provider';
 import { inviteTokenInNext } from '@/teams/pending-invite-entry';
@@ -28,8 +28,12 @@ export function useLeaveWhenSignedIn(next: string | undefined): { forInvite: boo
   }, [inviteToken]);
 
   const signedIn = !isLoading && session !== null;
+  // Taking the held invite parks it, so a second run would compute Home and replace
+  // over the invite: leave once per screen.
+  const leftRef = useRef(false);
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || leftRef.current) return;
+    leftRef.current = true;
     // The held invite is taken only when there is no `next`, so it is spent only by
     // the sign-in it actually steers.
     const target = safeNextPath(next, '') || takePendingInviteResumePath() || HOME_PATH;

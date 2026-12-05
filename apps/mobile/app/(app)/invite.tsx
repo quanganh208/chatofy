@@ -130,6 +130,8 @@ function Invite({ token }: { token: string | null }) {
 
   // Signing out leaves the held invite for the right account to sign in to.
   const switchAccount = () => {
+    // Parked for this account only: the one signing in or up next may be the invitee.
+    if (token) savePendingInvite(token, { unpark: true });
     setSigningOut(true);
     signOut().catch(() => setSigningOut(false));
   };

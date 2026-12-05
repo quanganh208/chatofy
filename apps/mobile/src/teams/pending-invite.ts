@@ -13,6 +13,7 @@
 
 import * as SecureStore from 'expo-secure-store';
 import {
+  entryToSave,
   inviteResumePath,
   parsePendingInvite,
   serializePendingInvite,
@@ -28,12 +29,13 @@ function read() {
   }
 }
 
-export function savePendingInvite(token: string): void {
+/** Holds `token`; `unpark` makes it resumable again (see `entryToSave`). */
+export function savePendingInvite(token: string, { unpark = false } = {}): void {
   try {
-    const held = read();
-    // The same invite opened again keeps whether it was parked.
-    const parked = held?.token === token ? held.parked : false;
-    SecureStore.setItem(KEY, serializePendingInvite({ token, savedAt: Date.now(), parked }));
+    SecureStore.setItem(
+      KEY,
+      serializePendingInvite(entryToSave(read(), token, Date.now(), unpark)),
+    );
   } catch {
     // The invite can still be opened again from its email.
   }
@@ -80,6 +82,8 @@ export function clearPendingInvite(): void {
   try {
     SecureStore.setItem(KEY, '');
   } catch {
-    // The entry still expires after 7 days.
+    // The write failed: delete instead, late but better than a spent invite steering
+    // one more sign-in.
+    void SecureStore.deleteItemAsync(KEY).catch(() => undefined);
   }
 }

@@ -38,6 +38,22 @@ export function parsePendingInvite(raw: string | null, now: number): PendingInvi
   return { token, savedAt, parked: parked === true };
 }
 
+/**
+ * The entry to store when `token` is saved over `held`. The same invite opened again
+ * keeps whether it was parked, unless `unpark` says the parking no longer applies —
+ * a wrong-account outcome parks it for the account that saw it, and signing that
+ * account out hands it, resumable again, to whoever signs in or up next.
+ */
+export function entryToSave(
+  held: PendingInviteEntry | null,
+  token: string,
+  now: number,
+  unpark = false,
+): PendingInviteEntry {
+  const parked = !unpark && held?.token === token ? held.parked : false;
+  return { token, savedAt: now, parked };
+}
+
 /** The in-app path a fresh sign-in continues to for a held invite, or null. */
 export function inviteResumePath(entry: PendingInviteEntry | null): string | null {
   if (!entry || entry.parked) return null;
