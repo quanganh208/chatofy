@@ -53,7 +53,7 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "Chatofy uses the camera in video meetings.",
+          "cameraPermission": "Chatofy uses the camera in video meetings and to scan a meeting's QR code.",
           "microphonePermission": "Chatofy uses the microphone to translate what you say."
         }
       ],
