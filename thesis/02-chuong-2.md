@@ -31,9 +31,9 @@ lần lượt); **họp video** trên trang `/conference` (mỗi người từ t
 | ------------------------ | --------------------------------------------------------------------------------------------------- |
 | Khách                    | Người chưa đăng nhập. Xem trang giới thiệu, bảng giá, đăng ký và đăng nhập.                         |
 | Người dùng               | Người đã đăng nhập. Dùng chức năng dịch, xem lịch sử, quản lý ngữ cảnh dịch và bảng thuật ngữ.      |
-| Chủ phòng họp            | Người dùng tạo phòng họp. Có thêm quyền kết thúc phòng.                                           |
+| Chủ phòng họp            | Người dùng tạo phòng họp. Có thêm quyền kết thúc phòng (hiện có ở mức API, mục 4.4.4).             |
 | Người tham gia họp       | Người dùng có đường dẫn phòng họp và đã vào phòng.                                                  |
-| Chủ nhóm / Quản trị nhóm | Người dùng sở hữu hoặc quản trị một nhóm. Mời thành viên, đổi vai trò, quản lý thư viện dùng chung. |
+| Chủ nhóm / Quản trị nhóm | Người dùng sở hữu hoặc quản trị một nhóm. Mời thành viên, quản lý thư viện dùng chung; riêng chủ nhóm được đổi vai trò, đổi tên và xoá nhóm. |
 | Thành viên nhóm          | Người dùng thuộc một nhóm. Dùng ngữ cảnh dịch và bảng thuật ngữ của nhóm trong phiên của mình.      |
 | Dịch vụ AI đám mây       | Tác nhân hệ thống: mô hình ngôn ngữ lớn bên ngoài, dùng để dịch máy, hậu biên tập và tóm tắt biên bản. |
 | Cổng thanh toán          | Tác nhân hệ thống: Polar và SePay, gửi thông báo thanh toán qua webhook.                            |
@@ -82,7 +82,7 @@ diện.
 | Nhóm                 | Yêu cầu                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Hiệu năng            | Độ trễ từ lúc dừng nói đến âm thanh dịch đầu tiên dưới 2 giây; văn bản tạm cập nhật mỗi 300 ms               |
-| Ổn định              | Hội thoại 10 phút không bị rớt; mất kết nối ngắn không làm kết thúc hội thoại                                |
+| Ổn định              | Hội thoại 10 phút không bị kết thúc và không mất lượt; mất kết nối ngắn thì tự nối lại và gửi lại lượt dang dở |
 | Chất lượng dịch      | Ít nhất 70% lượt dịch không có lỗi nghiêm trọng theo thang MQM, trên hội thoại thường ngày                   |
 | Tải đồng thời        | Một máy chủ CPU xử lý tối đa 6 lượt dịch cùng lúc; lượt vượt mức bị từ chối kèm mã lỗi, không làm chậm lượt đang chạy |
 | Chi phí              | Nhận dạng và tổng hợp tiếng nói chạy cục bộ trên CPU, không cần khoá API                                     |
@@ -213,7 +213,7 @@ chứa thư viện dùng chung (`types` với hợp đồng zod, `api-client`, `
 lượt và phát âm thanh, `i18n` ba ngôn ngữ, `ui` và `config`); `services/` chứa hai sidecar Python `local-stt` (nhận
 dạng, nhận diện ngôn ngữ, speaker embedding, khôi phục dấu câu) và `local-tts` (tổng hợp tiếng nói).
 
-API được chia thành năm service (Bảng 2.8). Từ ngày 01/12/2026, production chạy trên một cụm k3s gồm hai máy nối với
+API được chia thành năm service (mục 2.4.3). Từ ngày 01/12/2026, production chạy trên một cụm k3s gồm hai máy nối với
 nhau qua Tailscale. Máy đám mây (OCI A1, Singapore) chạy bốn service identity, workspace, billing, conference, cùng
 web, PostgreSQL và Redis. Máy tại chỗ (desktop) chạy realtime-translate cạnh hai sidecar tiếng nói, vì phần tiếng nói
 cần CPU của máy này, và đặt chung thì âm thanh không phải đi qua WAN hai lần. Mọi yêu cầu từ Internet vào qua
@@ -232,7 +232,10 @@ qua Cloudflare Realtime SFU; dịch máy và tóm tắt gọi dịch vụ đám 
 4. **Registry ngôn ngữ:** mọi cặp ngôn ngữ suy ra từ một danh sách (`packages/types/src/domain/languages.ts`).
 5. **Dùng chung mã qua package** giữa web, tiện ích và ứng dụng di động.
 
-### 2.4.3 Tổ chức service của API
+### 2.4.3 Kiến trúc microservice của API
+
+Trước ngày 01/12/2026, API là một ứng dụng NestJS nguyên khối chạy trên một máy. Nhóm tách API thành năm service theo
+kiến trúc microservice (mục 1.5.1); Bảng 2.8 liệt kê nơi chạy, module và phần dữ liệu mỗi service sở hữu.
 
 **Bảng 2.8. Các service của API NestJS**
 
@@ -246,16 +249,62 @@ qua Cloudflare Realtime SFU; dịch máy và tóm tắt gọi dịch vụ đám 
 
 _Nguồn: nhóm thực hiện._
 
-Mỗi service nằm trong `apps/api/src/services/<service>/`; mã dùng chung (bộ bảo vệ xác thực, client tới identity và
-sổ cái credit, event stream, mail, storage, Redis) nằm trong `apps/api/src/libs/`. Một service chỉ được import thư mục
-của mình và `libs`, không import service khác; quy tắc này được kiểm tra bằng ESLint và bằng một test duyệt các import
-của từng service. Các service gọi nhau qua REST nội bộ có hợp đồng zod, chủ yếu để lấy khoá công khai và thông tin
-người dùng ở identity và giữ chỗ credit ở billing. Hai sự kiện không cần chờ đi qua Redis stream: bản ghi mỗi lần gọi
-mô hình ngôn ngữ lớn gửi tới billing, và lệnh thu hồi phiên gửi tới hai service giữ socket. REST được chọn thay cho
-gRPC hay NATS vì chỉ có khoảng mười lượt gọi nội bộ với lưu lượng thấp, và một lượt dịch chỉ giữ chỗ rồi quyết toán
-credit, không gọi service khác theo từng khung âm thanh. realtime-translate cũng không đọc thư viện ngữ cảnh dịch:
-client đọc ngữ cảnh và thuật ngữ qua REST rồi gửi kèm `client.session.start`. Khi phát triển và chạy test e2e, cả năm
-service chạy chung một tiến trình, mỗi service vẫn dùng schema riêng.
+**Ranh giới service** được vạch theo dữ liệu. identity giữ tài khoản, token và khoá ký; workspace giữ lịch sử hội
+thoại, biên bản, thư viện ngữ cảnh dịch và nhóm; billing giữ sổ cái credit, thanh toán và bản ghi chi phí gọi mô hình
+ngôn ngữ lớn; conference giữ phòng họp và kênh `/ws/conference`. realtime-translate không sở hữu bảng nào: nó chỉ xử lý
+luồng âm thanh, hỏi identity để xác thực người dùng và giữ chỗ credit ở billing. realtime-translate cũng không đọc thư
+viện ngữ cảnh dịch: client đọc ngữ cảnh và thuật ngữ qua REST rồi gửi kèm `client.session.start`. Nhờ cách chia này, phần
+cần CPU của máy tại chỗ (realtime-translate và hai sidecar) tách khỏi phần phải chạy liên tục trên máy đám mây.
+
+**Tổ chức mã.** Mỗi service nằm trong `apps/api/src/services/<service>/`, có module gốc và điểm khởi chạy riêng; mã dùng
+chung (bộ bảo vệ xác thực, client tới identity và sổ cái credit, event stream, mail, storage, Redis) nằm trong
+`apps/api/src/libs/`. Một service chỉ được import thư mục của mình và `libs`, không import service khác; quy tắc này
+được kiểm tra bằng ESLint và bằng một test duyệt các import của từng service. Các service vẫn ở chung package
+`apps/api` để dùng chung một tệp khoá phụ thuộc, một Dockerfile và một lần chạy test; ranh giới được giữ bằng hai bước
+kiểm tra trên thay vì tách thành nhiều package. Mỗi service được build thành một image riêng (khoảng 185 MB) chỉ chứa
+mã của nó, và CI kiểm tra điều này (Bảng 4.3). Khi phát triển và chạy test e2e, cả năm service chạy chung một tiến
+trình, các lời gọi giữa service được nối trực tiếp trong tiến trình, và mỗi service vẫn dùng schema riêng.
+
+**Giao tiếp giữa các service** dùng cả hai dạng ở mục 1.5.1, tóm tắt trong Bảng 2.9.
+
+**Bảng 2.9. Giao tiếp giữa các service**
+
+| Dạng                | Bên gọi hoặc gửi                                    | Bên nhận                       | Nội dung                                                                                  |
+| ------------------- | --------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------- |
+| REST đồng bộ        | workspace, billing, conference, realtime-translate | identity                       | Khoá công khai để kiểm chữ ký token; thông tin người dùng                                 |
+| REST đồng bộ        | realtime-translate, conference, workspace           | billing                        | Giữ chỗ, trừ và quyết toán credit cho lượt dịch và biên bản                               |
+| Redis stream        | workspace, conference, realtime-translate           | billing                        | `llm-call.recorded`: bản ghi mỗi lần gọi mô hình ngôn ngữ lớn (mô hình, độ trễ, số token) |
+| Redis stream        | identity                                            | realtime-translate, conference | `user.sessions.revoke`: đóng các socket mở trước thời điểm thu hồi phiên                   |
+
+_Nguồn: nhóm thực hiện._
+
+Lời gọi REST dùng cho việc mà bên gọi phải chờ; hợp đồng của chúng là schema zod trong `@chatofy/types`, giống API
+công khai. REST được chọn thay cho gRPC hay NATS vì chỉ có khoảng mười lời gọi nội bộ với lưu lượng thấp, và một
+lượt dịch chỉ giữ chỗ rồi quyết toán credit, không gọi service khác theo từng khung âm thanh. Hai sự kiện trong Bảng 2.9
+đi qua Redis stream vì không được làm chậm lượt dịch và có thể đến muộn: bên gửi đặt sẵn mã bản ghi nên một sự kiện bị
+giao lại không tạo bản ghi trùng, còn lệnh thu hồi chỉ đóng các socket mở trước thời điểm thu hồi nên giao muộn vẫn
+đúng. Redis đã có sẵn để lưu refresh token nên không phải thêm thành phần mới. Mỗi bên gọi nội bộ có token riêng và chỉ
+gọi được các route được phép (mục 2.8). Lời gọi tới identity có thời hạn 1,5 giây và được thử lại một lần khi không
+nhận được trả lời; nếu cả hai lần đều không có trả lời, yêu cầu được trả 503 (socket đóng mã 1013) thay vì bị coi là
+đăng nhập sai.
+
+**Ảnh hưởng khi sự cố.** Với bản nguyên khối, mọi chức năng chạy trên một máy nên máy đó hỏng là ngừng toàn bộ.
+Bảng 2.10 cho thấy ảnh hưởng của từng loại sự cố sau khi tách.
+
+**Bảng 2.10. Ảnh hưởng khi một phần của hệ thống gặp sự cố**
+
+| Thành phần gặp sự cố         | Người dùng thấy                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Máy tại chỗ                  | `/ws/translate` bị từ chối (503); đăng nhập, lịch sử, thuật ngữ, nhóm và web vẫn chạy; họp video vẫn có hình và tiếng nhưng không có bản dịch          |
+| Mạng Tailscale giữa hai máy  | Không mở được lượt dịch mới; lượt đang chạy dừng sau lần giữ chỗ credit kế tiếp; lệnh thu hồi phiên tới máy tại chỗ muộn; chức năng trên máy đám mây vẫn chạy |
+| Máy đám mây                  | Ngừng toàn hệ thống, vì máy này giữ cơ sở dữ liệu, cổng vào từ Internet và phần điều khiển của cụm k3s                                                |
+| identity không trả lời       | Các yêu cầu cần xác thực nhận 503 cho tới khi identity hoạt động lại                                                                                  |
+
+_Nguồn: nhóm thực hiện._
+
+Hai trường hợp đầu đã được diễn tập trước khi chuyển (mục 4.5.5). Cái giá của kiến trúc này là chức năng dịch phụ thuộc
+cả hai nơi chạy, mỗi socket dịch thêm khoảng 35 ms đường mạng (Cloudflare → máy đám mây → máy tại chỗ), và việc vận
+hành gồm một cụm k3s, năm bản phát hành Helm và bốn chuỗi migration thay cho một ứng dụng.
 
 ### 2.4.4 Luồng dữ liệu một lượt dịch
 
@@ -331,7 +380,8 @@ dịch và thuật ngữ (4), nhóm (3), họp video (6), credit và thanh toán
 thể hiện các bảng nghiệp vụ chính. Hai quyết định thiết kế cần giải thích:
 
 - **Mỗi service một schema, không có khoá ngoại xuyên schema.** 27 bảng nằm trong bốn schema (identity 2, workspace
-  11, billing 8, conference 6); mỗi schema có một vai trò đăng nhập riêng, chỉ đọc được bảng của mình. Vì `User` ở
+  11, billing 8, conference 6); mỗi schema có một vai trò đăng nhập riêng, chỉ đọc được bảng của mình; realtime-translate không có vai trò nào, và
+  chỉ các pod trên máy đám mây mới kết nối được tới PostgreSQL. Vì `User` ở
   schema identity, các cột `ownerId` (và `TeamMember.userId`, `ConferenceParticipant.userId`) là cột thường, vẽ bằng nét đứt trong các hình để phân biệt với khoá ngoại thật. Mọi
   truy vấn lịch sử lọc theo `ownerId` lấy từ token đã xác thực, không theo mã do client gửi, nên không đọc được dữ liệu
   của người khác (chống lỗi tham chiếu trực tiếp đối tượng không an toàn, IDOR), và bảng lịch sử tách khỏi schema tài khoản. Cái giá là cơ sở dữ liệu không tự xoá
@@ -353,9 +403,9 @@ _Nguồn: nhóm thực hiện._
 
 _Nguồn: nhóm thực hiện._
 
-Bảng 2.9 và Bảng 2.10 mô tả các bảng nghiệp vụ chính; Bảng 2.11 tóm tắt các bảng còn lại.
+Bảng 2.11 và Bảng 2.12 mô tả các bảng nghiệp vụ chính; Bảng 2.13 tóm tắt các bảng còn lại.
 
-**Bảng 2.9. Các bảng tài khoản và hội thoại**
+**Bảng 2.11. Các bảng tài khoản và hội thoại**
 
 | Bảng             | Trường chính (kiểu)                                                                                                                                                                       | Ghi chú                                                                         |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -365,7 +415,7 @@ Bảng 2.9 và Bảng 2.10 mô tả các bảng nghiệp vụ chính; Bảng 2.1
 
 _Nguồn: nhóm thực hiện._
 
-**Bảng 2.10. Các bảng của họp video**
+**Bảng 2.12. Các bảng của họp video**
 
 | Bảng                  | Trường chính (kiểu)                                                                                                                         | Ghi chú                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -377,7 +427,7 @@ _Nguồn: nhóm thực hiện._
 
 _Nguồn: nhóm thực hiện._
 
-**Bảng 2.11. Các bảng còn lại**
+**Bảng 2.13. Các bảng còn lại**
 
 | Nhóm               | Bảng                                                                                  | Mô tả                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -400,7 +450,7 @@ sách cho phép, vì giấy phép của mô hình nhận dạng tiếng Việt c
 
 ### 2.7.1 REST API
 
-**Bảng 2.12. Các nhóm endpoint REST chính**
+**Bảng 2.14. Các nhóm endpoint REST chính**
 
 | Nhóm                | Endpoint                                                                                                                                      | Mô tả                                              | Quyền truy cập                                         |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
@@ -417,13 +467,13 @@ sách cho phép, vì giấy phép của mô hình nhận dạng tiếng Việt c
 
 _Nguồn: nhóm thực hiện._
 
-Theo Bảng 2.12, xác thực được bật mặc định: bộ bảo vệ JWT áp dụng toàn cục, và route chỉ mở cho người chưa đăng nhập
+Theo Bảng 2.14, xác thực được bật mặc định: bộ bảo vệ JWT áp dụng toàn cục, và route chỉ mở cho người chưa đăng nhập
 khi được đánh dấu công khai. Danh tính người gọi luôn lấy từ token, không bao giờ từ tham số đường dẫn hay thân yêu
 cầu. Ngoài production, API tự sinh tài liệu OpenAPI tại `/docs` từ các schema zod.
 
 ### 2.7.2 Sự kiện WebSocket
 
-**Bảng 2.13. Sự kiện WebSocket chính**
+**Bảng 2.15. Sự kiện WebSocket chính**
 
 | Kênh             | Chiều           | Sự kiện và ý nghĩa                                                                                                                                                                                                                                                                                       |
 | ---------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -434,7 +484,7 @@ cầu. Ngoài production, API tự sinh tài liệu OpenAPI tại `/docs` từ c
 
 _Nguồn: nhóm thực hiện._
 
-Trong Bảng 2.13, nội dung gửi vào `/ws/conference` được tin nhưng danh tính thì không: API ghi đè mọi trường định danh
+Trong Bảng 2.15, nội dung gửi vào `/ws/conference` được tin nhưng danh tính thì không: API ghi đè mọi trường định danh
 người nói bằng giá trị của chính socket đã gửi, nên không thể mạo danh người khác. Mọi mã lỗi của `server.error` được
 liệt kê trong `@chatofy/types`; mỗi client tự diễn đạt lỗi từ mã bằng ngôn ngữ giao diện của người dùng, ví dụ
 `turn_failed` với chi tiết `no_speech`.
@@ -473,9 +523,9 @@ liệt kê trong `@chatofy/types`; mỗi client tự diễn đạt lỗi từ m�
 
 ## 2.9 Truy vết yêu cầu
 
-Bảng 2.14 nối mỗi yêu cầu chức năng ở Bảng 2.2 với use case, kịch bản và phần thiết kế đáp ứng nó.
+Bảng 2.16 nối mỗi yêu cầu chức năng ở Bảng 2.2 với use case, kịch bản và phần thiết kế đáp ứng nó.
 
-**Bảng 2.14. Ma trận truy vết yêu cầu chức năng**
+**Bảng 2.16. Ma trận truy vết yêu cầu chức năng**
 
 | Mã  | Use case (hình)                    | Kịch bản | Service (module)                     | Giao diện lập trình                                  |
 | --- | ---------------------------------- | -------- | ------------------------------------ | ---------------------------------------------------- |
@@ -508,9 +558,10 @@ kịch bản riêng là thao tác tạo, đọc, sửa, xoá đơn giản, đã 
 
 Chương 2 đã xác định 8 tác nhân, 19 yêu cầu chức năng và 10 nhóm yêu cầu phi chức năng có cách đo, trong đó quan
 trọng nhất là độ trễ dưới 2 giây và việc chạy tiếng nói trên CPU. Kiến trúc được thiết kế theo giao diện, với hợp
-đồng zod dùng chung cho mọi ứng dụng; API chia thành năm service chạy trên cụm k3s ở hai nơi, hai sidecar tiếng nói
-chạy cục bộ và SFU của Cloudflare cho họp video. Vòng đời
-của một lượt dịch được đặc tả bằng biểu đồ trạng thái; cơ sở dữ liệu 27 bảng tách bạch dữ liệu cá nhân, dữ liệu nhóm
+đồng zod dùng chung cho mọi ứng dụng. API theo kiến trúc microservice: năm service chia theo dữ liệu sở hữu,
+mỗi service một schema, gọi nhau qua REST nội bộ và Redis stream, chạy trên cụm k3s ở hai nơi sao cho máy tại chỗ hỏng
+chỉ làm mất chức năng dịch. Hai sidecar tiếng nói chạy cục bộ và SFU của Cloudflare phục vụ họp video. Vòng đời của một
+lượt dịch được đặc tả bằng biểu đồ trạng thái; cơ sở dữ liệu 27 bảng tách bạch dữ liệu cá nhân, dữ liệu nhóm
 và sổ cái credit; ma trận truy vết cho thấy mọi yêu cầu chức năng đều có phần thiết kế đáp ứng. Chương 3 trình bày
 các kỹ thuật xử lý tiếng nói và dịch, cùng các thực nghiệm dùng để chọn và tinh chỉnh chúng.
 

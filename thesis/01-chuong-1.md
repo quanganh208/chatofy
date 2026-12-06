@@ -8,8 +8,8 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
 -->
 
 Chương này giới thiệu bài toán dịch thoại thời gian thực, khảo sát một số sản phẩm hiện có, trình bày cơ sở
-lý thuyết về xử lý tiếng nói, dịch máy, truyền thông thời gian thực, và các công nghệ được dùng để xây dựng
-hệ thống Chatofy.
+lý thuyết về xử lý tiếng nói, dịch máy, truyền thông thời gian thực, kiến trúc microservice, và các công nghệ được
+dùng để xây dựng hệ thống Chatofy.
 
 ## 1.1 Bài toán dịch thoại thời gian thực
 
@@ -237,10 +237,44 @@ _Nguồn: nhóm tổng hợp._
 Trong ba mô hình ở Bảng 1.2, Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt và ứng
 dụng di động chỉ trao đổi media với SFU qua WebRTC.
 
-## 1.5 Công nghệ phát triển
+## 1.5 Kiến trúc microservice và triển khai container
+
+### 1.5.1 Kiến trúc nguyên khối và kiến trúc microservice
+
+Ứng dụng nguyên khối (_monolith_) gói mọi chức năng trong một tiến trình và triển khai một lần cho cả hệ thống. Kiến trúc
+microservice chia ứng dụng thành nhiều service nhỏ, mỗi service phụ trách một miền nghiệp vụ, chạy trong tiến trình riêng
+và giao tiếp với service khác qua mạng [31]. Mỗi service được build, triển khai và đặt lên máy chạy độc lập với các service
+còn lại, nên lỗi hay việc nâng cấp một service không buộc dừng cả hệ thống. Cái giá là hệ thống trở thành hệ phân tán: lời
+gọi giữa các service có thể chậm hoặc thất bại, dữ liệu nằm ở nhiều nơi, và việc triển khai, giám sát phức tạp hơn [32].
+Vì vậy ranh giới service thường được vạch theo dữ liệu mà mỗi miền nghiệp vụ sở hữu, sao cho phần lớn thao tác chỉ cần một
+service.
+
+**Mỗi service một cơ sở dữ liệu** (_database per service_) là mẫu thiết kế trong đó dữ liệu của một service chỉ được
+đọc và ghi qua chính service đó [33]. Mẫu này giữ các service tách rời nhau, nhưng giữa dữ liệu của hai service không còn
+khoá ngoại hay giao dịch chung; tính nhất quán giữa chúng do tầng ứng dụng đảm bảo.
+
+**Giao tiếp giữa các service** có hai dạng. Giao tiếp đồng bộ (REST qua HTTP, hoặc gRPC) dùng khi bên gọi phải có câu trả
+lời mới làm tiếp được. Giao tiếp bất đồng bộ qua hàng đợi hoặc luồng sự kiện, ví dụ Redis Streams [34], dùng khi bên gửi
+không cần chờ: bên nhận đọc sự kiện theo nhịp của mình, và sự kiện vẫn được giữ lại nếu bên nhận tạm ngừng.
+
+### 1.5.2 Container và điều phối bằng Kubernetes
+
+Container đóng gói một ứng dụng cùng các thư viện nó cần thành một image, chạy giống nhau trên mọi máy. Kubernetes [35]
+điều phối container trên một cụm nhiều máy (_node_). Đơn vị chạy nhỏ nhất là pod, gồm một hoặc vài container dùng chung
+mạng. Kubernetes đặt pod lên node theo tài nguyên còn trống và theo các ràng buộc như taint (node có taint từ chối mọi pod
+không khai báo chịu được taint đó), khởi động lại pod bị lỗi và thay dần pod cũ bằng phiên bản mới. Chính sách mạng
+(_NetworkPolicy_) quy định pod nào được gọi tới pod nào. k3s [36] là bản phân phối Kubernetes gọn nhẹ, đóng gói trong một
+tệp chạy, phù hợp với cụm nhỏ. Helm [37] gói các tệp cấu hình Kubernetes của một ứng dụng thành một chart có tham số; mỗi
+lần cài hoặc nâng cấp tạo một bản phát hành (_release_) có thể quay lại bản trước.
+
+Khi các node nằm ở những mạng khác nhau, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [38] là giao thức mạng
+riêng ảo (VPN) mã hoá mọi gói tin giữa hai máy; Tailscale dựng mạng riêng giữa nhiều máy dựa trên WireGuard. Mục 2.4.3
+và 4.1.2 trình bày cách Chatofy áp dụng các khái niệm này.
+
+## 1.6 Công nghệ phát triển
 
 Bảng 1.3 tóm tắt các công nghệ được dùng và lý do lựa chọn; chi tiết kỹ thuật tham khảo từ tài liệu chính thức
-của từng công nghệ [31]–[39].
+của từng công nghệ [39]–[48].
 
 **Bảng 1.3. Các công nghệ sử dụng**
 
@@ -263,13 +297,14 @@ của từng công nghệ [31]–[39].
 | Triển khai                       | k3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy (đám mây và tại chỗ), triển khai từng service; CI kiểm tra mọi thay đổi |
 | Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Kiểm thử đơn vị, tích hợp, e2e và trình duyệt thật; ứng dụng di động và sidecar |
 
-_Nguồn: nhóm tổng hợp từ tài liệu chính thức của các công nghệ [31]–[39]._
+_Nguồn: nhóm tổng hợp từ tài liệu chính thức của các công nghệ [39]–[48]._
 
-## 1.6 Kết luận
+## 1.7 Kết luận
 
-Chương 1 đã phát biểu bài toán, khảo sát sản phẩm hiện có và trình bày cơ sở lý thuyết. Từ khảo sát, đồ án chọn một
-luồng dịch dạng tầng, phần tiếng nói chạy cục bộ trên CPU, dùng chung cho hội thoại trực tiếp, họp video và cuộc gọi trên
-nền tảng khác; Chương 2 phân tích và thiết kế hệ thống theo hướng đó.
+Chương 1 đã phát biểu bài toán, khảo sát sản phẩm hiện có và trình bày cơ sở lý thuyết về xử lý tiếng nói, dịch máy,
+truyền thông thời gian thực và kiến trúc microservice. Từ khảo sát, đồ án chọn một luồng dịch dạng tầng, phần tiếng nói
+chạy cục bộ trên CPU, dùng chung cho hội thoại trực tiếp, họp video và cuộc gọi trên nền tảng khác; Chương 2 phân tích và
+thiết kế hệ thống theo hướng đó.
 
 <!--
 Nguồn tra cứu cho mục 1.2 (19/11/2026):

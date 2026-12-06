@@ -327,3 +327,17 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
   - Hình 4.12 nay chụp mục Chung để không lộ email; chú thích đổi theo, thêm một câu mô tả mục Chung theo ảnh.
   - Ảnh chụp ngày 28–30/11 vẫn khớp: sau 30/11 câu chữ web chỉ bị xoá các khoá không dùng.
   - Build: 88 trang, 52/52 trích dẫn, 69/69 hình và bảng được dẫn; trang 66 kiểm bằng ảnh render.
+
+## Vòng 26 (06/12/2026): xử lý kết quả rà soát độc lập, bổ sung microservice, cập nhật theo main 7fc3dbaa
+
+- Git: merge origin/main (7fc3dbaa, 30 commit, gần như toàn bộ là đợt đồng bộ giao diện ứng dụng di động với web ngày 05/12).
+- Microservice:
+  - Chương 1 thêm mục 1.5 (nguyên khối và microservice, mỗi service một cơ sở dữ liệu, giao tiếp đồng bộ và bất đồng bộ, container, Kubernetes, k3s, Helm, WireGuard). Mục 1.5–1.6 cũ thành 1.6–1.7.
+  - Thêm 8 tài liệu [31]–[38] và Command Code [48]; tài liệu cũ [31]–[39] thành [39]–[47], [40]–[52] thành [49]–[61]. Tổng 61, thứ tự lần đầu đúng.
+  - Mục 2.4.3 viết lại thành "Kiến trúc microservice của API": ranh giới theo dữ liệu, tổ chức mã, Bảng 2.9 (giao tiếp giữa service, theo `internal-route-allowlist.ts` và `service-events.ts`), Bảng 2.10 (ảnh hưởng khi sự cố, theo docs/system-architecture.md). Bảng 2.9–2.14 cũ thành 2.11–2.16.
+  - Mở đầu (đối tượng nghiên cứu), kết luận Chương 1, 2 và Kết luận chung nhắc kiến trúc microservice. Thêm VPN vào danh mục viết tắt.
+- Chống chèn lệnh: chạy bộ đo trên mô hình chính Command Code `deepseek-v4-flash-fast` (71 trường hợp × 3): 201/213 đạt, 5 lỗi nhà cung cấp, 5 bị chấm làm theo (4 lần lược bỏ câu lệnh, 1 lần dịch đủ ý nhưng thiếu từ khoá), 2 đối chứng viết số thành chữ. Viết lại mục 3.8.4, Bảng 3.16 ghi rõ là đo thời Gemini; thêm một hạn chế ở Kết luận. Kết quả thô ở `bang-chung/kiem-thu-chen-lenh-261206/`.
+- Mục 4.5.5: giải thích số 2.410/4.367 ms (đo ở client từ lệnh chốt lượt, gộp hai chiều, chỉ để so hai bản); thay "nguyên nhân chưa xác định" của lỗi 503 bằng nguyên nhân đã đo (mất gói DNS ~1,5%, musl gửi lại sau 2,5 s > 1,5 s) và bản sửa thử lại một lần (eddf828a).
+- Mục 4.4.7: ứng dụng di động nay có nghe lại bản ghi âm, xuất bản chép lời, mã QR trong phòng; còn thiếu chọn micro và nút kết thúc phòng. Hình 4.15–4.17 chụp trước đợt đồng bộ 05/12, đã ghi chú và thêm TODO chụp lại.
+- Lỗi nhỏ: Bảng 4.3 đủ 14 job; 10/4,25 "CPU logic" thay "nhân"; Kết luận 0,4–0,5 s tới token đầu; Bảng 3.1 VieNeu v3 Turbo; giải thích bootstrap 13,7/−0,3 ở 3.2.3; yêu cầu Ổn định ở Bảng 2.3 và dòng tương ứng Bảng 4.5; Bảng 2.1 chỉ chủ nhóm đổi vai trò; Bảng 2.1 ghi kết thúc phòng ở mức API; tiêu đề in đậm ở 4.5.5; dấu phẩy Lời cam đoan; ghi chú Gemini ở đoạn hạn mức 3.5.2.
+- Kiểm tra: 61/61 trích dẫn đúng thứ tự; 40 bảng, 31 hình, đánh số liên tục, đều được dẫn; mọi "mục X.Y" trỏ tới tiêu đề có thật. Build: 93 trang, 31/31 ảnh, không TODO, không ký hiệu Markdown sót. Chưa commit.

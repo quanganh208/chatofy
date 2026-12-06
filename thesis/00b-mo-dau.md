@@ -23,7 +23,8 @@ không có GPU, dùng chung cho hội thoại trực tiếp lẫn họp trực t
 ## 3. Đối tượng, phạm vi và phương pháp nghiên cứu
 
 **Đối tượng nghiên cứu** là các kỹ thuật nhận dạng và tổng hợp tiếng nói, nhận diện ngôn ngữ và người nói, dịch máy bằng
-mô hình ngôn ngữ lớn, truyền thông thời gian thực qua WebSocket và WebRTC. **Phạm vi:** trọng tâm là luồng dịch hội thoại
+mô hình ngôn ngữ lớn, truyền thông thời gian thực qua WebSocket và WebRTC, và kiến trúc microservice triển khai trên cụm
+Kubernetes. **Phạm vi:** trọng tâm là luồng dịch hội thoại
 trên web và họp video có dịch; các chức năng hỗ trợ (tài khoản, lịch sử, thuật ngữ, nhóm, credit), tiện ích Chrome và ứng
 dụng di động (đã có các chức năng chính của web nhưng mới chạy ở bản build phát triển) được trình bày ở mức thiết kế và
 giao diện. Đồ án không huấn luyện mô hình mới; đóng góp nằm ở kỹ thuật hệ thống và phương pháp đánh giá.

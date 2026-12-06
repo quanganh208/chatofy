@@ -50,7 +50,8 @@ Tunnel tới Traefik trên máy đám mây, nên không máy nào mở cổng ra
 
 _Nguồn: nhóm thực hiện._
 
-Hai sidecar tiếng nói được cấp cố định 10 nhân (STT) và 4,25 nhân (TTS), là toàn bộ CPU còn lại của máy tại chỗ, và
+Hai sidecar tiếng nói được cấp cố định 10 CPU logic (STT) và 4,25 CPU logic (TTS); i7-11700K có 8 nhân, 16 luồng, nên
+đây là toàn bộ CPU còn lại của máy tại chỗ sau realtime-translate, và
 sidecar STT được giới hạn bộ nhớ 5 GiB. Trọng số mô hình được gắn vào pod ở chế độ chỉ đọc. Máy tại chỗ được gắn taint
 `site=onprem:NoSchedule` nên chỉ nhận các pod của đường tiếng nói; mọi pod khác chạy trên máy đám mây. Mỗi pod trên máy
 đám mây đều có giới hạn bộ nhớ, tổng cộng khoảng 4 GiB, nên nếu phát sinh chi phí, máy này có thể hạ xuống 2 OCPU / 12 GB
@@ -80,6 +81,7 @@ Ngoài CI, husky, commitlint và lint-staged kiểm tra thông điệp commit v�
 
 | Job                          | Nội dung                                                                                                    |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Detect changes               | Xác định phần mã thay đổi để chỉ chạy các job liên quan                                                     |
 | Lint                         | ESLint trên mọi workspace; lỗi nếu còn vi phạm sau khi tự sửa                                               |
 | Type check                   | Kiểm tra kiểu TypeScript trên 16 tác vụ                                                                     |
 | Test                         | Kiểm thử đơn vị của 11 package qua Turborepo                                                                |
@@ -88,7 +90,8 @@ Ngoài CI, husky, commitlint và lint-staged kiểm tra thông điệp commit v�
 | Build                        | Build mọi workspace, kiểm tra sản phẩm build, thử khởi động máy chủ web                                     |
 | Extension e2e                | Build tiện ích, chạy kiểm thử trên Chromium thật bằng Playwright                                            |
 | Display ITN gates            | Kiểm tra ITN không sinh chữ số bịa trên tập VIVOS, LibriSpeech và đạt tỷ lệ chữ số đúng trên tập round-trip |
-| STT / TTS sidecar unit tests | Kiểm thử đơn vị hai sidecar Python                                                                          |
+| TTS sidecar unit tests       | Kiểm thử đơn vị sidecar tổng hợp tiếng nói (Python)                                                         |
+| STT sidecar unit tests       | Kiểm thử đơn vị sidecar nhận dạng tiếng nói (Python)                                                        |
 | Realtime replay              | Phát lại các lượt nói qua chính sách phân lượt và committer                                                 |
 | Supply chain                 | Kiểm tra chuỗi cung ứng phụ thuộc                                                                           |
 | API image                    | Build image của một service và kiểm tra image chỉ chứa mã của service đó                                   |
@@ -249,19 +252,26 @@ _Nguồn: nhóm chụp trên ứng dụng Chatofy chạy trên iPhone._
 _Nguồn: nhóm chụp trên ứng dụng Chatofy chạy trên iPhone._
 
 Hình 4.14–4.17 được chụp trên iPhone bằng bản build phát triển ngày 30/11 và 01/12/2026 (đã cắt thanh trạng thái, làm
-mờ mã cuộc họp). Ứng dụng viết bằng Expo, dùng lại các package chung với web và nói cùng giao thức `/ws/translate`,
+mờ mã cuộc họp), trước đợt đồng bộ giao diện ứng dụng di động với web ngày 05/12/2026; bố cục chung không đổi, còn
+danh sách dưới đây mô tả theo mã nguồn bản hiện tại. Ứng dụng viết bằng Expo, dùng lại các package chung với web và nói cùng giao thức `/ws/translate`,
 `/ws/conference`, nên dịch và họp trên điện thoại đi qua đúng luồng xử lý của Chương 3. Ứng dụng có năm thẻ:
 
 - **Trang chủ:** lời chào, số credit, bốn lối vào (dịch một chiều, dịch hai chiều, cuộc họp, thư viện) và ba hội
   thoại gần nhất.
 - **Dịch:** một màn có bộ chuyển chế độ một chiều và hai chiều; nút micro lớn là nút màu nhấn duy nhất; có chip ngữ
   cảnh AI và chế độ phụ đề toàn màn hình.
-- **Cuộc họp:** vào phòng bằng mã, liên kết hoặc quét mã QR trên web; lưới video, dải phụ đề, bảng trượt cho tin nhắn,
-  bản chép lời và người tham gia.
-- **Thư viện:** lịch sử theo ngày, tìm kiếm không dấu, bảng thuật ngữ cá nhân hoặc của nhóm.
+- **Cuộc họp:** vào phòng bằng mã, liên kết hoặc quét mã QR trên web; bước chuẩn bị có xem trước camera và thanh mức âm
+  micro; trong phòng có lưới video, dải phụ đề, mã QR và nút sao chép liên kết mời, bảng trượt cho tin nhắn, bản chép
+  lời và người tham gia; màn hình kết thúc có biên bản cuộc họp.
+- **Thư viện:** lịch sử theo ngày, tìm kiếm không dấu, nghe lại bản ghi âm theo từng lượt, xuất bản chép lời (TXT,
+  Markdown, SRT) hoặc bản ghi âm, bảng thuật ngữ cá nhân hoặc của nhóm.
 - **Thêm:** cài đặt, ngữ cảnh AI, nhóm, tài khoản, credit và thanh toán (thẻ hoặc VietQR).
 
-Chưa có trên điện thoại: nghe lại bản ghi âm, tải bản chép lời, và hiện mã QR trong phòng họp. Ứng dụng cần bản build
+<!-- TODO nhóm (ghi 06/12/2026): chụp lại Hình 4.15–4.17 trên bản build sau đợt đồng bộ giao diện 05/12/2026 (màn dịch,
+thư viện, phòng họp đã đổi), rồi bỏ cụm "trước đợt đồng bộ giao diện ... bản hiện tại" ở đoạn trên. -->
+
+Chưa có trên điện thoại: chọn micro (thư viện WebRTC gốc chỉ dùng micro mặc định của hệ thống) và nút kết thúc phòng cho
+chủ phòng (giống web, mục 4.4.4). Ứng dụng cần bản build
 phát triển vì các mô-đun âm thanh và WebRTC gốc không chạy trong Expo Go, và chưa được phát hành lên kho ứng dụng.
 
 ## 4.5 Kiểm thử
@@ -357,14 +367,20 @@ mức AA) cho 0 vi phạm trên 3.972 nút chữ (2.936 của trang công khai, 
 lại refresh token, đăng nhập tiện ích, xác minh token Google, thu hồi phiên khi đổi mật khẩu, vai trò nhóm, trả 404 khi
 đọc hội thoại của người khác, giới hạn lượt đồng thời): 119/119 test đạt.
 
-**Khi tách service (30/11–01/12/2026)**. Điều kiện để chuyển là độ trễ tới âm thanh đầu tiên (đo ở client, p50) không
-chậm hơn bản nguyên khối quá 100 ms. Hai bản được đo xen kẽ theo thứ tự nguyên khối, tách, tách, nguyên khối (5 bản ghi,
-mỗi bản 81 lượt, có đọc bản dịch): bản tách nhanh hơn ở mọi cặp 67–137 ms, gộp lại 2.410/4.367 ms so với 2.522/5.293 ms
-(p50/p95). Đường đi Cloudflare → Singapore → máy tại chỗ làm thời gian mạng tăng khoảng 35 ms. Trên môi trường thử trước
+**Khi tách service (30/11–01/12/2026).** Điều kiện để chuyển là độ trễ tới âm thanh đầu tiên (đo ở client, p50) không
+chậm hơn bản nguyên khối quá 100 ms. Độ trễ ở đây tính từ lúc client gửi lệnh chốt lượt tới lúc nhận khung âm thanh dịch
+đầu tiên, gồm cả hai chiều đi qua mạng, và gộp mọi lượt của cả hai chiều dịch, dù bản dịch suy đoán có được dùng lại hay
+không. Vì thời gian tới token đầu tiên của nhà cung cấp dịch có lúc lệch tới 275 ms giữa hai lần đo cách nhau 25 phút, hai
+bản được đo xen kẽ theo thứ tự nguyên khối, tách, tách, nguyên khối (5 bản ghi, mỗi bản 81 lượt, có đọc bản dịch): bản
+tách nhanh hơn ở mọi cặp 67–137 ms, gộp lại 2.410/4.367 ms so với 2.522/5.293 ms (p50/p95). Các số này chỉ dùng để so hai
+bản với nhau. Chúng không so được với mốc 2 giây hay với số 1,54 s và 2,16 s ở mục 3.5.4, vốn đo phía máy chủ, chỉ cho
+chiều Việt → Anh và tách riêng lượt dùng lại hay không dùng lại bản dịch suy đoán. Đường đi Cloudflare → Singapore → máy tại chỗ làm thời gian mạng tăng khoảng 35 ms. Trên môi trường thử trước
 khi chuyển: tắt máy tại chỗ thì mọi chức năng trừ `/ws/translate` vẫn chạy và socket dịch bị từ chối (503) trong vòng 1
 giây; mất Tailscale 10 giây không làm đứt lượt đang chạy; thu hồi phiên đóng cả hai loại socket trong 0,3–1,1 giây. Sau
-khi chuyển, một trong ba lần thử dịch có đọc bản dịch bị từ chối 503 ở bước bắt tay vì không gọi được identity; nguyên
-nhân chưa được xác định.
+khi chuyển, một trong ba lần thử dịch có đọc bản dịch bị từ chối 503 ở bước bắt tay vì không gọi được identity. Đo từ pod
+realtime-translate, khoảng 1,5% kết nối mới mất một gói DNS khi phân giải địa chỉ identity qua Tailscale, và thư viện C
+trong image chỉ gửi lại gói đó sau 2,5 giây, quá thời hạn 1,5 giây của lời gọi. Lời gọi tới identity được sửa để thử lại
+một lần khi không nhận được trả lời (mục 2.4.3).
 
 ### 4.5.6 Đối chiếu tiêu chí thành công và yêu cầu phi chức năng
 
@@ -377,7 +393,7 @@ chứng hiện có; một yêu cầu chỉ được đánh giá "Đạt" khi có
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | Độ trễ tới âm thanh dịch đầu tiên dưới 2 s      | Phòng thí nghiệm: 907 ms p50, 1.582 ms p95. Production, giọng thật: 1,54 s p50 khi dùng lại bản dịch suy đoán, 2,16 s khi không                                                                                                                  | Đạt trong phòng thí nghiệm; đạt một phần trên production |
 | Văn bản tạm cập nhật mỗi 300 ms                 | Production (mục 4.5.5): khoảng cách trung vị 332 ms, p95 442 ms                                                                                                                                                                                  | Đạt một phần (chậm hơn mục tiêu 32 ms)      |
-| Hội thoại 10 phút không bị rớt                  | Production, 601 s liên tục: hội thoại không bị kết thúc; 2 lần rớt kết nối tự nối lại sau 7,0 s và 0,6 s, 3 lượt được gửi lại và đều có bản dịch; lưu đủ 103 lượt. Phép đo cắt kết nối có chủ ý (mục 4.5.4): giữ 19/19 lượt                     | Đạt (một lần đo, giọng máy)                 |
+| Hội thoại 10 phút không kết thúc, không mất lượt | Production, 601 s liên tục: hội thoại không bị kết thúc; 2 lần rớt kết nối tự nối lại sau 7,0 s và 0,6 s, 3 lượt được gửi lại và đều có bản dịch; lưu đủ 103 lượt. Phép đo cắt kết nối có chủ ý (mục 4.5.4): giữ 19/19 lượt                     | Đạt (một lần đo, giọng máy)                 |
 | Ít nhất 70% lượt không có lỗi nghiêm trọng      | 77,8% lượt không có lỗi nghiêm trọng nào, kể cả lỗi nghe (162 lượt, 17 hội thoại). Bổ sung ngữ cảnh cho hậu biên tập giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%                                                             | Đạt                                         |
 | Tối đa 6 lượt đồng thời, vượt mức thì từ chối   | Khi chưa giới hạn nhánh họp, hai người nói trong phòng làm `/translate` bị từ chối 112/112 lượt; sau khi giới hạn nhánh họp ở 4/6, `/translate` thông 4/4 lượt trong 5 lần chạy (mục 3.9.2). Test giới hạn lượt đồng thời đạt                   | Đạt; chưa đo theo số người dùng đồng thời   |
 | Nhận dạng và tổng hợp tiếng nói chạy cục bộ     | Nhận dạng, nhận diện ngôn ngữ và tổng hợp tiếng nói chạy trên CPU của máy chủ; chỉ dịch máy và tóm tắt gọi dịch vụ đám mây (Bảng 3.1)                                                                                                            | Đạt                                         |

@@ -74,7 +74,7 @@ nội dung nghiên cứu và kết quả trong đề tài này là trung thực 
 trong các bảng biểu phục vụ cho việc phân tích, nhận xét, đánh giá được các thành viên trong nhóm thu thập từ các nguồn
 khác nhau có ghi trong phần tài liệu tham khảo hoặc lấy từ thực nghiệm.
 
-Nếu bị phát hiện có bất kỳ sự gian lận nào các thành viên trong nhóm xin hoàn toàn chịu trách nhiệm.
+Nếu bị phát hiện có bất kỳ sự gian lận nào, các thành viên trong nhóm xin hoàn toàn chịu trách nhiệm.
 
 ---
 
@@ -235,6 +235,7 @@ _(Ký và ghi rõ họ tên)_
 | TTFA        | Time to First Audio                                                              | Thời gian tới âm thanh đầu tiên                                |
 | TTS         | Text-to-Speech                                                                   | Tổng hợp tiếng nói                                             |
 | VAD         | Voice Activity Detection                                                         | Phát hiện hoạt động giọng nói                                  |
+| VPN         | Virtual Private Network                                                          | Mạng riêng ảo                                                  |
 | VPS         | Virtual Private Server                                                           | Máy chủ riêng ảo                                               |
 | WAV         | Waveform Audio File Format                                                       | Định dạng tệp âm thanh dạng sóng                               |
 | WCAG        | Web Content Accessibility Guidelines                                             | Hướng dẫn về khả năng truy cập nội dung web                    |

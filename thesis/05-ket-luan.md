@@ -15,6 +15,10 @@ tiếp, họp video và cuộc gọi qua tiện ích Chrome, và trên ứng d�
 - **Dùng chung luồng dịch:** đạt; họp video, tiện ích và ứng dụng di động dùng lại cùng luồng xử lý và package client.
 - **Thực nghiệm tái lập được:** đạt (khoảng 25 bộ đo, 8.775 test tự động). **Thử nghiệm người dùng:** chưa thực hiện.
 
+Ngoài các mục tiêu trên, API được tách thành năm service theo kiến trúc microservice, chia theo dữ liệu, mỗi service một
+schema, chạy trên cụm k3s ở hai nơi; đo xen kẽ với bản nguyên khối, bản tách không chậm hơn, và máy tại chỗ hỏng chỉ làm
+mất chức năng dịch.
+
 Về chất lượng dịch, 77,8% trong 162 lượt hội thoại thật không có lỗi nghiêm trọng, vượt mức 70% đặt ra; bổ sung ngữ cảnh
 cho hậu biên tập giảm lỗi nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%. Bài học chính: quyết định đúng thường đến từ
 đo đúng chỗ hơn là chọn mô hình mạnh hơn, như khi thứ hạng mô hình đảo ngược trên âm thanh thật, hay một cơ chế tăng tốc
@@ -22,7 +26,7 @@ qua mọi kiểm thử nhưng chưa bao giờ có hiệu lực.
 
 ## 2. Hạn chế
 
-- **Dịch máy phụ thuộc đám mây:** chưa chạy được ngoại tuyến; độ trễ chịu ảnh hưởng của nhà cung cấp (khoảng 500 ms tới
+- **Dịch máy phụ thuộc đám mây:** chưa chạy được ngoại tuyến; độ trễ chịu ảnh hưởng của nhà cung cấp (khoảng 0,4–0,5 s tới
   token đầu tiên).
 - **Giấy phép mô hình nhận dạng tiếng Việt** (CC-BY-NC-ND-4.0) chỉ cho phép dùng phi thương mại.
 - **Chưa tự nhận diện được tiếng Trung:** các cặp có tiếng Trung chỉ chạy một chiều.
@@ -32,9 +36,11 @@ qua mọi kiểm thử nhưng chưa bao giờ có hiệu lực.
 - **Họp video** dịch kém trang dịch 2,5–4,2 điểm phần trăm lỗi nghiêm trọng và bỏ bớt lượt khi nhiều người nói liên tục.
 - **Chưa kiểm chứng** họp giữa hai mạng khác nhau (Wi-Fi và 4G), tiếng vọng trên loa ngoài, thử nghiệm với người dùng
   thật, và nguyên nhân hai lần rớt WebSocket trong lần đo 10 phút (cơ chế tự nối lại giữ được mọi lượt).
+- **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng: trong bộ kiểm tra, mô hình không làm theo câu lệnh
+  bị chèn nhưng 4/208 lần lược bỏ câu lệnh đó khỏi bản dịch (mục 3.8.4).
 - **Bản ghi âm** nằm trong bucket đọc công khai, chỉ được bảo vệ bằng tên tệp ngẫu nhiên 64 bit; cần chuyển sang bucket
   riêng tư trước khi ra công chúng.
-- **Phát hành:** ứng dụng di động chạy ở bản build phát triển, chưa lên kho ứng dụng và chưa nghe lại được bản ghi âm;
+- **Phát hành:** ứng dụng di động chạy ở bản build phát triển, chưa lên kho ứng dụng;
   tiện ích Chrome chưa có trên Chrome Web Store.
 
 ## 3. Hướng phát triển
