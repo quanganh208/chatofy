@@ -147,6 +147,26 @@ describe('NativePcmRecorder', () => {
     );
   });
 
+  it('lifts quiet speech with gain control on, and passes it through untouched with it off', async () => {
+    const quiet = Array.from({ length: 1024 }, (_, i) => 0.014 * Math.sin(i / 10));
+    const peak = (samples: number[]) => Math.max(...samples.map(Math.abs));
+
+    const on = setup();
+    await on.capture.start(on.onBuffer);
+    on.recorders[0]!.deliver(quiet);
+    on.recorders[0]!.deliver(quiet);
+    assert.ok(peak(on.heard[1]!) > 0.05, `gained peak ${peak(on.heard[1]!)}`);
+
+    const off = setup('Granted', () => ({
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+    }));
+    await off.capture.start(off.onBuffer);
+    off.recorders[0]!.deliver(quiet);
+    assert.ok(Math.abs(peak(off.heard[0]!) - peak(quiet)) < 1e-6);
+  });
+
   it('hears nothing from a stopped recorder', async () => {
     const h = setup();
     await h.capture.start(h.onBuffer);
