@@ -4,10 +4,13 @@ import {
   use,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import type { Locale } from '@chatofy/i18n';
+import { forgetSignedOutAccount, type SignOutOptions } from '@/auth/forget-signed-out-account';
 import { authClient } from '@/clients/auth-client';
 import type { AuthClient, AuthMessage, AuthSession } from '@/clients/auth-client.interface';
 
@@ -17,9 +20,10 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   /** Resolves with what to tell the user; it does not sign them in. */
-  signUp: (email: string, password: string, name: string) => Promise<AuthMessage>;
-  signOut: () => Promise<void>;
-  forgotPassword: (email: string) => Promise<AuthMessage>;
+  signUp: (email: string, password: string, name: string, locale: Locale) => Promise<AuthMessage>;
+  /** Ends the session and forgets what this phone kept for the account. */
+  signOut: (options?: SignOutOptions) => Promise<void>;
+  forgotPassword: (email: string, locale: Locale) => Promise<AuthMessage>;
   verifyEmail: (token: string) => Promise<AuthMessage>;
   resetPassword: (token: string, password: string) => Promise<AuthMessage>;
   /** Changes the password; the replacement session the API answers with becomes this one. */
@@ -40,6 +44,24 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const queryClient = useQueryClient();
+  const sessionRef = useRef<AuthSession | null>(null);
+  // Set by a sign-out that hands its held invite to the next account.
+  const keepInviteRef = useRef(false);
+
+  /**
+   * Every session change goes through here. The moment a session ends — a chosen
+   * sign-out (the client clears it before its best-effort revoke) or a refresh the
+   * server refused — what this phone kept for that account is forgotten, before the
+   * sign-in screen can be used, so nothing saved after it is touched.
+   */
+  const applySession = useCallback((next: AuthSession | null) => {
+    if (sessionRef.current !== null && next === null) {
+      forgetSignedOutAccount({ keepPendingInvite: keepInviteRef.current });
+      keepInviteRef.current = false;
+    }
+    sessionRef.current = next;
+    setSession(next);
+  }, []);
 
   // Query keys do not name the account, so what one person fetched must not be
   // there for the next to sign in on this phone.
@@ -51,14 +73,14 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
     let cancelled = false;
     // Subscribed before the first read, so a refresh that ends the session (401)
     // while the store loads still signs the app out.
-    const unsubscribe = client.onAuthChange(setSession);
+    const unsubscribe = client.onAuthChange(applySession);
 
     const init = async () => {
       try {
         const stored = await client.getSession();
-        if (!cancelled) setSession(stored);
+        if (!cancelled) applySession(stored);
       } catch {
-        if (!cancelled) setSession(null);
+        if (!cancelled) applySession(null);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -69,20 +91,20 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
       cancelled = true;
       unsubscribe();
     };
-  }, [client]);
+  }, [client, applySession]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      setSession(await client.signIn(email, password));
+      applySession(await client.signIn(email, password));
     },
-    [client],
+    [client, applySession],
   );
 
   const signInWithGoogle = useCallback(
     async (idToken: string) => {
-      setSession(await client.signInWithGoogle(idToken));
+      applySession(await client.signInWithGoogle(idToken));
     },
-    [client],
+    [client, applySession],
   );
 
   /**
@@ -94,20 +116,33 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
    * after they have followed the link.
    */
   const signUp = useCallback(
-    async (email: string, password: string, name: string) => {
-      return client.signUp(email, password, name);
+    async (email: string, password: string, name: string, locale: Locale) => {
+      return client.signUp(email, password, name, locale);
     },
     [client],
   );
 
-  const signOut = useCallback(async () => {
-    await client.signOut();
-    setSession(null);
-  }, [client]);
+  const signOut = useCallback(
+    async (options?: SignOutOptions) => {
+      keepInviteRef.current = options?.keepPendingInvite ?? false;
+      try {
+        // The client clears the session and tells its listener (applySession)
+        // before the revoke round trip, so nothing here runs after a new sign-in.
+        await client.signOut();
+      } finally {
+        // A sign-out that failed must not let a later expiry keep the invite.
+        keepInviteRef.current = false;
+      }
+    },
+    [client],
+  );
 
   // These begin or finish an email flow; none of them touches the session, so they
   // pass straight through to the client.
-  const forgotPassword = useCallback((email: string) => client.forgotPassword(email), [client]);
+  const forgotPassword = useCallback(
+    (email: string, locale: Locale) => client.forgotPassword(email, locale),
+    [client],
+  );
   const verifyEmail = useCallback((token: string) => client.verifyEmail(token), [client]);
   const resetPassword = useCallback(
     (token: string, password: string) => client.resetPassword(token, password),
@@ -116,9 +151,9 @@ export function AuthProvider({ children, client = defaultClient }: AuthProviderP
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
-      setSession(await client.changePassword(currentPassword, newPassword));
+      applySession(await client.changePassword(currentPassword, newPassword));
     },
-    [client],
+    [client, applySession],
   );
 
   // Referentially stable context value — consumers only re-render when the

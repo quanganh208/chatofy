@@ -1,38 +1,45 @@
 /**
- * Email/password sign-in against the API's `POST /auth/login`. On success the
- * session is stored in secure storage and the user goes where they were headed
- * (`?next=`), or to the translate tab. Sign-in is the one accent control here.
+ * Email/password sign-in against the API's `POST /auth/login`, laid out as web's
+ * `/login`: the heading, a notice for what just happened elsewhere (an address
+ * verified, a password reset), Google, the form, then the two ways on.
+ *
+ * A session — new, or one the visitor already had — leaves at once for where they
+ * were headed (`?next=`), else a held invite, else Home. Sign-in is the one accent.
  */
 
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { type MessageKey } from '@chatofy/i18n';
-import { HOME_PATH, safeNextPath } from '@/auth/route-guard';
-import { AuthRequestError } from '@/clients/http-auth-client';
+import { signInFailure } from '@/auth/auth-error-message';
+import { useLeaveWhenSignedIn } from '@/auth/use-leave-when-signed-in';
 import { useAuth } from '@/providers/auth-provider';
 import { AuthField } from '@/components/auth/auth-field';
-import { AuthError } from '@/components/auth/auth-notice';
+import { AuthError, AuthStatus } from '@/components/auth/auth-notice';
 import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/auth-screen';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useT } from '@/i18n/locale-provider';
 
-/** Where a refused sign-in is explained; only these statuses mean something to the user. */
-function failureMessage(err: unknown): MessageKey {
-  if (err instanceof AuthRequestError) {
-    if (err.status === 401) return 'mobile.auth.invalidCredentials';
-    if (err.status === 429) return 'common.auth.tooManyAttempts';
-  }
-  return 'mobile.auth.signInFailed';
+/** What `?verified=1` and `?reset=1` say: an action that finished on another screen. */
+function noticeFor(verified: unknown, reset: unknown): MessageKey | null {
+  if (verified === '1') return 'web.auth.noticeVerified';
+  if (reset === '1') return 'web.auth.noticeReset';
+  return null;
 }
 
 export default function SignInScreen() {
   const t = useT();
   const router = useRouter();
   const { signIn } = useAuth();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next, verified, reset } = useLocalSearchParams<{
+    next?: string;
+    verified?: string;
+    reset?: string;
+  }>();
+  const { forInvite } = useLeaveWhenSignedIn(next);
+  const notice = noticeFor(verified, reset);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,20 +55,24 @@ export default function SignInScreen() {
     setError(null);
     setSubmitting(true);
     try {
+      // The new session moves the screen on (`useLeaveWhenSignedIn`).
       await signIn(email.trim(), password);
-      router.replace(safeNextPath(next, HOME_PATH) as Href);
     } catch (err) {
-      setError(failureMessage(err));
+      setError(signInFailure(err));
       setSubmitting(false);
     }
   }
 
+  const signUpHref = (next ? `/sign-up?next=${encodeURIComponent(next)}` : '/sign-up') as Href;
+
   return (
-    <AuthScreen title={t('mobile.auth.signInTitle')} description={t('web.auth.accountRequired')}>
-      <GoogleSignInButton
-        onSignedIn={() => router.replace(safeNextPath(next, HOME_PATH) as Href)}
-        onError={setError}
-      />
+    <AuthScreen
+      title={t('common.auth.signIn')}
+      description={t(forInvite ? 'web.invite.signInPrompt' : 'web.auth.accountRequired')}
+    >
+      {notice ? <AuthStatus message={t(notice)} /> : null}
+
+      <GoogleSignInButton onError={setError} />
 
       <AuthForm>
         <AuthField
@@ -72,6 +83,7 @@ export default function SignInScreen() {
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
+          invalid={error !== null}
         />
         <AuthField
           label={t('common.auth.password')}
@@ -80,6 +92,7 @@ export default function SignInScreen() {
           secureTextEntry
           autoComplete="password"
           textContentType="password"
+          invalid={error !== null}
           returnKeyType="go"
           onSubmitEditing={() => void submit()}
         />
@@ -93,19 +106,12 @@ export default function SignInScreen() {
       </AuthForm>
 
       <AuthFooter>
-        <Button variant="link" onPress={() => router.push('/forgot-password')}>
-          <Text>{t('web.auth.forgotPasswordShort')}</Text>
-        </Button>
-        <View className="flex-row flex-wrap items-center justify-center">
-          <Text variant="muted">{t('mobile.auth.noAccountPrompt')}</Text>
-          <Button
-            variant="link"
-            className="px-2"
-            onPress={() =>
-              router.push((next ? `/sign-up?next=${encodeURIComponent(next)}` : '/sign-up') as Href)
-            }
-          >
-            <Text>{t('web.auth.createAccount')}</Text>
+        <View className="w-full flex-row flex-wrap items-center justify-between gap-2">
+          <Button variant="link" className="px-0" onPress={() => router.push('/forgot-password')}>
+            <Text>{t('web.auth.forgotPasswordShort')}</Text>
+          </Button>
+          <Button variant="link" className="px-0" onPress={() => router.push(signUpHref)}>
+            <Text>{t('web.auth.createAccountHeading')}</Text>
           </Button>
         </View>
       </AuthFooter>

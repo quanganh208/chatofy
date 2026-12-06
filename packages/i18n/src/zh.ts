@@ -87,7 +87,6 @@ export const zh: Messages = {
   'common.conference.you': '你',
   // The translated voice: what others hear this speaker's translation in.
   'common.conference.translatedVoice': '译文音色',
-  'common.conference.translatedVoiceHint': '别人会用这个音色听到你的译文。',
   'common.conference.voiceFemale': '女声',
   'common.conference.voiceMale': '男声',
   'common.conference.muteMic': '静音',
@@ -95,7 +94,6 @@ export const zh: Messages = {
   'common.conference.disableCamera': '关闭摄像头',
   'common.conference.enableCamera': '打开摄像头',
   'common.conference.participants': '参会者',
-  'common.conference.cameraOff': '摄像头已关闭',
   'common.conference.rosterTitle': '会议中的人',
   'common.conference.hideRoster': '隐藏参会者',
   // Flat side region — ghost/outline controls only; Leave stays the one accent control.
@@ -125,7 +123,6 @@ export const zh: Messages = {
   // A room exists only once POST /conference created it; the socket refuses a
   // join to an id it does not know, or to a meeting its owner ended.
   'common.conference.creating': '正在创建…',
-  'common.conference.createFailed': '没能创建会议，请重试。',
   'common.conference.roomNotFound': '这个会议不存在。',
   'common.conference.roomEnded': '这场会议已经结束了。',
   // The minutes strings themselves are `common.minutes.*`: the end screen
@@ -158,6 +155,7 @@ export const zh: Messages = {
   // ---- common.auth: account-flow failures web and mobile both show ----
   'common.auth.linkExpired': '这个链接已过期或已用过，请重新获取。',
   'common.auth.tooManyAttempts': '尝试次数太多，请等一分钟再试。',
+  'common.auth.signInAgain': '你已退出登录。请重新登录后再开始翻译。',
 
   // ---- common.billing: the credits words web and mobile both show ----
   // The section and block title on web Settings › Billing and mobile settings.
@@ -1214,46 +1212,25 @@ export const zh: Messages = {
     '请打开“设置”，允许这个 App 使用摄像头和麦克风，然后重试。',
   'mobile.conference.notAuthenticated': '登录后才能加入会议。',
   // ---- mobile.conference: translation UX (subtitles, transcript, language) ----
-  'mobile.conference.sourceLanguageLocked': '这场会议的语言已固定。',
   'mobile.conference.showTranscript': '显示文字记录',
   'mobile.conference.hideTranscript': '隐藏文字记录',
   'mobile.conference.transcriptEmpty': '还没有人说话。',
   // ---- mobile.conference: in-meeting chat (translated per recipient) ----
   'mobile.conference.showChat': '显示聊天',
   'mobile.conference.hideChat': '隐藏聊天',
-  'mobile.conference.minutesGenerating': '正在总结会议…',
-  'mobile.conference.minutesEmpty': '还没有纪要。参加过会议的人都可以生成。',
-  'mobile.auth.noAccountPrompt': '还没有账号？',
   'mobile.auth.fillAllFields': '请把每一项都填上。',
   'mobile.auth.nameTooLong': '名字太长了。',
   'mobile.auth.invalidEmail': '请输入有效的邮箱。',
   'mobile.auth.passwordTooLong': '密码太长了。',
-  'mobile.auth.passwordMismatch': '两次输入的密码不一致。',
-  'mobile.auth.confirmPassword': '确认密码',
-  'mobile.auth.verifyDone': '邮箱已验证，现在可以登录了。',
-  'mobile.auth.resetDone': '密码已更改，请用新密码登录。',
-  'mobile.auth.linkMissingToken': '这个链接不完整，请从邮件里重新打开。',
   'mobile.translate.micDenied': 'Chatofy 需要麦克风才能翻译。请在“设置”里允许，然后重试。',
   'mobile.translate.micInUse': '会议正在使用麦克风。请先离开会议，再开始翻译。',
-  'mobile.translate.unheard': '未朗读',
-  'mobile.auth.signInTitle': '登录',
   'mobile.auth.missingFields': '请输入邮箱和密码。',
-  'mobile.auth.invalidCredentials': '邮箱或密码不对。',
-  'mobile.auth.signInFailed': '没能登录，请检查网络后重试。',
-  'mobile.settings.audio.voiceProcessingHint':
-    '打开或关闭手机的语音处理。关闭后，播放译文时麦克风会暂停。会议音频不受影响。',
+  'mobile.settings.audio.description': '翻译之前，手机怎么处理你的麦克风。',
   'mobile.settings.audio.lockedHint': '手机会把这一项和回声消除一起打开或关闭。',
+  'mobile.settings.translationDescription': '新对话的默认设置，以及手机怎么处理你的麦克风。',
+  'mobile.settings.accountDescription': '头像、名字、邮箱、密码，以及这部手机的登录。',
 
   // Buying happens on the web; the phone only links there.
-
-  // Account preferences on the phone's Settings.
-  'mobile.settings.sync.note': '你的翻译设置会在所有设备间同步。',
-  'mobile.settings.sync.error': '没能保存设置，正在重试…',
-  'mobile.settings.sync.refused': '这项更改没能保存，现在显示的是已保存的设置。',
-  'mobile.settings.sync.reset': '恢复默认',
-  'mobile.settings.sync.resetTitle': '恢复所有默认设置？',
-  'mobile.settings.sync.resetBody': '语言组合、音色和会议选项会在所有设备上恢复默认。',
-  'mobile.settings.sync.resetFailed': '没能恢复默认设置，请检查网络后重试。',
 
   // ---- mobile.home ----
   'mobile.nav.home': '首页',
@@ -1266,13 +1243,13 @@ export const zh: Messages = {
   'mobile.home.recentTitle': '最近',
   'mobile.home.seeAll': '查看全部',
   'mobile.home.recentEmpty': '完成一次对话后，它会显示在这里。',
-  'mobile.translate.saved': '已保存到历史记录',
-  'mobile.translate.openSaved': '查看对话',
   'mobile.translate.modeLabel': '对话模式',
   'mobile.home.oneWayHint': '一人说话，另一人阅读并收听译文。',
   'mobile.home.twoWayHint': '两人在一部手机上轮流说越南语和英语。',
   'mobile.history.share': '分享转写',
   'mobile.history.shareFailed': '没能分享转写，请重试。',
+  'mobile.history.recordingLoadFailed': '没能加载录音，请点播放重试。',
+  'mobile.history.recordingUnplayable': '这段录音无法在这部手机上播放。',
   'mobile.settings.signOutPhoneTitle': '要在这部手机上退出登录吗？',
   'mobile.settings.signOutHint': '仅在这部手机上退出登录。其他设备在登录过期前仍保持登录。',
   'mobile.settings.changePasswordHint':

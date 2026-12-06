@@ -51,6 +51,7 @@ export function VideoGrid({
           mirror
           muted={localMuted}
           videoEnabled={localVideoEnabled}
+          speaking={localTranslating}
           translating={localTranslating}
           translatingLabel={translatingLabel}
           fixedAspect={fixedAspect}

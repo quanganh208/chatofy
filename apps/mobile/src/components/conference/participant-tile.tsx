@@ -1,8 +1,11 @@
 /**
- * One person in the call: their video filling the tile, or their initial when the
- * camera is off; their name and a muted mark on a dark chip over the picture. Someone
- * speaking (a caption is live for them) gets an ink edge — the speaker is found by
- * the eye before the caption is read. A tap focuses the tile, a second returns.
+ * One person in the call: their video filling the tile, or — with no picture (camera
+ * off, or joined audio only) — their initials in the dawn ring, the pre-join look;
+ * their name and a muted mark on a dark chip over the picture. Someone speaking (a
+ * caption is live for them, or the reader while their own speech is being
+ * translated) gets a `speaking` edge, a readout like web's ring — the speaker is
+ * found by the eye before the caption is read. A tap focuses the tile, a second
+ * returns.
  */
 
 import { Pressable, View } from 'react-native';
@@ -12,6 +15,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { onVideoText, overVideo } from '@/ui/elevation';
+import { DawnInitials } from './dawn-initials';
 
 interface ParticipantTileProps {
   stream: MediaStream;
@@ -46,7 +50,8 @@ export function ParticipantTile({
   onPress,
   focusLabel,
 }: ParticipantTileProps) {
-  const initial = label.trim().charAt(0).toLocaleUpperCase() || '?';
+  // "On" is what the person asked for; a track is what is actually arriving.
+  const hasPicture = videoEnabled && stream.getVideoTracks().length > 0;
   return (
     <Pressable
       onPress={onPress}
@@ -56,16 +61,14 @@ export function ParticipantTile({
       style={fixedAspect ? ASPECT : FILL}
       className={cn(
         'overflow-hidden rounded-lg bg-muted',
-        speaking ? 'border-2 border-foreground' : 'border border-border',
+        speaking ? 'border-2 border-speaking' : 'border border-border',
       )}
     >
-      {videoEnabled ? (
+      {hasPicture ? (
         <RTCView streamURL={stream.toURL()} style={FILL} objectFit="cover" mirror={mirror} />
       ) : (
         <View className="flex-1 items-center justify-center">
-          <View className="h-20 w-20 items-center justify-center rounded-full border border-border bg-card">
-            <Text className="text-xl font-semibold">{initial}</Text>
-          </View>
+          <DawnInitials name={label} size={80} />
         </View>
       )}
 

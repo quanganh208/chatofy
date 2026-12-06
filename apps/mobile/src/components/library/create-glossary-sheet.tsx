@@ -1,7 +1,8 @@
 /**
  * New glossary, as a sheet: a name, an optional description and the language its
- * originals are spoken in. On success it opens the new glossary, where terms are added
- * next — the order web's dialog promises.
+ * originals are spoken in — the registry's first language until another is chosen, as
+ * web's dialog starts. On success it opens the new glossary, where terms are added
+ * next — the order web's dialog promises — and that page says it was created.
  */
 
 import { useState } from 'react';
@@ -9,7 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { GLOSSARY_LIMITS, LANGUAGE_CODES, type Glossary, type LanguageCode } from '@chatofy/types';
 import { saveGlossary } from '@/clients/api-client';
 import { Text } from '@/components/ui/text';
-import { useLocale, useT } from '@/i18n/locale-provider';
+import { useT } from '@/i18n/locale-provider';
 import { BottomSheet } from '@/ui/components/bottom-sheet';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
@@ -17,11 +18,6 @@ import { TextField } from '@/ui/components/text-field';
 import { LanguageChoiceField } from './language-choice-field';
 import { useWorkspace } from '@/teams/workspace-provider';
 import { glossaryKey } from '@/teams/library-keys';
-
-/** The interface language where it is a spoken language too, else English. */
-export function defaultLanguage(locale: string): LanguageCode {
-  return LANGUAGE_CODES.find((code) => code === locale) ?? 'en';
-}
 
 interface CreateGlossarySheetProps {
   visible: boolean;
@@ -31,12 +27,11 @@ interface CreateGlossarySheetProps {
 
 export function CreateGlossarySheet({ visible, onClose, onCreated }: CreateGlossarySheetProps) {
   const t = useT();
-  const { locale } = useLocale();
   const queryClient = useQueryClient();
   const { teamId } = useWorkspace();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [sourceLang, setSourceLang] = useState<LanguageCode>(() => defaultLanguage(locale));
+  const [sourceLang, setSourceLang] = useState<LanguageCode>(LANGUAGE_CODES[0]);
   // One id per glossary being made: Create pressed again after a lost answer writes the
   // same glossary again (the save is a PUT by id) instead of a second one.
   const [glossaryId, setGlossaryId] = useState(() => globalThis.crypto.randomUUID());
@@ -56,6 +51,7 @@ export function CreateGlossarySheet({ visible, onClose, onCreated }: CreateGloss
       await queryClient.invalidateQueries({ queryKey: glossaryKey(teamId) });
       setName('');
       setDescription('');
+      setSourceLang(LANGUAGE_CODES[0]);
       setGlossaryId(globalThis.crypto.randomUUID());
       onCreated(glossary);
     },

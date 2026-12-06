@@ -1,8 +1,12 @@
 /**
  * Adding or editing one glossary term: what is said, how it should come out, in which
- * language, and an optional note. Editing saves the new term first and then removes
- * the old one, as web does, so a failure halfway never loses the term — at worst both
- * are listed, and the sheet says so.
+ * language, and an optional note — web's term dialog, as a sheet. Editing saves the
+ * new term first and then removes the old one, as web does, so a failure halfway
+ * never loses the term: at worst both are listed, the sheet says so, and Try again
+ * removes the old one.
+ *
+ * Delete hands over to the screen's confirm, as web's per-term delete asks first;
+ * a saved term is said on the glossary's page once the sheet has closed.
  */
 
 import { useState } from 'react';
@@ -10,6 +14,7 @@ import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   GLOSSARY_LIMITS,
+  LANGUAGE_CODES,
   type Glossary,
   type GlossaryItem,
   type LanguageCode,
@@ -28,33 +33,43 @@ import { LanguageChoiceField } from './language-choice-field';
 
 export const termsQueryKey = (glossaryId: string) => ['glossaries', glossaryId, 'items'] as const;
 
-/** A target that differs from the glossary's own language: Vietnamese, else English. */
-function defaultTarget(source: LanguageCode): LanguageCode {
-  return source === 'vi' ? 'en' : 'vi';
-}
-
 interface TermSheetProps {
   glossary: Glossary;
   /** The term being edited; absent when adding. */
   editing: GlossaryItem | null;
   visible: boolean;
   onClose: () => void;
+  /** iOS: the sheet has finished sliding away (see `useSheetHandoff`). */
+  onDismiss?: () => void;
+  /** A term was stored; `message` is what to say on the page. */
+  onSaved: (message: string) => void;
+  /** Delete was pressed on the term being edited: the page asks first. */
+  onDelete: (item: GlossaryItem) => void;
 }
 
-export function TermSheet({ glossary, editing, visible, onClose }: TermSheetProps) {
-  // Remounted per open, so the fields start from the term (or empty) each time.
-  return visible ? <TermForm glossary={glossary} editing={editing} onClose={onClose} /> : null;
+export function TermSheet({ visible, onClose, onDismiss, editing, ...rest }: TermSheetProps) {
+  const t = useT();
+  return (
+    <BottomSheet
+      visible={visible}
+      title={editing ? t('web.glossary.editTermTitle') : t('web.glossary.addTerm')}
+      closeLabel={t('web.glossary.cancel')}
+      onClose={onClose}
+      onDismiss={onDismiss}
+    >
+      {/* Mounted per opening, so the fields start from the term (or empty) each time. */}
+      {visible ? <TermForm editing={editing} onClose={onClose} {...rest} /> : null}
+    </BottomSheet>
+  );
 }
 
 function TermForm({
   glossary,
   editing,
   onClose,
-}: {
-  glossary: Glossary;
-  editing: GlossaryItem | null;
-  onClose: () => void;
-}) {
+  onSaved,
+  onDelete,
+}: Omit<TermSheetProps, 'visible' | 'onDismiss'>) {
   const t = useT();
   const queryClient = useQueryClient();
   const { teamId } = useWorkspace();
@@ -62,7 +77,7 @@ function TermForm({
   const [translation, setTranslation] = useState(editing?.translation ?? '');
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [targetLang, setTargetLang] = useState<LanguageCode>(
-    () => editing?.targetLang ?? defaultTarget(glossary.sourceLang),
+    () => editing?.targetLang ?? LANGUAGE_CODES[0],
   );
   const [oldKept, setOldKept] = useState(false);
   // One id per form, so pressing Save again after a lost answer lands once.
@@ -72,6 +87,18 @@ function TermForm({
     await queryClient.invalidateQueries({ queryKey: termsQueryKey(glossary.id) });
     await queryClient.invalidateQueries({ queryKey: glossaryKey(teamId), exact: true });
   };
+
+  const removeOld = useMutation({
+    mutationFn: () => {
+      if (!editing) throw new Error('Nothing to replace');
+      return deleteGlossaryItem(glossary.id, editing.id, teamId);
+    },
+    onSuccess: async () => {
+      await refresh();
+      onSaved(t('web.glossary.termUpdated', { term: original.trim() }));
+      onClose();
+    },
+  });
 
   const save = useMutation({
     mutationFn: async () => {
@@ -97,32 +124,23 @@ function TermForm({
     },
     onSuccess: async (outcome) => {
       await refresh();
-      if (outcome === 'old-kept') setOldKept(true);
-      else onClose();
-    },
-  });
-
-  const remove = useMutation({
-    mutationFn: () => {
-      if (!editing) throw new Error('Nothing to delete');
-      return deleteGlossaryItem(glossary.id, editing.id, teamId);
-    },
-    onSuccess: async () => {
-      await refresh();
+      if (outcome === 'old-kept') {
+        setOldKept(true);
+        return;
+      }
+      const term = original.trim();
+      onSaved(
+        editing ? t('web.glossary.termUpdated', { term }) : t('web.glossary.termAdded', { term }),
+      );
       onClose();
     },
   });
 
   const ready = original.trim().length > 0 && translation.trim().length > 0;
-  const busy = save.isPending || remove.isPending;
+  const busy = save.isPending || removeOld.isPending;
 
   return (
-    <BottomSheet
-      visible
-      title={editing ? t('web.glossary.editTermTitle') : t('web.glossary.addTerm')}
-      closeLabel={t('web.glossary.cancel')}
-      onClose={onClose}
-    >
+    <>
       <Text className="text-base text-prose">{t('web.glossary.termDescription')}</Text>
       <TextField
         label={t('web.glossary.originalLabel')}
@@ -157,13 +175,17 @@ function TermForm({
         />
       ) : null}
       {oldKept ? (
-        <InlineNotice
-          tone="error"
-          message={t('web.glossary.oldTermKept', { term: original.trim() })}
-        />
-      ) : null}
-      {remove.isError ? (
-        <InlineNotice tone="error" message={t('web.glossary.termDeleteFailed')} />
+        <View className="gap-2">
+          <InlineNotice
+            tone="error"
+            message={t('web.glossary.oldTermKept', { term: editing?.original ?? original.trim() })}
+          />
+          <GhostButton
+            label={t('web.error.retry')}
+            disabled={removeOld.isPending}
+            onPress={() => removeOld.mutate()}
+          />
+        </View>
       ) : null}
       <View className="gap-2">
         <PrimaryButton
@@ -183,12 +205,12 @@ function TermForm({
         {editing ? (
           <GhostButton
             destructive
-            label={remove.isPending ? t('web.glossary.deleting') : t('web.glossary.delete')}
+            label={t('web.glossary.delete')}
             disabled={busy}
-            onPress={() => remove.mutate()}
+            onPress={() => onDelete(editing)}
           />
         ) : null}
       </View>
-    </BottomSheet>
+    </>
   );
 }

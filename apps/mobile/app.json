@@ -53,14 +53,14 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "Chatofy uses the camera in video meetings.",
-          "microphonePermission": "Chatofy uses the microphone in video meetings."
+          "cameraPermission": "Chatofy uses the camera in video meetings and to scan a meeting's QR code.",
+          "microphonePermission": "Chatofy uses the microphone to translate what you say."
         }
       ],
       [
         "react-native-audio-api",
         {
-          "iosMicrophonePermission": "Chatofy uses the microphone to translate your speech in video meetings."
+          "iosMicrophonePermission": "Chatofy uses the microphone to translate what you say."
         }
       ],
       "expo-secure-store",
@@ -77,11 +77,12 @@
         {
           "photosPermission": "Chatofy uses your photos to set your profile picture.",
           "cameraPermission": "Chatofy uses the camera in video meetings and to scan a meeting's QR code.",
-          "microphonePermission": false
+          "microphonePermission": "Chatofy uses the microphone to translate what you say."
         }
       ],
       ["expo-screen-orientation", { "initialOrientation": "PORTRAIT_UP" }],
       "expo-localization",
+      ["expo-audio", { "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
       [
         "expo-font",
         {

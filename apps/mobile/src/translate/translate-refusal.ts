@@ -21,17 +21,24 @@ export function ranOneWayInstead(asked: boolean, granted: SessionLanguageMode | 
 }
 
 /**
- * The words for a failed start or a dropped run. A microphone permission refusal
- * arrives as a plain error from the native recorder (`microphone permission not
- * granted (Denied)`) inside a failed start, so it is recognised by that text;
- * everything else by its code.
+ * The words for a failed start or a dropped run. A microphone fault arrives as a plain
+ * error from the native recorder inside a failed start, so it is recognised by its
+ * text, the way web maps a browser's `DOMException` name: a refused permission
+ * (`microphone permission not granted (Denied)`), no input to open, or a recorder that
+ * could not start on a microphone that exists — another app holds it. Everything else
+ * by its code.
  */
 export function startFailureKey(
   message: string,
   cause: RealtimeErrorCause | undefined,
 ): MessageKey {
-  if (cause?.code === 'start_failed' && /permission not granted/i.test(message)) {
-    return 'mobile.translate.micDenied';
+  if (cause?.code === 'start_failed') {
+    if (/permission not granted/i.test(message)) return 'mobile.translate.micDenied';
+    if (/recorder start failed/i.test(message)) {
+      return /no (input|device|microphone)|not found|unavailable/i.test(message)
+        ? 'web.translate.micNotFound'
+        : 'web.translate.micBusy';
+    }
   }
   return realtimeErrorKey(cause);
 }

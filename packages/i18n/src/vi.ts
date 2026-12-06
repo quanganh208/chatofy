@@ -99,7 +99,6 @@ export const vi: Messages = {
   'common.conference.you': 'Bạn',
   // The translated voice: what others hear this speaker's translation in.
   'common.conference.translatedVoice': 'Giọng đọc bản dịch',
-  'common.conference.translatedVoiceHint': 'Người khác nghe bản dịch lời bạn bằng giọng đọc này.',
   'common.conference.voiceFemale': 'Nữ',
   'common.conference.voiceMale': 'Nam',
   'common.conference.muteMic': 'Tắt micro',
@@ -107,7 +106,6 @@ export const vi: Messages = {
   'common.conference.disableCamera': 'Tắt camera',
   'common.conference.enableCamera': 'Bật camera',
   'common.conference.participants': 'Người tham gia',
-  'common.conference.cameraOff': 'Camera đang tắt',
   'common.conference.rosterTitle': 'Trong cuộc họp',
   'common.conference.hideRoster': 'Ẩn người tham gia',
   'common.conference.chatTitle': 'Tin nhắn',
@@ -129,7 +127,6 @@ export const vi: Messages = {
   'common.conference.translating': 'Đang dịch…',
   'common.conference.reconnecting': 'Đang kết nối lại ({attempt}/{cap})…',
   'common.conference.creating': 'Đang tạo…',
-  'common.conference.createFailed': 'Chưa tạo được cuộc họp. Bạn thử lại nhé.',
   'common.conference.roomNotFound': 'Không có cuộc họp này.',
   'common.conference.roomEnded': 'Cuộc họp này đã kết thúc.',
   'common.conference.endedTitle': 'Cuộc họp đã kết thúc',
@@ -163,6 +160,7 @@ export const vi: Messages = {
   // ---- common.auth ----
   'common.auth.linkExpired': 'Liên kết này đã hết hạn hoặc đã dùng rồi. Bạn xin liên kết mới nhé.',
   'common.auth.tooManyAttempts': 'Bạn thử nhiều lần quá. Đợi một phút rồi thử lại nhé.',
+  'common.auth.signInAgain': 'Bạn đã bị đăng xuất. Đăng nhập lại để bắt đầu dịch nhé.',
 
   // ---- common.billing ----
   'common.billing.title': 'Điểm và gói',
@@ -1272,46 +1270,26 @@ export const vi: Messages = {
     'Bạn mở Cài đặt, cho phép ứng dụng dùng camera và micro, rồi thử lại nhé.',
   'mobile.conference.notAuthenticated': 'Bạn đăng nhập để vào cuộc họp nhé.',
   // ---- mobile.conference: giao diện dịch (phụ đề, bản chép lời, ngôn ngữ) ----
-  'mobile.conference.sourceLanguageLocked': 'Ngôn ngữ đã cố định cho cuộc họp này.',
   'mobile.conference.showTranscript': 'Hiện bản chép lời',
   'mobile.conference.hideTranscript': 'Ẩn bản chép lời',
   'mobile.conference.transcriptEmpty': 'Chưa ai nói gì.',
   // ---- mobile.conference: in-meeting chat (translated per recipient) ----
   'mobile.conference.showChat': 'Hiện tin nhắn',
   'mobile.conference.hideChat': 'Ẩn tin nhắn',
-  'mobile.conference.minutesGenerating': 'Đang tóm tắt cuộc họp…',
-  'mobile.conference.minutesEmpty': 'Chưa có biên bản. Ai đã dự cuộc họp cũng tạo được biên bản.',
-  'mobile.auth.noAccountPrompt': 'Chưa có tài khoản?',
   'mobile.auth.fillAllFields': 'Điền đủ các ô.',
   'mobile.auth.nameTooLong': 'Tên này dài quá.',
   'mobile.auth.invalidEmail': 'Nhập email hợp lệ.',
   'mobile.auth.passwordTooLong': 'Mật khẩu này dài quá.',
-  'mobile.auth.passwordMismatch': 'Hai mật khẩu chưa khớp.',
-  'mobile.auth.confirmPassword': 'Nhập lại mật khẩu',
-  'mobile.auth.verifyDone': 'Đã xác minh email. Bạn đăng nhập được rồi.',
-  'mobile.auth.resetDone': 'Đã đổi mật khẩu. Bạn đăng nhập bằng mật khẩu mới nhé.',
-  'mobile.auth.linkMissingToken': 'Liên kết này chưa đầy đủ. Bạn mở lại liên kết trong email nhé.',
   'mobile.translate.micDenied':
     'Chatofy cần micro để dịch. Bạn cho phép trong Cài đặt rồi thử lại nhé.',
   'mobile.translate.micInUse': 'Cuộc họp đang dùng micro. Bạn rời cuộc họp rồi bắt đầu dịch nhé.',
-  'mobile.translate.unheard': 'Không đọc thành tiếng',
-  'mobile.auth.signInTitle': 'Đăng nhập',
   'mobile.auth.missingFields': 'Nhập email và mật khẩu.',
-  'mobile.auth.invalidCredentials': 'Email hoặc mật khẩu chưa đúng.',
-  'mobile.auth.signInFailed': 'Chưa đăng nhập được. Bạn kiểm tra kết nối rồi thử lại nhé.',
-  'mobile.settings.audio.voiceProcessingHint':
-    'Bật hoặc tắt bộ xử lý giọng nói của điện thoại. Khi tắt, micro tạm dừng lúc bản dịch đang phát. Âm thanh cuộc họp không bị ảnh hưởng.',
+  'mobile.settings.audio.description': 'Điện thoại xử lý micro của bạn ra sao trước khi dịch.',
   'mobile.settings.audio.lockedHint': 'Điện thoại bật hoặc tắt mục này cùng với khử vọng.',
-
-  'mobile.settings.sync.note': 'Cài đặt dịch của bạn đồng bộ trên mọi thiết bị.',
-  'mobile.settings.sync.error': 'Chưa lưu được cài đặt. Đang thử lại…',
-  'mobile.settings.sync.refused': 'Không lưu được thay đổi này, nên đang hiện cài đặt đã lưu.',
-  'mobile.settings.sync.reset': 'Đặt lại mặc định',
-  'mobile.settings.sync.resetTitle': 'Đặt lại mọi cài đặt?',
-  'mobile.settings.sync.resetBody':
-    'Cặp ngôn ngữ, giọng đọc và tuỳ chọn cuộc họp sẽ về mặc định trên mọi thiết bị.',
-  'mobile.settings.sync.resetFailed':
-    'Chưa đặt lại được cài đặt. Bạn kiểm tra kết nối rồi thử lại nhé.',
+  'mobile.settings.translationDescription':
+    'Thiết lập sẵn cho mỗi cuộc trò chuyện mới, và cách điện thoại xử lý micro của bạn.',
+  'mobile.settings.accountDescription':
+    'Ảnh đại diện, tên, email, mật khẩu và đăng nhập trên điện thoại này.',
 
   // ---- mobile.home ----
   'mobile.nav.home': 'Trang chủ',
@@ -1324,14 +1302,14 @@ export const vi: Messages = {
   'mobile.home.recentTitle': 'Gần đây',
   'mobile.home.seeAll': 'Xem tất cả',
   'mobile.home.recentEmpty': 'Hội thoại sẽ hiện ở đây sau khi bạn kết thúc một cuộc.',
-  'mobile.translate.saved': 'Đã lưu vào lịch sử',
-  'mobile.translate.openSaved': 'Xem hội thoại',
   'mobile.translate.modeLabel': 'Chế độ trò chuyện',
   'mobile.home.oneWayHint': 'Một người nói, người kia đọc và nghe bản dịch.',
   'mobile.home.twoWayHint':
     'Hai người nói luân phiên trên một điện thoại, bằng tiếng Việt và tiếng Anh.',
   'mobile.history.share': 'Chia sẻ bản chép lời',
   'mobile.history.shareFailed': 'Chưa chia sẻ được bản chép lời. Bạn thử lại nhé.',
+  'mobile.history.recordingLoadFailed': 'Chưa tải được bản ghi âm. Bạn bấm phát để thử lại nhé.',
+  'mobile.history.recordingUnplayable': 'Bản ghi âm này không phát được trên điện thoại này.',
   'mobile.settings.signOutPhoneTitle': 'Đăng xuất khỏi điện thoại này?',
   'mobile.settings.signOutHint':
     'Chỉ đăng xuất trên điện thoại này. Các thiết bị khác vẫn đăng nhập đến khi phiên của chúng hết hạn.',

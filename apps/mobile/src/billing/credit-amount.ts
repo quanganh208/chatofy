@@ -31,12 +31,52 @@ export function creditSign(credits: number): string {
   return '';
 }
 
-/** A reset date or a usage row's day, e.g. "Dec 1, 2026". An unreadable value is shown as sent. */
+/**
+ * A reset date or a usage day, e.g. "Dec 1, 2026" — web's `formatDay`, whose month is
+ * written out in Vietnamese and short elsewhere. An unreadable value is shown as sent.
+ */
 export function creditDate(iso: string, locale = 'en'): string {
   const at = Date.parse(iso);
   return Number.isNaN(at)
     ? iso
-    : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(
-        at,
-      );
+    : new Intl.DateTimeFormat(locale, {
+        month: locale === 'vi' ? 'long' : 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }).format(at);
+}
+
+/**
+ * Which of web's two worded usage headings a day takes — today or yesterday in local
+ * time — or null for a day written as its date.
+ */
+export function usageDayWord(iso: string, now: Date = new Date()): 'today' | 'yesterday' | null {
+  const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) return null;
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const ago = Math.round((start(now) - start(then)) / 86_400_000);
+  return ago === 0 ? 'today' : ago === 1 ? 'yesterday' : null;
+}
+
+/**
+ * A part's whole-number share of the balance for the credit bars, as web draws them:
+ * 0 when there is nothing to divide, never above 100.
+ */
+export function creditShare(part: number, whole: number): number {
+  if (!(whole > 0) || !(part > 0)) return 0;
+  return Math.min(100, Math.round((part / whole) * 100));
+}
+
+/**
+ * Whether a checkout went through, read from the balance before and after it: more
+ * credits, or Pro where there was none. The phone's in-app browser says only that it
+ * closed, not how, so this is what earns web's "Payment done" line.
+ */
+export function checkoutLanded(
+  before: { totalCredits: number; plan: string },
+  after: { totalCredits: number; plan: string },
+): boolean {
+  return (
+    after.totalCredits > before.totalCredits || (after.plan === 'pro' && before.plan !== 'pro')
+  );
 }

@@ -1,28 +1,37 @@
 /**
  * Inviting people: an email and — for the owner — the role, then Invite, the team
- * screen's one filled control. Below, invites still waiting, each with its expiry and
- * a way to withdraw it. An invite works once and lasts seven days; to resend, withdraw
+ * screen's one filled control. Below, invites still waiting, each with its expiry
+ * ("Pending · expires 21 Nov", or "Expired") and Revoke, as web lists them. An invite works once and lasts seven days; to resend, withdraw
  * and invite again, as web's note says.
  */
 
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react-native';
-import type { InviteRole, TeamSummary } from '@chatofy/types';
-import { creditDate } from '@/billing/credit-amount';
+import type { Translate } from '@chatofy/i18n';
+import type { InviteRole, TeamInvite, TeamSummary } from '@chatofy/types';
 import { createTeamInvite, listTeamInvites, revokeTeamInvite } from '@/clients/teams-api-client';
-import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useLocale, useT } from '@/i18n/locale-provider';
 import { canInviteAdmin } from '@/teams/team-permissions';
 import { ROLE_KEY, refusalKey } from '@/teams/team-copy';
+import { GhostButton } from '@/ui/components/ghost-button';
 import { InlineNotice } from '@/ui/components/inline-notice';
 import { PrimaryButton } from '@/ui/components/primary-button';
 import { TextField } from '@/ui/components/text-field';
 
 const invitesKey = (teamId: string) => ['teams', teamId, 'invites'] as const;
+
+/** Web's `inviteStatus`: the expiry as day and month, or plain "pending" if unreadable. */
+function inviteStatus(invite: TeamInvite, locale: string, t: Translate): string {
+  if (invite.status === 'expired') return t('web.team.inviteExpired');
+  const expires = Date.parse(invite.expiresAt);
+  if (Number.isNaN(expires)) return t('web.team.invitePending');
+  return t('web.team.invitePendingUntil', {
+    date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(expires),
+  });
+}
 
 export function TeamInvites({ team }: { team: TeamSummary }) {
   const t = useT();
@@ -99,6 +108,12 @@ export function TeamInvites({ team }: { team: TeamSummary }) {
       />
       <Text className="text-sm text-prose">{t('web.team.inviteNote')}</Text>
 
+      {invites.isError && !invites.data ? (
+        <View className="gap-2">
+          <InlineNotice tone="error" message={t('web.team.loadFailed')} />
+          <GhostButton label={t('web.team.retry')} onPress={() => void invites.refetch()} />
+        </View>
+      ) : null}
       {invites.data && invites.data.invites.length > 0 ? (
         <View className="rounded-lg border border-border">
           {invites.data.invites.map((entry, index, all) => (
@@ -106,22 +121,16 @@ export function TeamInvites({ team }: { team: TeamSummary }) {
               key={entry.id}
               className={
                 index < all.length - 1
-                  ? 'min-h-14 flex-row items-center gap-2 border-b border-border px-4 py-2'
-                  : 'min-h-14 flex-row items-center gap-2 px-4 py-2'
+                  ? 'min-h-14 flex-row items-center gap-2 border-b border-border py-2 pl-4 pr-2'
+                  : 'min-h-14 flex-row items-center gap-2 py-2 pl-4 pr-2'
               }
             >
               <View className="flex-1 gap-1">
                 <Text className="text-base" numberOfLines={1}>
                   {entry.email}
                 </Text>
-                <Text className="text-sm text-prose">
-                  {`${t(ROLE_KEY[entry.role])} · ${
-                    entry.status === 'expired'
-                      ? t('web.team.inviteExpired')
-                      : t('web.team.invitePendingUntil', {
-                          date: creditDate(entry.expiresAt, locale),
-                        })
-                  }`}
+                <Text className="text-sm text-muted-foreground">
+                  {inviteStatus(entry, locale, t)}
                 </Text>
               </View>
               <Pressable
@@ -129,9 +138,9 @@ export function TeamInvites({ team }: { team: TeamSummary }) {
                 disabled={revoke.isPending}
                 accessibilityRole="button"
                 accessibilityLabel={`${t('web.team.inviteRevoke')}: ${entry.email}`}
-                className="h-12 w-12 items-center justify-center rounded-full active:bg-muted"
+                className="min-h-12 items-center justify-center rounded-md px-4 active:bg-muted"
               >
-                <Icon as={X} size={18} className="text-muted-foreground" />
+                <Text className="text-base font-medium">{t('web.team.inviteRevoke')}</Text>
               </Pressable>
             </View>
           ))}

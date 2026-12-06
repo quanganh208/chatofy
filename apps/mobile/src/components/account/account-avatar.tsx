@@ -1,11 +1,11 @@
 /**
- * The account's round photo, or its first initial on the muted ground when there is
- * no photo or it fails to load. The initial is the first letter of the full name as
- * written — never a guess at a given name — or of the email when no name is set.
+ * The account's round photo, or its two initials on the muted ground when there is
+ * no photo or it fails to load — web's two-letter rule (`account/account-initials.ts`).
  */
 
 import { useState } from 'react';
 import { Image, View } from 'react-native';
+import { accountInitials } from '@/account/account-initials';
 import { Text } from '@/components/ui/text';
 
 interface AccountAvatarProps {
@@ -18,7 +18,7 @@ interface AccountAvatarProps {
 export function AccountAvatar({ name, email, avatarUrl, size = 48 }: AccountAvatarProps) {
   // Remembers which URL failed, so a new photo gets its own chance to load.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const initial = ((name ?? '').trim() || email).charAt(0).toLocaleUpperCase();
+  const initials = accountInitials(name, email);
   const box = { width: size, height: size, borderRadius: size / 2 };
 
   if (avatarUrl && failedUrl !== avatarUrl) {
@@ -35,7 +35,7 @@ export function AccountAvatar({ name, email, avatarUrl, size = 48 }: AccountAvat
   return (
     <View style={box} className="items-center justify-center border border-border bg-muted">
       <Text className={size >= 64 ? 'text-lg font-semibold' : 'text-md font-semibold'}>
-        {initial}
+        {initials}
       </Text>
     </View>
   );

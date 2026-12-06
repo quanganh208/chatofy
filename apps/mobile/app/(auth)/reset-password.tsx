@@ -1,8 +1,9 @@
 /**
  * Opened by `chatofy://reset-password?token=…`. Mailed links are web links now, so
  * this screen is reached only by a link opened by hand or from an older mail. Sets
- * the new password with that token; the API signs nobody in afterwards, so the next
- * step is sign-in. The token is never logged or stored.
+ * the new password with that token — one field, its requirement ticked as it is met,
+ * as web's form — then hands off to sign-in, which says the password changed. The
+ * API signs nobody in. The token is never logged or stored.
  */
 
 import { useState } from 'react';
@@ -14,8 +15,7 @@ import { readLinkToken } from '@/auth/deep-link-token';
 import { validateNewPassword } from '@/auth/register-form-state';
 import { useAuth } from '@/providers/auth-provider';
 import { AuthField } from '@/components/auth/auth-field';
-import { AuthNextStep } from '@/components/auth/auth-next-step';
-import { AuthError, AuthStatus } from '@/components/auth/auth-notice';
+import { AuthError } from '@/components/auth/auth-notice';
 import { AuthFooter, AuthForm, AuthScreen, AuthSubmit } from '@/components/auth/auth-screen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -29,14 +29,12 @@ export default function ResetPasswordScreen() {
   const token = readLinkToken(rawToken);
 
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [done, setDone] = useState(false);
 
   async function submit() {
     if (submitting || !token) return;
-    const problem = validateNewPassword(password, confirmPassword);
+    const problem = validateNewPassword(password);
     if (problem) {
       setError(problem);
       return;
@@ -45,82 +43,56 @@ export default function ResetPasswordScreen() {
     setSubmitting(true);
     try {
       await resetPassword(token, password);
-      setDone(true);
+      // Stays busy: the screen is replaced, and the token is already spent.
+      router.replace('/sign-in?reset=1');
     } catch (err) {
       setError(authFlowFailure('resetPassword', err));
-    } finally {
       setSubmitting(false);
     }
   }
 
-  const title = t('web.auth.resetPasswordHeading');
+  const body = token ? (
+    <AuthForm>
+      <AuthField
+        label={t('web.auth.newPassword')}
+        requirement={{
+          text: t('web.auth.passwordRequirement', { min: String(AUTH_LIMITS.minPassword) }),
+          minLength: AUTH_LIMITS.minPassword,
+        }}
+        value={password}
+        onChangeText={setPassword}
+        maxLength={AUTH_LIMITS.maxPassword}
+        secureTextEntry
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="go"
+        onSubmitEditing={() => void submit()}
+      />
+      {error ? <AuthError message={t(error)} /> : null}
+      <AuthSubmit
+        label={t('web.auth.resetPasswordSubmit')}
+        busyLabel={t('web.auth.resetting')}
+        busy={submitting}
+        onPress={() => void submit()}
+      />
+    </AuthForm>
+  ) : (
+    <AuthError message={t('web.auth.resetLinkMissingCode')} />
+  );
 
-  if (!token) {
-    return (
-      <AuthScreen title={title}>
-        <AuthForm>
-          <AuthError message={t('mobile.auth.linkMissingToken')} />
-          <AuthNextStep
-            label={t('web.auth.sendResetLink')}
-            onPress={() => router.replace('/forgot-password')}
-          />
-        </AuthForm>
-      </AuthScreen>
-    );
-  }
-
-  if (done) {
-    return (
-      <AuthScreen title={title}>
-        <AuthForm>
-          <AuthStatus message={t('mobile.auth.resetDone')} />
-          <AuthNextStep
-            label={t('common.auth.signIn')}
-            onPress={() => router.replace('/sign-in')}
-          />
-        </AuthForm>
-      </AuthScreen>
-    );
-  }
-
+  // Web's page: the same heading, line and way back whether or not the link
+  // carried its token; only what sits between them changes.
   return (
-    <AuthScreen title={title} description={t('web.auth.chooseNewPassword')}>
-      <AuthForm>
-        <AuthField
-          label={t('web.auth.newPassword')}
-          hint={t('web.auth.passwordRequirement', { min: String(AUTH_LIMITS.minPassword) })}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-        />
-        <AuthField
-          label={t('mobile.auth.confirmPassword')}
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          returnKeyType="go"
-          onSubmitEditing={() => void submit()}
-        />
-        {error ? <AuthError message={t(error)} /> : null}
-        <AuthSubmit
-          label={t('web.auth.resetPasswordSubmit')}
-          busyLabel={t('web.auth.resetting')}
-          busy={submitting}
-          onPress={() => void submit()}
-        />
-      </AuthForm>
-
-      {error === 'common.auth.linkExpired' ? (
-        <AuthFooter>
-          <Button variant="link" onPress={() => router.replace('/forgot-password')}>
-            <Text>{t('web.auth.sendResetLink')}</Text>
-          </Button>
-        </AuthFooter>
-      ) : null}
+    <AuthScreen
+      title={t('web.auth.resetPasswordHeading')}
+      description={t('web.auth.chooseNewPassword')}
+    >
+      {body}
+      <AuthFooter>
+        <Button variant="link" onPress={() => router.replace('/sign-in')}>
+          <Text>{t('web.auth.backToSignIn')}</Text>
+        </Button>
+      </AuthFooter>
     </AuthScreen>
   );
 }

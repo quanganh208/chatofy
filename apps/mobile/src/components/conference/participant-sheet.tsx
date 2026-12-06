@@ -1,20 +1,30 @@
 /**
- * Everyone in the call, as a sheet: the reader first, then each peer, with a muted
- * microphone and a camera that is off shown as crossed-out icons. A readout only.
+ * Everyone in the call, as a sheet — web's roster: the heading with the count, the
+ * reader first marked "(You)" with the language they speak, then each peer. Each row
+ * has the initials disc the tile shows with no picture, so a person looks the same in
+ * both places, then the state of their microphone and camera.
+ *
+ * The state glyphs are NAMED ("Microphone muted"), not decorative: a glyph alone tells
+ * a screen-reader user nothing about who can be heard. A muted microphone is drawn in
+ * the `live` colour so it is found at a glance in a long list. A readout only.
  */
 
 import { View } from 'react-native';
-import { MicOff, VideoOff } from 'lucide-react-native';
+import { Mic, MicOff, Video, VideoOff } from 'lucide-react-native';
 import type { Translate } from '@chatofy/i18n';
+import type { LanguageCode } from '@chatofy/types';
+import { initials } from '@/conference/initials';
 import type { PeerState } from '@/conference/use-conference-native';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { languageNameKey } from '@/translate/status-text';
 import { BottomSheet } from '@/ui/components/bottom-sheet';
 
 interface ParticipantSheetProps {
   t: Translate;
   visible: boolean;
-  localLabel: string;
+  selfName: string;
+  selfLanguage: LanguageCode;
   localMuted: boolean;
   localVideoEnabled: boolean;
   peers: Map<string, PeerState>;
@@ -24,28 +34,34 @@ interface ParticipantSheetProps {
 export function ParticipantSheet({
   t,
   visible,
-  localLabel,
+  selfName,
+  selfLanguage,
   localMuted,
   localVideoEnabled,
   peers,
   onClose,
 }: ParticipantSheetProps) {
+  const count = peers.size + 1;
   return (
     <BottomSheet
       visible={visible}
-      title={t('common.conference.rosterTitle')}
+      title={`${t('common.conference.rosterTitle')} ${count}`}
       closeLabel={t('common.conference.hideRoster')}
       onClose={onClose}
     >
       <Row
-        label={`${localLabel} · ${t('common.conference.you')}`}
+        t={t}
+        name={selfName}
+        badge={t('common.conference.you')}
+        language={t(languageNameKey(selfLanguage))}
         muted={localMuted}
         videoEnabled={localVideoEnabled}
       />
       {[...peers.entries()].map(([socketId, peer]) => (
         <Row
           key={socketId}
-          label={peer.displayName}
+          t={t}
+          name={peer.displayName}
           muted={peer.muted}
           videoEnabled={peer.videoEnabled}
         />
@@ -55,26 +71,60 @@ export function ParticipantSheet({
 }
 
 function Row({
-  label,
+  t,
+  name,
+  badge,
+  language,
   muted,
   videoEnabled,
 }: {
-  label: string;
+  t: Translate;
+  name: string;
+  badge?: string;
+  language?: string;
   muted: boolean;
   videoEnabled: boolean;
 }) {
   return (
-    <View className="min-h-14 flex-row items-center gap-4 border-b border-border">
-      <View className="h-10 w-10 items-center justify-center rounded-full border border-border bg-muted">
-        <Text className="text-base font-semibold">
-          {label.trim().charAt(0).toLocaleUpperCase()}
-        </Text>
+    <View className="min-h-14 flex-row items-center gap-4 border-b border-border py-2">
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        className="h-10 w-10 items-center justify-center rounded-full bg-muted"
+      >
+        <Text className="text-sm font-semibold">{initials(name) || '?'}</Text>
       </View>
-      <Text className="flex-1 text-base" numberOfLines={1}>
-        {label}
-      </Text>
-      {muted ? <Icon as={MicOff} size={18} className="text-muted-foreground" /> : null}
-      {videoEnabled ? null : <Icon as={VideoOff} size={18} className="text-muted-foreground" />}
+      <View className="flex-1 gap-1">
+        <View className="flex-row items-baseline gap-1">
+          <Text className="shrink text-base" numberOfLines={1}>
+            {name}
+          </Text>
+          {badge ? <Text className="text-sm text-muted-foreground">({badge})</Text> : null}
+        </View>
+        {language ? (
+          <Text className="text-sm text-muted-foreground" numberOfLines={1}>
+            {language}
+          </Text>
+        ) : null}
+      </View>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={muted ? t('web.conference.micOff') : t('web.conference.micOn')}
+      >
+        <Icon
+          as={muted ? MicOff : Mic}
+          size={18}
+          className={muted ? 'text-live' : 'text-muted-foreground'}
+        />
+      </View>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={videoEnabled ? t('web.conference.camOn') : t('web.conference.camOff')}
+      >
+        <Icon as={videoEnabled ? Video : VideoOff} size={18} className="text-muted-foreground" />
+      </View>
     </View>
   );
 }

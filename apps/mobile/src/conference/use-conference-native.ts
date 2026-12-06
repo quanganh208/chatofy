@@ -21,15 +21,19 @@ import {
   conferenceRoomIdSchema,
 } from '@chatofy/types/events';
 import type { ConferenceChatMessage, ConferenceIceServer } from '@chatofy/types/events';
-import type { LanguageCode, MicProcessing, VoiceGender } from '@chatofy/types/domain';
+import type { LanguageCode, MicProcessing } from '@chatofy/types/domain';
 import { NativeTranslationAudioSink } from './native-audio-playback';
-import type { ConferenceCascadeLeg, ConferenceLegEndReason } from '@chatofy/realtime-client';
+import type {
+  ConferenceCascadeLeg,
+  ConferenceLegEndReason,
+  ConferenceLegVoice,
+} from '@chatofy/realtime-client';
 import {
   createNativeConferenceLeg,
   drainLegThenClose,
   releaseCapture,
 } from './conference-cascade-leg-native';
-import { micLock } from '@/translate/mic-lock';
+import { conferenceMic, newConferenceMicHolder } from './conference-mic-holders';
 import { NativeAudioCapture } from './native-audio-capture';
 import { PeerLanguages, peerSourceLanguage } from './conference-room-peer-language';
 import { CONFERENCE_WS_URL } from './conference-config';
@@ -121,11 +125,17 @@ function isJoinReply(data: unknown): data is JoinReply {
 
 /**
  * Camera + mic, falling back to mic only when the camera is refused or absent.
- * Returns null when even the mic is refused.
+ * Returns null when even the mic is refused. `cameraId` is the camera picked
+ * before joining; absent is the platform's default (the front camera).
  */
-async function acquireLocalMedia(): Promise<{ stream: MediaStream; audioOnly: boolean } | null> {
+async function acquireLocalMedia(
+  cameraId: string | undefined,
+): Promise<{ stream: MediaStream; audioOnly: boolean } | null> {
   try {
-    const stream = (await mediaDevices.getUserMedia({ audio: true, video: true })) as MediaStream;
+    const stream = (await mediaDevices.getUserMedia({
+      audio: true,
+      video: cameraId ? { deviceId: cameraId } : true,
+    })) as MediaStream;
     return { stream, audioOnly: false };
   } catch (mediaErr) {
     const name = (mediaErr as Error).name;
@@ -150,8 +160,13 @@ export function useConferenceNative(
   options: {
     displayName: string;
     sourceLanguage: LanguageCode;
-    /** The translated voice others hear this speaker in; chosen in the lobby. */
-    voiceGender: VoiceGender;
+    /**
+     * The voice others hear this speaker's translation in: the account's voice
+     * setup (gender and speed, written by the pre-join screen), read at join.
+     */
+    voice: ConferenceLegVoice;
+    /** The camera picked before joining; absent is the platform default. */
+    cameraId?: string;
     getToken: () => Promise<string>;
     /**
      * The processing chain the translation recorder opens with, read at each
@@ -164,7 +179,7 @@ export function useConferenceNative(
     startCameraOff?: boolean;
   },
 ): UseConferenceReturn {
-  const { displayName, sourceLanguage, voiceGender, getToken, micProcessing } = options;
+  const { displayName, sourceLanguage, voice, cameraId, getToken, micProcessing } = options;
   const startMuted = options.startMuted ?? false;
   const startCameraOff = options.startCameraOff ?? false;
 
@@ -183,6 +198,9 @@ export function useConferenceNative(
   const [chatNotice, setChatNotice] = useState<ChatRefusal | undefined>(undefined);
 
   const wsRef = useRef<WebSocket | null>(null);
+  /** This call's own hold on the microphone, apart from a draining call or a pre-join meter. */
+  const [micHolder] = useState(() => newConferenceMicHolder('call'));
+  const micHolderRef = useRef(micHolder);
   /** Ordered per-speaker TTS playback sink; created on join, closed on leave. */
   const audioSinkRef = useRef<NativeTranslationAudioSink | null>(null);
   /** This speaker's translation (mic → /ws/translate cascade → broadcast). */
@@ -280,7 +298,7 @@ export function useConferenceNative(
       reconnectAttemptRef.current = 0;
       setReconnectAttempt(0);
       teardownMediaResources();
-      releaseCapture(captureRef.current);
+      releaseCapture(captureRef.current, micHolderRef.current);
       captureRef.current = null;
       const ws = wsRef.current;
       wsRef.current = null;
@@ -385,7 +403,7 @@ export function useConferenceNative(
         // since then has queued its own subscribe, and a duplicate pulls nothing.
         if (joinResp.peers.some((peer) => peer.published)) subscriber.subscribe();
 
-        const media = await acquireLocalMedia();
+        const media = await acquireLocalMedia(cameraId);
         if (!isCurrent()) {
           media?.stream.getTracks().forEach((t) => t.stop());
           return;
@@ -421,17 +439,18 @@ export function useConferenceNative(
         // webrtc) must not drop the video call — translation just doesn't start.
         try {
           // One microphone owner at a time: translation on the translate tab holds it
-          // while it runs. The call carries on without translating if it does.
-          if (!micLock.acquire('conference')) {
+          // while it runs. The call carries on without translating if it does. The
+          // capture exists before the hold, so every hold has a capture to release it with.
+          captureRef.current ??= new NativeAudioCapture(micProcessing);
+          if (!conferenceMic.acquire(micHolderRef.current)) {
             throw new Error('the microphone is in use by the translate screen');
           }
-          captureRef.current ??= new NativeAudioCapture(micProcessing);
           const leg = createNativeConferenceLeg({
             confWs: ws,
             capture: captureRef.current,
             getToken,
             sourceLanguage,
-            voiceGender,
+            voice,
             roomLanguages: peerLanguagesRef.current.values(),
             onTranslatingChange: setLocalTranslating,
             onEnded: (reason) => {
@@ -458,7 +477,8 @@ export function useConferenceNative(
       roomId,
       displayName,
       sourceLanguage,
-      voiceGender,
+      voice,
+      cameraId,
       getToken,
       micProcessing,
       onTrack,
@@ -549,7 +569,7 @@ export function useConferenceNative(
     wsRef.current = null;
     const capture = captureRef.current;
     captureRef.current = null;
-    drainLegThenClose(leg, ws, capture);
+    drainLegThenClose(leg, ws, capture, micHolderRef.current);
     localMutedRef.current = false;
     localVideoEnabledRef.current = true;
     pausedForBackgroundRef.current = false;
@@ -634,7 +654,7 @@ export function useConferenceNative(
       pubPcRef.current?.close();
       audioSinkRef.current?.close();
       audioSinkRef.current = null;
-      drainLegThenClose(legRef.current, wsRef.current, captureRef.current);
+      drainLegThenClose(legRef.current, wsRef.current, captureRef.current, micHolderRef.current);
       captureRef.current = null;
       legRef.current = null;
       wsRef.current = null;

@@ -15,11 +15,12 @@ import {
   pushedCaptureDeps,
   type ConferenceCascadeLeg,
   type ConferenceLegEndReason,
+  type ConferenceLegVoice,
 } from '@chatofy/realtime-client';
-import type { LanguageCode, VoiceGender } from '@chatofy/types/domain';
+import type { LanguageCode } from '@chatofy/types/domain';
 import type { NativeAudioCapture } from './native-audio-capture';
 import { TRANSLATE_WS_URL } from './conference-config';
-import { micLock } from '@/translate/mic-lock';
+import { conferenceMic, releaseHeldCapture } from './conference-mic-holders';
 import { send } from './conference-signaling';
 
 export interface NativeConferenceLegOptions {
@@ -30,8 +31,11 @@ export interface NativeConferenceLegOptions {
   /** Read afresh for every (re)built translate session, so a late rebuild never presents an expired token. */
   getToken: () => Promise<string>;
   sourceLanguage: LanguageCode;
-  /** Chosen in the lobby; what other participants hear this speaker's translation in. */
-  voiceGender: VoiceGender;
+  /**
+   * What other participants hear this speaker's translation in: the account's
+   * per-language voice setup, as web's leg reads it.
+   */
+  voice: ConferenceLegVoice;
   /** The languages the other participants speak; kept current via `setRoomLanguages`. */
   roomLanguages: Iterable<LanguageCode>;
   /** Drives the hook's `localTranslating` indicator. */
@@ -48,10 +52,7 @@ export interface NativeConferenceLegOptions {
   receivedSounding: () => boolean;
 }
 
-/**
- * Build (not start) a speaker leg. The voice gender is chosen in the lobby;
- * specific voices and speed are the schema defaults.
- */
+/** Build (not start) a speaker leg, speaking in the voice chosen before joining. */
 export function createNativeConferenceLeg(
   options: NativeConferenceLegOptions,
 ): ConferenceCascadeLeg {
@@ -69,7 +70,7 @@ export function createNativeConferenceLeg(
       }
     },
     sourceLanguage: options.sourceLanguage,
-    voice: { voiceGender: options.voiceGender },
+    voice: options.voice,
     roomLanguages: options.roomLanguages,
     onTranslatingChange: options.onTranslatingChange,
     onEnded: options.onEnded,
@@ -89,10 +90,11 @@ export function drainLegThenClose(
   leg: ConferenceCascadeLeg | null,
   ws: WebSocket | null,
   capture: NativeAudioCapture | null,
+  holder: string,
 ): void {
   const release = (): void => {
     ws?.close();
-    releaseCapture(capture);
+    releaseCapture(capture, holder);
   };
   if (!leg) {
     release();
@@ -104,11 +106,13 @@ export function drainLegThenClose(
     .finally(release);
 }
 
-/** The call is over: stop the microphone and give the audio session back. */
-export function releaseCapture(capture: NativeAudioCapture | null): void {
-  // The call no longer holds the microphone, whether or not a recorder was opened.
-  micLock.release('conference');
-  capture
-    ?.releaseSession()
-    .catch((err: unknown) => console.error('[conference] audio session release failed', err));
+/**
+ * The call is over: stop its microphone, and give the audio session back unless
+ * another meetings holder (the next room's pre-join meter, the next call) has the
+ * microphone by now — a left call drains for a few seconds before it gets here.
+ */
+export function releaseCapture(capture: NativeAudioCapture | null, holder: string): void {
+  releaseHeldCapture(capture, holder, conferenceMic)?.catch((err: unknown) =>
+    console.error('[conference] microphone release failed', err),
+  );
 }

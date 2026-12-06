@@ -20,6 +20,7 @@ import {
   authSessionSchema,
   authTokenSchema,
 } from '@chatofy/types/http';
+import type { Locale } from '@chatofy/i18n';
 import {
   SignedOutError,
   type AuthClient,
@@ -111,14 +112,19 @@ export class HttpAuthClient implements AuthClient {
     return session;
   }
 
-  async signUp(email: string, password: string, name: string): Promise<AuthMessage> {
+  async signUp(
+    email: string,
+    password: string,
+    name: string,
+    locale: Locale,
+  ): Promise<AuthMessage> {
     // The mailed link is a web link: the reader confirms in the browser, then signs in here.
-    const res = await this.post('/auth/register', { email, password, name });
+    const res = await this.post('/auth/register', { email, password, name, locale });
     return messageEnvelope.parse(await res.json()).data;
   }
 
-  async forgotPassword(email: string): Promise<AuthMessage> {
-    const res = await this.post('/auth/forgot-password', { email });
+  async forgotPassword(email: string, locale: Locale): Promise<AuthMessage> {
+    const res = await this.post('/auth/forgot-password', { email, locale });
     return messageEnvelope.parse(await res.json()).data;
   }
 

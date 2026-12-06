@@ -95,7 +95,6 @@ export const en = {
   'common.conference.you': 'You',
   // The translated voice: what others hear this speaker's translation in.
   'common.conference.translatedVoice': 'Translation voice',
-  'common.conference.translatedVoiceHint': 'Others hear your translation in this voice.',
   'common.conference.voiceFemale': 'Female',
   'common.conference.voiceMale': 'Male',
   'common.conference.muteMic': 'Mute microphone',
@@ -103,7 +102,6 @@ export const en = {
   'common.conference.disableCamera': 'Turn off camera',
   'common.conference.enableCamera': 'Turn on camera',
   'common.conference.participants': 'Participants',
-  'common.conference.cameraOff': 'Camera off',
   'common.conference.rosterTitle': 'In this meeting',
   'common.conference.hideRoster': 'Hide participants',
   // Flat side region — ghost/outline controls only; Leave stays the one accent control.
@@ -133,7 +131,6 @@ export const en = {
   // A room exists only once POST /conference created it; the socket refuses a
   // join to an id it does not know, or to a meeting its owner ended.
   'common.conference.creating': 'Creating…',
-  'common.conference.createFailed': 'Couldn’t create the meeting. Try again.',
   'common.conference.roomNotFound': 'This meeting doesn’t exist.',
   'common.conference.roomEnded': 'This meeting has ended.',
   // The minutes strings themselves are `common.minutes.*`: the end screen
@@ -175,6 +172,8 @@ export const en = {
   // ---- common.auth: account-flow failures web and mobile both show ----
   'common.auth.linkExpired': 'This link has expired or was already used. Ask for a new one.',
   'common.auth.tooManyAttempts': 'Too many attempts. Wait a minute and try again.',
+  // A conversation cannot open without a session; said in place of the failure.
+  'common.auth.signInAgain': 'You’ve been signed out. Sign in again to start translating.',
 
   // ---- common.billing: the credits words web and mobile both show ----
   // The section and block title on web Settings › Billing and mobile settings.
@@ -1559,53 +1558,30 @@ export const en = {
     'Open Settings and allow this app to use the camera and microphone, then try again.',
   'mobile.conference.notAuthenticated': 'Sign in to join the meeting.',
   // ---- mobile.conference: translation UX (subtitles, transcript, language) ----
-  // The picker only takes effect before joining; once in the call it is a readout.
-  'mobile.conference.sourceLanguageLocked': 'Language is fixed for this meeting.',
   'mobile.conference.showTranscript': 'Show transcript',
   'mobile.conference.hideTranscript': 'Hide transcript',
   'mobile.conference.transcriptEmpty': 'Nothing has been said yet.',
   // ---- mobile.conference: in-meeting chat (translated per recipient) ----
   'mobile.conference.showChat': 'Show chat',
   'mobile.conference.hideChat': 'Hide chat',
-  'mobile.conference.minutesGenerating': 'Summarizing the meeting…',
-  'mobile.conference.minutesEmpty':
-    'No minutes yet. Anyone who was in the meeting can generate them.',
-  'mobile.auth.noAccountPrompt': 'No account yet?',
   'mobile.auth.fillAllFields': 'Fill in every field.',
   'mobile.auth.nameTooLong': 'That name is too long.',
   'mobile.auth.invalidEmail': 'Enter a valid email address.',
   'mobile.auth.passwordTooLong': 'That password is too long.',
-  'mobile.auth.passwordMismatch': 'The passwords don’t match.',
-  'mobile.auth.confirmPassword': 'Confirm password',
-  'mobile.auth.verifyDone': 'Your email is verified. You can sign in now.',
-  'mobile.auth.resetDone': 'Password changed. Sign in with your new password.',
-  'mobile.auth.linkMissingToken': 'This link is incomplete. Open the link from the email again.',
   'mobile.translate.micDenied':
     'Chatofy needs the microphone to translate. Allow it in Settings, then try again.',
   'mobile.translate.micInUse':
     'A meeting is using the microphone. Leave the meeting, then start translating.',
-  'mobile.translate.unheard': 'Not read aloud',
-  'mobile.auth.signInTitle': 'Sign in',
   'mobile.auth.missingFields': 'Enter your email and password.',
-  'mobile.auth.invalidCredentials': 'Wrong email or password.',
-  'mobile.auth.signInFailed': 'Couldn’t sign in. Check your connection and try again.',
-  'mobile.settings.audio.voiceProcessingHint':
-    'Turns the phone’s voice processing on or off. When off, the microphone pauses while a translation plays. Meeting audio isn’t affected.',
+  'mobile.settings.audio.description': 'What the phone does to your microphone before translating.',
   'mobile.settings.audio.lockedHint':
     'The phone turns this on and off together with echo cancellation.',
+  'mobile.settings.translationDescription':
+    'What a new conversation starts with, and what the phone does to your microphone.',
+  'mobile.settings.accountDescription':
+    'Your photo, name, email, password and sign-in on this phone.',
 
   // Buying happens on the web; the phone only links there.
-
-  // Account preferences on the phone's Settings.
-  'mobile.settings.sync.note': 'Your translation settings sync across your devices.',
-  'mobile.settings.sync.error': 'Couldn’t save your settings. Retrying…',
-  'mobile.settings.sync.refused': 'Couldn’t save that change, so your saved settings are shown.',
-  'mobile.settings.sync.reset': 'Reset to defaults',
-  'mobile.settings.sync.resetTitle': 'Reset all settings?',
-  'mobile.settings.sync.resetBody':
-    'Your language pairs, voices and meeting options go back to their defaults on every device.',
-  'mobile.settings.sync.resetFailed':
-    'Couldn’t reset your settings. Check your connection and try again.',
 
   // ---- mobile.home: the first tab ----
   'mobile.nav.home': 'Home',
@@ -1618,13 +1594,13 @@ export const en = {
   'mobile.home.recentTitle': 'Recent',
   'mobile.home.seeAll': 'See all',
   'mobile.home.recentEmpty': 'Your conversations will appear here once you finish one.',
-  'mobile.translate.saved': 'Saved to your history',
-  'mobile.translate.openSaved': 'View conversation',
   'mobile.translate.modeLabel': 'Conversation mode',
   'mobile.home.oneWayHint': 'One person speaks; the other reads and hears the translation.',
   'mobile.home.twoWayHint': 'Two people take turns on one phone, in Vietnamese and English.',
   'mobile.history.share': 'Share transcript',
   'mobile.history.shareFailed': 'Couldn’t share the transcript. Try again.',
+  'mobile.history.recordingLoadFailed': 'Couldn’t load the recording. Press play to try again.',
+  'mobile.history.recordingUnplayable': 'This recording can’t be played on this phone.',
   'mobile.settings.signOutPhoneTitle': 'Sign out of this phone?',
   'mobile.settings.signOutHint':
     'Signs out this phone only. Other devices stay signed in until their sign-in expires.',

@@ -25,6 +25,8 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(app)" options={{ headerShown: false }} />
+          {/* Above the tabs, not one of them: opened from an invite link or More › Team. */}
+          <Stack.Screen name="invite" options={{ headerShown: false }} />
           <Stack.Screen name="+not-found" />
         </Stack>
       </AppProviders>
