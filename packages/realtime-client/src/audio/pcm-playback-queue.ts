@@ -54,9 +54,11 @@ const NEW_SPEECH_IDLE_S = 1.5;
  *
  * A meeting turn is synthesized in two languages at once and reaches the
  * listener through one more hop, while the Vietnamese stream leads playback by
- * only 100-200 ms: a stall that short was heard as a hole in the first words.
+ * only 100-200 ms: a short stall was heard as a hole in the sentence. Replaying
+ * 20 recorded Vietnamese turns, 250, 350 and 400 ms each left 4 with a hole and
+ * 500 ms left 1, whose synthesis was slower than playback throughout.
  */
-export const MEETING_START_CUSHION_S = 0.25;
+export const MEETING_START_CUSHION_S = 0.5;
 
 /**
  * How long to wait after a turn's last source ends before reporting it empty.
