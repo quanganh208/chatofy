@@ -152,7 +152,9 @@ export class PcmPlaybackQueue {
       this.currentTurn = turnKey;
       this.dryCount = 0;
     }
-    if (this.nextStartTime < now) {
+    // `<=`, because a context that has just been created still reads 0, the same
+    // as an untouched schedule: the first speech in it must get its cushion too.
+    if (this.nextStartTime <= now) {
       if (resuming) this.dryCount += 1;
       this.nextStartTime = now + (this.dryCount > 1 ? STARVED_CUSHION_S : this.startCushionS);
     }
