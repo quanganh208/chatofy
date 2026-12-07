@@ -21,14 +21,14 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@types/node": "^26.6.11",
     "cross-env": "^10.1.0",
     "husky": "^9.1.7",
     "knip": "^6.43.0",
-    "lint-staged": "^17.6.2",
-    "prettier": "^3.10.1",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.2",
     "turbo": "^2.11.13",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
