@@ -122,7 +122,7 @@ export function ContextPicker({
             // The value fills the middle, so a short name stays beside the icon. Under
             // touch the text keeps the size of the buttons next to it.
             dock &&
-              'gap-1 px-2 pointer-coarse:text-body *:data-[slot=select-value]:flex-1 @[28rem]/main:gap-2 @[28rem]/main:px-3',
+              'gap-1 px-2 pointer-coarse:text-body *:data-[slot=select-value]:flex-1 @[28rem]/main:px-3 @[72rem]/main:gap-2',
           )}
         >
           {/* Beside the word where the dock's buttons carry theirs. */}
