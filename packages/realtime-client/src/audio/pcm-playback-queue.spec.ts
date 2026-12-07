@@ -61,4 +61,22 @@ describe('PcmPlaybackQueue', () => {
     expect(played[1]!.at).toBeCloseTo(played[0]!.at + 1);
     expect(played[2]!.at).toBeCloseTo(played[1]!.at + 1);
   });
+
+  it('buffers more once a turn has run dry twice, and starts the next turn fresh', () => {
+    const { context, played } = fakeContext();
+    const clock = context as unknown as { currentTime: number };
+    const queue = new PcmPlaybackQueue(context);
+    const delayAt = (turn: string, now: number) => {
+      clock.currentTime = now;
+      queue.enqueue(turn, second(16000), 16000);
+      return played.at(-1)!.at - now;
+    };
+
+    expect(delayAt('t1', 10)).toBeCloseTo(0.06);
+    // One dry spell is a pause between clauses: resume at once.
+    expect(delayAt('t1', 12)).toBeCloseTo(0.06);
+    // A second means synthesis is slower than playback.
+    expect(delayAt('t1', 14)).toBeCloseTo(0.5);
+    expect(delayAt('t2', 17)).toBeCloseTo(0.06);
+  });
 });
