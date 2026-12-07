@@ -97,7 +97,7 @@ describe('PcmPlaybackQueue', () => {
     const queue = new PcmPlaybackQueue(context, () => {}, undefined, MEETING_START_CUSHION_S);
     (context as unknown as { currentTime: number }).currentTime = 5;
     queue.enqueue('speaker', second(16000), 16000);
-    expect(played[0]!.at).toBeCloseTo(5.25);
+    expect(played[0]!.at).toBeCloseTo(5 + MEETING_START_CUSHION_S);
   });
 
   it('cushions the first speech in a context whose clock still reads 0', () => {
