@@ -99,4 +99,12 @@ describe('PcmPlaybackQueue', () => {
     queue.enqueue('speaker', second(16000), 16000);
     expect(played[0]!.at).toBeCloseTo(5.25);
   });
+
+  it('cushions the first speech in a context whose clock still reads 0', () => {
+    const { context, played } = fakeContext();
+    const queue = new PcmPlaybackQueue(context);
+    queue.enqueue('speaker', second(16000), 16000);
+    queue.enqueue('speaker', second(16000), 16000);
+    expect(played.map((p) => p.at)).toEqual([0.06, 1.06]);
+  });
 });
