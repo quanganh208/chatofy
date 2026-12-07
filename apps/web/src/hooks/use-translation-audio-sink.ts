@@ -14,7 +14,7 @@
  * here one speaker's stream is a single timeline for the whole call.
  */
 
-import { PcmPlaybackQueue } from '@chatofy/realtime-client';
+import { MEETING_START_CUSHION_S, PcmPlaybackQueue } from '@chatofy/realtime-client';
 import { FrameResequencer } from '@/conference/frame-resequencer';
 
 interface PcmFrame {
@@ -126,7 +126,7 @@ export class TranslationAudioSink {
     // Succeeds when a user gesture is already in the chain (the lobby click);
     // otherwise `isAnySuspended()` reports it and the page offers the tap.
     void ctx.resume().catch(() => undefined);
-    const queue = new PcmPlaybackQueue(ctx);
+    const queue = new PcmPlaybackQueue(ctx, undefined, undefined, MEETING_START_CUSHION_S);
     const sink: SpeakerSink = {
       ctx,
       queue,

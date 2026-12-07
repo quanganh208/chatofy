@@ -42,6 +42,23 @@ const START_CUSHION_S = 0.06;
 const STARVED_CUSHION_S = 0.5;
 
 /**
+ * Silence after which a chunk starts new speech rather than resuming late.
+ *
+ * The turn key alone cannot tell: a meeting keys every sentence of one speaker
+ * the same, so without this each new sentence would count as another dry spell.
+ */
+const NEW_SPEECH_IDLE_S = 1.5;
+
+/**
+ * Start cushion for a meeting listener.
+ *
+ * A meeting turn is synthesized in two languages at once and reaches the
+ * listener through one more hop, while the Vietnamese stream leads playback by
+ * only 100-200 ms: a stall that short was heard as a hole in the first words.
+ */
+export const MEETING_START_CUSHION_S = 0.25;
+
+/**
  * How long to wait after a turn's last source ends before reporting it empty.
  *
  * Chunks finish one at a time and the next socket frame usually arrives in the
@@ -60,7 +77,7 @@ export type PlaybackDestination = AudioNode | ((lang?: LanguageCode) => AudioNod
 export class PcmPlaybackQueue {
   /** Web Audio time at which the next chunk should begin. */
   private nextStartTime = 0;
-  /** The turn the last chunk belonged to, and how often it has run dry so far. */
+  /** The turn the last chunk belonged to, and how often its current speech has run dry. */
   private currentTurn: string | null = null;
   private dryCount = 0;
   /** Live sources per turn, so "is this turn still sounding" is answerable. */
@@ -87,6 +104,8 @@ export class PcmPlaybackQueue {
      * parameter exists to avoid.
      */
     private readonly destination: PlaybackDestination = context.destination,
+    /** Audio held back before speech starts; see {@link MEETING_START_CUSHION_S}. */
+    private readonly startCushionS: number = START_CUSHION_S,
   ) {}
 
   /** True while any turn has audio queued or playing. */
@@ -128,14 +147,14 @@ export class PcmPlaybackQueue {
     // `nextStartTime` in the past makes the browser play the chunk immediately
     // and every later chunk overlaps it.
     const now = this.context.currentTime;
-    const sameTurn = turnKey === this.currentTurn;
-    if (!sameTurn) {
+    const resuming = turnKey === this.currentTurn && now - this.nextStartTime < NEW_SPEECH_IDLE_S;
+    if (!resuming) {
       this.currentTurn = turnKey;
       this.dryCount = 0;
     }
     if (this.nextStartTime < now) {
-      if (sameTurn) this.dryCount += 1;
-      this.nextStartTime = now + (this.dryCount > 1 ? STARVED_CUSHION_S : START_CUSHION_S);
+      if (resuming) this.dryCount += 1;
+      this.nextStartTime = now + (this.dryCount > 1 ? STARVED_CUSHION_S : this.startCushionS);
     }
 
     source.start(this.nextStartTime);

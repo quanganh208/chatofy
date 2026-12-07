@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PcmPlaybackQueue } from './pcm-playback-queue.js';
+import { MEETING_START_CUSHION_S, PcmPlaybackQueue } from './pcm-playback-queue.js';
 
 /** Just enough of an `AudioContext` to record where and when each chunk plays. */
 function fakeContext() {
@@ -78,5 +78,25 @@ describe('PcmPlaybackQueue', () => {
     // A second means synthesis is slower than playback.
     expect(delayAt('t1', 14)).toBeCloseTo(0.5);
     expect(delayAt('t2', 17)).toBeCloseTo(0.06);
+  });
+
+  it('does not count a new sentence under the same key as a dry spell', () => {
+    const { context, played } = fakeContext();
+    const clock = context as unknown as { currentTime: number };
+    const queue = new PcmPlaybackQueue(context);
+    // A meeting keys every sentence of one speaker the same.
+    for (const now of [10, 20, 30, 40]) {
+      clock.currentTime = now;
+      queue.enqueue('speaker', second(16000), 16000);
+      expect(played.at(-1)!.at - now).toBeCloseTo(0.06);
+    }
+  });
+
+  it('starts speech after the cushion it was given', () => {
+    const { context, played } = fakeContext();
+    const queue = new PcmPlaybackQueue(context, () => {}, undefined, MEETING_START_CUSHION_S);
+    (context as unknown as { currentTime: number }).currentTime = 5;
+    queue.enqueue('speaker', second(16000), 16000);
+    expect(played[0]!.at).toBeCloseTo(5.25);
   });
 });

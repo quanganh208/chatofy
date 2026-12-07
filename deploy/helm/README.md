@@ -274,12 +274,11 @@ row, so read the latency columns as indicative.
 
 8250m / 6000m replaced that pair on 2026-12-07, after a three-language meeting
 was found to stutter. Such a turn is spoken in two languages at once, which
-needs about 5 CPUs. With the sidecar's thread fix alone, each of two meetings
-still had one gap in the Vietnamese voice at 4250m. At 6000m three meetings had
-none, and local-tts was not throttled once. local-stt was throttled in 15 of
-1657 periods across them, and in 48 of 988 during four web recordings with
-one- and two-way conversations. The 155 s replay above was not repeated at
-8250m.
+needs about 5 CPUs. At 4250m the pod was throttled while both voices ran; at
+6000m it was not throttled once in five meetings. In three of them local-stt was
+throttled in 15 of 1657 periods, and in 48 of 988 during four web recordings
+with one- and two-way conversations. The 155 s replay above was not repeated
+at 8250m.
 
 ## Checking locally
 
