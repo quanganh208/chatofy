@@ -643,6 +643,17 @@ export function CascadePanel({
           </p>
         ) : null}
 
+        {/* Why the dock's context picker is fixed. Here rather than under the picker,
+            where a second line would push its select off the dock's row. Gated like
+            the picker itself: no picker, nothing to explain. */}
+        {running &&
+        contextStatus === 'ready' &&
+        contextGroups.some((group) => group.contexts.length > 0) ? (
+          <p className="text-muted-foreground text-hint" data-context-locked>
+            {t('web.translate.contextLocked')}
+          </p>
+        ) : null}
+
         {/* Credits running low: a state, not an outcome, because the conversation
             goes on. The stop that may follow is the error toast. */}
         {conversation.notice ? (
@@ -687,14 +698,25 @@ export function CascadePanel({
           )}
         </div>
 
-        <div className="flex min-w-0 items-center justify-end gap-1">
+        <div className="flex min-w-0 items-center justify-end gap-1 @[46rem]/main:min-w-auto">
           {/* Renders nothing when the account has authored no contexts, so the
               dock is unchanged for everyone who does not use this. A `Select`, so
               it spends no accent — Start is still the screen's one. */}
           {/* Capped only in the narrow dock, where its row shares the width with the
-              stage icons; the wide dock has room for the context's whole name. */}
-          <div className="max-w-32 min-w-0 empty:hidden @[46rem]/main:max-w-none">
+              stage icons, and never narrower than its icon and chevron. The wide dock gives it the context's whole name when there
+              is room, and never less than "Ngữ cảnh AI" needs: a grid track, because
+              its fixed minimum is what the dock's column counts, so a long name
+              shortens here instead of pushing Start aside. */}
+          <div
+            className={cn(
+              'max-w-32 min-w-14 empty:hidden @[46rem]/main:grid @[46rem]/main:max-w-none @[46rem]/main:min-w-auto @[46rem]/main:grid-cols-[minmax(8rem,max-content)] @[46rem]/main:empty:hidden @[72rem]/main:grid-cols-[minmax(10rem,max-content)]',
+              // Fixed while running, and a phone row needs its width for the status
+              // and the clock. The line above the dock still says when it can change.
+              running && '@max-[28rem]/main:hidden',
+            )}
+          >
             <ContextPicker
+              dock
               groups={contextGroups}
               status={contextStatus}
               value={settings.contextId}
