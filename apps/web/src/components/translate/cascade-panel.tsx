@@ -703,10 +703,11 @@ export function CascadePanel({
               dock is unchanged for everyone who does not use this. A `Select`, so
               it spends no accent — Start is still the screen's one. */}
           {/* Capped only in the narrow dock, where its row shares the width with the
-              stage icons, and never narrower than its icon and chevron. The wide dock gives it the context's whole name when there
-              is room, and never less than "Ngữ cảnh AI" needs: a grid track, because
-              its fixed minimum is what the dock's column counts, so a long name
-              shortens here instead of pushing Start aside. */}
+              stage icons, and never narrower than its icon and chevron. The wide dock
+              gives it the context's whole name when there is room, and never less than
+              "Ngữ cảnh AI" needs: a grid track, because its fixed minimum is what the
+              dock's column counts, so a long name shortens here instead of pushing
+              Start aside. */}
           <div
             className={cn(
               'max-w-32 min-w-14 empty:hidden @[46rem]/main:grid @[46rem]/main:max-w-none @[46rem]/main:min-w-auto @[46rem]/main:grid-cols-[minmax(8rem,max-content)] @[46rem]/main:empty:hidden @[72rem]/main:grid-cols-[minmax(10rem,max-content)]',

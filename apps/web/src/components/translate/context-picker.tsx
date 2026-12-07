@@ -117,7 +117,13 @@ export function ContextPicker({
       >
         <SelectTrigger
           aria-labelledby={labelId}
-          className={cn('w-full', dock && 'gap-1 px-2 @[28rem]/main:gap-2 @[28rem]/main:px-3')}
+          className={cn(
+            'w-full',
+            // The value fills the middle, so a short name stays beside the icon. Under
+            // touch the text keeps the size of the buttons next to it.
+            dock &&
+              'gap-1 px-2 pointer-coarse:text-body *:data-[slot=select-value]:flex-1 @[28rem]/main:gap-2 @[28rem]/main:px-3',
+          )}
         >
           {/* Beside the word where the dock's buttons carry theirs. */}
           {dock ? (
@@ -129,7 +135,7 @@ export function ContextPicker({
           <SelectValue>
             <span
               aria-hidden={showsName || undefined}
-              className={cn('truncate', showsName && 'hidden @[28rem]/main:block')}
+              className={cn(dock && 'truncate', showsName && 'hidden @[28rem]/main:block')}
             >
               {showsName ? t('web.translate.context') : chosen}
             </span>
