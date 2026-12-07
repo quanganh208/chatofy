@@ -19,6 +19,12 @@ import os
 _threads = os.environ.get("LOCAL_TTS_THREADS", "8")
 os.environ.setdefault("OMP_NUM_THREADS", _threads)
 os.environ.setdefault("MKL_NUM_THREADS", _threads)
+# numpy's OpenBLAS pool falls back to OMP_NUM_THREADS, and its idle threads
+# busy-wait. VieNeu multiplies small matrices on every frame, so a pool there
+# only burns the CPU limit: in the 4.25-CPU pod one sentence cost 14.5 CPU-s
+# and Vietnamese fell behind real time (audible gaps) whenever Kokoro spoke at
+# the same time. One thread is also faster, and the audio is byte-identical.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import io  # noqa: E402
 from contextlib import asynccontextmanager  # noqa: E402

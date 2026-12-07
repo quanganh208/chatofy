@@ -204,9 +204,17 @@ audio. `speed` applies to English only; VieNeu has no speed control.
 
 ## Configuration
 
-| Env                 | Default | Purpose                                                                         |
-| ------------------- | ------- | ------------------------------------------------------------------------------- |
-| `LOCAL_TTS_THREADS` | `8`     | Inference threads, both engines. 8 (physical cores) beat 16 (hyperthreads) here |
+| Env                    | Default | Purpose                                                                                              |
+| ---------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `LOCAL_TTS_THREADS`    | `8`     | Kokoro's inference threads. 8 (physical cores) beat 16 (hyperthreads) here. VieNeu uses at most 2    |
+| `OPENBLAS_NUM_THREADS` | `1`     | numpy's own pool, set by `app.py`. Raising it makes Vietnamese slower: its idle threads burn the CPU |
+
+Both limits exist for a meeting, where one turn is spoken in two languages at
+once. With 4 OpenBLAS and 4 VieNeu threads beside Kokoro's 4, the 4.25-CPU pod
+was throttled in nearly every period and Vietnamese ran at RTF 1.3–1.5, heard as
+14–17 gaps in a 6 s sentence. With 1 and 2 it stays at 0.63–0.66 with no gap
+(measured under the same limit on 2026-12-07). The samples are byte-identical
+either way.
 
 ## Test
 

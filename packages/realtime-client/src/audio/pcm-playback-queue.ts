@@ -32,6 +32,16 @@ import type { LanguageCode } from '@chatofy/types';
 const START_CUSHION_S = 0.06;
 
 /**
+ * Cushion once a turn has run dry more than once.
+ *
+ * One dry spell is usually the pause between two clauses, and resuming at once
+ * is right. A second means synthesis is slower than playback: resuming on 60 ms
+ * would run dry again at the next chunk and be heard as a stutter all the way
+ * through the sentence. Waiting longer turns that into an occasional pause.
+ */
+const STARVED_CUSHION_S = 0.5;
+
+/**
  * How long to wait after a turn's last source ends before reporting it empty.
  *
  * Chunks finish one at a time and the next socket frame usually arrives in the
@@ -50,6 +60,9 @@ export type PlaybackDestination = AudioNode | ((lang?: LanguageCode) => AudioNod
 export class PcmPlaybackQueue {
   /** Web Audio time at which the next chunk should begin. */
   private nextStartTime = 0;
+  /** The turn the last chunk belonged to, and how often it has run dry so far. */
+  private currentTurn: string | null = null;
+  private dryCount = 0;
   /** Live sources per turn, so "is this turn still sounding" is answerable. */
   private readonly sources = new Map<string, Set<AudioBufferSourceNode>>();
   private readonly drainTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -115,7 +128,15 @@ export class PcmPlaybackQueue {
     // `nextStartTime` in the past makes the browser play the chunk immediately
     // and every later chunk overlaps it.
     const now = this.context.currentTime;
-    if (this.nextStartTime < now) this.nextStartTime = now + START_CUSHION_S;
+    const sameTurn = turnKey === this.currentTurn;
+    if (!sameTurn) {
+      this.currentTurn = turnKey;
+      this.dryCount = 0;
+    }
+    if (this.nextStartTime < now) {
+      if (sameTurn) this.dryCount += 1;
+      this.nextStartTime = now + (this.dryCount > 1 ? STARVED_CUSHION_S : START_CUSHION_S);
+    }
 
     source.start(this.nextStartTime);
     this.nextStartTime += buffer.duration;
@@ -145,6 +166,7 @@ export class PcmPlaybackQueue {
     }
     this.sources.clear();
     this.nextStartTime = 0;
+    this.currentTurn = null;
     for (const key of [...this.drainTimers.keys()]) this.clearDrainTimer(key);
   }
 
