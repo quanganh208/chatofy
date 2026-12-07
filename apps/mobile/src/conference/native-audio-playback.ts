@@ -14,7 +14,7 @@
  */
 
 import { AudioContext } from 'react-native-audio-api';
-import { PcmPlaybackQueue, base64ToPcm16 } from '@chatofy/realtime-client';
+import { MEETING_START_CUSHION_S, PcmPlaybackQueue, base64ToPcm16 } from '@chatofy/realtime-client';
 import { TranslationAudioResequencer } from './translation-audio-resequencer';
 
 // react-native-audio-api's AudioContext implements the Web Audio surface
@@ -122,7 +122,12 @@ export class NativeTranslationAudioSink {
     // buffer will play — without this the AAudio player never starts.
     const ctx = new AudioContext({ sampleRate });
     void ctx.resume();
-    const queue = new PcmPlaybackQueue(ctx as unknown as WebAudioContext);
+    const queue = new PcmPlaybackQueue(
+      ctx as unknown as WebAudioContext,
+      undefined,
+      undefined,
+      MEETING_START_CUSHION_S,
+    );
     const output: SpeakerOutput = { ctx, queue };
     this.outputs.set(speakerSocketId, output);
     return output;

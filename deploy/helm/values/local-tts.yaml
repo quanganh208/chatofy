@@ -39,13 +39,15 @@ probes:
     failureThreshold: 3
 
 # Guaranteed QoS, for the reason given in local-stt.yaml: requests equal
-# limits, CPU sized from the throttling measurement taken before the cutover.
+# limits. 6000m is what a meeting turn spoken in two languages needs: at 4250m
+# the pod was throttled while both voices ran and the Vietnamese one fell
+# behind playback (deploy/helm/README.md, "Speech QoS in prod").
 resources:
   requests:
-    cpu: 4250m
+    cpu: 6000m
     memory: 4Gi
   limits:
-    cpu: 4250m
+    cpu: 6000m
     memory: 4Gi
 
 volumes:
