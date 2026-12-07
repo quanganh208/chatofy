@@ -55,18 +55,18 @@ probes:
 #
 # With local-tts and realtime-translate's request this must fit the desktop
 # node's allocatable: 14500m CPU (system-reserved CPU is 1 in
-# deploy/k3s/install-agent.sh) and about 12.2 GiB. 10000m + 4250m + 250m is all
+# deploy/k3s/install-agent.sh) and about 12.2 GiB. 8250m + 6000m + 250m is all
 # of it. Recognition was throttled in 27% of periods at 7000m and in 8% at
-# 10000m, with first audio no slower than unlimited (README). Another on-prem
+# 10000m; 1750m of that went to local-tts (README). Another on-prem
 # CPU request, or a larger one for realtime-translate, will not schedule until
 # one of these shrinks. The 5120Mi memory ceiling was measured before the
 # cutover.
 resources:
   requests:
-    cpu: 10000m
+    cpu: 8250m
     memory: 5120Mi
   limits:
-    cpu: 10000m
+    cpu: 8250m
     memory: 5120Mi
 
 volumes:

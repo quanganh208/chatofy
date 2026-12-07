@@ -2959,3 +2959,14 @@ Staging's releases became prod at the cutover, so its values, the prod overlays 
 - **Kept for older commits.** `roll-out-release.sh` still requires `DEPLOY_TARGET=prod` and refuses anything else, and web keeps its `prod-<sha>` tag, so a dispatch of an older SHA runs the same contract.
 - **Kept as guards.** The rendered check still refuses any `chatofy-next` hostname, any mail-sink CA mount and any part of a mail sink, so none can return by copy-paste.
 - **The drill scripts** (desktop off, WAN blip, revoke latency, identity and credits outages, internal exposure, live DB roles, conference chat) were removed with staging. Their results stay in the entry above; the scripts are at commit `31043529` under `deploy/k8s/drills/`.
+
+## The Vietnamese voice stuttered whenever a meeting needed two voices (07/12/2026)
+
+In a three-language meeting every turn is spoken in two languages at once, and the Vietnamese voice broke up in the middle of words. One-way and two-way translation did not show it. Issue #539.
+
+- **Cause: threads that only waited.** VieNeu multiplies small matrices in numpy on every frame. numpy's OpenBLAS pool took its size from `OMP_NUM_THREADS` (4) and busy-waited next to VieNeu's 4 ONNX threads and Kokoro's 4, inside a 4.25-CPU limit.
+- **Measured in the production pod, one 5.9 s sentence.** Vietnamese alone cost 14.5–15.0 CPU-s and was throttled in nearly every period. With Chinese or English beside it, it ran at RTF 1.28–1.54 and was heard with 14–17 gaps.
+- **Thread fix:** one OpenBLAS thread and two VieNeu threads. The same sentence costs 4.7–4.9 CPU-s, RTF is 0.40–0.42 alone and 0.61–0.71 beside another voice, with no gap. Twelve sentences came out byte-identical.
+- **A sidecar that keeps up was not enough.** Two real meetings still had one gap each, in the turn spoken in Vietnamese and English. Moving 1750m of CPU from local-stt to local-tts (8250m / 6000m) removed it: none in three meetings.
+- **The recorder was part of the problem.** Encoding a 1440p60 screen recording on the CPU of the machine that serves speech roughly halved synthesis speed and alone brought back 7 gaps. Measure voice without one, or encode on the GPU.
+- **Still there:** a one-word opener ("Great," or 明白了。) can be followed by a pause of up to about a second while Kokoro, which en and zh share, speaks another clause.
