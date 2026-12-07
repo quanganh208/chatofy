@@ -140,8 +140,8 @@ export function ConversationDefaultsSection({
       {/* Which context a NEW conversation starts under. The picker renders nothing
           when the account has authored none — or the list is still loading, or
           failed to — so the whole GROUP is gated on the same condition rather than
-          drawing a heading over an empty box. `showLabel` is off because the row
-          already draws the name; the picker keeps it `sr-only` for assistive tech. */}
+          drawing a heading over an empty box. The tab says once, above every group,
+          why the picker is fixed while a conversation runs. */}
       {status === 'ready' && contexts.length > 0 ? (
         <SettingsSection title={t('web.settings.groupDefaultContext')}>
           <SettingsSectionRow label={t('web.translate.context')} block>
@@ -150,9 +150,6 @@ export function ConversationDefaultsSection({
               status={status}
               value={settings.contextId}
               running={running}
-              showLabel={false}
-              // The tab says why once, above every group.
-              lockNote={false}
               onChange={(contextId) => save('contextId', t('web.translate.context'), { contextId })}
             />
           </SettingsSectionRow>
