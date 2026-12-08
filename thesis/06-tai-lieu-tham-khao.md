@@ -16,7 +16,7 @@ Ghi chú biên soạn:
 
 [5] Zoom, "Translated captions," Zoom Blog. [Online]. Available: https://www.zoom.com/en/blog/translated-captions (truy cập 19/11/2026).
 
-[6] Zoom, "Live voice translation in Zoom: just talk, we’ll handle the rest," Zoom Blog, 22/07/2026. [Online]. Available: https://www.zoom.com/en/blog/voice-translation-zoom/ (truy cập 01/12/2026).
+[6] Zoom, "Live voice translation in Zoom: just talk, we'll handle the rest," Zoom Blog, 22/07/2026. [Online]. Available: https://www.zoom.com/en/blog/voice-translation-zoom/ (truy cập 01/12/2026).
 
 [7] Bộ Văn hoá, Thể thao và Du lịch, "Du lịch Việt Nam năm 2025: Dấu mốc bứt phá, khẳng định vị thế mới," 08/01/2026. [Online]. Available: https://bvhttdl.gov.vn/du-lich-viet-nam-nam-2025-dau-moc-but-pha-khang-dinh-vi-the-moi-20260108102401774.htm (truy cập 01/12/2026).
 
@@ -38,7 +38,7 @@ Ghi chú biên soạn:
 
 [16] Silero Team, "Silero VAD: pre-trained enterprise-grade voice activity detector," GitHub repository. [Online]. Available: https://github.com/snakers4/silero-vad (truy cập 19/11/2026).
 
-[17] V. Pratap et al., "Scaling speech technology to 1,000+ languages," _Journal of Machine Learning Research_, vol. 25, no. 97, pp. 1–52, 2024.
+[17] V. Pratap _et al._, "Scaling speech technology to 1,000+ languages," _Journal of Machine Learning Research_, vol. 25, no. 97, pp. 1–52, 2024.
 
 [18] F. Jia, N. R. Koluguri, J. Balam, and B. Ginsburg, "AmberNet: A compact end-to-end model for spoken language identification," arXiv:2210.15781, 2022.
 
@@ -118,7 +118,7 @@ Ghi chú biên soạn:
 
 [56] H. Bu, J. Du, X. Na, B. Wu, and H. Zheng, "AISHELL-1: An open-source Mandarin speech corpus and a speech recognition baseline," in _Proc. 20th Conf. Oriental Chapter of the Int. Coordinating Committee on Speech Databases and Speech I/O Systems and Assessment (O-COCOSDA)_, 2017, pp. 1–5.
 
-[57] K. An et al., "FunAudioLLM: Voice understanding and generation foundation models for natural interaction between humans and LLMs," arXiv:2407.04051, 2024.
+[57] K. An _et al._, "FunAudioLLM: Voice understanding and generation foundation models for natural interaction between humans and LLMs," arXiv:2407.04051, 2024.
 
 [58] valkayuh, "dewpoint," Hugging Face model card. [Online]. Available: https://huggingface.co/valkayuh/dewpoint (truy cập 19/11/2026).
 

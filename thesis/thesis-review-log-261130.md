@@ -341,3 +341,22 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Mục 4.4.7: ứng dụng di động nay có nghe lại bản ghi âm, xuất bản chép lời, mã QR trong phòng; còn thiếu chọn micro và nút kết thúc phòng. Hình 4.15–4.17 chụp trước đợt đồng bộ 05/12, đã ghi chú và thêm TODO chụp lại.
 - Lỗi nhỏ: Bảng 4.3 đủ 14 job; 10/4,25 "CPU logic" thay "nhân"; Kết luận 0,4–0,5 s tới token đầu; Bảng 3.1 VieNeu v3 Turbo; giải thích bootstrap 13,7/−0,3 ở 3.2.3; yêu cầu Ổn định ở Bảng 2.3 và dòng tương ứng Bảng 4.5; Bảng 2.1 chỉ chủ nhóm đổi vai trò; Bảng 2.1 ghi kết thúc phòng ở mức API; tiêu đề in đậm ở 4.5.5; dấu phẩy Lời cam đoan; ghi chú Gemini ở đoạn hạn mức 3.5.2.
 - Kiểm tra: 61/61 trích dẫn đúng thứ tự; 40 bảng, 31 hình, đánh số liên tục, đều được dẫn; mọi "mục X.Y" trỏ tới tiêu đề có thật. Build: 93 trang, 31/31 ảnh, không TODO, không ký hiệu Markdown sót. Chưa commit.
+
+## Vòng 27 (08/12/2026): xử lý bản rà soát 261207-1518, cập nhật theo main f1ac542f
+
+- Git: merge origin/main (f1ac542f, 16 commit: đệm phát 500 ms trong họp, luồng VieNeu, CPU local-stt/local-tts 8250m/6000m, khuếch đại micro di động, ô ngữ cảnh AI trên thanh dưới).
+- Đối chiếu từng mục của bản rà soát với code main. Đúng: mọi lỗi nặng và vừa. Hai chỗ review cần chỉnh: máy tại chỗ giữ lại 1,5 CPU (system-reserved 1 + kube-reserved 0,5), không phải 1; URL tài liệu [4] viết hoa "Meet" là đúng (trả 200, bản viết thường trả 404) nên giữ nguyên.
+- Câu hỏi mở 3a (Bảng 2.4): code không có ngưỡng 1,5 s; lượt có độ tin cậy dưới 0,6 lấy ngôn ngữ lượt trước, rồi ngôn ngữ nguồn (`turn-language-decision.ts`, `LID_UNCERTAIN_BELOW`). Đã sửa.
+- Quyết định của nhóm: giữ "credit" kèm một câu ghi chú "điểm" ở Bảng 2.3; Hình 2.9 rút gọn theo lineage; Bảng 1.1 thêm ghi chú về Microsoft Translator; Kokoro-82M thêm vào Bảng 1.3 (không đánh số lại).
+- Chương 2: sự kiện `display` là trường của `.final`; refresh token theo dòng dõi (văn bản 2.5, 2.8, Hình 2.9); quyền biên bản họp; Hình 2.8 bỏ `GET /conference/:id`, thêm lifeline người tham gia khác; Hình 2.10 thêm "Không có tiếng nói" và "Bị đóng"; trần lượt 3/3/6; cascade/SetNull; Bảng 2.13 theo bảy nhóm; service conference và realtime-translate ở 2.4.5 và Hình 2.6; Hình 2.1 Chủ nhóm / Quản trị nhóm ⊂ Thành viên nhóm; "giọng đọc bản dịch"; "kiểm tra chữ ký"; Bảng 2.15 thêm `server.language.mismatch`; Bảng 2.16 F06/F09/F10/F17.
+- Chương 1: ba họ giải mã; ghi chú Bảng 1.1; RMS, STUN, TURN giải nghĩa tại chỗ; Bảng 1.3 (Tổ chức mã nguồn, Redis Streams, Kokoro, mô hình hậu biên tập GPT-5.6 Sol và biên bản Gemini 3.7 Flash theo `register-default-providers.ts`, cột kiểm thử); thống nhất "K3s".
+- Chương 3: 284/327 ms; lỗi COVID do điểm cắt 8 s; mô hình hậu biên tập; tập phân bổ lỗi là tập khác; 0/112 trong 5/6 lần chạy; đệm phát 500 ms (+0,44 s, 1/20 lượt hụt); VieNeu 2 luồng; khuếch đại +14 dB; mục tiêu Bảng 3.10 ở 3.11; 3,3 s tính từ đầu đoạn phát lại (3,2 s từ lúc bắt đầu nói).
+- Chương 4: CPU 8,25/6 và bộ nhớ 5/4 GiB; Bảng 4.3 10 workspace; ghi chú ô ngữ cảnh AI khác Hình 4.3, 4.4; khuếch đại micro di động; 112/112 trong 5/6 lần chạy.
+- Phần đầu, Mở đầu, Kết luận, TLTK: viết tắt CI, DNS, OCI, OCPU, UDP; JSON; thang điểm hợp tác; mục tiêu cuối; Bố cục nhắc Kết luận; Kết luận ghi chiều và ngày đo, độ chính xác 0,921 và 7/8, "khoá đối tượng"; _et al._ và nháy thẳng.
+- Không sửa: dòng "Khoá" trên bìa (script Mẫu 2 cố ý bỏ, cần đối chiếu mẫu giấy); câu "tập thể giáo viên hướng dẫn" (Mẫu 5); Tailscale chưa có tài liệu (thêm sẽ phải đánh số lại [39]–[61]).
+- Còn để ngỏ: chụp lại Hình 4.3, 4.4 trên production (cần tài khoản); Hình 4.15–4.17 như trước.
+- Kiểm tra: 61/61 trích dẫn đúng thứ tự; 69 hình và bảng đều được dẫn (5 qua khoảng số); mọi "mục X.Y" có thật. Build: 95 trang, 31/31 ảnh, không TODO, không ký hiệu Markdown sót. Chưa commit.
+- Rà lại lần 2 (08/12/2026), chỉ tìm lỗi nặng và vừa: đối chiếu Bảng 2.14 với mọi route trong controller, các hằng số của mục 2.4.4 (300 ms, 9 s, 15/7 ký tự, 8 s), credit (120 miễn phí, hệ số 1/2), CI và triển khai (`deploy-k8s.yml`, `rollback-service.sh`), nút kết thúc phòng (vẫn chưa có ở client). Không thấy lỗi nặng. Hai lỗi vừa mới, đã sửa:
+  - Bộ đo chống chèn lệnh chỉ chạy trên bước dịch nháp; bước hậu biên tập (`gpt-5.6-sol`) chưa được đo dù có thể thay bản nháp. Ghi rõ ở 3.8.4 và Kết luận.
+  - Độ trễ họp video 1,38–1,43 s đo trước đệm phát 500 ms và chưa đo lại; thêm vào Bảng 4.5 và Kết luận.
+  - Build: 95 trang.

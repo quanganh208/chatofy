@@ -172,7 +172,7 @@ function render(d) {
 // ---------------- Hình 2.1: tổng quát ----------------
 const row = (i) => 95 + i * 78;
 // Nhận dạng và tổng hợp tiếng nói chạy trong sidecar của chính hệ thống, nên không có tác nhân; tác nhân AI chỉ là
-// dịch vụ đám mây (dịch máy, tóm tắt). Chủ phòng họp là trường hợp riêng của Người tham gia họp, như Hình 2.3.
+// dịch vụ đám mây (dịch máy, tóm tắt). Chủ nhóm / Quản trị nhóm là trường hợp riêng của Thành viên nhóm (như Hình 2.4); Chủ phòng họp là trường hợp riêng của Người tham gia họp, như Hình 2.3.
 const tongQuat = {
   w: 1120,
   h: 1150,
@@ -180,9 +180,9 @@ const tongQuat = {
   actors: {
     khach: { x: 130, y: 140, label: 'Khách' },
     nd: { x: 130, y: 470, label: 'Người dùng' },
-    tv: { x: 280, y: 700, label: 'Thành viên nhóm' },
-    chunhom: { x: 280, y: 810, label: 'Chủ nhóm / Quản trị nhóm' },
-    chuphong: { x: 280, y: 930, label: 'Chủ phòng họp' },
+    tv: { x: 280, y: 830, label: 'Thành viên nhóm' },
+    chunhom: { x: 280, y: 690, label: 'Chủ nhóm / Quản trị nhóm' },
+    chuphong: { x: 280, y: 950, label: 'Chủ phòng họp' },
     thamgia: { x: 280, y: 1080, label: 'Người tham gia họp' },
     tt: { x: 1010, y: row(3) + 4, label: 'Cổng thanh toán' },
     ai: { x: 1010, y: 720, label: 'Dịch vụ AI\nđám mây' },
@@ -197,8 +197,8 @@ const tongQuat = {
     dich: { x: 640, y: row(6), label: 'Dịch hội thoại' },
     ext: { x: 640, y: row(7), label: 'Dịch cuộc gọi qua\ntiện ích Chrome' },
     ngucanh: { x: 640, y: row(8), label: 'Quản lý ngữ cảnh dịch và thuật ngữ' },
-    thuvien: { x: 640, y: row(9), label: 'Dùng thư viện chung của nhóm' },
-    nhom: { x: 640, y: row(10), label: 'Quản lý nhóm' },
+    thuvien: { x: 640, y: row(10), label: 'Dùng thư viện chung của nhóm' },
+    nhom: { x: 640, y: row(9), label: 'Quản lý nhóm' },
     tao: { x: 640, y: row(11), label: 'Tạo phòng họp' },
     hop: { x: 640, y: row(12), label: 'Tham gia họp có dịch' },
   },
@@ -212,7 +212,8 @@ const tongQuat = {
     ['assoc', 'thamgia', 'hop'],
     ['assoc', 'credit', 'tt'],
     ...['bb', 'dich', 'ext', 'hop'].map((u) => ['assoc', u, 'ai']),
-    ['genTree', ['tv', 'chunhom', 'thamgia'], 'nd'],
+    ['genTree', ['tv', 'thamgia'], 'nd'],
+    ['gen', 'chunhom', 'tv'],
     ['gen', 'chuphong', 'thamgia'],
   ],
 };
@@ -276,7 +277,7 @@ const hopVideo = {
     thamgia: { x: 410, y: 365, label: 'Tham gia phòng họp' },
     chonnn: { x: 750, y: 365, label: 'Chọn ngôn ngữ nói' },
     mic: { x: 430, y: 450, label: 'Bật/tắt micro, camera' },
-    phude: { x: 520, y: 535, label: 'Nhận phụ đề và giọng dịch' },
+    phude: { x: 520, y: 535, label: 'Nhận phụ đề và\ngiọng đọc bản dịch' },
     chat: { x: 520, y: 615, label: 'Chat có dịch' },
     bienban: { x: 520, y: 695, label: 'Xem biên bản họp' },
   },

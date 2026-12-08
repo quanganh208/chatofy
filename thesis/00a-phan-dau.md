@@ -61,7 +61,8 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
   xuất sắc).
 - Kỹ năng giao tiếp: Đánh giá điểm khả năng tương tác, giao tiếp trong nhóm (từ 0: không hoặc giao tiếp rất yếu, đến 5:
   giao tiếp xuất sắc).
-- Kỹ năng hợp tác: Đánh giá điểm khả năng hợp tác, hỗ trợ lẫn nhau, giải quyết mâu thuẫn, xung đột.
+- Kỹ năng hợp tác: Đánh giá điểm khả năng hợp tác, hỗ trợ lẫn nhau, giải quyết mâu thuẫn, xung đột (từ 0: không hợp tác,
+  đến 5: hợp tác rất tốt).
 - Kỹ năng lãnh đạo: Đánh giá điểm khả năng lãnh đạo (từ 0: không có khả năng lãnh đạo, đến 5: có khả năng lãnh đạo tốt,
   tổ chức và điều phối công việc trong nhóm hiệu quả).
 
@@ -203,14 +204,15 @@ _(Ký và ghi rõ họ tên)_
 | API         | Application Programming Interface                                                | Giao diện lập trình ứng dụng                                   |
 | ASR         | Automatic Speech Recognition                                                     | Nhận dạng tiếng nói tự động                                    |
 | CER         | Character Error Rate                                                             | Tỷ lệ lỗi ký tự                                                |
-| CI/CD       | Continuous Integration / Continuous Deployment                                   | Tích hợp liên tục / Triển khai liên tục                        |
+| CI          | Continuous Integration                                                           | Tích hợp liên tục                                              |
 | CPU         | Central Processing Unit                                                          | Bộ xử lý trung tâm                                             |
+| DNS         | Domain Name System                                                               | Hệ thống phân giải tên miền                                    |
 | e2e         | End-to-end                                                                       | Đầu-cuối                                                       |
 | GPU         | Graphics Processing Unit                                                         | Bộ xử lý đồ hoạ                                                |
 | HTTP(S)     | Hypertext Transfer Protocol (Secure)                                             | Giao thức truyền siêu văn bản (bảo mật)                        |
 | ITN         | Inverse Text Normalization                                                       | Chuẩn hoá văn bản ngược                                        |
 | ITU-T       | International Telecommunication Union – Telecommunication Standardization Sector | Bộ phận tiêu chuẩn viễn thông của Liên minh Viễn thông Quốc tế |
-| JSON        | JavaScript Object Notation                                                       | Định dạng dữ liệu JSON                                         |
+| JSON        | JavaScript Object Notation                                                       | Ký pháp đối tượng JavaScript                                   |
 | JWT         | JSON Web Token                                                                   | Token web dạng JSON                                            |
 | LID         | Language Identification                                                          | Nhận diện ngôn ngữ                                             |
 | LLM         | Large Language Model                                                             | Mô hình ngôn ngữ lớn                                           |
@@ -218,6 +220,8 @@ _(Ký và ghi rõ họ tên)_
 | MOS         | Mean Opinion Score                                                               | Điểm đánh giá trung bình                                       |
 | MQM         | Multidimensional Quality Metrics                                                 | Thước đo chất lượng đa chiều                                   |
 | MT          | Machine Translation                                                              | Dịch máy                                                       |
+| OCI         | Oracle Cloud Infrastructure                                                      | Hạ tầng đám mây Oracle                                         |
+| OCPU        | Oracle CPU                                                                       | Đơn vị CPU của OCI (một nhân vật lý)                           |
 | ONNX        | Open Neural Network Exchange                                                     | Định dạng trao đổi mô hình nơ-ron mở                           |
 | p50 / p95   | 50th / 95th percentile                                                           | Trung vị / phân vị 95                                          |
 | PCM         | Pulse-Code Modulation                                                            | Điều chế xung mã                                               |
@@ -234,6 +238,7 @@ _(Ký và ghi rõ họ tên)_
 | TDT         | Token-and-Duration Transducer                                                    | Transducer dự đoán token và thời lượng                         |
 | TTFA        | Time to First Audio                                                              | Thời gian tới âm thanh đầu tiên                                |
 | TTS         | Text-to-Speech                                                                   | Tổng hợp tiếng nói                                             |
+| UDP         | User Datagram Protocol                                                           | Giao thức gói dữ liệu người dùng                               |
 | VAD         | Voice Activity Detection                                                         | Phát hiện hoạt động giọng nói                                  |
 | VPN         | Virtual Private Network                                                          | Mạng riêng ảo                                                  |
 | VPS         | Virtual Private Server                                                           | Máy chủ riêng ảo                                               |

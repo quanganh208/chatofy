@@ -1,16 +1,17 @@
 sequenceDiagram
   participant W as Client<br/>(web, di động)
-  participant A as API<br/>/ws/conference
+  participant A as Service conference<br/>/ws/conference
   participant C as Cloudflare<br/>SFU
+  participant K as Người tham gia<br/>khác
 
-  W->>A: GET /conference/:id
-  A-->>W: thông tin phòng
+  W->>A: mở /ws/conference (token trong Sec-WebSocket-Protocol)
   W->>A: conference.join (ngôn ngữ nói)
   alt phòng không tồn tại hoặc đã kết thúc
     A-->>W: room_not_found / room_ended
   else phòng còn mở
     A->>A: ghi ConferenceParticipant
     A-->>W: người tham gia, máy chủ ICE
+    A-->>K: conference.peer.joined
     opt cùng tài khoản đã ở trong phòng
       A-->>W: đóng socket cũ (mã 4000)
     end
@@ -23,8 +24,8 @@ sequenceDiagram
     C-->>A: SDP answer
     A-->>W: SDP answer
     W-)C: WebRTC: phát audio/video
+    A-->>K: conference.media.published
   end
-  A-->>W: conference.media.published
   W->>A: conference.media.subscribe
   A->>C: tạo phiên nhận (HTTPS)
   C-->>A: SDP offer
@@ -32,10 +33,11 @@ sequenceDiagram
   W->>A: conference.media.renegotiate
   A->>C: hoàn tất đàm phán
   C-)W: WebRTC: nhận audio/video
-  A-->>W: phụ đề, giọng dịch (/ws/conference)
+  A-->>W: phụ đề, giọng đọc bản dịch (/ws/conference)
   alt người dùng rời phòng
     W->>A: conference.leave
     A->>A: cập nhật leftAt
+    A-->>K: conference.peer.left
   else chủ phòng kết thúc họp
     A-->>W: conference.ended, đóng socket (4001)
   end

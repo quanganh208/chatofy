@@ -35,12 +35,12 @@ _Nguồn: nhóm thực hiện._
 ### 4.1.2 Môi trường triển khai
 
 Hệ thống tự triển khai (_self-hosted_). Trước ngày 01/12/2026, toàn bộ API chạy như một ứng dụng nguyên khối trên một
-máy bằng Docker Compose. Từ ngày đó, production chạy trên một cụm k3s gồm hai node nối với nhau qua Tailscale
+máy bằng Docker Compose. Từ ngày đó, production chạy trên một cụm K3s gồm hai node nối với nhau qua Tailscale
 (Bảng 4.2); lần chuyển đổi mất khoảng 12 phút ngừng dịch vụ. Mỗi service là một bản phát hành Helm riêng, image được ghim
 theo commit, và mạng giữa các pod chặn mặc định, chỉ mở cho đúng cặp gọi. Truy cập từ Internet đi qua Cloudflare
 Tunnel tới Traefik trên máy đám mây, nên không máy nào mở cổng ra ngoài.
 
-**Bảng 4.2. Hai node của cụm k3s**
+**Bảng 4.2. Hai node của cụm K3s**
 
 | Thành phần          | Máy đám mây                                                                         | Máy tại chỗ                                                     |
 | ------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -50,13 +50,14 @@ Tunnel tới Traefik trên máy đám mây, nên không máy nào mở cổng ra
 
 _Nguồn: nhóm thực hiện._
 
-Hai sidecar tiếng nói được cấp cố định 10 CPU logic (STT) và 4,25 CPU logic (TTS); i7-11700K có 8 nhân, 16 luồng, nên
-đây là toàn bộ CPU còn lại của máy tại chỗ sau realtime-translate, và
-sidecar STT được giới hạn bộ nhớ 5 GiB. Trọng số mô hình được gắn vào pod ở chế độ chỉ đọc. Máy tại chỗ được gắn taint
+Hai sidecar tiếng nói được cấp cố định 8,25 CPU logic (STT) và 6 CPU logic (TTS), với giới hạn bộ nhớ lần lượt 5 GiB
+và 4 GiB. i7-11700K có 8 nhân, 16 luồng; sau khi giữ lại 1,5 CPU cho hệ điều hành và K3s và 0,25 CPU cho
+realtime-translate, hai sidecar dùng toàn bộ phần còn lại. Ngày 07/12/2026, 1,75 CPU được chuyển từ STT sang TTS, vì
+trong cuộc họp ba ngôn ngữ mỗi lượt nói được tổng hợp đồng thời hai giọng và với 4,25 CPU bộ tổng hợp bị giới hạn CPU. Trọng số mô hình được gắn vào pod ở chế độ chỉ đọc. Máy tại chỗ được gắn taint
 `site=onprem:NoSchedule` nên chỉ nhận các pod của đường tiếng nói; mọi pod khác chạy trên máy đám mây. Mỗi pod trên máy
 đám mây đều có giới hạn bộ nhớ, tổng cộng khoảng 4 GiB, nên nếu phát sinh chi phí, máy này có thể hạ xuống 2 OCPU / 12 GB
-(trong hạn mức miễn phí của OCI) mà không phải thiết kế lại; lần hạ cấu hình khởi động lại máy nên hệ thống ngừng một
-lúc ngắn.
+(trong hạn mức miễn phí của OCI) mà không phải thiết kế lại; việc hạ cấu hình cần khởi động lại máy nên hệ thống sẽ ngừng
+trong thời gian ngắn.
 
 ## 4.2 Cài đặt hệ thống
 
@@ -83,8 +84,8 @@ Ngoài CI, husky, commitlint và lint-staged kiểm tra thông điệp commit v�
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Detect changes               | Xác định phần mã thay đổi để chỉ chạy các job liên quan                                                     |
 | Lint                         | ESLint trên mọi workspace; lỗi nếu còn vi phạm sau khi tự sửa                                               |
-| Type check                   | Kiểm tra kiểu TypeScript trên 16 tác vụ                                                                     |
-| Test                         | Kiểm thử đơn vị của 11 package qua Turborepo                                                                |
+| Type check                   | Kiểm tra kiểu TypeScript trên 10 workspace                                                                  |
+| Test                         | Kiểm thử đơn vị của 10 workspace qua Turborepo và các script gốc                                            |
 | API e2e                      | Kiểm thử đầu-cuối API không cần cơ sở dữ liệu                                                               |
 | API e2e (Postgres)           | Áp dụng migration lên PostgreSQL thật, kiểm tra migration khớp schema, chạy các bộ test cần cơ sở dữ liệu   |
 | Build                        | Build mọi workspace, kiểm tra sản phẩm build, thử khởi động máy chủ web                                     |
@@ -124,7 +125,8 @@ giao diện lưu theo tài khoản. Giao diện web có chế độ sáng và t�
 trạng thái màn hình có tối đa một nút màu nhấn và tối đa hai bề mặt nổi (mục 4.5.3). Mô tả trong mục này được đối
 chiếu với production ngày 30/11/2026 (ảnh đối chiếu ở `bang-chung/doi-chieu-giao-dien-261130/`). Phần họp video
 (mục 4.4.4) được đối chiếu với mã nguồn bản hiện tại. Hình 4.1, 4.8, 4.9 và 4.12 chụp lại trên production ngày
-03–04/12/2026 (mã cuộc họp trong Hình 4.9 đã được làm mờ).
+03–04/12/2026 (mã cuộc họp trong Hình 4.9 đã được làm mờ). Riêng ô chọn ngữ cảnh AI ở thanh dưới trang dịch được
+sửa ngày 07/12/2026, sau khi chụp Hình 4.3 và 4.4 (mục 4.4.2).
 
 ### 4.4.1 Trang giới thiệu, đăng ký và đăng nhập
 
@@ -156,8 +158,10 @@ thoại 10 phút (mục 4.5.5); đầu vào là giọng tổng hợp tiếng Anh
 là đầu ra thật của hệ thống.
 
 Thanh bên trái gồm dịch một chiều, dịch hai chiều, cuộc họp, lịch sử, bảng thuật ngữ, trang tải tiện ích, cài đặt và
-số credit còn lại. Thanh dưới có trạng thái nghe, nút bắt đầu (nút màu nhấn duy nhất), ô chọn ngữ cảnh AI, và các nút
-toàn màn hình, phụ đề, hiển thị. Màn hình dịch gồm hai tấm, văn bản nguồn và bản dịch; chữ tạm chuyển dần thành chữ
+số credit còn lại. Thanh dưới có trạng thái nghe, nút bắt đầu (nút màu nhấn duy nhất), ô chọn ngữ cảnh AI (khi tài khoản đã có
+ngữ cảnh), và các nút toàn màn hình, phụ đề, hiển thị. Từ ngày 07/12/2026, tên ngữ cảnh nằm ngay trong ô chọn và ô thẳng
+hàng với các nút khác; ghi chú "không đổi được khi đang chạy" chuyển lên dòng trạng thái, và trên màn hình hẹp ô này ẩn
+khi đang dịch, nên khác Hình 4.3 và 4.4. Màn hình dịch gồm hai tấm, văn bản nguồn và bản dịch; chữ tạm chuyển dần thành chữ
 chính thức khi lượt kết thúc. Bộ chọn ngôn ngữ nguồn có tuỳ chọn tự nhận diện; nút đổi chiều hoán đổi hai tấm.
 
 ### 4.4.3 Lịch sử hội thoại, thuật ngữ và ngữ cảnh dịch
@@ -270,9 +274,10 @@ danh sách dưới đây mô tả theo mã nguồn bản hiện tại. Ứng d�
 <!-- TODO nhóm (ghi 06/12/2026): chụp lại Hình 4.15–4.17 trên bản build sau đợt đồng bộ giao diện 05/12/2026 (màn dịch,
 thư viện, phòng họp đã đổi), rồi bỏ cụm "trước đợt đồng bộ giao diện ... bản hiện tại" ở đoạn trên. -->
 
-Chưa có trên điện thoại: chọn micro (thư viện WebRTC gốc chỉ dùng micro mặc định của hệ thống) và nút kết thúc phòng cho
+Bộ thu âm gốc trên điện thoại không tự khuếch đại như trình duyệt, nên từ ngày 07/12/2026 ứng dụng khuếch đại phần mềm
+tối đa +14 dB cho cả trang dịch lẫn phòng họp (mục 3.9.2). Chưa có trên điện thoại: chọn micro (thư viện WebRTC gốc chỉ dùng micro mặc định của hệ thống) và nút kết thúc phòng cho
 chủ phòng (giống web, mục 4.4.4). Ứng dụng cần bản build
-phát triển vì các mô-đun âm thanh và WebRTC gốc không chạy trong Expo Go, và chưa được phát hành lên kho ứng dụng.
+phát triển vì các module âm thanh và WebRTC gốc không chạy trong Expo Go, và chưa được phát hành lên kho ứng dụng.
 
 ## 4.5 Kiểm thử
 
@@ -347,7 +352,7 @@ giây, cách nhau 2,5 giây) do bộ tổng hợp giọng nói của Windows t�
 
 - Hội thoại không bị kết thúc, không có `server.error` nào, và được lưu với 103 lượt cùng bản ghi âm dài 10 phút 01 giây.
 - Kết nối WebSocket bị đóng hai lần (giây thứ 184 và 474) và tự nối lại sau 7,0 giây và 0,6 giây; ba lượt chưa được trả
-  lời được gửi lại và đều có bản dịch, nên không mất lượt nào. Khoảng trống dài nhất giữa hai văn bản cuối là 17,9 giây.
+  lời được gửi lại và đều có bản dịch, nên không mất lượt nào. Khoảng trống dài nhất giữa hai lần nhận văn bản chính thức là 17,9 giây.
   Phép đo không xác định được nguyên nhân rớt.
 - Văn bản tạm cập nhật với khoảng cách trung vị 332 ms (p95 442 ms, 581 khoảng); văn bản tạm đầu tiên đến sau trung vị
   522 ms kể từ khi mở lượt.
@@ -391,11 +396,11 @@ chứng hiện có; một yêu cầu chỉ được đánh giá "Đạt" khi có
 
 | Yêu cầu                                         | Bằng chứng                                                                                                                                                                                                                                      | Đánh giá                                    |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Độ trễ tới âm thanh dịch đầu tiên dưới 2 s      | Phòng thí nghiệm: 907 ms p50, 1.582 ms p95. Production, giọng thật: 1,54 s p50 khi dùng lại bản dịch suy đoán, 2,16 s khi không                                                                                                                  | Đạt trong phòng thí nghiệm; đạt một phần trên production |
+| Độ trễ tới âm thanh dịch đầu tiên dưới 2 s      | Phòng thí nghiệm: 907 ms p50, 1.582 ms p95. Production, giọng thật: 1,54 s p50 khi dùng lại bản dịch suy đoán, 2,16 s khi không. Họp video: 1,38–1,43 s p50, đo trước khi thêm đệm phát 500 ms ngày 07/12/2026 (ước tính thêm khoảng 0,44 s), chưa đo lại                                                                                                                  | Đạt trong phòng thí nghiệm; đạt một phần trên production |
 | Văn bản tạm cập nhật mỗi 300 ms                 | Production (mục 4.5.5): khoảng cách trung vị 332 ms, p95 442 ms                                                                                                                                                                                  | Đạt một phần (chậm hơn mục tiêu 32 ms)      |
 | Hội thoại 10 phút không kết thúc, không mất lượt | Production, 601 s liên tục: hội thoại không bị kết thúc; 2 lần rớt kết nối tự nối lại sau 7,0 s và 0,6 s, 3 lượt được gửi lại và đều có bản dịch; lưu đủ 103 lượt. Phép đo cắt kết nối có chủ ý (mục 4.5.4): giữ 19/19 lượt                     | Đạt (một lần đo, giọng máy)                 |
 | Ít nhất 70% lượt không có lỗi nghiêm trọng      | 77,8% lượt không có lỗi nghiêm trọng nào, kể cả lỗi nghe (162 lượt, 17 hội thoại). Bổ sung ngữ cảnh cho hậu biên tập giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%                                                             | Đạt                                         |
-| Tối đa 6 lượt đồng thời, vượt mức thì từ chối   | Khi chưa giới hạn nhánh họp, hai người nói trong phòng làm `/translate` bị từ chối 112/112 lượt; sau khi giới hạn nhánh họp ở 4/6, `/translate` thông 4/4 lượt trong 5 lần chạy (mục 3.9.2). Test giới hạn lượt đồng thời đạt                   | Đạt; chưa đo theo số người dùng đồng thời   |
+| Tối đa 6 lượt đồng thời, vượt mức thì từ chối   | Khi chưa giới hạn nhánh họp, hai người nói trong phòng làm `/translate` bị từ chối 112/112 lượt trong 5 trên 6 lần chạy; sau khi giới hạn nhánh họp ở 4/6, `/translate` thông 4/4 lượt trong 5 lần chạy (mục 3.9.2). Test giới hạn lượt đồng thời đạt                   | Đạt; chưa đo theo số người dùng đồng thời   |
 | Nhận dạng và tổng hợp tiếng nói chạy cục bộ     | Nhận dạng, nhận diện ngôn ngữ và tổng hợp tiếng nói chạy trên CPU của máy chủ; chỉ dịch máy và tóm tắt gọi dịch vụ đám mây (Bảng 3.1)                                                                                                            | Đạt                                         |
 | Bảo mật                                         | 119/119 test bảo mật chạy lại ngày 30/11/2026 (mục 4.5.5), nằm trong 8.775 test của CI. Chưa có kiểm thử xâm nhập độc lập                                                                                                                        | Đạt ở mức test tự động                      |
 | Riêng tư                                        | Lịch sử và bản ghi âm chỉ đọc được qua API có xác thực, theo chủ sở hữu (test trả 404 với người khác đạt). Tệp ghi âm nằm trong bucket đọc công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit (mục 2.8)                                     | Đạt một phần                                |
@@ -408,7 +413,7 @@ _Nguồn: nhóm tổng hợp từ các kết quả ở Chương 3 và Chương 4
 
 ## 4.6 Kết luận
 
-Chương 4 đã trình bày môi trường triển khai tự quản trên cụm k3s hai node, quy trình CI gồm 14 job, quy trình triển khai
+Chương 4 đã trình bày môi trường triển khai tự quản trên cụm K3s hai node, quy trình CI gồm 14 job, quy trình triển khai
 từng service có sao lưu trước migration và quy trình phát hành tiện ích, giao diện của các chức năng chính trên web, tiện ích Chrome và
 ứng dụng di động, và kết quả kiểm thử. Tại thời điểm viết báo cáo, hệ thống có 8.775 test tự động đều đạt, các quy tắc thiết
 kế được kiểm tra bằng test, và một hội thoại liên tục 10 phút trên production đã tự phục hồi sau hai lần rớt kết nối mà không

@@ -24,7 +24,7 @@
   <text class="t" x="435" y="68">Nhánh dịch</text><text class="t" x="435" y="90">(realtime-client)</text>
 
   <rect class="box" x="720" y="38" width="160" height="70" rx="3"/>
-  <text class="t" x="800" y="66">Luồng tầng</text><text class="t" x="800" y="88">STT → MT → TTS</text>
+  <text class="t" x="800" y="66">realtime-translate</text><text class="t" x="800" y="88">STT → MT → TTS</text>
   <line class="ln" x1="540" y1="58" x2="718" y2="58" marker-end="url(#a)"/>
   <text class="lb t" x="630" y="50">/ws/translate</text>
   <line class="ln" x1="720" y1="92" x2="542" y2="92" marker-end="url(#a)"/>
@@ -35,7 +35,7 @@
   <rect class="box" x="20" y="190" width="230" height="62" rx="3"/>
   <text class="t" x="135" y="216">Cloudflare</text><text class="t" x="135" y="238">Realtime SFU</text>
   <rect class="box" x="610" y="190" width="240" height="62" rx="3"/>
-  <text class="t" x="730" y="226">API NestJS</text>
+  <text class="t" x="730" y="216">Service conference</text><text class="t" x="730" y="238">(/ws/conference)</text>
 
   <line class="ln" x1="115" y1="104" x2="115" y2="188" marker-end="url(#a)"/>
   <text class="lb" x="124" y="152">WebRTC: phát</text>

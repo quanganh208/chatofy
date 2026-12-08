@@ -5,7 +5,7 @@ sequenceDiagram
   participant M as Dịch máy<br/>(LLM đám mây)
 
   W->>A: client.session.start
-  alt hết credit hoặc đủ 6 lượt
+  alt hết credit hoặc chạm trần lượt đồng thời
     A-->>W: server.error
   else được nhận
     A-->>W: server.session.ready

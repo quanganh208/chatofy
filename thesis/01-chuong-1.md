@@ -49,15 +49,15 @@ Việt**, ngôn ngữ có thanh điệu, nhiều từ đồng âm, còn ít mô 
 
 ### 1.2.1 Google Translate và thiết bị phiên dịch cầm tay
 
-Chế độ hội thoại của Google Translate cho hai người dùng chung một điện thoại: ứng dụng nghe, dịch qua lại giữa hai ngôn
+Chế độ hội thoại của Google Translate cho phép hai người dùng chung một điện thoại: ứng dụng nghe, dịch qua lại giữa hai ngôn
 ngữ và đọc bản dịch. Ứng dụng không lưu lịch sử có cấu trúc, không có bảng thuật ngữ riêng và không dùng được trong cuộc
 họp trực tuyến. Các máy phiên dịch cầm tay hoạt động tương tự trên phần cứng riêng, tiện cho du lịch nhưng tốn chi phí
 thiết bị và không phục vụ họp trực tuyến.
 
 ### 1.2.2 Microsoft Translator – hội thoại nhiều thiết bị
 
-Microsoft Translator từng cho mỗi người tham gia hội thoại từ thiết bị riêng, nói và đọc bản dịch bằng ngôn ngữ của mình
-[2]. Năm 2022, ứng dụng web bỏ khả năng tạo hội thoại [3]; tính năng nay chỉ còn trên ứng dụng di động và không dùng được
+Microsoft Translator từng cho phép mỗi người tham gia hội thoại bằng thiết bị riêng, nói và đọc bản dịch bằng ngôn ngữ
+của mình [2]. Năm 2022, ứng dụng web bỏ khả năng tạo hội thoại [3]; tính năng nay chỉ còn trên ứng dụng di động và không dùng được
 trong các nền tảng họp.
 
 ### 1.2.3 Google Meet – dịch giọng nói và phụ đề dịch
@@ -68,7 +68,7 @@ này gắn với gói Google Workspace trả phí và chỉ dùng trong Google M
 
 ### 1.2.4 Zoom – phụ đề dịch và dịch giọng nói
 
-Zoom có phụ đề dịch là tiện ích trả phí, hỗ trợ khoảng 35–36 ngôn ngữ, có tiếng Việt [5]. Tháng 7/2026, Zoom ra mắt
+Zoom có phụ đề dịch là tiện ích trả phí, hỗ trợ 35–36 ngôn ngữ (tuỳ nguồn), có tiếng Việt [5]. Tháng 7/2026, Zoom ra mắt
 Voice Translator dịch bằng giọng nói trong cuộc họp, dành cho tài khoản Pro, Business và Enterprise qua ứng dụng máy tính
 kèm ZoomMate hoặc gói Live Translation; tính năng hỗ trợ tiếng Anh, Trung, Tây Ban Nha, Pháp, Nhật, chưa có tiếng Việt [6].
 
@@ -87,10 +87,14 @@ kèm ZoomMate hoặc gói Live Translation; tính năng hỗ trợ tiếng Anh, 
 | Biên bản tự động                      | Không            | Có (gói trả phí)      | Có (gói trả phí)       | Có                        |
 | Tự triển khai trên máy chủ riêng      | Không            | Không                 | Không                  | Có                        |
 
-_Nguồn: nhóm tổng hợp từ thông tin công bố của các sản phẩm [1]–[6]._
+Microsoft Translator (mục 1.2.2) không được đưa vào Bảng 1.1 vì từ năm 2022 chế độ hội thoại nhiều thiết bị chỉ còn trên
+ứng dụng di động [3], không còn là một sản phẩm cạnh tranh trực tiếp ở cả ba tình huống của bảng.
+
+_Nguồn: nhóm tổng hợp từ thông tin công bố của các sản phẩm [2]–[6]; cột Google Translate theo dùng thử của nhóm._
 
 Theo Bảng 1.1, các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục vụ cuộc họp trên chính nền tảng
-của mình, và đều là dịch vụ đám mây. Chatofy dùng chung một luồng dịch cho cả ba tình huống, hỗ trợ thuật ngữ riêng của
+của mình, và đều là dịch vụ đám mây. Chatofy dùng chung một luồng dịch cho cả ba tình huống (hội thoại trực tiếp, họp video và cuộc gọi trên nền tảng
+khác), hỗ trợ thuật ngữ riêng của
 người dùng và nhóm, và chạy phần tiếng nói trên chính máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ), nên phần
 này không tốn phí theo lượt và giọng nói không phải gửi ra ngoài; chỉ văn bản cần dịch được gửi đi.
 
@@ -106,8 +110,8 @@ thiết kế để định hướng chức năng, chưa được kiểm chứng 
 - **Doanh nghiệp nhỏ có thuật ngữ chuyên ngành** (nhóm phụ): cần một bảng thuật ngữ dùng chung cho cả nhóm.
 
 Hai số liệu chính thức cho thấy bối cảnh của các giả định trên. Năm 2025, Việt Nam đón khoảng 21,2 triệu lượt khách
-quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt và Hàn Quốc với
-khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [7]. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
+quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt (tiếng Trung là một
+trong ba ngôn ngữ của Chatofy) và Hàn Quốc với khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [7]. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
 EF EPI công bố năm 2026 xếp Việt Nam thứ 62 với 489 điểm, thuộc nhóm thấp, và kỹ năng nghe chỉ đạt 440 điểm, thuộc nhóm
 rất thấp [8]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
 thấy nghe hiểu, đúng là kỹ năng mà một cuộc trò chuyện trực tiếp cần nhất, đang là điểm yếu.
@@ -118,7 +122,8 @@ thấy nghe hiểu, đúng là kỹ năng mà một cuộc trò chuyện trực 
 
 Nhận dạng tiếng nói tự động (_Automatic Speech Recognition_, ASR) chuyển tín hiệu âm thanh thành chuỗi ký tự hoặc
 từ. Âm thanh thường được biến đổi thành đặc trưng phổ Mel (_log-Mel filterbank_), mỗi khung khoảng 10 ms, rồi đưa
-qua một bộ mã hoá (_encoder_) mạng nơ-ron. Có ba họ kiến trúc giải mã phổ biến:
+qua một bộ mã hoá (_encoder_) mạng nơ-ron. Có ba họ kiến trúc giải mã phổ biến: transducer (kèm biến thể TDT), mã hoá–giải mã và
+không tự hồi quy.
 
 **Mô hình transducer (RNN-T).** Đề xuất bởi Graves [9], gồm bộ mã hoá âm thanh, mạng dự đoán (_prediction
 network_) mô hình hoá chuỗi token đã sinh, và mạng nối (_joint network_) kết hợp hai nguồn để dự đoán token tiếp
@@ -154,7 +159,7 @@ $\text{RTF} = t_{\text{xử lý}} / t_{\text{âm thanh}}$.
 ### 1.3.2 Phát hiện giọng nói và phân lượt
 
 Bộ phát hiện giọng nói (_Voice Activity Detection_, VAD) phân loại mỗi khung âm thanh là có tiếng nói hay không.
-Cách đơn giản nhất so năng lượng (RMS) với một ngưỡng; các mô hình học sâu như Silero VAD [16] phân biệt
+Cách đơn giản nhất là so năng lượng trung bình bình phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [16] phân biệt
 tốt hơn tiếng nói với nhạc và tiếng ồn.
 
 Từ đầu ra VAD, hệ thống xác định điểm kết thúc lượt: một lượt kết thúc khi im lặng kéo dài quá một khoảng chờ
@@ -183,7 +188,8 @@ Chatofy dùng CAM++ [19], một mạng xác minh người nói dựa trên mạn
 Tổng hợp tiếng nói (_Text-to-Speech_, TTS) hiện đại gồm hai phần: mô hình âm học sinh biểu diễn trung gian (như phổ
 Mel) từ văn bản, và bộ tạo sóng âm (_vocoder_) chuyển biểu diễn đó thành tín hiệu. Nhiều mô hình mới gộp hai phần
 thành một. Kokoro-82M là mô hình 82 triệu tham số, giấy phép Apache-2.0, được Chatofy dùng cho tiếng Anh và tiếng
-Trung. VieNeu [20] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng.
+Trung. VieNeu [20] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng; Chatofy dùng bản VieNeu v3
+Turbo cho tiếng Việt.
 
 Ba chỉ số chính để đánh giá TTS:
 
@@ -198,7 +204,7 @@ Ba chỉ số chính để đánh giá TTS:
 Các mô hình ngôn ngữ lớn (LLM) hiện nay dịch tốt nhiều cặp ngôn ngữ mà không cần huấn luyện riêng. Chất lượng có thể
 cải thiện bằng lời nhắc (_prompt_) chứa ngữ cảnh hội thoại trước đó, chủ đề và bảng thuật ngữ. Gọi API ở chế độ luồng
 (_streaming_) giúp nhận token đầu tiên sớm hơn. Hai rủi ro cần xử lý: hạn mức yêu cầu của nhà cung cấp, và **tấn công
-chèn lệnh** (_prompt injection_): vì văn bản cần dịch là lời người dùng, nó có thể chứa câu lệnh khiến mô hình làm
+chèn lệnh** (_prompt injection_), tức văn bản cần dịch là lời người dùng nên có thể chứa câu lệnh khiến mô hình làm
 theo thay vì dịch.
 
 **Đánh giá chất lượng dịch.** Các thước đo tự động truyền thống so bản dịch với bản tham chiếu: BLEU [22] dựa
@@ -219,8 +225,9 @@ bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSoc
 
 WebRTC [29] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
 UDP. Hai bên trao đổi mô tả phiên (SDP) theo mô hình offer/answer qua một kênh báo hiệu riêng. Giao thức thiết lập kết nối
-ICE [30] tìm đường vượt qua bộ chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN cho
-biết, và cuối cùng là chuyển tiếp qua máy chủ TURN.
+ICE [30] tìm đường vượt qua bộ chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN
+(_Session Traversal Utilities for NAT_) cho biết, và cuối cùng là chuyển tiếp qua máy chủ TURN (_Traversal Using
+Relays around NAT_).
 
 ### 1.4.3 Mô hình kết nối cho cuộc họp nhiều người
 
@@ -246,8 +253,8 @@ microservice chia ứng dụng thành nhiều service nhỏ, mỗi service phụ
 và giao tiếp với service khác qua mạng [31]. Mỗi service được build, triển khai và đặt lên máy chạy độc lập với các service
 còn lại, nên lỗi hay việc nâng cấp một service không buộc dừng cả hệ thống. Cái giá là hệ thống trở thành hệ phân tán: lời
 gọi giữa các service có thể chậm hoặc thất bại, dữ liệu nằm ở nhiều nơi, và việc triển khai, giám sát phức tạp hơn [32].
-Vì vậy ranh giới service thường được vạch theo dữ liệu mà mỗi miền nghiệp vụ sở hữu, sao cho phần lớn thao tác chỉ cần một
-service.
+Để phần lớn thao tác chỉ cần một service, ranh giới service thường được vạch theo dữ liệu mà mỗi miền nghiệp vụ sở
+hữu.
 
 **Mỗi service một cơ sở dữ liệu** (_database per service_) là mẫu thiết kế trong đó dữ liệu của một service chỉ được
 đọc và ghi qua chính service đó [33]. Mẫu này giữ các service tách rời nhau, nhưng giữa dữ liệu của hai service không còn
@@ -263,7 +270,7 @@ Container đóng gói một ứng dụng cùng các thư viện nó cần thành
 điều phối container trên một cụm nhiều máy (_node_). Đơn vị chạy nhỏ nhất là pod, gồm một hoặc vài container dùng chung
 mạng. Kubernetes đặt pod lên node theo tài nguyên còn trống và theo các ràng buộc như taint (node có taint từ chối mọi pod
 không khai báo chịu được taint đó), khởi động lại pod bị lỗi và thay dần pod cũ bằng phiên bản mới. Chính sách mạng
-(_NetworkPolicy_) quy định pod nào được gọi tới pod nào. k3s [36] là bản phân phối Kubernetes gọn nhẹ, đóng gói trong một
+(_NetworkPolicy_) quy định pod nào được gọi tới pod nào. K3s [36] là bản phân phối Kubernetes gọn nhẹ, đóng gói trong một
 tệp chạy, phù hợp với cụm nhỏ. Helm [37] gói các tệp cấu hình Kubernetes của một ứng dụng thành một chart có tham số; mỗi
 lần cài hoặc nâng cấp tạo một bản phát hành (_release_) có thể quay lại bản trước.
 
@@ -274,30 +281,30 @@ và 4.1.2 trình bày cách Chatofy áp dụng các khái niệm này.
 ## 1.6 Công nghệ phát triển
 
 Bảng 1.3 tóm tắt các công nghệ được dùng và lý do lựa chọn; chi tiết kỹ thuật tham khảo từ tài liệu chính thức
-của từng công nghệ [39]–[48].
+của một số công nghệ chính [39]–[48].
 
 **Bảng 1.3. Các công nghệ sử dụng**
 
 | Thành phần                       | Công nghệ                                            | Lý do lựa chọn                                                                 |
 | -------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Quản lý mã nguồn                 | Turborepo + pnpm (monorepo)                          | Dùng chung mã giữa web, extension, mobile; cache build                         |
+| Tổ chức mã nguồn                 | Turborepo + pnpm (monorepo)                          | Dùng chung mã giữa web, extension, mobile; cache build                         |
 | Ngôn ngữ                         | TypeScript (ứng dụng), Python (sidecar tiếng nói)    | Kiểu tĩnh xuyên suốt; hệ sinh thái mô hình tiếng nói của Python                |
 | Hợp đồng dữ liệu                 | zod                                                  | Một schema vừa kiểm tra lúc chạy, vừa sinh kiểu TypeScript và tài liệu OpenAPI |
 | Máy chủ                          | NestJS (Express), chia năm service                   | Hỗ trợ WebSocket, tiêm phụ thuộc, tổ chức theo module                          |
-| Web                              | Next.js, React, Tailwind CSS, shadcn/ui              | Kết xuất phía máy chủ cho trang công khai; bộ component truy cập được          |
+| Web                              | Next.js, React, Tailwind CSS, shadcn/ui              | Kết xuất phía máy chủ cho trang công khai; bộ component hỗ trợ khả năng truy cập |
 | Tiện ích trình duyệt             | Chrome Manifest V3 (WXT)                             | Thu âm thanh tab cuộc gọi trên Meet, Zoom, Facebook                            |
 | Di động                          | Expo (React Native), react-native-webrtc             | Dùng lại mã TypeScript và package chung                                        |
 | Cơ sở dữ liệu                    | PostgreSQL + Prisma ORM                              | Dữ liệu quan hệ; migration có kiểm soát; chỉ mục trigram cho tìm kiếm          |
-| Bộ nhớ đệm phiên                 | Redis                                                | Lưu refresh token xoay vòng, thao tác nguyên tử bằng Lua                       |
+| Bộ nhớ đệm và luồng sự kiện      | Redis                                                | Lưu refresh token xoay vòng, thao tác nguyên tử bằng Lua; Redis Streams cho sự kiện giữa các service |
 | Lưu trữ tệp                      | Cloudflare R2                                        | Ảnh đại diện, bản ghi âm hội thoại                                             |
 | Media họp video                  | Cloudflare Realtime SFU                              | Không cần tự vận hành máy chủ media; máy chủ không cần nhận kết nối từ ngoài   |
-| Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime                            | Chạy mô hình STT, TTS, speaker embedding trên CPU                              |
-| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash qua Command Code, dự phòng DeepSeek | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp                              |
+| Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime, Kokoro-82M                | Chạy mô hình STT, TTS, speaker embedding trên CPU                              |
+| Dịch máy, hậu biên tập, biên bản | Qua Command Code: DeepSeek V4 Flash (dịch nháp), GPT-5.6 Sol (hậu biên tập), Gemini 3.7 Flash (biên bản); dự phòng DeepSeek, Gemini | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp |
 | Thanh toán                       | Polar, SePay                                         | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)                 |
-| Triển khai                       | k3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy (đám mây và tại chỗ), triển khai từng service; CI kiểm tra mọi thay đổi |
-| Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Kiểm thử đơn vị, tích hợp, e2e và trình duyệt thật; ứng dụng di động và sidecar |
+| Triển khai                       | K3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy (đám mây và tại chỗ), triển khai từng service; CI kiểm tra mọi thay đổi |
+| Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Vitest cho đơn vị và tích hợp, Playwright cho e2e trên trình duyệt thật, node:test cho ứng dụng di động, pytest cho sidecar |
 
-_Nguồn: nhóm tổng hợp từ tài liệu chính thức của các công nghệ [39]–[48]._
+_Nguồn: nhóm tổng hợp từ tài liệu chính thức của một số công nghệ chính [39]–[48]._
 
 ## 1.7 Kết luận
 

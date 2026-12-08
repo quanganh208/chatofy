@@ -18,7 +18,7 @@ không có GPU, dùng chung cho hội thoại trực tiếp lẫn họp trực t
 - Dùng chung một luồng dịch cho hội thoại trực tiếp trên web, họp video có dịch, và cuộc gọi trên Google Meet, Zoom,
   Facebook qua tiện ích Chrome.
 - Đánh giá từng lựa chọn kỹ thuật bằng thực nghiệm có thể tái lập.
-- Tiêu chí thử nghiệm người dùng: người dùng thử tự cài đặt và sử dụng được hệ thống mà không cần hỗ trợ.
+- Người dùng thử tự cài đặt và sử dụng được hệ thống mà không cần hỗ trợ.
 
 ## 3. Đối tượng, phạm vi và phương pháp nghiên cứu
 
@@ -35,11 +35,12 @@ duyệt thật, production); kho mã có khoảng 25 bộ đo trong thư mục `
 
 ## 4. Đóng góp chính của đồ án
 
-1. Luồng dịch dạng tầng chạy phần tiếng nói trên CPU, đạt độ trễ 907 ms (p50) và 1.582 ms (p95) trong điều kiện phòng thí
-   nghiệm, nhờ chồng thời gian phát hiện kết thúc câu, tách mệnh đề, gọi API dạng luồng và dịch suy đoán.
+1. Luồng dịch dạng tầng chạy phần tiếng nói trên CPU, đạt độ trễ từ hết câu tới âm thanh dịch đầu tiên 907 ms (p50) và
+   1.582 ms (p95) trong điều kiện phòng thí nghiệm, nhờ cho các bước phát hiện kết thúc câu, tách mệnh đề, gọi API dạng
+   luồng và dịch suy đoán chạy chồng lên nhau.
 2. Nhận diện ngôn ngữ theo từng lượt cho hội thoại hai chiều Việt–Anh, chọn qua bộ đo so sánh năm phương án.
 3. Họp video dịch theo từng người nghe trên SFU, dùng chung luồng dịch với hội thoại trực tiếp.
-4. Lớp hiển thị tiếng Việt bằng chuẩn hoá văn bản ngược tất định, đưa tỷ lệ chữ số đúng từ 0 lên 100% (42/42 chữ số trên
+4. Lớp hiển thị tiếng Việt bằng chuẩn hoá văn bản ngược tất định, đưa tỷ lệ chữ số đúng từ 0% lên 100% (42/42 chữ số trên
    tập 22 câu) với chi phí dưới 1 ms mỗi lượt.
 5. Đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn đã hiệu chuẩn; bổ sung ngữ cảnh hội thoại giảm lỗi dịch nghiêm
    trọng chiều Việt → Anh từ 23,7% xuống 1,3%.
@@ -47,4 +48,5 @@ duyệt thật, production); kho mã có khoảng 25 bộ đo trong thư mục `
 ## 5. Bố cục của báo cáo
 
 Chương 1 trình bày tổng quan và cơ sở lý thuyết; Chương 2 phân tích và thiết kế hệ thống; Chương 3 trình bày các kỹ thuật
-dịch thoại thời gian thực và thực nghiệm; Chương 4 trình bày cài đặt, giao diện, kiểm thử và đối chiếu yêu cầu.
+dịch thoại thời gian thực và thực nghiệm; Chương 4 trình bày cài đặt, giao diện, kiểm thử và đối chiếu yêu cầu; phần Kết luận, kiến nghị tổng kết kết quả, hạn chế
+và hướng phát triển.
