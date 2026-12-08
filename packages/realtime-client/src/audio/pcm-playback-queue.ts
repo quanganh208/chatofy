@@ -32,6 +32,35 @@ import type { LanguageCode } from '@chatofy/types';
 const START_CUSHION_S = 0.06;
 
 /**
+ * Cushion once a turn has run dry more than once.
+ *
+ * One dry spell is usually the pause between two clauses, and resuming at once
+ * is right. A second means synthesis is slower than playback: resuming on 60 ms
+ * would run dry again at the next chunk and be heard as a stutter all the way
+ * through the sentence. Waiting longer turns that into an occasional pause.
+ */
+const STARVED_CUSHION_S = 0.5;
+
+/**
+ * Silence after which a chunk starts new speech rather than resuming late.
+ *
+ * The turn key alone cannot tell: a meeting keys every sentence of one speaker
+ * the same, so without this each new sentence would count as another dry spell.
+ */
+const NEW_SPEECH_IDLE_S = 1.5;
+
+/**
+ * Start cushion for a meeting listener.
+ *
+ * A meeting turn is synthesized in two languages at once and reaches the
+ * listener through one more hop, while the Vietnamese stream leads playback by
+ * only 100-200 ms: a short stall was heard as a hole in the sentence. Replaying
+ * 20 recorded Vietnamese turns, 250, 350 and 400 ms each left 4 with a hole and
+ * 500 ms left 1, whose synthesis was slower than playback throughout.
+ */
+export const MEETING_START_CUSHION_S = 0.5;
+
+/**
  * How long to wait after a turn's last source ends before reporting it empty.
  *
  * Chunks finish one at a time and the next socket frame usually arrives in the
@@ -50,6 +79,9 @@ export type PlaybackDestination = AudioNode | ((lang?: LanguageCode) => AudioNod
 export class PcmPlaybackQueue {
   /** Web Audio time at which the next chunk should begin. */
   private nextStartTime = 0;
+  /** The turn the last chunk belonged to, and how often its current speech has run dry. */
+  private currentTurn: string | null = null;
+  private dryCount = 0;
   /** Live sources per turn, so "is this turn still sounding" is answerable. */
   private readonly sources = new Map<string, Set<AudioBufferSourceNode>>();
   private readonly drainTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -74,6 +106,8 @@ export class PcmPlaybackQueue {
      * parameter exists to avoid.
      */
     private readonly destination: PlaybackDestination = context.destination,
+    /** Audio held back before speech starts; see {@link MEETING_START_CUSHION_S}. */
+    private readonly startCushionS: number = START_CUSHION_S,
   ) {}
 
   /** True while any turn has audio queued or playing. */
@@ -115,7 +149,17 @@ export class PcmPlaybackQueue {
     // `nextStartTime` in the past makes the browser play the chunk immediately
     // and every later chunk overlaps it.
     const now = this.context.currentTime;
-    if (this.nextStartTime < now) this.nextStartTime = now + START_CUSHION_S;
+    const resuming = turnKey === this.currentTurn && now - this.nextStartTime < NEW_SPEECH_IDLE_S;
+    if (!resuming) {
+      this.currentTurn = turnKey;
+      this.dryCount = 0;
+    }
+    // `<=`, because a context that has just been created still reads 0, the same
+    // as an untouched schedule: the first speech in it must get its cushion too.
+    if (this.nextStartTime <= now) {
+      if (resuming) this.dryCount += 1;
+      this.nextStartTime = now + (this.dryCount > 1 ? STARVED_CUSHION_S : this.startCushionS);
+    }
 
     source.start(this.nextStartTime);
     this.nextStartTime += buffer.duration;
@@ -145,6 +189,7 @@ export class PcmPlaybackQueue {
     }
     this.sources.clear();
     this.nextStartTime = 0;
+    this.currentTurn = null;
     for (const key of [...this.drainTimers.keys()]) this.clearDrainTimer(key);
   }
 

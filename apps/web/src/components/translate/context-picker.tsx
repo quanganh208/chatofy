@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { Sparkles } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -14,6 +15,7 @@ import type { TranslationContext } from '@chatofy/types';
 import type { ContextGroup } from '@/hooks/use-available-translation-contexts';
 import type { TranslationContextsState } from '@/hooks/use-translation-contexts';
 import { useTranslate } from '@/i18n/provider';
+import { cn } from '@/lib/utils';
 
 /**
  * Which saved AI Context a conversation runs under.
@@ -41,13 +43,15 @@ import { useTranslate } from '@/i18n/provider';
  * for the whole run, so a live control would accept the press and change nothing
  * until the next conversation.
  *
- * `showLabel` is for a caller that already draws the name beside the control —
- * `conversation-defaults-section.tsx` puts this inside a `SettingsSectionRow`
- * whose own label reads "AI Context" too, so drawing this one as well stacked the
- * same string twice under one row. The label element still renders when hidden,
- * `sr-only` rather than removed, because `aria-labelledby` on the trigger below
- * points at its id either way — an assistive reader still needs a name for the
- * control even where a sighted one already has it from the row.
+ * The label is always `sr-only`: both hosts name the control themselves, the
+ * Settings row with its own label and the dock inside the trigger. It stays in the
+ * document because `aria-labelledby` on the trigger points at it. Both hosts also
+ * say why the picker is fixed, so it draws the select and nothing else.
+ *
+ * `dock` is the translate dock, one centred row of buttons. A label stacked over
+ * the select, or a note under it, makes this box taller than its neighbours and
+ * pushes the select off their line. So with no context chosen the trigger shows
+ * "AI Context" where Settings shows "None", and the spoken value stays "None".
  */
 
 /**
@@ -66,14 +70,8 @@ interface ContextPickerProps {
   value: string | null;
   /** A conversation is running, so the context is fixed for its duration. */
   running?: boolean;
-  /** Draw the label visually. Defaults to true — see the docblock above. */
-  showLabel?: boolean;
-  /**
-   * Whether this picker says why it is fixed while running. On by default: on
-   * `/translate` it is the only thing saying it. A host that says it once for
-   * several frozen controls (the Settings dialog's Translation tab) turns it off.
-   */
-  lockNote?: boolean;
+  /** In the translate dock: an icon, and the control's name while nothing is chosen. */
+  dock?: boolean;
   onChange: (contextId: string | null) => void;
 }
 
@@ -82,8 +80,7 @@ export function ContextPicker({
   status,
   value,
   running,
-  showLabel = true,
-  lockNote = true,
+  dock = false,
   onChange,
 }: ContextPickerProps) {
   const t = useTranslate();
@@ -91,6 +88,15 @@ export function ContextPicker({
 
   const contexts = groups.flatMap((group) => group.contexts);
   if (status !== 'ready' || contexts.length === 0) return null;
+
+  // The stored id resolved against the list, so a selection naming a context that
+  // no longer exists reads as "None" rather than leaving the Select holding a
+  // value no item carries.
+  const selected = contexts.find((context) => context.id === value);
+  const chosen = selected?.name ?? t('web.translate.contextNone');
+  // A phone column has no room for "AI Context", so there the icon stands alone,
+  // like the icon buttons next to it. The value is read out either way.
+  const showsName = dock && !selected;
 
   const items = (list: TranslationContext[]) =>
     list.map((context) => (
@@ -100,25 +106,41 @@ export function ContextPicker({
     ));
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <span
-        id={labelId}
-        className={showLabel ? 'text-foreground text-body font-medium' : 'sr-only'}
-      >
+    <div className="relative min-w-0">
+      <span id={labelId} className="sr-only">
         {t('web.translate.context')}
       </span>
       <Select
-        // The stored id resolved against the list, so a selection naming a
-        // context that no longer exists reads as "None" rather than leaving the
-        // Select holding a value no item carries.
-        value={
-          contexts.some((context) => context.id === value) ? (value ?? NO_CONTEXT) : NO_CONTEXT
-        }
+        value={selected?.id ?? NO_CONTEXT}
         disabled={running}
         onValueChange={(next) => onChange(next === NO_CONTEXT ? null : next)}
       >
-        <SelectTrigger aria-labelledby={labelId} className="w-full">
-          <SelectValue />
+        <SelectTrigger
+          aria-labelledby={labelId}
+          className={cn(
+            'w-full',
+            // The value fills the middle, so a short name stays beside the icon. Under
+            // touch the text keeps the size of the buttons next to it.
+            dock &&
+              'gap-1 px-2 pointer-coarse:text-body *:data-[slot=select-value]:flex-1 @[28rem]/main:px-3 @[72rem]/main:gap-2',
+          )}
+        >
+          {/* Beside the word where the dock's buttons carry theirs. */}
+          {dock ? (
+            <Sparkles
+              aria-hidden
+              className={cn('@[72rem]/main:block', showsName ? '@[28rem]/main:hidden' : 'hidden')}
+            />
+          ) : null}
+          <SelectValue>
+            <span
+              aria-hidden={showsName || undefined}
+              className={cn(dock && 'truncate', showsName && 'hidden @[28rem]/main:block')}
+            >
+              {showsName ? t('web.translate.context') : chosen}
+            </span>
+            {showsName ? <span className="sr-only">{chosen}</span> : null}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent className="max-h-[min(18rem,var(--radix-select-content-available-height))]">
           <SelectItem value={NO_CONTEXT}>{t('web.translate.contextNone')}</SelectItem>
@@ -134,11 +156,6 @@ export function ContextPicker({
           )}
         </SelectContent>
       </Select>
-      {/* Words explain a refusal, never a function: the hint exists only while the
-          control is actually refusing. */}
-      {running && lockNote ? (
-        <span className="text-muted-foreground text-hint">{t('web.translate.contextLocked')}</span>
-      ) : null}
     </div>
   );
 }

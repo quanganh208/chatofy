@@ -89,69 +89,40 @@ describe('ContextPicker', () => {
     expect(trigger()?.classList.contains('bg-primary')).toBe(false);
   });
 
-  it('is disabled while a conversation runs, and says why', () => {
+  it('is disabled while a conversation runs, and leaves saying why to its host', () => {
     render(<ContextPicker groups={FLAT} status="ready" value="ctx-1" running onChange={vi.fn()} />);
     expect(trigger()?.hasAttribute('disabled')).toBe(true);
-    // Words explain a refusal, never a function: the hint exists only while the
-    // control is actually refusing.
-    expect(container.textContent).toContain(en['web.translate.contextLocked']);
-  });
-
-  it('says nothing about being locked when it is not', () => {
-    render(<ContextPicker groups={FLAT} status="ready" value="ctx-1" onChange={vi.fn()} />);
     expect(container.textContent).not.toContain(en['web.translate.contextLocked']);
   });
 
-  it('hides its own label visually when the caller already draws one', () => {
-    // `conversation-defaults-section.tsx` wraps this in a row whose own label
-    // reads "AI Context" too — without this, the name was on screen twice.
+  it.each([false, true])('draws no label of its own, and is still named (dock: %s)', (dock) => {
     render(
-      <ContextPicker
-        groups={FLAT}
-        status="ready"
-        value="ctx-1"
-        showLabel={false}
-        onChange={vi.fn()}
-      />,
+      <ContextPicker dock={dock} groups={FLAT} status="ready" value="ctx-1" onChange={vi.fn()} />,
     );
     const label = container.querySelector('span');
-    // Still in the DOM and still the target of `aria-labelledby` below — an
-    // assistive reader needs a name for the control even where a sighted one
-    // already has it from the row.
     expect(label?.textContent).toBe(en['web.translate.context']);
     expect(label?.className).toContain('sr-only');
     expect(trigger()?.getAttribute('aria-labelledby')).toBe(label?.id);
   });
-
-  it('draws its own label by default', () => {
-    render(<ContextPicker groups={FLAT} status="ready" value="ctx-1" onChange={vi.fn()} />);
-    const label = container.querySelector('span');
-    expect(label?.className).not.toContain('sr-only');
-  });
 });
 
-/** Why the picker is fixed mid-conversation: said by default, left to a host that says it once. */
-describe('ContextPicker — the reason it is fixed', () => {
-  const pick = (lockNote?: boolean) => (
-    <ContextPicker
-      groups={FLAT}
-      status="ready"
-      value="ctx-1"
-      running
-      lockNote={lockNote}
-      onChange={vi.fn()}
-    />
+/** The dock has no row label, so the trigger itself says what the control is. */
+describe('ContextPicker in the dock', () => {
+  const dock = (value: string | null) => (
+    <ContextPicker dock groups={FLAT} status="ready" value={value} onChange={vi.fn()} />
   );
 
-  it('is said while running by default', () => {
-    render(pick());
-    expect(container.textContent).toContain(en['web.translate.contextLocked']);
+  it('shows its name while nothing is chosen, and still says "None" aloud', () => {
+    render(dock(null));
+    expect(trigger()?.querySelector('span[aria-hidden]')?.textContent).toBe(
+      en['web.translate.context'],
+    );
+    expect(trigger()?.querySelector('.sr-only')?.textContent).toBe(en['web.translate.contextNone']);
   });
 
-  it('is left to the host when it turns the note off, the picker still fixed', () => {
-    render(pick(false));
-    expect(container.textContent).not.toContain(en['web.translate.contextLocked']);
-    expect((trigger() as HTMLButtonElement | null)?.disabled).toBe(true);
+  it('shows the chosen context instead of its name', () => {
+    render(dock('ctx-1'));
+    expect(trigger()?.textContent).toBe('Thesis defense');
   });
 });
 

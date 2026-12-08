@@ -132,6 +132,12 @@ def _catalog() -> tuple[VoiceEntry, ...]:
     return tuple(sorted(entries, key=lambda entry: entry.token not in DEFAULTS.values()))
 
 
+#: ONNX threads for this engine, at most. Its graphs step one small frame at a
+#: time: 2 threads ran as fast as 4 (RTF 0.42 against 0.44), and the CPU left
+#: over is what lets Kokoro speak another language at the same time.
+MAX_THREADS = 2
+
+
 class VieNeuVi(TtsEngine):
     lang = "vi"
     VOICES = DEFAULTS
@@ -150,7 +156,7 @@ class VieNeuVi(TtsEngine):
             # justify one measured int8 ~1.5x faster with intelligibility it did
             # not separate — see this service's README.
             precision="fp32",
-            threads=self._threads,
+            threads=min(self._threads, MAX_THREADS),
         )
 
     @property

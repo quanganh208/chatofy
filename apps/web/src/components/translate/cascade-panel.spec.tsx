@@ -719,6 +719,52 @@ describe('the context a conversation starts under', () => {
     });
   }
 
+  /** Mount the panel in this state with this library. */
+  async function mountWith(status: 'idle' | 'listening', contexts: unknown[]): Promise<void> {
+    checkHealth.mockResolvedValue(undefined);
+    listAvailableTranslationContexts.mockResolvedValue({ personal: contexts, teams: [] });
+    useStreamingTranslate.mockReturnValue({ ...conversation, status });
+    useConversationSave.mockReturnValue({
+      saved: false,
+      failure: null,
+      saving: false,
+      retry: vi.fn(),
+    });
+    await act(async () => {
+      root.render(
+        <LocaleProvider>
+          <CascadePanel
+            conversationMode="one-way"
+            settings={DEFAULT_TRANSLATE_SETTINGS}
+            onChange={vi.fn()}
+            getVolume={() => 1}
+          />
+        </LocaleProvider>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  it('says why the picker is fixed above the dock, never inside its row', async () => {
+    await mountWith('listening', [CONTEXT]);
+    const note = container.querySelector('[data-context-locked]');
+    expect(note?.textContent).toBe(en['web.translate.contextLocked']);
+    expect(note?.closest('[data-slot="translate-dock"]')).toBeNull();
+  });
+
+  it('says nothing about a fixed picker before a conversation starts', async () => {
+    await mountWith('idle', [CONTEXT]);
+    const dock = container.querySelector('[data-slot="translate-dock"]');
+    expect(dock?.querySelector('[role="combobox"]')).not.toBeNull();
+    expect(container.querySelector('[data-context-locked]')).toBeNull();
+  });
+
+  it('explains nothing when there is no picker to explain', async () => {
+    await mountWith('listening', []);
+    expect(container.querySelector('[data-context-locked]')).toBeNull();
+  });
+
   const startedWith = () =>
     (conversation.start as unknown as { mock: { calls: [Record<string, unknown>][] } }).mock
       .calls[0]?.[0];

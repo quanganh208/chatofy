@@ -16,6 +16,7 @@
 
 import type { PushedPcmSource } from '@chatofy/realtime-client';
 import type { MicProcessing } from '@chatofy/types';
+import { SoftwareGainControl } from './software-gain-control.ts';
 
 /**
  * The rate the shared session's block arithmetic assumes (the pushed-PCM shim
@@ -129,6 +130,9 @@ export class NativePcmRecorder implements PushedPcmSource {
     const recorder = this.api.createRecorder(mic);
     this.recorder = recorder;
     let rateLogged = false;
+    // The native recorder has no gain control of its own; without this, speech
+    // on some phones never reaches the speech gate's level (see the module).
+    const gain = mic.autoGainControl ? new SoftwareGainControl() : null;
 
     recorder.onAudioReady(
       {
@@ -146,7 +150,8 @@ export class NativePcmRecorder implements PushedPcmSource {
             `[capture] recorder delivers ${rate} Hz (asked ${REQUESTED_SAMPLE_RATE}); resampling`,
           );
         }
-        onBuffer(event.buffer.getChannelData(0), rate);
+        const samples = event.buffer.getChannelData(0);
+        onBuffer(gain ? gain.process(samples) : samples, rate);
       },
     );
 

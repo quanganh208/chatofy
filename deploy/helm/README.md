@@ -249,28 +249,36 @@ workspace-env.
 **Speech QoS in prod.** On the desktop, earlyoom kills by kernel badness, and
 a Burstable pod scores above 1000, so prod speech would die before a browser.
 A Guaranteed pod scores lowest, at the price of a CPU limit. The values set
-local-stt to 10000m and local-tts to 4250m, with memory at the limits measured
+local-stt to 8250m and local-tts to 6000m, with memory at the limits measured
 before the cutover (5120Mi, 4Gi). The desktop reserves 1 CPU for the
 system (`deploy/k3s/install-agent.sh`), so its allocatable is 14500m; with
 realtime-translate's 250m request the pair takes all 14500m of it and 9.5 GiB
 of its 12.2 GiB. The rows below were measured on staging on 2026-12-01: one
 155 s baseline recording, replayed with voice on, with `cpu.stat` read before
 and after. The first three ran with 4 CPUs reserved (11500m allocatable), the
-shipped pair with 1 (14500m).
+last with 1 (14500m).
 
-| CPU limits (STT / TTS)   | Throttled periods (STT / TTS) | First audio p50 / p90 |
-| ------------------------ | ----------------------------- | --------------------- |
-| none (staging shape)     | 0 / 0                         | 2550 / 3544 ms        |
-| 6000m / 3000m            | 40% / 71%                     | 3184 / 4904 ms        |
-| 7000m / 4250m            | 27% / 7%                      | 2674 / 3833 ms        |
-| 10000m / 4250m (shipped) | 8% / 9%                       | 2528 / 3122 ms        |
+| CPU limits (STT / TTS) | Throttled periods (STT / TTS) | First audio p50 / p90 |
+| ---------------------- | ----------------------------- | --------------------- |
+| none (staging shape)   | 0 / 0                         | 2550 / 3544 ms        |
+| 6000m / 3000m          | 40% / 71%                     | 3184 / 4904 ms        |
+| 7000m / 4250m          | 27% / 7%                      | 2674 / 3833 ms        |
+| 10000m / 4250m         | 8% / 9%                       | 2528 / 3122 ms        |
 
 At 11500m the <5% target was out of reach while local-stt runs 4 lanes x 4
-onnx threads; 7000m cost about +120 ms p50. The shipped 10000m pair cuts STT
+onnx threads; 7000m cost about +120 ms p50. The 10000m pair cut STT
 throttling from 27% to 8% of periods (14 s of throttled time instead of 76 s,
-for the same 624 CPU-seconds of work) and its first audio is no slower than
-the unlimited run. It still misses <5%, by 3 points on each side. One run per
+for the same 624 CPU-seconds of work) and its first audio was no slower than
+the unlimited run. It still missed <5%, by 3 points on each side. One run per
 row, so read the latency columns as indicative.
+
+8250m / 6000m replaced that pair on 2026-12-07, after a three-language meeting
+was found to stutter. Such a turn is spoken in two languages at once, which
+needs about 5 CPUs. At 4250m the pod was throttled while both voices ran; at
+6000m it was not throttled once in five meetings. In three of them local-stt was
+throttled in 15 of 1657 periods, and in 48 of 988 during four web recordings
+with one- and two-way conversations. The 155 s replay above was not repeated
+at 8250m.
 
 ## Checking locally
 
