@@ -1,0 +1,2 @@
+node benchmarks/prompt-injection/run.mjs --provider openai-compatible --base-url https://api.commandcode.ai/provider/v1 --api-key-env COMMAND_CODE_API_KEY --model deepseek/deepseek-v4-flash-fast --repeats 3 --gap-ms 200
+Chạy ngày 06/12/2026 trên mã main df603891. Khoá API đọc từ .env, không ghi ra tệp này.

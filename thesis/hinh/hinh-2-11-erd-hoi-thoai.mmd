@@ -1,0 +1,56 @@
+erDiagram
+  User ||--o| UserPreferences : "có"
+  User ||..o{ Conversation : "ownerId"
+  Conversation ||--o{ ConversationTurn : "gồm"
+  Conversation ||--o| MeetingMinutes : "có"
+  MeetingMinutes ||--o{ MinutesActionItem : "gồm"
+
+  User {
+    string id PK
+    string email UK
+    string passwordHash
+    string googleSub UK
+    string locale
+    string avatarKey
+  }
+  UserPreferences {
+    string userId PK
+    json data
+  }
+  Conversation {
+    string id PK
+    string ownerId
+    string clientId
+    string[] languages
+    datetime startedAt
+    datetime endedAt
+    string title
+    string mode
+    string audioKey
+  }
+  ConversationTurn {
+    string id PK
+    string conversationId FK
+    int position
+    string speakerLabel
+    string sourceText
+    string displayText
+    string[] sourceLanguages
+    json translations
+    int offsetMs
+  }
+  MeetingMinutes {
+    string id PK
+    string conversationId FK
+    string status
+    string summary
+    string[] keyPoints
+    string[] decisions
+  }
+  MinutesActionItem {
+    string id PK
+    string minutesId FK
+    string description
+    string owner
+    string dueDate
+  }

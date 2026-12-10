@@ -1,0 +1,43 @@
+sequenceDiagram
+  participant W as Client
+  participant A as API<br/>/ws/translate
+  participant S as Sidecar tiếng nói<br/>(local-stt, local-tts)
+  participant M as Dịch máy<br/>(LLM đám mây)
+
+  W->>A: client.session.start
+  alt hết credit hoặc chạm trần lượt đồng thời
+    A-->>W: server.error
+  else được nhận
+    A-->>W: server.session.ready
+  end
+  loop mỗi khung có tiếng nói
+    W->>A: client.audio.frame
+    A->>S: nhận dạng ≤ 9 s (mỗi 300 ms)
+    S-->>A: văn bản tạm
+    A-->>W: server.transcript.partial
+    opt đủ 15 ký tự ổn định mới
+      A->>M: dịch phần ổn định
+      M-->>A: bản dịch tạm
+      A-->>W: server.translation.partial
+    end
+  end
+  W->>A: client.turn.speculate
+  A->>M: dịch suy đoán (giữ ở API)
+  M-->>A: bản dịch suy đoán
+  W->>A: client.session.end
+  A->>S: nhận dạng cuối, ngôn ngữ, giọng
+  S-->>A: văn bản, ngôn ngữ, người nói
+  alt không có âm thanh mới
+    A->>A: dùng lại bản suy đoán
+  else có âm thanh mới
+    A->>M: dịch lại văn bản cuối
+    M-->>A: bản dịch
+  end
+  A-->>W: server.transcript.final
+  A->>S: tổng hợp bản dịch (stream)
+  S-->>A: PCM
+  A-->>W: server.audio.frame
+  A-->>W: server.session.ended
+  A->>M: hậu biên tập (kèm ngữ cảnh)
+  M-->>A: bản dịch đã sửa
+  A-->>W: server.translation.polished

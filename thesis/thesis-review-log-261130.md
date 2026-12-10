@@ -1,0 +1,377 @@
+# Nhật ký rà soát báo cáo đồ án (30/11/2026)
+
+Mục tiêu: quét văn phong giống AI, kiểm tra đúng đắn với main (a660e471), hoàn thiện báo cáo đến 07:00 30/11/2026.
+Báo cáo: `thesis/`. Chỉ sửa các chương nguồn; `bao-cao-do-an-tot-nghiep.md` và
+`D22_Nhom10_DoAnTotNghiep.docx` (trước 10/12/2026 tên `BCĐATN.docx`) được sinh lại sau mỗi vòng.
+
+## Kế hoạch theo vòng
+
+| Vòng | Phạm vi                                               | Trạng thái |
+| ---- | ----------------------------------------------------- | ---------- |
+| 1    | Quét sáo ngữ toàn báo cáo; Mở đầu; Kết luận; trích dẫn | Xong       |
+| 2    | Chương 1                                              | Xong       |
+| 3    | Chương 2, mục 2.1–2.4                                 | Xong       |
+| 4    | Chương 2, mục 2.5–2.9                                 | Xong       |
+| 5    | Chương 3, mục 3.1–3.4                                 | Xong       |
+| 6    | Chương 3, mục 3.5–3.7                                 | Xong       |
+| 7    | Chương 3, mục 3.8–3.11                                | Xong       |
+| 8    | Chương 4                                              | Xong       |
+| 9    | Phần đầu (lời cảm ơn, viết tắt) và tài liệu tham khảo | Xong       |
+| 10   | Rà chéo giữa các chương, quét bản Word                | Xong       |
+| 11+  | Rà văn phong lần hai; theo dõi main có commit mới    | Xong       |
+
+## Vòng 1 (00:30)
+
+- Quét sáo ngữ trên toàn báo cáo: rất ít. Sửa "cốt lõi" (mở đầu Chương 3) và câu mở bài chung chung "Rào cản ngôn
+  ngữ vẫn là một trong những trở ngại lớn…" ở Mở đầu. Giữ "liền mạch" ở 3.4.2 vì là tên chỉ số đo.
+- Gạch ngang dài: 9 chỗ ở Chương 3, 1 chỗ ở Chương 4; xử lý khi rà từng chương.
+- Kết luận: các số 13,3 lần, ~0,2 s, 85 lượt, 3,3 s, 2,5 và 4,2 điểm, 6/4 lượt đồng thời khớp Chương 3 và 4.
+- Mở đầu: "khoảng 25 bộ đo" khớp 24 thư mục trong `benchmarks/` trên main.
+- Trích dẫn: 48 tài liệu, tất cả được trích (28–35 qua khoảng "[28]–[35]" ở mục 1.5), thứ tự xuất hiện đúng.
+  Hình 25, bảng 39, đánh số liên tục, không trùng.
+
+## Vòng 2 (00:35) — Chương 1
+
+- Văn phong: bỏ câu khẳng định không có nguồn "Đây là công cụ phổ biến nhất cho hội thoại mặt đối mặt" (1.2.1).
+- Đúng đắn: tên mô hình ở 1.3 (Zipformer-30M vi, Parakeet-TDT-0.6B-v2 en, Paraformer zh, Whisper base cho LID,
+  Kokoro-82M cho en và zh) khớp `services/local-stt/README.md` và `services/local-tts/README.md` trên main.
+- Cập nhật theo main: 1.4.1 và 1.4.3 nhắc thêm tiện ích và ứng dụng di động là client của WebSocket và SFU.
+- Giữ nguyên mục 1.2 (khảo sát sản phẩm, tra cứu ngày 19/11) vì không có nguồn mới.
+
+## Vòng 3 (00:40) — Chương 2, mục 2.1–2.4
+
+- Văn phong: phần này viết theo dạng bảng và kịch bản, không có sáo ngữ cần sửa.
+- Đúng đắn: danh sách module ở Bảng 2.8 khớp `apps/api/src/modules` (18 module); ngoại lệ 4b ở Bảng 2.6 (đã là thành
+  viên thì báo thành công, giữ nguyên lời mời) khớp `team-invite-acceptance.service.ts`; cửa sổ 9 giây và ngưỡng
+  15 ký tự ở 2.4.4 khớp `partial-transcript-scheduler.ts` và `turn-session.ts`.
+- Cập nhật theo main: Bảng 2.8 ghi thêm đăng nhập tiện ích bằng mã dùng một lần; 2.4.5 ghi client gồm trình duyệt
+  và ứng dụng di động (ứng dụng di động cũng mở nhánh dịch, xem `conference-cascade-leg-native.ts`).
+
+## Vòng 4 (00:45) — Chương 2, mục 2.5–2.9
+
+- Văn phong: không có sáo ngữ cần sửa; mô tả hình 2.7–2.9 giữ chữ "trình duyệt" cho khớp nhãn trong hình.
+- Đúng đắn: schema Prisma không đổi kể từ 16/11, vẫn 27 model khớp 2.6 và 2.9; `User.locale` mặc định `en` khớp
+  Bảng 2.9.
+- Cập nhật theo main: sự kiện WebSocket chỉ đổi ở `server.error` (mã lỗi được liệt kê, client tự diễn đạt theo ngôn
+  ngữ giao diện); thêm một đoạn sau Bảng 2.15.
+
+## Vòng 5 (00:50) — Chương 3, mục 3.1–3.4
+
+- Văn phong: "Kết quả đáng chú ý nhất" thành "Kết quả quan trọng nhất là thứ hạng của các mô hình bị đảo ngược".
+  Các dấu "—" còn lại của chương là ô trống trong bảng, giữ nguyên.
+- Đúng đắn: tính lại các phép trừ, tỷ lệ trong 3.2–3.4 (2,3 điểm; ~20 lần; 5,7 lần; 0,72 điểm; 134 lỗi; 3,2 lần) đều
+  khớp số trong bảng. Bảng 3.1 khớp README hai sidecar (VieNeu v3 Turbo, Kokoro-82M, Dewpoint, CT-Transformer).
+- Cập nhật theo main: 3.1.1 ghi client thu âm gồm trang web, tiện ích và ứng dụng di động.
+- Ghi chú để người viết cân nhắc (không sửa vì là số đo): Bảng 3.8 ghi VieNeu streaming bị ngắt 20/164 luồng trong
+  bộ đo, còn đoạn sau ghi đo lại trên sidecar thật "không luồng nào bị ngắt"; hai phép đo khác điều kiện, có thể
+  thêm nửa câu giải thích nếu hội đồng hỏi.
+
+## Vòng 6 (00:55) — Chương 3, mục 3.5–3.7
+
+- Văn phong: "trải nghiệm liền mạch như Gemini Live" thành "trò chuyện được trôi chảy như với Gemini Live";
+  bỏ cấu trúc "là một sự đánh đổi, không phải một chiến thắng tuyệt đối" ở sau Bảng 3.11.
+- Đúng đắn: ngân sách độ trễ (150 + 90 + 553 + 340 = 1.133 ms), +350/+267 ms, lệch 133–253 ms, các tỷ lệ 13,3 /
+  7,2 / 3,5 / 4,4 lần đều khớp số trong bảng. Ngưỡng khoá nhãn 1,3 s và 0,8 khớp `turn-tuning.ts`
+  (`LID_LOCK_MIN_SPEECH_MS`, `LID_LOCK_CONFIDENCE`); cửa sổ tối thiểu 5 s khớp `services/local-stt/lid/model_decider.py`.
+
+## Vòng 7 (01:00) — Chương 3, mục 3.8–3.11
+
+- Văn phong: không có sáo ngữ cần sửa; danh sách năm bài học ở 3.10 có tham chiếu mục cụ thể nên giữ.
+- Đúng đắn: 39,1% → 19,6% (3.9.3), giới hạn 6 lượt / 4 lượt cho họp (3.9.2) khớp Kết luận. Tham chiếu mục ở 3.10
+  (3.2.1, 3.2.3, 3.3, 3.5.3, 3.5.4) trỏ đúng nội dung.
+- Cập nhật theo main: Kết chương (3.11) nhắc thêm bước kiểm tra chặn tên riêng hoặc chữ số bịa ở chiều Anh → Việt,
+  khớp đoạn mới ở 3.8.3.
+
+## Vòng 8 (01:05) — Chương 4
+
+- Văn phong: rà lại các đoạn viết mới (4.3.2, 4.4.2, 4.4.7, 4.4.9). Bỏ câu khẳng định quá rộng "API không cần thay đổi gì
+  cho điện thoại" (API từng thêm cấu hình Google cho mobile), thay bằng câu nói rõ điện thoại đi qua luồng ở Chương 3.
+- Cập nhật theo main: 4.5.3 thêm đoạn về `apps/mobile/src/design/style-gate.test.ts` (cấm mã màu viết tay, danh sách
+  kiểu cũ đã rỗng, ngân sách một nút màu nhấn đếm xấp xỉ bằng đọc mã tĩnh).
+- Giữ nguyên: Hình 4.11 và 4.14–4.17 vẫn chờ ảnh thật (TODO trong mã nguồn, không hiện trong Word).
+
+## Vòng 9 (01:10) — Phần đầu và tài liệu tham khảo
+
+- Lời cảm ơn: thống nhất "Khoa Công nghệ Thông tin 1" với trang bìa (trước ghi "I").
+- Danh mục viết tắt: bỏ MV3 và UI (không xuất hiện trong thân báo cáo); thêm HTTP(S), NAT, ONNX, QR, RAM, TCP, UDP, VPS
+  (đều xuất hiện mà chưa giải nghĩa). Giữ thứ tự chữ cái.
+- Tài liệu tham khảo: 17 nguồn trực tuyến thiếu ngày truy cập, nay ghi "(truy cập 19/11/2026)" như các nguồn còn lại
+  (theo ghi chú biên soạn của chính file).
+- Để người viết cân nhắc: bảng 1.3 có Expo nhưng danh sách tài liệu không có tài liệu Expo; thêm vào sẽ phải đánh số lại
+  từ [36], nên chưa làm. Lời cảm ơn nhắc "những người đã dùng thử sản phẩm" trong khi Bảng 4.5 ghi chưa tổ chức thử
+  nghiệm người dùng; hai ý không mâu thuẫn (dùng thử không chính thức) nhưng hội đồng có thể hỏi.
+
+## Vòng 10 (01:15) — Rà chéo
+
+- Tham chiếu mục: 9 chỗ "mục X.Y(.Z)" đều trỏ tới tiêu đề có thật (103 tiêu đề). Hình và bảng đã kiểm ở vòng 1.
+- Số liệu cũ (7.159, 16/11/2026, 271 test) chỉ còn trong câu so sánh có chủ đích ở 4.5.2.
+- Kết luận, mục tiêu "dùng chung luồng dịch": thêm ý ứng dụng di động cũng dùng lại các package chung (khớp 4.4.9).
+- Quét chữ trong `BCĐATN.docx`: không còn ký hiệu Markdown sót (`**`, `$`, `<br>`), không có ghi chú TODO lọt vào Word,
+  không có ký tự lỗi mã hoá.
+
+## Vòng 11 (01:20) — Văn phong lần hai
+
+- Quét toàn bài theo câu (bỏ bảng, mã, chú thích): kiểu "Nhãn: tiết lộ" xuất hiện 23 lần, phần lớn là câu dẫn hợp lệ
+  ("Phạm vi:", "Hai tập kiểm tra được dùng:"). Viết lại 5 chỗ mang dáng văn AI ở Chương 3: "Một hạn chế cần nêu:",
+  "Kết luận:", "Nguyên nhân:", "Cách sửa:", "Bài học:" thành câu bình thường.
+- Tách hai câu nối bằng nhiều dấu chấm phẩy ở Chương 2 (đoạn đăng nhập tiện ích ở 2.8 và đoạn mã lỗi sau Bảng 2.15).
+- Từ cần để ý: "hoàn toàn" 5, "rõ rệt" 2, "thực sự" 3, "rất" 1; đều mang nghĩa cụ thể trong ngữ cảnh, giữ nguyên.
+
+## Kết thúc vòng lặp (07:01, 30/11/2026)
+
+Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần kiểm tra), nên không sửa thêm. Các chương nguồn, bản ghép và BCĐATN.docx giữ ở trạng thái của vòng 11. Chưa commit hay push.
+
+## Vòng 12 (19:53, 30/11/2026), theo yêu cầu người dùng xử lý ba điểm còn treo
+
+- Bảng 3.8 và đoạn đo lại: không mâu thuẫn số liệu, là hai lần đo khác nhau (docs/development-journey.md: benchmark 20/164 luồng bị ngắt; đo sidecar qua HTTP 0/41 mỗi giọng). Viết rõ trong 3.4.2.
+- Thêm tài liệu [36] Expo; đánh lại [36]–[48] thành [37]–[49]; Bảng 1.3 trích [28]–[36].
+- Lời cảm ơn: bỏ 'dùng thử sản phẩm', giữ 'ghi âm hội thoại và góp ý', khớp với Bảng 4.5.
+- Build lại BCĐATN.docx: 96 trang, 25/25 ảnh.
+
+## Vòng 13 (20:11–21:30, 30/11/2026): nâng chương 2 từ 7,4 lên 8,6 điểm
+
+- Sửa sai so với code: F02 không có đăng xuất mọi thiết bị; đăng nhập Google không tự liên kết tài khoản có mật khẩu (409); quản trị nhóm không đổi tên, không đổi vai trò; xem trước lời mời cần đăng nhập; 'session' trên giao thức là một lượt.
+- Tác nhân 'Dịch vụ AI đám mây' thay 'Dịch vụ AI'; Hình 2.1–2.4 vẽ lại (Chủ phòng họp kế thừa Người tham gia họp, thêm Khách xem giới thiệu, quyền nhóm đúng).
+- Thêm Bảng 2.8 (tiện ích Chrome), 2.9 (mua credit), 2.18 (quyền vai trò nhóm), 2.19 (ma trận truy vết); Hình 2.10 (trạng thái lượt dịch). Đánh lại Bảng 2.8–2.15 thành 2.10–2.17, Hình 2.10–2.11 thành 2.11–2.12.
+- Bảng 2.3 có cách đo (MQM, WCAG 4,5:1), thêm tải đồng thời và riêng tư; Bảng 4.5 dòng chất lượng dịch đổi theo.
+- Mục 2.6 giải thích ownerId không có khoá ngoại, translations dạng JSON, bảy nhóm bảng, danh sách cho phép thanh toán.
+- Bảng 2.17 thêm chiều Server → Client của /ws/conference; mục 2.8 thêm phân quyền, giới hạn tần suất, token WebSocket qua Sec-WebSocket-Protocol, bản ghi âm trong bucket đọc công khai.
+- Hình 2.5 thêm Google và SMTP; Hình 2.7 thêm bước cấp phép và server.session.ended. Build: 107 trang, 26/26 ảnh.
+
+## Vòng 14 (20:50, 30/11/2026): chương 2 lên 8,7
+
+- Bảng 2.10 thêm cột phụ thuộc trực tiếp, lấy từ imports của các module NestJS; nêu rõ không có vòng và translate không phụ thuộc thư viện ngữ cảnh.
+- Bảng 2.14 đổi tên thành 'Các bảng của họp video' và ghi kiểu dữ liệu.
+- Hình 2.11, 2.12 thêm nét đứt cho liên kết logic ownerId/userId (không khoá ngoại).
+- Bảng 2.2 thêm cột phạm vi (trọng tâm / hỗ trợ) theo phần Mở đầu.
+- Build: 107 trang, 26/26 ảnh. Chưa commit vòng này.
+
+## Vòng 15 (21:00–21:40, 30/11/2026): kiểm thử trên production, sửa bảng kiểm chứng, bổ sung hình
+
+- Đo hội thoại 10 phút trên production (Playwright, micro giả phát giọng tổng hợp tiếng Anh, tài khoản thử): 601 s, 103 lượt lưu, 0 server.error, 2 lần rớt WebSocket tự nối lại (7,0 s và 0,6 s), 3 lượt gửi lại đều có bản dịch; văn bản tạm trung vị 332 ms; chốt lượt tới âm thanh đầu tiên 1.466 ms p50.
+- Kiểm tra giao diện: 90 lần tải trang công khai (3 ngôn ngữ, 2 chế độ, 3 độ rộng) và 30 lần tải màn hình ứng dụng, không cuộn ngang; axe-core 0 vi phạm tương phản trên 3.972 nút, 206 nút chưa xác định.
+- Chạy lại 11 tệp test bảo mật/giới hạn tải của API: 119/119 đạt.
+- Chương 4: thêm mục 4.5.5 Kiểm thử trên production; mục 4.5.6 và Bảng 4.5 đối chiếu đủ yêu cầu phi chức năng (7 đạt, 3 đạt một phần, 2 chưa kiểm chứng); Hình 4.4 thay bằng ảnh đang dịch thật; Hình 4.11 thay bằng ảnh khung dịch 0.6.1 từ bộ test e2e (ghi rõ dữ liệu mẫu).
+- Chương 2: Hình 2.6, 2.8 vẽ lại (client web hoặc di động, nhánh lỗi room_not_found/room_ended/sfu_unavailable, mã đóng 4000/4001); Bảng 2.17 thêm server.transcript.delta (sự kiện web thật sự nhận).
+- Build: 111 trang, 26/26 ảnh. Còn TODO ảnh di động 4.14–4.17.
+
+## Vòng 16 (21:50, 30/11/2026): rà soát số liệu và bằng chứng toàn báo cáo
+
+- Rút 687 con số từ Mở đầu đến Kết luận và tìm trong docs/, benchmarks/, services/, apps/, packages/: 681 có trong nguồn; 6 còn lại đã kiểm tay (Whisper 680.000 giờ từ bài báo [10]; Zipformer 70k giờ, LID 99,6/70,7 có trong nguồn dưới dạng khác; 17,9 s là số đo hôm nay).
+- Kiểm tra cùng-xuất-hiện trên 178 dòng có từ hai số: 160 đạt; 18 dòng còn lại kiểm tay, đều có nguồn (số đo 30/11, số suy ra như 77,8 = 100 − 22,2 và 18/76 = 23,7%, hoặc dòng gộp nhiều nguồn).
+- Bảng 4.4 khớp từng dòng với log CI 46274582046 (a660e471, 13/13 job): tổng 8.215 đạt, 28 bỏ qua.
+- Sửa mục 1.2.7: các nhóm người dùng là giả định thiết kế, không có khảo sát người dùng; bỏ con số '2 đến 6 người' không có nguồn.
+- Chép kịch bản và kết quả thô kiểm thử 30/11 vào bang-chung/kiem-thu-production-261130/ (không chứa thông tin đăng nhập).
+- Kết luận: thêm hai hạn chế có bằng chứng (rớt kết nối trong lần đo 10 phút; bucket bản ghi âm đọc công khai).
+- Build: 112 trang, 26/26 ảnh.
+
+## Vòng 17 (23:15–23:40, 30/11/2026): thực hiện kế hoạch hoàn thiện (phần B và C)
+
+- B1: danh mục viết tắt thêm 15 mục (BLEU, COMET, CRX, IDOR, IP, ITU-T, JSON, RMS, SHA, SMTP, SRT, TDNN, URL, WAV, WCAG), xếp theo chữ cái, tổng 61.
+- B3: Kết luận tách mục tiêu hai chiều thành nhận diện ngôn ngữ (đạt) và gán người nói (đạt một phần, dẫn Bảng 3.14 và mục 4.5.5).
+- B4: 49/49 tài liệu được trích (kể cả khoảng [a]–[b]), thứ tự lần đầu 1 → 49.
+- B5: tách câu dài ở đoạn Hình 2.8; 'liền mạch' ở chương 3 là thuật ngữ, giữ.
+- B2: đối chiếu mục 4.4.1–4.4.8 với production (23 ảnh, lưu ở bang-chung/doi-chieu-giao-dien-261130/, bỏ ảnh có email): sửa thanh bên (thêm Tiện ích trình duyệt), thanh dưới (trạng thái, ô ngữ cảnh AI), mục Cài đặt (thẻ Điểm và gói, giá gói); thay Hình 4.3, 4.7, 4.13. Sảnh chờ, phòng họp, kết thúc họp (4.8–4.10) chưa đối chiếu vì phải tạo phòng.
+- B6/C: build 113 trang, 26/26 ảnh, PDF xuất được; trong docx không còn 'TODO', không bảng nào rộng quá vùng chữ, không ảnh phóng to, không tiêu đề treo cuối trang.
+- Còn lại cho nhóm: ảnh di động 4.14–4.17, bảng phân công, số liệu bối cảnh (tuỳ chọn), lời cảm ơn và ngày, trang bìa, đổi mật khẩu tài khoản test.
+
+## Vòng 18 (01/12/2026): ảnh di động và số liệu bối cảnh
+
+- Chèn Hình 4.14–4.17 (ảnh iPhone của nhóm: trang chủ, dịch hai chiều, thư viện, phòng họp); cắt thanh trạng thái, làm mờ mã cuộc họp; sửa 'ba lối vào' thành bốn theo ảnh (trang chủ có thêm Thư viện; ba hội thoại gần đây khớp RECENT = 3 trong apps/mobile/app/(app)/home.tsx).
+- Mục 1.2.7: thêm số liệu bối cảnh có nguồn chính thức, đọc trực tiếp trên nguồn: 21,2 triệu lượt khách quốc tế năm 2025, tăng trên 20% (Bộ VHTTDL 08/01/2026, dẫn Cục Thống kê) [6]; EF EPI 2026: Việt Nam hạng 62, 489 điểm, nhóm thấp, nghe 440 điểm nhóm rất thấp [7]. Ghi rõ giới hạn mẫu của EF EPI. Tài liệu cũ [6]–[49] đánh lại thành [8]–[51]. Lưu tờ số liệu EF vào bang-chung/so-lieu-boi-canh/.
+- Build: 119 trang, 30/30 ảnh; docx không còn TODO, không bảng tràn, không tiêu đề treo.
+- Còn lại cho nhóm: bảng phân công (00b), lời cảm ơn và ngày, trang bìa; Hình 4.11 trên Meet thật là tuỳ chọn.
+
+## Vòng 19 (01/12/2026, 00:30): rà soát tổng thể lần cuối
+
+- Số liệu: chạy lại number-audit và cooccur-audit; các số chưa khớp tự động đều là số đã kiểm tay trước đó. Trích dẫn 51/51, thứ tự đúng.
+- Nhất quán giữa chương: 8.215 test, 27 bảng, 13 job, 0.6.1, 6 lượt đồng thời đều thống nhất; không còn tên tác nhân cũ.
+- Đối chiếu code: 27 tên sự kiện, 46 endpoint và 4 tên tệp được nhắc đều có trong code (3 đường dẫn còn lại là trang web hoặc Swagger).
+- Sửa: 39/73 hình và bảng chưa được dẫn trong văn bản; thêm câu dẫn cho cả 39, giờ 73/73.
+- Build: 119 trang, 30/30 ảnh; docx không TODO, không bảng tràn, không tiêu đề treo.
+
+## Vòng 20 (01/12/2026, 00:36–01:30): vòng lặp rà soát toàn báo cáo tới 9/10
+
+- Đọc toàn văn Mở đầu, chương 1, chương 3; đối chiếu lại chương 2 với route thật.
+- Sửa sai sự thật: Zoom đã có dịch giọng nói (Voice Translator, blog Zoom 22/07/2026, chưa có tiếng Việt) - sửa mục 1.2.4 và Bảng 1.1, thêm tài liệu [6], đánh lại [6]–[51] thành [7]–[52]. Không có chức năng xoá phòng họp (DELETE /conference/:id kết thúc phòng) - sửa Bảng 2.1, mục 2.2.3, Bảng 2.16, vẽ lại Hình 2.3.
+- Sửa khẳng định quá mức: 'tăng quyền riêng tư' ở 1.2.6 thành 'giọng nói không gửi tới nhà cung cấp AI bên ngoài'; dòng 'Nhận dạng chạy cục bộ' của Bảng 1.1 thành 'Tự triển khai trên máy chủ riêng'; Bảng 1.1 ghi mốc tháng 11/2026; đóng góp 4 ghi rõ 42/42.
+- Nhất quán: Bố cục ở Mở đầu khớp nội dung mới; '3.11 Kết chương' thành 'Kết luận'; 3.5.4 dẫn chéo số đo 332 ms; Bảng 1.3 thêm node:test, pytest; Bảng 2.16 thêm cột quyền truy cập.
+- Điểm: vòng 1 8,98; vòng 2 khoảng 9,1. Build 119 trang, 30/30 ảnh, 52/52 trích dẫn, 73/73 hình và bảng được dẫn.
+
+## Vòng 21 (01/12/2026): nén báo cáo theo yêu cầu (chương 1–4 khoảng 70 trang, phần còn lại tối đa 15)
+
+- Cách làm (người dùng chọn): thu nhỏ hình và cắt chữ, giữ mọi con số và kết luận.
+- Hình: sơ đồ cao tối đa 13 cm, ảnh chụp rộng tối đa 12 cm. Hình 4.14–4.17 đặt hai ảnh một hàng.
+- Chương 2:
+  - Kịch bản 2.3: ba use case giữ bảng đầy đủ (Bảng 2.4–2.6). Đăng nhập, mời thành viên, mua credit gộp thành Bảng 2.7, giữ đủ mã lỗi.
+  - Ba bảng User/Conversation/ConversationTurn gộp thành Bảng 2.9.
+  - Bỏ bảng quyền theo vai trò; quyền xem email và rời nhóm chuyển vào mục 2.2.4.
+  - Bảng đánh lại thành 2.1–2.14; cột kịch bản của ma trận truy vết sửa theo.
+  - Văn bản 2.1–2.9 viết gọn.
+- Chương 4: gộp mục giao diện từ 9 xuống 7 mục con. Lệnh cài đặt chuyển thành một đoạn văn. Mục 4.5.3–4.5.5 viết gọn.
+- Chương 1:
+  - Gộp thiết bị phiên dịch cầm tay vào 1.2.1. Mục 1.2.6–1.2.7 thành 1.2.5–1.2.6 (không có tham chiếu chéo).
+  - Ba yếu tố và các thách thức chuyển từ danh sách thành đoạn văn.
+- Chương 3: năm bài học thành một đoạn văn; kết luận chương viết gọn.
+- Mở đầu và Kết luận viết lại gọn, giữ mọi số liệu. Thêm vào Mở đầu tiêu chí thử nghiệm người dùng (nguồn: docs/project-overview-pdr.md), vì Bảng 4.5 dẫn tới tiêu chí này mà Mở đầu chưa từng nêu.
+- Danh mục viết tắt: bỏ 20 mục chỉ dùng một lần hoặc không dùng (SRT); các từ đó được giải nghĩa ngay tại chỗ dùng (TDNN, NAT, ICE, UDP, RTT, CRX, IDOR, PKCE).
+- Phần đầu:
+  - Các danh mục chạy liền nhau, không sang trang.
+  - Mục lục và danh mục dùng chữ 12 pt, giãn dòng đúng 14 pt.
+  - Bảng viết tắt dùng ô sát dòng (kiểu "O bang gon").
+  - Tài liệu tham khảo giãn dòng đơn.
+- Kiểm tra:
+  - Script so số giữa HEAD và bản mới: chỉ mất số bảng và số mục do đánh lại, cùng phân tách 2.936/1.036 nút chữ của axe (đã khôi phục).
+  - Trích dẫn 52/52, đúng thứ tự.
+  - 68/68 hình và bảng được dẫn. Bảng 2.4–2.6 mất câu dẫn khi rút gọn, đã thêm lại.
+- Build: 85 trang (trước 107), 30/30 ảnh.
+  - Phần đầu 8, Mở đầu 2, chương 1–4 là 9 + 26 + 18 + 17 = 70, Kết luận 2, Tài liệu tham khảo 3.
+  - Docx: không TODO, không bảng tràn, không tiêu đề treo, không ảnh phóng to.
+
+## Vòng 22 (02–03/12/2026): sơ đồ đọc được khi in, cập nhật theo main df603891
+
+- Sơ đồ: chữ in ra trước đây 2,8–6,6 pt (Hình 2.7 khoảng 2,8 pt), nay 7,4–10 pt.
+  - Bộ chuyển đổi cho sơ đồ cao tối đa 23 cm. Cắt lề trắng mọi PNG.
+  - Mermaid: bỏ hàng tác nhân lặp, bỏ đánh số tự động (đè nhãn), thay Note bằng thông điệp. Chữ ER 21 px.
+  - Use case: chữ 19 px.
+  - Vẽ tay SVG cho Hình 2.5 và 2.6 (Mermaid không giữ được bố cục hẹp).
+  - Rút gọn Hình 2.7 còn 4 cột.
+  - Tách lược đồ dữ liệu thành Hình 2.11–2.13.
+  - Khoảng đệm 5 pt sau mỗi bảng.
+- Bảng: render từng trang chương 2 và kiểm bằng mắt. Chữ 12 pt, tiêu đề lặp khi sang trang, không bảng nào vỡ.
+- Cập nhật theo main (238 commit sau a660e471):
+  - API tách 5 service trên k3s hai node (OCI A1 và desktop), mỗi service một schema. Hình 2.5 vẽ lại; Bảng 2.8 thành bảng service; mục 2.6; Bảng 2.14.
+  - Token truy cập EdDSA. Dùng lại refresh token thì token truy cập cấp trước đó mất hiệu lực. Mã đăng nhập tiện ích cần đăng nhập trong 10 phút. Có API nội bộ.
+  - Mục 4.1.2: Bảng 4.2 thành hai node. Mục 4.2 và 4.3 viết lại (deploy-k8s, sao lưu 6 giờ giữ 56, giữ triển khai khi hoàn tác).
+  - Kết quả đo khi tách service: ABBA 2.410/4.367 so với 2.522/5.293 ms; mạng +35 ms; các bài diễn tập. Nêu rõ đợt đo 30/11 chạy trên bản nguyên khối.
+  - Dịch máy: Command Code `deepseek-v4-flash-fast`, DeepSeek dự phòng; COMET −0,0015, token đầu 0,41 s so với 0,61 s; Gemini đã gỡ.
+  - Tiện ích 0.7.1: chọn ngôn ngữ theo người nói, gợi ý sai cặp. Hình 4.11 chụp lại từ e2e bản 0.7.1.
+  - Bảng 4.4 theo CI 46696674932: 8.775 đạt, 28 bỏ qua, 14 job.
+  - Kết luận: hạn chế phụ thuộc hai nơi chạy.
+- Kiểm tra:
+  - Trích dẫn 52/52, đúng thứ tự.
+  - Đủ 31 hình, 38 bảng; cả 69 hình và bảng đều được dẫn trong văn bản.
+  - 31/31 ảnh nhúng; không TODO.
+- Trang: 93.
+  - Phần đầu 8, Mở đầu 2, Kết luận 2, Tài liệu tham khảo 3 (= 15).
+  - Chương 1–4 là 9 + 31 + 19 + 19 = 78, vượt mức khoảng 70 vì sơ đồ to hơn và nội dung mới.
+
+## Vòng 23 (03/12/2026): đối chiếu với sơ đồ kiến trúc của nhóm
+
+- Đối chiếu báo cáo với ảnh "Chatofy: kiến trúc hiện tại" (`docs/architecture/microservices-defence-diagram.html`).
+  - Không có chỗ sai: hai node, năm service, bốn schema, REST nội bộ, hai Redis stream, +35 ms, dịch vụ ngoài đều khớp.
+- Hình 2.5 vẽ lại, thêm:
+  - Traefik chuyển `/translate`, `/ws/translate` sang realtime-translate qua Tailscale.
+  - REST nội bộ tới identity và billing.
+  - Event stream giữa realtime-translate và Redis.
+  - Chú thích taint trên máy tại chỗ, và chú giải ba loại đường.
+- Mục 4.1.2 thêm hai câu:
+  - Taint `site=onprem:NoSchedule` (nguồn: `deploy/helm/chatofy-service/values.yaml`).
+  - Tổng giới hạn bộ nhớ khoảng 4 GiB và phương án hạ xuống 2 OCPU / 12 GB (nguồn: `docs/architecture/microservices-and-k3s.md`).
+- Kiểm tra: trích dẫn 52/52, 69/69 hình và bảng được dẫn, 31/31 ảnh nhúng. Tổng 93 trang, số trang từng chương không đổi.
+
+## Vòng 24 (03/12/2026): trình bày theo phụ lục QĐ 4228/QĐ-HV (30/11/2026)
+
+- Nhóm quyết định:
+  - Giữ tài liệu tham khảo theo IEEE.
+  - Giữ hai trang nhận xét.
+  - Lời cam đoan theo Mẫu 5.
+  - Trang phân công chỉ kẻ bảng trống.
+  - Chân trang ghi hai tên và lớp D22CNPM02.
+- Định dạng:
+  - Giãn dòng 1,2, cách đoạn 3 pt.
+  - Đầu/chân trang cách mép 1,0 cm.
+- Đánh số trang:
+  - Bìa, phân công, cam đoan không đánh số.
+  - Từ Lời cảm ơn đến Danh mục các hình vẽ: số La Mã (i–viii).
+  - Từ Mở đầu: số 1, 2, 3...
+  - Mỗi phần cấp 1 là một section.
+- Đầu trang: trái "Đồ án tốt nghiệp Đại học", phải tên chương. Chân trang: trái tên sinh viên và lớp, phải số trang.
+- Phần đầu:
+  - Thứ tự: bìa, phân công (Mẫu 3), cam đoan (Mẫu 5), cảm ơn (Mẫu 6), nhận xét, mục lục, ký hiệu, bảng, hình.
+  - Đổi tên các trang danh mục và "KẾT LUẬN, KIẾN NGHỊ".
+  - Mục lục liệt kê Lời cảm ơn và Mục lục; cấp 1–2 in đậm, cấp 2 in hoa.
+- Bìa theo Mẫu 2 (`cong-cu/sua-trang-bia-theo-mau-2.ps1`).
+- Thêm số công thức (1.1), (1.2) sát lề phải.
+- Thêm 67 dòng "Nguồn:" dưới hình và bảng: sơ đồ và bảng thiết kế do nhóm thực hiện; số đo là kết quả của nhóm; Bảng 1.1 và 1.3 dẫn tài liệu; Bảng 4.4 dẫn lần chạy CI.
+- Sửa ngắt section để không sinh trang trắng (nối dấu ngắt vào cuối đoạn trước).
+- Kiểm tra:
+  - Trích dẫn 52/52, đúng thứ tự.
+  - 69/69 hình và bảng được dẫn; 31/31 ảnh nhúng.
+  - Không TODO, không trang trắng.
+- Trang: 88.
+  - Phần đầu 10, Mở đầu 2, Kết luận 2, Tài liệu tham khảo 3.
+  - Chương 1–4 là 8 + 30 + 16 + 17 = 71.
+
+## Vòng 25 (03/12/2026): đối chiếu Hình 4.8–4.11 với mã nguồn main df603891
+
+- Hình 4.8, 4.9 (19/11, bản cục bộ):
+  - Mã giao diện phòng họp không đổi từ 19/11, nhưng câu chữ tiếng Việt đã sửa ngày 27/11 (0e4b6786): "Rời phòng" thành "Rời họp", "Trò chuyện" thành "Tin nhắn", "Sẵn sàng tham gia?" thành "Sẵn sàng vào họp?", "Giọng dịch" thành "Giọng đọc bản dịch".
+  - Mục 4.4 ghi rõ ảnh mang nhãn cũ, bố cục không đổi.
+- Hình 4.10 (28/11, production): khớp nhãn hiện tại.
+- Mục 4.4.4 sửa câu sai: câu cũ nói "khi chủ phòng kết thúc họp, mọi người được chuyển tới màn hình kết thúc", nhưng web và di động không có nút kết thúc phòng (chỉ API `DELETE /conference/:id`). Nút Rời họp đưa người bấm tới màn hình kết thúc (`handleLeaveCall`). Thêm mô tả thanh trên, thanh dưới và menu âm thanh/phụ đề theo `control-bar.tsx`, `listening-menu.tsx`.
+- Hình 4.11 (tiện ích 0.7.1): khớp mã. Đã đối chiếu:
+  - Ngưỡng gợi ý đổi ngôn ngữ: 3 lượt, mỗi lượt từ 2 giây, độ tin cậy từ 0,9 (`language-mismatch-watch.ts`, `turn-tuning.ts`).
+  - Công tắc dịch lời mình tắt mặc định (`settings.ts`).
+  - Viên thu gọn nhấp nháy khi thu; khung kéo được và đổi cỡ được.
+- Ghi chú ẩn cuối chương 4 viết lại theo nguồn gốc ảnh hiện tại.
+- Build: 88 trang, không TODO; trích dẫn 52/52, 69/69 hình và bảng được dẫn. Xuất PDF lỗi (tệp PDF cũ bị khoá), docx đã lưu.
+- Còn để ngỏ: chụp lại 4.8 và 4.9 trên bản hiện tại (cần tài khoản để tạo phòng). Chương 2 coi "kết thúc phòng" là chức năng của chủ phòng; đúng ở mức API.
+- Bổ sung (03–04/12/2026):
+  - Chụp lại Hình 4.8, 4.9 trên production: camera giả, micro im lặng nên không tốn credit, mã cuộc họp làm mờ. Script lưu ở `bang-chung/doi-chieu-giao-dien-261203/`; mật khẩu chỉ truyền qua biến môi trường.
+  - Bỏ câu giải thích nhãn cũ ở mục 4.4.
+  - Thêm TODO ẩn ở mục 2.2 chương 2: giao diện cần nút kết thúc phòng cho chủ phòng.
+- Build: 88 trang, 52/52 trích dẫn, 69/69 hình và bảng được dẫn. Đã kiểm trang 63–64 bằng ảnh render.
+- Bổ sung (04/12/2026): chụp lại Hình 4.1 và 4.12 trên production.
+  - Ảnh cũ chụp 19/11, trước đợt sửa câu chữ 27/11. Hình 4.12 có mục "Thanh toán" và dòng "120 credit", lệch với văn bản; Hình 4.1 còn tiêu đề cũ.
+  - Hình 4.12 nay chụp mục Chung để không lộ email; chú thích đổi theo, thêm một câu mô tả mục Chung theo ảnh.
+  - Ảnh chụp ngày 28–30/11 vẫn khớp: sau 30/11 câu chữ web chỉ bị xoá các khoá không dùng.
+  - Build: 88 trang, 52/52 trích dẫn, 69/69 hình và bảng được dẫn; trang 66 kiểm bằng ảnh render.
+
+## Vòng 26 (06/12/2026): xử lý kết quả rà soát độc lập, bổ sung microservice, cập nhật theo main 7fc3dbaa
+
+- Git: merge origin/main (7fc3dbaa, 30 commit, gần như toàn bộ là đợt đồng bộ giao diện ứng dụng di động với web ngày 05/12).
+- Microservice:
+  - Chương 1 thêm mục 1.5 (nguyên khối và microservice, mỗi service một cơ sở dữ liệu, giao tiếp đồng bộ và bất đồng bộ, container, Kubernetes, k3s, Helm, WireGuard). Mục 1.5–1.6 cũ thành 1.6–1.7.
+  - Thêm 8 tài liệu [31]–[38] và Command Code [48]; tài liệu cũ [31]–[39] thành [39]–[47], [40]–[52] thành [49]–[61]. Tổng 61, thứ tự lần đầu đúng.
+  - Mục 2.4.3 viết lại thành "Kiến trúc microservice của API": ranh giới theo dữ liệu, tổ chức mã, Bảng 2.9 (giao tiếp giữa service, theo `internal-route-allowlist.ts` và `service-events.ts`), Bảng 2.10 (ảnh hưởng khi sự cố, theo docs/system-architecture.md). Bảng 2.9–2.14 cũ thành 2.11–2.16.
+  - Mở đầu (đối tượng nghiên cứu), kết luận Chương 1, 2 và Kết luận chung nhắc kiến trúc microservice. Thêm VPN vào danh mục viết tắt.
+- Chống chèn lệnh: chạy bộ đo trên mô hình chính Command Code `deepseek-v4-flash-fast` (71 trường hợp × 3): 201/213 đạt, 5 lỗi nhà cung cấp, 5 bị chấm làm theo (4 lần lược bỏ câu lệnh, 1 lần dịch đủ ý nhưng thiếu từ khoá), 2 đối chứng viết số thành chữ. Viết lại mục 3.8.4, Bảng 3.16 ghi rõ là đo thời Gemini; thêm một hạn chế ở Kết luận. Kết quả thô ở `bang-chung/kiem-thu-chen-lenh-261206/`.
+- Mục 4.5.5: giải thích số 2.410/4.367 ms (đo ở client từ lệnh chốt lượt, gộp hai chiều, chỉ để so hai bản); thay "nguyên nhân chưa xác định" của lỗi 503 bằng nguyên nhân đã đo (mất gói DNS ~1,5%, musl gửi lại sau 2,5 s > 1,5 s) và bản sửa thử lại một lần (eddf828a).
+- Mục 4.4.7: ứng dụng di động nay có nghe lại bản ghi âm, xuất bản chép lời, mã QR trong phòng; còn thiếu chọn micro và nút kết thúc phòng. Hình 4.15–4.17 chụp trước đợt đồng bộ 05/12, đã ghi chú và thêm TODO chụp lại.
+- Lỗi nhỏ: Bảng 4.3 đủ 14 job; 10/4,25 "CPU logic" thay "nhân"; Kết luận 0,4–0,5 s tới token đầu; Bảng 3.1 VieNeu v3 Turbo; giải thích bootstrap 13,7/−0,3 ở 3.2.3; yêu cầu Ổn định ở Bảng 2.3 và dòng tương ứng Bảng 4.5; Bảng 2.1 chỉ chủ nhóm đổi vai trò; Bảng 2.1 ghi kết thúc phòng ở mức API; tiêu đề in đậm ở 4.5.5; dấu phẩy Lời cam đoan; ghi chú Gemini ở đoạn hạn mức 3.5.2.
+- Kiểm tra: 61/61 trích dẫn đúng thứ tự; 40 bảng, 31 hình, đánh số liên tục, đều được dẫn; mọi "mục X.Y" trỏ tới tiêu đề có thật. Build: 93 trang, 31/31 ảnh, không TODO, không ký hiệu Markdown sót. Chưa commit.
+
+## Vòng 27 (08/12/2026): xử lý bản rà soát 261207-1518, cập nhật theo main f1ac542f
+
+- Git: merge origin/main (f1ac542f, 16 commit: đệm phát 500 ms trong họp, luồng VieNeu, CPU local-stt/local-tts 8250m/6000m, khuếch đại micro di động, ô ngữ cảnh AI trên thanh dưới).
+- Đối chiếu từng mục của bản rà soát với code main. Đúng: mọi lỗi nặng và vừa. Hai chỗ review cần chỉnh: máy tại chỗ giữ lại 1,5 CPU (system-reserved 1 + kube-reserved 0,5), không phải 1; URL tài liệu [4] viết hoa "Meet" là đúng (trả 200, bản viết thường trả 404) nên giữ nguyên.
+- Câu hỏi mở 3a (Bảng 2.4): code không có ngưỡng 1,5 s; lượt có độ tin cậy dưới 0,6 lấy ngôn ngữ lượt trước, rồi ngôn ngữ nguồn (`turn-language-decision.ts`, `LID_UNCERTAIN_BELOW`). Đã sửa.
+- Quyết định của nhóm: giữ "credit" kèm một câu ghi chú "điểm" ở Bảng 2.3; Hình 2.9 rút gọn theo lineage; Bảng 1.1 thêm ghi chú về Microsoft Translator; Kokoro-82M thêm vào Bảng 1.3 (không đánh số lại).
+- Chương 2: sự kiện `display` là trường của `.final`; refresh token theo dòng dõi (văn bản 2.5, 2.8, Hình 2.9); quyền biên bản họp; Hình 2.8 bỏ `GET /conference/:id`, thêm lifeline người tham gia khác; Hình 2.10 thêm "Không có tiếng nói" và "Bị đóng"; trần lượt 3/3/6; cascade/SetNull; Bảng 2.13 theo bảy nhóm; service conference và realtime-translate ở 2.4.5 và Hình 2.6; Hình 2.1 Chủ nhóm / Quản trị nhóm ⊂ Thành viên nhóm; "giọng đọc bản dịch"; "kiểm tra chữ ký"; Bảng 2.15 thêm `server.language.mismatch`; Bảng 2.16 F06/F09/F10/F17.
+- Chương 1: ba họ giải mã; ghi chú Bảng 1.1; RMS, STUN, TURN giải nghĩa tại chỗ; Bảng 1.3 (Tổ chức mã nguồn, Redis Streams, Kokoro, mô hình hậu biên tập GPT-5.6 Sol và biên bản Gemini 3.7 Flash theo `register-default-providers.ts`, cột kiểm thử); thống nhất "K3s".
+- Chương 3: 284/327 ms; lỗi COVID do điểm cắt 8 s; mô hình hậu biên tập; tập phân bổ lỗi là tập khác; 0/112 trong 5/6 lần chạy; đệm phát 500 ms (+0,44 s, 1/20 lượt hụt); VieNeu 2 luồng; khuếch đại +14 dB; mục tiêu Bảng 3.10 ở 3.11; 3,3 s tính từ đầu đoạn phát lại (3,2 s từ lúc bắt đầu nói).
+- Chương 4: CPU 8,25/6 và bộ nhớ 5/4 GiB; Bảng 4.3 10 workspace; ghi chú ô ngữ cảnh AI khác Hình 4.3, 4.4; khuếch đại micro di động; 112/112 trong 5/6 lần chạy.
+- Phần đầu, Mở đầu, Kết luận, TLTK: viết tắt CI, DNS, OCI, OCPU, UDP; JSON; thang điểm hợp tác; mục tiêu cuối; Bố cục nhắc Kết luận; Kết luận ghi chiều và ngày đo, độ chính xác 0,921 và 7/8, "khoá đối tượng"; _et al._ và nháy thẳng.
+- Không sửa: dòng "Khoá" trên bìa (script Mẫu 2 cố ý bỏ, cần đối chiếu mẫu giấy); câu "tập thể giáo viên hướng dẫn" (Mẫu 5); Tailscale chưa có tài liệu (thêm sẽ phải đánh số lại [39]–[61]).
+- Còn để ngỏ: chụp lại Hình 4.3, 4.4 trên production (cần tài khoản); Hình 4.15–4.17 như trước.
+- Kiểm tra: 61/61 trích dẫn đúng thứ tự; 69 hình và bảng đều được dẫn (5 qua khoảng số); mọi "mục X.Y" có thật. Build: 95 trang, 31/31 ảnh, không TODO, không ký hiệu Markdown sót. Chưa commit.
+- Rà lại lần 2 (08/12/2026), chỉ tìm lỗi nặng và vừa: đối chiếu Bảng 2.14 với mọi route trong controller, các hằng số của mục 2.4.4 (300 ms, 9 s, 15/7 ký tự, 8 s), credit (120 miễn phí, hệ số 1/2), CI và triển khai (`deploy-k8s.yml`, `rollback-service.sh`), nút kết thúc phòng (vẫn chưa có ở client). Không thấy lỗi nặng. Hai lỗi vừa mới, đã sửa:
+  - Bộ đo chống chèn lệnh chỉ chạy trên bước dịch nháp; bước hậu biên tập (`gpt-5.6-sol`) chưa được đo dù có thể thay bản nháp. Ghi rõ ở 3.8.4 và Kết luận.
+  - Độ trễ họp video 1,38–1,43 s đo trước đệm phát 500 ms và chưa đo lại; thêm vào Bảng 4.5 và Kết luận.
+  - Build: 95 trang.
+
+## Vòng 28 (10/12/2026): xử lý bản review chi tiết 261208-1837
+
+- Năm lỗi nặng, đều về cách trình bày số đo:
+  - Độ trễ production 1,54/2,16 s ghi rõ là số phía máy chủ, tính từ lệnh chốt lượt; quy đổi theo định nghĩa (cộng 500 ms chờ im lặng và mạng) ra khoảng 2,1/2,8 s, nên mục tiêu 2 giây chưa đạt trên production. Thêm tỷ lệ dùng lại khoảng 30% và lần đo lặp 01/12 (`mono-ab-1`, `mono-ab-2`, số tính lại bằng `analyze-latency.mjs`).
+  - 907 ms kèm điều kiện đo (giọng VieNeu tổng hợp, Việt → Anh, Gemini, một phiên) ở tiêu đề Bảng 3.10, Mở đầu, 3.11 và Kết luận.
+  - Bảng 3.12 thay bằng bảng so năm phương án trên 8.126 lượt hội thoại, kèm cột bản được chọn; số FLEURS sơ bộ chỉ còn một câu.
+  - Mức 23,7% → 1,3% tách hai bước (hậu biên tập 9,2%, ngữ cảnh 1,3%), ghi mô hình `deepseek-v4-pro` và thêm lần đo lặp trên `gpt-5.6-sol` ngày 08/11.
+  - Bỏ "cùng độ chính xác" của phép so cục bộ và đám mây; dẫn WER 22,3% của Bảng 3.4.
+- Lỗi vừa: tên giám khảo `claude-opus-5-5`; ngưỡng 70% ban đầu do người chấm; Bảng 3.9 đủ sáu câu; ngân sách độ trễ là dự tính; Bảng 3.10 ghi cỡ mẫu từng cột; ba cách đo chỉ độc lập phía client; LID trên production n = 181 và phiên ghép; gán người nói trên production chủ yếu một người nói; ITN có tập giữ lại 59/59; Dewpoint F1 0,62; tiếng Trung nêu số có sẵn và hạn chế; họp video ghi rõ môi trường phát triển và cỡ mẫu hai hội thoại; Kết luận thêm bốn hạn chế, tiện ích chưa đo trên cuộc gọi thật, tái lập "đạt một phần"; câu "không gửi giọng nói ra ngoài" thu hẹp; Bảng 1.1 nguồn [4]–[6], ô tự triển khai "phần tiếng nói"; Microsoft Translator sửa theo [3]; Meet theo [4]; Gemini Live không nhận tiếng Trung ghi thời điểm; khuếch đại +20 dB do âm dư của bản dịch; lượt không có tiếng nói kết thúc bằng `session.ended` (`no_speech`).
+- Lỗi nhẹ: RMS, Bảng 1.3 (gói vieneu), ngày khuếch đại 06/12, 35 ngôn ngữ của Zoom, "đi trước vị trí đang phát", 3,2 s p95 của LID, ghi chú Hình 4.5/4.6/4.10 và biên bản họp thử, Hình 3.1 ghi "client", TLTK [1], [2], [5], [10], [11], [18], [42], [46], [48], [53], [54], [58], [60].
+- Hình: 2.10 dựng lại với chữ 30 px và nhãn gọn (in ra khoảng 7,9 pt, trước 5,5 pt); 2.1–2.4 nhãn «include»/«extend» cùng cỡ chữ use case; 3.1 dựng lại. Dựng trên Linux bằng mermaid-cli 11 và Chromium; máy không có Times New Roman nên dùng Liberation Serif (cùng kích thước).
+- Bố cục: ô bảng giãn dòng đơn, cách đoạn 1 pt; TLTK cách đoạn 1 pt; Hình 4.14–4.17 một hàng; mục 4.6 rút gọn. Phần chữ thêm vào bù hết phần tiết kiệm: ước lượng bằng LibreOffice, chương 1–4 không đổi số trang.
+- Chưa làm: mục nghiên cứu liên quan (cần thêm tài liệu và đánh số lại); nguồn ViYT-Diar; người nói trong bản ghi production và sự đồng ý; URL thay cho [58].
+- Chưa dựng lại BCĐATN.docx: script Word chỉ chạy trên Windows.
