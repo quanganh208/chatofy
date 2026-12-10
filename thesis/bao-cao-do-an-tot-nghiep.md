@@ -1006,7 +1006,7 @@ giữa client và SFU, còn phụ đề và giọng đọc bản dịch đi qua 
 không tồn tại hoặc đã kết thúc (`room_not_found`, `room_ended`), SFU lỗi (`sfu_unavailable`), cùng tài khoản vào lần
 nữa (socket cũ bị đóng mã 4000), và chủ phòng kết thúc họp (`conference.ended`, đóng mã 4001, không kết nối lại).
 
-![Hình 2.9. Biểu đồ tuần tự làm mới token](hinh/hinh-2-9-tuan-tu-lam-moi-token.png)
+![Hình 2.9. Biểu đồ tuần tự làm mới token](hinh/hinh-2-9-tuan-tu-lam-moi-token.png "cao 16,2 cm")
 
 _Nguồn: nhóm thực hiện._
 

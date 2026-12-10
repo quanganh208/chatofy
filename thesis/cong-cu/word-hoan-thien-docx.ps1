@@ -87,6 +87,22 @@ try {
   $bia.Paragraphs.Item($bia.Paragraphs.Count).SpaceBefore = 150
   Write-Output "trang bia: $($bia.Paragraphs.Count) doan, $($doc.Shapes.Count) khung"
 
+  # Bảng chữ viết tắt: HTML để cột Tiếng Anh rộng thừa, cột Tiếng Việt hẹp nên nhiều dòng xuống hàng. Đặt cứng
+  # độ rộng 2,0 / 6,6 / 7,4 cm (tổng 16 cm = vùng chữ) để mỗi mục gần như chỉ một dòng.
+  foreach ($t in $doc.Tables) {
+    if ($t.Cell(1, 1).Range.Text -like 'Từ viết tắt*') {
+      $t.AllowAutoFit = $false
+      $cw = 2.0, 6.6, 7.4
+      for ($c = 1; $c -le 3; $c++) {
+        $col = $t.Columns.Item($c)
+        $col.PreferredWidthType = 3   # wdPreferredWidthPoints
+        $col.PreferredWidth = $word.CentimetersToPoints($cw[$c - 1])
+        $col.Width = $word.CentimetersToPoints($cw[$c - 1])
+      }
+      break
+    }
+  }
+
   # Cong thuc: van ban UnicodeMath -> phuong trinh Word.
   $eq = 0
   while ($true) {
@@ -119,7 +135,7 @@ try {
     $st.Font.Name = 'Times New Roman'; $st.Font.Size = 12
     $st.Font.Bold = ($lv -ne -22); $st.Font.AllCaps = ($lv -eq -21)
     $st.ParagraphFormat.SpaceBefore = 0; $st.ParagraphFormat.SpaceAfter = 0
-    $st.ParagraphFormat.LineSpacingRule = 4; $st.ParagraphFormat.LineSpacing = 14   # exactly 14 pt: muc luc va danh muc gon
+    $st.ParagraphFormat.LineSpacingRule = 4; $st.ParagraphFormat.LineSpacing = 13   # exactly 13 pt: muc luc va danh muc gon
   }
 
   # Chia section theo phụ lục: (1) bìa, phân công, lời cam đoan: không in số trang; (2) Lời cảm ơn đến Danh mục các

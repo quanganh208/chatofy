@@ -184,9 +184,11 @@ for (let i = 0; i < lines.length;) {
     continue;
   }
 
-  const img = line.match(/^!\[([^\]]*)\]\(([^)]+)\)\s*$/);
+  // Tiêu đề ảnh dạng "cao 16,2 cm" giới hạn chiều cao riêng cho một hình (để hình vừa phần trang còn trống).
+  const img = line.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"cao ([\d,.]+) cm")?\)\s*$/);
   if (img) {
-    out.push(figure(img[1], img[2]));
+    const capH = img[3] ? Number(img[3].replace(',', '.')) * PX_PER_CM : undefined;
+    out.push(figure(img[1], img[2], undefined, capH));
     i++;
     continue;
   }

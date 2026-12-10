@@ -109,7 +109,9 @@ p.TaiLieu {
   mso-style-name: "Tai lieu tham khao";
   margin: 0cm 0cm 1pt 1cm;
   text-indent: -1cm;
-  line-height: 100%;
+  /* Đúng 13 pt (đơn của cỡ 12 là khoảng 13,8 pt) để danh mục tài liệu gọn hơn. */
+  line-height: 13pt;
+  mso-line-height-rule: exactly;
   text-align: left;
   font-family: "Times New Roman", serif;
   font-size: 12pt;
