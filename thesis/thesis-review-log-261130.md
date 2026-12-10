@@ -2,7 +2,7 @@
 
 Mục tiêu: quét văn phong giống AI, kiểm tra đúng đắn với main (a660e471), hoàn thiện báo cáo đến 07:00 30/11/2026.
 Báo cáo: `thesis/`. Chỉ sửa các chương nguồn; `bao-cao-do-an-tot-nghiep.md` và
-`BCĐATN.docx` được sinh lại sau mỗi vòng.
+`D22_Nhom10_DoAnTotNghiep.docx` (trước 10/12/2026 tên `BCĐATN.docx`) được sinh lại sau mỗi vòng.
 
 ## Kế hoạch theo vòng
 
