@@ -81,8 +81,9 @@ function ucSvg(u) {
 function midLabel(x1, y1, x2, y2, text, at = 0.5) {
   const mx = x1 + (x2 - x1) * at;
   const my = y1 + (y2 - y1) * at;
-  const w = textW(text, FS - 2) + 8;
-  return `<rect x="${mx - w / 2}" y="${my - 10}" width="${w}" height="18" fill="#fff"/><text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="${FS - 2}" font-style="italic" fill="#111">${esc(text)}</text>`;
+  // Nhãn «include»/«extend» dùng cùng cỡ chữ với use case để in ra không dưới khoảng 7 pt.
+  const w = textW(text, FS) + 8;
+  return `<rect x="${mx - w / 2}" y="${my - 11}" width="${w}" height="20" fill="#fff"/><text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="${FS}" font-style="italic" fill="#111">${esc(text)}</text>`;
 }
 
 // Mũi tên: 'open' (đầu nhọn hở, cho include/extend) hoặc 'hollow' (tam giác rỗng, cho tổng quát hoá).

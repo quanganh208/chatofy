@@ -1,8 +1,8 @@
 flowchart LR
   subgraph R1["Nghe và nhận dạng"]
     direction TB
-    mic["① Thu âm<br/>(trình duyệt)"]
-    vad["② Cổng giọng nói,<br/>phân lượt (trình duyệt)"]
+    mic["① Thu âm<br/>(client)"]
+    vad["② Cổng giọng nói,<br/>phân lượt (client)"]
     stt["③ Nhận dạng tiếng nói<br/>Zipformer vi · Parakeet en<br/>Paraformer zh"]
     lid["④ Ngôn ngữ, người nói<br/>Whisper base · CAM++"]
     mic --> vad -- "PCM16" --> stt --> lid
@@ -13,7 +13,7 @@ flowchart LR
     disp["⑤ Hiển thị<br/>dấu câu · ITN"]
     mt["⑥ Dịch máy<br/>+ hậu biên tập<br/>(đám mây)"]
     tts["⑦ Tổng hợp tiếng nói<br/>dạng luồng<br/>VieNeu vi · Kokoro en/zh"]
-    out["⑧ Phát âm thanh,<br/>hiển thị văn bản<br/>(trình duyệt)"]
+    out["⑧ Phát âm thanh,<br/>hiển thị văn bản<br/>(client)"]
     disp --> mt --> tts -- "PCM" --> out
   end
 

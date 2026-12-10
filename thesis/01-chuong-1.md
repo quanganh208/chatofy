@@ -35,8 +35,8 @@ là độ trễ cộng dồn qua ba bước và lỗi của bước trước lan
 giọng nói. Hướng này có thể giảm độ trễ và giữ được ngữ điệu, nhưng khó kiểm soát từng bước, khó thêm thuật ngữ
 riêng, thường chỉ có dưới dạng dịch vụ đám mây, và không nhất thiết hỗ trợ mọi cặp ngôn ngữ.
 
-Chatofy chọn hướng tầng. Nhóm đã thử một mô hình đầu-cuối (Gemini Live [1]) làm mốc so sánh; lý do lựa chọn và kết
-quả đo được trình bày ở Chương 3.
+Chatofy chọn hướng tầng. Nhóm đã dùng thử một mô hình đầu-cuối (Gemini Live [1]); lý do lựa chọn được trình bày ở mục
+3.1.1.
 
 ### 1.1.3 Các thách thức kỹ thuật
 
@@ -57,18 +57,18 @@ thiết bị và không phục vụ họp trực tuyến.
 ### 1.2.2 Microsoft Translator – hội thoại nhiều thiết bị
 
 Microsoft Translator từng cho phép mỗi người tham gia hội thoại bằng thiết bị riêng, nói và đọc bản dịch bằng ngôn ngữ
-của mình [2]. Năm 2022, ứng dụng web bỏ khả năng tạo hội thoại [3]; tính năng nay chỉ còn trên ứng dụng di động và không dùng được
-trong các nền tảng họp.
+của mình [2]. Từ cuối năm 2022, hội thoại chỉ tạo được từ ứng dụng di động; ứng dụng web chỉ còn dùng để tham gia [3].
+Tính năng này không dùng được trong các nền tảng họp.
 
 ### 1.2.3 Google Meet – dịch giọng nói và phụ đề dịch
 
 Google Meet có phụ đề dịch và dịch giọng nói bằng Gemini; tháng 10/2026, dịch giọng nói mở rộng lên 63 ngôn ngữ trên web,
-Android và iOS, có tự nhận diện ngôn ngữ, thay cho bản trước chỉ có tiếng Anh với năm ngôn ngữ châu Âu [4]. Các tính năng
-này gắn với gói Google Workspace trả phí và chỉ dùng trong Google Meet.
+Android và iOS, có tự nhận diện ngôn ngữ, thay cho bản trước chỉ có một số cặp ngôn ngữ và phải đặt một cặp cho cả cuộc
+họp [4]. Các tính năng này gắn với gói Google Workspace hoặc Google AI trả phí và chỉ dùng trong Google Meet.
 
 ### 1.2.4 Zoom – phụ đề dịch và dịch giọng nói
 
-Zoom có phụ đề dịch là tiện ích trả phí, hỗ trợ 35–36 ngôn ngữ (tuỳ nguồn), có tiếng Việt [5]. Tháng 7/2026, Zoom ra mắt
+Zoom có phụ đề dịch là tiện ích trả phí, hỗ trợ 35 ngôn ngữ, có tiếng Việt [5]. Tháng 7/2026, Zoom ra mắt
 Voice Translator dịch bằng giọng nói trong cuộc họp, dành cho tài khoản Pro, Business và Enterprise qua ứng dụng máy tính
 kèm ZoomMate hoặc gói Live Translation; tính năng hỗ trợ tiếng Anh, Trung, Tây Ban Nha, Pháp, Nhật, chưa có tiếng Việt [6].
 
@@ -85,18 +85,22 @@ kèm ZoomMate hoặc gói Live Translation; tính năng hỗ trợ tiếng Anh, 
 | Lưu và tìm kiếm lịch sử hội thoại     | Hạn chế          | Theo bản ghi cuộc họp | Theo bản ghi cuộc họp  | Có                        |
 | Bảng thuật ngữ, ngữ cảnh dịch riêng   | Không            | Không                 | Không                  | Có, dùng chung trong nhóm |
 | Biên bản tự động                      | Không            | Có (gói trả phí)      | Có (gói trả phí)       | Có                        |
-| Tự triển khai trên máy chủ riêng      | Không            | Không                 | Không                  | Có                        |
+| Tự triển khai trên máy chủ riêng      | Không            | Không                 | Không                  | Có (phần tiếng nói)       |
 
-Microsoft Translator (mục 1.2.2) không được đưa vào Bảng 1.1 vì từ năm 2022 chế độ hội thoại nhiều thiết bị chỉ còn trên
-ứng dụng di động [3], không còn là một sản phẩm cạnh tranh trực tiếp ở cả ba tình huống của bảng.
+_Nguồn: nhóm tổng hợp từ thông tin công bố của các sản phẩm [4]–[6]; cột Google Translate, cùng hai dòng lưu lịch sử và
+biên bản tự động, theo dùng thử của nhóm._
 
-_Nguồn: nhóm tổng hợp từ thông tin công bố của các sản phẩm [2]–[6]; cột Google Translate theo dùng thử của nhóm._
+Microsoft Translator (mục 1.2.2) không được đưa vào Bảng 1.1 vì hội thoại nhiều thiết bị chỉ còn tạo được từ ứng dụng di
+động [3] và chỉ phục vụ hội thoại mặt đối mặt, không dùng được cho họp trực tuyến hay cuộc gọi trên nền tảng khác. Với
+Chatofy, chỉ phần tiếng nói tự chạy; dịch máy và media cuộc họp vẫn dùng dịch vụ đám mây.
 
 Theo Bảng 1.1, các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục vụ cuộc họp trên chính nền tảng
 của mình, và đều là dịch vụ đám mây. Chatofy dùng chung một luồng dịch cho cả ba tình huống (hội thoại trực tiếp, họp video và cuộc gọi trên nền tảng
 khác), hỗ trợ thuật ngữ riêng của
 người dùng và nhóm, và chạy phần tiếng nói trên chính máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ), nên phần
-này không tốn phí theo lượt và giọng nói không phải gửi ra ngoài; chỉ văn bản cần dịch được gửi đi.
+này không tốn phí theo lượt và giọng nói không phải gửi tới dịch vụ nhận dạng hay tổng hợp bên ngoài; chỉ văn bản cần
+dịch được gửi tới nhà cung cấp dịch. Bản ghi âm (nếu bật lưu) nằm trên Cloudflare R2, và media cuộc họp đi qua
+Cloudflare.
 
 ### 1.2.6 Đối tượng người dùng
 
@@ -110,8 +114,8 @@ thiết kế để định hướng chức năng, chưa được kiểm chứng 
 - **Doanh nghiệp nhỏ có thuật ngữ chuyên ngành** (nhóm phụ): cần một bảng thuật ngữ dùng chung cho cả nhóm.
 
 Hai số liệu chính thức cho thấy bối cảnh của các giả định trên. Năm 2025, Việt Nam đón khoảng 21,2 triệu lượt khách
-quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt (tiếng Trung là một
-trong ba ngôn ngữ của Chatofy) và Hàn Quốc với khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [7]. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
+quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt và Hàn Quốc với
+khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [7]. Tiếng Trung là một trong ba ngôn ngữ của Chatofy. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
 EF EPI công bố năm 2026 xếp Việt Nam thứ 62 với 489 điểm, thuộc nhóm thấp, và kỹ năng nghe chỉ đạt 440 điểm, thuộc nhóm
 rất thấp [8]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
 thấy nghe hiểu, đúng là kỹ năng mà một cuộc trò chuyện trực tiếp cần nhất, đang là điểm yếu.
@@ -159,7 +163,7 @@ $\text{RTF} = t_{\text{xử lý}} / t_{\text{âm thanh}}$.
 ### 1.3.2 Phát hiện giọng nói và phân lượt
 
 Bộ phát hiện giọng nói (_Voice Activity Detection_, VAD) phân loại mỗi khung âm thanh là có tiếng nói hay không.
-Cách đơn giản nhất là so năng lượng trung bình bình phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [16] phân biệt
+Cách đơn giản nhất là so biên độ căn quân phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [16] phân biệt
 tốt hơn tiếng nói với nhạc và tiếng ồn.
 
 Từ đầu ra VAD, hệ thống xác định điểm kết thúc lượt: một lượt kết thúc khi im lặng kéo dài quá một khoảng chờ
@@ -298,7 +302,7 @@ của một số công nghệ chính [39]–[48].
 | Bộ nhớ đệm và luồng sự kiện      | Redis                                                | Lưu refresh token xoay vòng, thao tác nguyên tử bằng Lua; Redis Streams cho sự kiện giữa các service |
 | Lưu trữ tệp                      | Cloudflare R2                                        | Ảnh đại diện, bản ghi âm hội thoại                                             |
 | Media họp video                  | Cloudflare Realtime SFU                              | Không cần tự vận hành máy chủ media; máy chủ không cần nhận kết nối từ ngoài   |
-| Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime, Kokoro-82M                | Chạy mô hình STT, TTS, speaker embedding trên CPU                              |
+| Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime, gói vieneu                | Chạy mô hình STT, TTS, speaker embedding trên CPU                              |
 | Dịch máy, hậu biên tập, biên bản | Qua Command Code: DeepSeek V4 Flash (dịch nháp), GPT-5.6 Sol (hậu biên tập), Gemini 3.7 Flash (biên bản); dự phòng DeepSeek, Gemini | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp |
 | Thanh toán                       | Polar, SePay                                         | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)                 |
 | Triển khai                       | K3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy (đám mây và tại chỗ), triển khai từng service; CI kiểm tra mọi thay đổi |

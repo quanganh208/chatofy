@@ -53,7 +53,7 @@ _Nguồn: nhóm thực hiện._
 Hai sidecar tiếng nói được cấp cố định 8,25 CPU logic (STT) và 6 CPU logic (TTS), với giới hạn bộ nhớ lần lượt 5 GiB
 và 4 GiB. i7-11700K có 8 nhân, 16 luồng; sau khi giữ lại 1,5 CPU cho hệ điều hành và K3s và 0,25 CPU cho
 realtime-translate, hai sidecar dùng toàn bộ phần còn lại. Ngày 07/12/2026, 1,75 CPU được chuyển từ STT sang TTS, vì
-trong cuộc họp ba ngôn ngữ mỗi lượt nói được tổng hợp đồng thời hai giọng và với 4,25 CPU bộ tổng hợp bị giới hạn CPU. Trọng số mô hình được gắn vào pod ở chế độ chỉ đọc. Máy tại chỗ được gắn taint
+trong cuộc họp ba ngôn ngữ mỗi lượt nói được tổng hợp đồng thời hai giọng, và với 4,25 CPU, bộ tổng hợp bị hãm CPU (_throttling_) khi đọc hai giọng cùng lúc. Trọng số mô hình được gắn vào pod ở chế độ chỉ đọc. Máy tại chỗ được gắn taint
 `site=onprem:NoSchedule` nên chỉ nhận các pod của đường tiếng nói; mọi pod khác chạy trên máy đám mây. Mỗi pod trên máy
 đám mây đều có giới hạn bộ nhớ, tổng cộng khoảng 4 GiB, nên nếu phát sinh chi phí, máy này có thể hạ xuống 2 OCPU / 12 GB
 (trong hạn mức miễn phí của OCI) mà không phải thiết kế lại; việc hạ cấu hình cần khởi động lại máy nên hệ thống sẽ ngừng
@@ -126,7 +126,8 @@ trạng thái màn hình có tối đa một nút màu nhấn và tối đa hai 
 chiếu với production ngày 30/11/2026 (ảnh đối chiếu ở `bang-chung/doi-chieu-giao-dien-261130/`). Phần họp video
 (mục 4.4.4) được đối chiếu với mã nguồn bản hiện tại. Hình 4.1, 4.8, 4.9 và 4.12 chụp lại trên production ngày
 03–04/12/2026 (mã cuộc họp trong Hình 4.9 đã được làm mờ). Riêng ô chọn ngữ cảnh AI ở thanh dưới trang dịch được
-sửa ngày 07/12/2026, sau khi chụp Hình 4.3 và 4.4 (mục 4.4.2).
+sửa ngày 07/12/2026, sau khi chụp Hình 4.3 và 4.4 (mục 4.4.2). Hình 4.5, 4.6 và 4.10 chụp ngày 28/11/2026, trước khi thanh
+bên có mục Tiện ích.
 
 ### 4.4.1 Trang giới thiệu, đăng ký và đăng nhập
 
@@ -204,7 +205,7 @@ liên kết mời và nút ẩn hoặc hiện danh sách người tham gia; danh
 bằng ngôn ngữ của mình, và khung tin nhắn dịch tin nhắn sang ngôn ngữ của người đọc. Thanh dưới có nút micro, camera,
 menu âm thanh và phụ đề (bật phụ đề, cỡ chữ, âm lượng tiếng gốc) và nút Rời họp. Người bấm Rời họp được chuyển tới màn
 hình kết thúc (Hình 4.10) với thời lượng, người tham gia, cặp ngôn ngữ và biên bản cuộc họp, sao chép hoặc tạo lại
-được. Chủ phòng kết thúc phòng qua API `DELETE /conference/:id`; khi đó mọi người còn trong phòng cũng được chuyển tới
+được (nội dung biên bản trong hình là của một cuộc họp thử, không phải thông tin sản phẩm). Chủ phòng kết thúc phòng qua API `DELETE /conference/:id`; khi đó mọi người còn trong phòng cũng được chuyển tới
 màn hình này. Web và ứng dụng di động hiện chưa có nút gọi API đó.
 
 ### 4.4.5 Tiện ích Chrome
@@ -247,11 +248,7 @@ VietQR.
 
 ### 4.4.7 Ứng dụng di động
 
-![Hình 4.14. Trang chủ của ứng dụng di động](anh/anh-4-14-di-dong-trang-chu.png) ![Hình 4.15. Dịch hai chiều trên ứng dụng di động](anh/anh-4-15-di-dong-dich.png)
-
-_Nguồn: nhóm chụp trên ứng dụng Chatofy chạy trên iPhone._
-
-![Hình 4.16. Thư viện: lịch sử hội thoại theo ngày](anh/anh-4-16-di-dong-thu-vien.png) ![Hình 4.17. Phòng họp trên ứng dụng di động](anh/anh-4-17-di-dong-phong-hop.png)
+![Hình 4.14. Trang chủ của ứng dụng di động](anh/anh-4-14-di-dong-trang-chu.png) ![Hình 4.15. Dịch hai chiều trên ứng dụng di động](anh/anh-4-15-di-dong-dich.png) ![Hình 4.16. Thư viện: lịch sử hội thoại theo ngày](anh/anh-4-16-di-dong-thu-vien.png) ![Hình 4.17. Phòng họp trên ứng dụng di động](anh/anh-4-17-di-dong-phong-hop.png)
 
 _Nguồn: nhóm chụp trên ứng dụng Chatofy chạy trên iPhone._
 
@@ -274,7 +271,7 @@ danh sách dưới đây mô tả theo mã nguồn bản hiện tại. Ứng d�
 <!-- TODO nhóm (ghi 06/12/2026): chụp lại Hình 4.15–4.17 trên bản build sau đợt đồng bộ giao diện 05/12/2026 (màn dịch,
 thư viện, phòng họp đã đổi), rồi bỏ cụm "trước đợt đồng bộ giao diện ... bản hiện tại" ở đoạn trên. -->
 
-Bộ thu âm gốc trên điện thoại không tự khuếch đại như trình duyệt, nên từ ngày 07/12/2026 ứng dụng khuếch đại phần mềm
+Bộ thu âm gốc trên điện thoại không tự khuếch đại như trình duyệt, nên từ ngày 06/12/2026 ứng dụng khuếch đại phần mềm
 tối đa +14 dB cho cả trang dịch lẫn phòng họp (mục 3.9.2). Chưa có trên điện thoại: chọn micro (thư viện WebRTC gốc chỉ dùng micro mặc định của hệ thống) và nút kết thúc phòng cho
 chủ phòng (giống web, mục 4.4.4). Ứng dụng cần bản build
 phát triển vì các module âm thanh và WebRTC gốc không chạy trong Expo Go, và chưa được phát hành lên kho ứng dụng.
@@ -377,9 +374,9 @@ chậm hơn bản nguyên khối quá 100 ms. Độ trễ ở đây tính từ l
 đầu tiên, gồm cả hai chiều đi qua mạng, và gộp mọi lượt của cả hai chiều dịch, dù bản dịch suy đoán có được dùng lại hay
 không. Vì thời gian tới token đầu tiên của nhà cung cấp dịch có lúc lệch tới 275 ms giữa hai lần đo cách nhau 25 phút, hai
 bản được đo xen kẽ theo thứ tự nguyên khối, tách, tách, nguyên khối (5 bản ghi, mỗi bản 81 lượt, có đọc bản dịch): bản
-tách nhanh hơn ở mọi cặp 67–137 ms, gộp lại 2.410/4.367 ms so với 2.522/5.293 ms (p50/p95). Các số này chỉ dùng để so hai
-bản với nhau. Chúng không so được với mốc 2 giây hay với số 1,54 s và 2,16 s ở mục 3.5.4, vốn đo phía máy chủ, chỉ cho
-chiều Việt → Anh và tách riêng lượt dùng lại hay không dùng lại bản dịch suy đoán. Đường đi Cloudflare → Singapore → máy tại chỗ làm thời gian mạng tăng khoảng 35 ms. Trên môi trường thử trước
+tách nhanh hơn ở mọi cặp 67–137 ms, gộp lại 2.410/4.367 ms so với 2.522/5.293 ms (p50/p95). Các số này gộp mọi lượt và
+chưa gồm 500 ms chờ im lặng trước lệnh chốt lượt, nên tính từ lúc người nói dừng thì độ trễ trung vị vào khoảng 2,9–3,0 s;
+số phía máy chủ theo từng loại lượt của cùng các lần đo được nêu ở mục 3.5.4. Đường đi Cloudflare → Singapore → máy tại chỗ làm thời gian mạng tăng khoảng 35 ms. Trên môi trường thử trước
 khi chuyển: tắt máy tại chỗ thì mọi chức năng trừ `/ws/translate` vẫn chạy và socket dịch bị từ chối (503) trong vòng 1
 giây; mất Tailscale 10 giây không làm đứt lượt đang chạy; thu hồi phiên đóng cả hai loại socket trong 0,3–1,1 giây. Sau
 khi chuyển, một trong ba lần thử dịch có đọc bản dịch bị từ chối 503 ở bước bắt tay vì không gọi được identity. Đo từ pod
@@ -396,10 +393,10 @@ chứng hiện có; một yêu cầu chỉ được đánh giá "Đạt" khi có
 
 | Yêu cầu                                         | Bằng chứng                                                                                                                                                                                                                                      | Đánh giá                                    |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Độ trễ tới âm thanh dịch đầu tiên dưới 2 s      | Phòng thí nghiệm: 907 ms p50, 1.582 ms p95. Production, giọng thật: 1,54 s p50 khi dùng lại bản dịch suy đoán, 2,16 s khi không. Họp video: 1,38–1,43 s p50, đo trước khi thêm đệm phát 500 ms ngày 07/12/2026 (ước tính thêm khoảng 0,44 s), chưa đo lại                                                                                                                  | Đạt trong phòng thí nghiệm; đạt một phần trên production |
+| Độ trễ tới âm thanh dịch đầu tiên dưới 2 s      | Giọng tổng hợp, một máy: 907 ms p50, 1.582 ms p95. Production, giọng thật, chiều Việt → Anh: số phía máy chủ 1,54 s p50 khi dùng lại bản dịch suy đoán, 2,16 s khi không; tính từ lúc người nói dừng khoảng 2,1 s và 2,8 s (khoảng 30% lượt dùng lại). Họp video (môi trường phát triển, giọng tổng hợp, phía người nói): 1,38–1,43 s p50, chưa gồm chặng tới người nghe và đệm phát 500 ms | Đạt với giọng tổng hợp; chưa đạt trên production |
 | Văn bản tạm cập nhật mỗi 300 ms                 | Production (mục 4.5.5): khoảng cách trung vị 332 ms, p95 442 ms                                                                                                                                                                                  | Đạt một phần (chậm hơn mục tiêu 32 ms)      |
 | Hội thoại 10 phút không kết thúc, không mất lượt | Production, 601 s liên tục: hội thoại không bị kết thúc; 2 lần rớt kết nối tự nối lại sau 7,0 s và 0,6 s, 3 lượt được gửi lại và đều có bản dịch; lưu đủ 103 lượt. Phép đo cắt kết nối có chủ ý (mục 4.5.4): giữ 19/19 lượt                     | Đạt (một lần đo, giọng máy)                 |
-| Ít nhất 70% lượt không có lỗi nghiêm trọng      | 77,8% lượt không có lỗi nghiêm trọng nào, kể cả lỗi nghe (162 lượt, 17 hội thoại). Bổ sung ngữ cảnh cho hậu biên tập giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%                                                             | Đạt                                         |
+| Ít nhất 70% lượt không có lỗi nghiêm trọng      | 77,8% lượt không có lỗi nghiêm trọng nào, kể cả lỗi nghe (162 lượt, 17 hội thoại), do giám khảo LLM chấm. Trong phép phát lại, hậu biên tập có ngữ cảnh giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3% (riêng phần ngữ cảnh: 9,2% xuống 1,3%) | Đạt theo giám khảo LLM; chưa có người chấm |
 | Tối đa 6 lượt đồng thời, vượt mức thì từ chối   | Khi chưa giới hạn nhánh họp, hai người nói trong phòng làm `/translate` bị từ chối 112/112 lượt trong 5 trên 6 lần chạy; sau khi giới hạn nhánh họp ở 4/6, `/translate` thông 4/4 lượt trong 5 lần chạy (mục 3.9.2). Test giới hạn lượt đồng thời đạt                   | Đạt; chưa đo theo số người dùng đồng thời   |
 | Nhận dạng và tổng hợp tiếng nói chạy cục bộ     | Nhận dạng, nhận diện ngôn ngữ và tổng hợp tiếng nói chạy trên CPU của máy chủ; chỉ dịch máy và tóm tắt gọi dịch vụ đám mây (Bảng 3.1)                                                                                                            | Đạt                                         |
 | Bảo mật                                         | 119/119 test bảo mật chạy lại ngày 30/11/2026 (mục 4.5.5), nằm trong 8.775 test của CI. Chưa có kiểm thử xâm nhập độc lập                                                                                                                        | Đạt ở mức test tự động                      |
@@ -413,13 +410,10 @@ _Nguồn: nhóm tổng hợp từ các kết quả ở Chương 3 và Chương 4
 
 ## 4.6 Kết luận
 
-Chương 4 đã trình bày môi trường triển khai tự quản trên cụm K3s hai node, quy trình CI gồm 14 job, quy trình triển khai
-từng service có sao lưu trước migration và quy trình phát hành tiện ích, giao diện của các chức năng chính trên web, tiện ích Chrome và
-ứng dụng di động, và kết quả kiểm thử. Tại thời điểm viết báo cáo, hệ thống có 8.775 test tự động đều đạt, các quy tắc thiết
-kế được kiểm tra bằng test, và một hội thoại liên tục 10 phút trên production đã tự phục hồi sau hai lần rớt kết nối mà không
-mất lượt nào. Trong 12 yêu cầu ở Bảng 4.5, bảy yêu cầu đạt, ba yêu cầu đạt một phần (độ trễ trên production, nhịp cập
-nhật văn bản tạm, riêng tư của bản ghi âm), và hai yêu cầu chưa được kiểm chứng: khả năng thêm ngôn ngữ mới và thử nghiệm
-với người dùng.
+Chương 4 đã trình bày môi trường triển khai trên cụm K3s hai node, quy trình CI và triển khai, giao diện web, tiện ích
+Chrome và ứng dụng di động, và kết quả kiểm thử. Trong 12 yêu cầu ở Bảng 4.5, bảy yêu cầu đạt, ba yêu cầu chỉ đạt một
+phần hoặc chưa đạt trên production (độ trễ, nhịp cập nhật văn bản tạm, riêng tư của bản ghi âm), và hai yêu cầu chưa được
+kiểm chứng: khả năng thêm ngôn ngữ mới và thử nghiệm với người dùng.
 
 <!--
 Nguồn gốc ảnh chương 4 (cập nhật 03/12/2026):

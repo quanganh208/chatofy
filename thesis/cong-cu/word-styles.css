@@ -107,7 +107,7 @@ p.KyTen {
 /* Mục tài liệu tham khảo: căn trái, thụt treo để số thứ tự [n] đứng riêng một cột. */
 p.TaiLieu {
   mso-style-name: "Tai lieu tham khao";
-  margin: 0cm 0cm 3pt 1cm;
+  margin: 0cm 0cm 1pt 1cm;
   text-indent: -1cm;
   line-height: 100%;
   text-align: left;
@@ -166,8 +166,8 @@ p.Nguon {
 }
 p.OBang {
   mso-style-name: "O bang";
-  margin: 2pt 0cm 2pt 0cm;
-  line-height: 115%;
+  margin: 1pt 0cm 1pt 0cm;
+  line-height: 100%;
   text-align: left;
   font-family: "Times New Roman", serif;
   font-size: 12pt;

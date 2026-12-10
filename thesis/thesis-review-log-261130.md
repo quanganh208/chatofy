@@ -360,3 +360,18 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
   - Bộ đo chống chèn lệnh chỉ chạy trên bước dịch nháp; bước hậu biên tập (`gpt-5.6-sol`) chưa được đo dù có thể thay bản nháp. Ghi rõ ở 3.8.4 và Kết luận.
   - Độ trễ họp video 1,38–1,43 s đo trước đệm phát 500 ms và chưa đo lại; thêm vào Bảng 4.5 và Kết luận.
   - Build: 95 trang.
+
+## Vòng 28 (10/12/2026): xử lý bản review chi tiết 261208-1837
+
+- Năm lỗi nặng, đều về cách trình bày số đo:
+  - Độ trễ production 1,54/2,16 s ghi rõ là số phía máy chủ, tính từ lệnh chốt lượt; quy đổi theo định nghĩa (cộng 500 ms chờ im lặng và mạng) ra khoảng 2,1/2,8 s, nên mục tiêu 2 giây chưa đạt trên production. Thêm tỷ lệ dùng lại khoảng 30% và lần đo lặp 01/12 (`mono-ab-1`, `mono-ab-2`, số tính lại bằng `analyze-latency.mjs`).
+  - 907 ms kèm điều kiện đo (giọng VieNeu tổng hợp, Việt → Anh, Gemini, một phiên) ở tiêu đề Bảng 3.10, Mở đầu, 3.11 và Kết luận.
+  - Bảng 3.12 thay bằng bảng so năm phương án trên 8.126 lượt hội thoại, kèm cột bản được chọn; số FLEURS sơ bộ chỉ còn một câu.
+  - Mức 23,7% → 1,3% tách hai bước (hậu biên tập 9,2%, ngữ cảnh 1,3%), ghi mô hình `deepseek-v4-pro` và thêm lần đo lặp trên `gpt-5.6-sol` ngày 08/11.
+  - Bỏ "cùng độ chính xác" của phép so cục bộ và đám mây; dẫn WER 22,3% của Bảng 3.4.
+- Lỗi vừa: tên giám khảo `claude-opus-5-5`; ngưỡng 70% ban đầu do người chấm; Bảng 3.9 đủ sáu câu; ngân sách độ trễ là dự tính; Bảng 3.10 ghi cỡ mẫu từng cột; ba cách đo chỉ độc lập phía client; LID trên production n = 181 và phiên ghép; gán người nói trên production chủ yếu một người nói; ITN có tập giữ lại 59/59; Dewpoint F1 0,62; tiếng Trung nêu số có sẵn và hạn chế; họp video ghi rõ môi trường phát triển và cỡ mẫu hai hội thoại; Kết luận thêm bốn hạn chế, tiện ích chưa đo trên cuộc gọi thật, tái lập "đạt một phần"; câu "không gửi giọng nói ra ngoài" thu hẹp; Bảng 1.1 nguồn [4]–[6], ô tự triển khai "phần tiếng nói"; Microsoft Translator sửa theo [3]; Meet theo [4]; Gemini Live không nhận tiếng Trung ghi thời điểm; khuếch đại +20 dB do âm dư của bản dịch; lượt không có tiếng nói kết thúc bằng `session.ended` (`no_speech`).
+- Lỗi nhẹ: RMS, Bảng 1.3 (gói vieneu), ngày khuếch đại 06/12, 35 ngôn ngữ của Zoom, "đi trước vị trí đang phát", 3,2 s p95 của LID, ghi chú Hình 4.5/4.6/4.10 và biên bản họp thử, Hình 3.1 ghi "client", TLTK [1], [2], [5], [10], [11], [18], [42], [46], [48], [53], [54], [58], [60].
+- Hình: 2.10 dựng lại với chữ 30 px và nhãn gọn (in ra khoảng 7,9 pt, trước 5,5 pt); 2.1–2.4 nhãn «include»/«extend» cùng cỡ chữ use case; 3.1 dựng lại. Dựng trên Linux bằng mermaid-cli 11 và Chromium; máy không có Times New Roman nên dùng Liberation Serif (cùng kích thước).
+- Bố cục: ô bảng giãn dòng đơn, cách đoạn 1 pt; TLTK cách đoạn 1 pt; Hình 4.14–4.17 một hàng; mục 4.6 rút gọn. Phần chữ thêm vào bù hết phần tiết kiệm: ước lượng bằng LibreOffice, chương 1–4 không đổi số trang.
+- Chưa làm: mục nghiên cứu liên quan (cần thêm tài liệu và đánh số lại); nguồn ViYT-Diar; người nói trong bản ghi production và sự đồng ý; URL thay cho [58].
+- Chưa dựng lại BCĐATN.docx: script Word chỉ chạy trên Windows.

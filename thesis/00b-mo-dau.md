@@ -30,20 +30,23 @@ dụng di động (đã có các chức năng chính của web nhưng mới ch�
 giao diện. Đồ án không huấn luyện mô hình mới; đóng góp nằm ở kỹ thuật hệ thống và phương pháp đánh giá.
 
 **Phương pháp** là "khảo sát → đo đạc → quyết định": đo các phương án bằng bộ đo tái lập được trên chính phần cứng sẽ chạy,
-quyết định theo ngưỡng đặt trước, đo lại sau mỗi thay đổi và kiểm chứng bằng nhiều cách độc lập (phát lại offline, trình
-duyệt thật, production); kho mã có khoảng 25 bộ đo trong thư mục `benchmarks/`.
+quyết định theo ngưỡng đặt trước, đo lại sau mỗi thay đổi và kiểm chứng bằng nhiều cách (phát lại offline, trình duyệt
+thật, production); kho mã có khoảng 25 bộ đo trong thư mục `benchmarks/`.
 
 ## 4. Đóng góp chính của đồ án
 
 1. Luồng dịch dạng tầng chạy phần tiếng nói trên CPU, đạt độ trễ từ hết câu tới âm thanh dịch đầu tiên 907 ms (p50) và
-   1.582 ms (p95) trong điều kiện phòng thí nghiệm, nhờ cho các bước phát hiện kết thúc câu, tách mệnh đề, gọi API dạng
-   luồng và dịch suy đoán chạy chồng lên nhau.
-2. Nhận diện ngôn ngữ theo từng lượt cho hội thoại hai chiều Việt–Anh, chọn qua bộ đo so sánh năm phương án.
+   1.582 ms (p95) với giọng tổng hợp trên một máy (32 lượt Việt → Anh, tháng 7/2026), nhờ cho các bước phát hiện kết thúc
+   câu, tách mệnh đề, gọi API dạng luồng và dịch suy đoán chạy chồng lên nhau. Trên production với giọng thật, độ trễ tính
+   từ lúc người nói dừng là khoảng 2,1–2,8 s (p50).
+2. Nhận diện ngôn ngữ theo từng lượt cho hội thoại hai chiều Việt–Anh, chọn qua bộ đo so sánh năm phương án trên 8.126
+   lượt hội thoại (mô hình Whisper base dùng sẵn; nhóm làm phần cửa sổ, chính sách khoá nhãn và bộ đo).
 3. Họp video dịch theo từng người nghe trên SFU, dùng chung luồng dịch với hội thoại trực tiếp.
 4. Lớp hiển thị tiếng Việt bằng chuẩn hoá văn bản ngược tất định, đưa tỷ lệ chữ số đúng từ 0% lên 100% (42/42 chữ số trên
-   tập 22 câu) với chi phí dưới 1 ms mỗi lượt.
-5. Đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn đã hiệu chuẩn; bổ sung ngữ cảnh hội thoại giảm lỗi dịch nghiêm
-   trọng chiều Việt → Anh từ 23,7% xuống 1,3%.
+   tập phát triển 22 câu; 59/59 trên tập giữ lại dạng văn bản) với chi phí dưới 1 ms mỗi lượt.
+5. Đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn đã hiệu chuẩn; trong phép phát lại 162 lượt, hậu biên tập có ngữ
+   cảnh hội thoại giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% (bản đã lưu) xuống 1,3%, trong đó riêng việc thêm
+   ngữ cảnh giảm từ 9,2% xuống 1,3%.
 
 ## 5. Bố cục của báo cáo
 

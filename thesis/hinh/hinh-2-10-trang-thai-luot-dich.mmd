@@ -1,3 +1,4 @@
+%%{init: {"themeVariables": {"fontSize": "30px"}}}%%
 stateDiagram-v2
   direction TB
   state "Chờ cấp phép" as ChoCapPhep
@@ -22,26 +23,26 @@ stateDiagram-v2
   DangPhat: rồi stream âm thanh
 
   [*] --> ChoCapPhep: client.session.start
-  ChoCapPhep --> TuChoi: hết credit, lỗi sổ cái<br/>hoặc chạm trần lượt đồng thời
+  ChoCapPhep --> TuChoi: hết credit,<br/>lỗi sổ cái,<br/>chạm trần lượt
   ChoCapPhep --> DangNghe: server.session.ready
-  DangNghe --> DangSuyDoan: client.turn.speculate<br/>(tối đa 4 lần)
-  DangSuyDoan --> DangNghe: có âm thanh mới,<br/>bỏ bản suy đoán
+  DangNghe --> DangSuyDoan: speculate<br/>(≤ 4 lần)
+  DangSuyDoan --> DangNghe: âm thanh mới:<br/>bỏ suy đoán
   DangNghe --> DangChot: client.session.end
   DangSuyDoan --> DangChot: client.session.end
   DangChot --> DangPhat: server.transcript.final
-  DangChot --> KhongNoi: không có âm thanh<br/>hoặc không nhận ra chữ
-  DangChot --> Loi: lỗi nhận dạng<br/>hoặc dịch máy
-  DangNghe --> BiDong: quá lâu không có<br/>âm thanh hoặc quá dài
-  DangPhat --> HoanTat: phát hết âm thanh
-  DangPhat --> KhongTieng: bộ tổng hợp<br/>bận quá 15 s
-  DangPhat --> Loi: lỗi tổng hợp
-  DangNghe --> Huy: client rời đi
-  DangChot --> Huy: client rời đi
-  DangPhat --> Huy: client rời đi
+  DangChot --> KhongNoi: không có<br/>tiếng nói
+  DangChot --> Loi: lỗi nhận dạng<br/>hoặc dịch
+  DangNghe --> BiDong: im quá lâu<br/>hoặc quá dài
+  DangPhat --> HoanTat: phát hết
+  DangPhat --> KhongTieng: tổng hợp<br/>bận > 15 s
+  DangPhat --> Loi: lỗi tổng hợp
+  DangNghe --> Huy: rời đi
+  DangChot --> Huy: rời đi
+  DangPhat --> Huy: rời đi
   TuChoi --> [*]: server.error
   HoanTat --> [*]: server.session.ended
   KhongTieng --> [*]: session.ended<br/>(engine_busy)
-  KhongNoi --> [*]: server.error<br/>(no_audio, no_speech)
-  BiDong --> [*]: server.error<br/>(turn_abandoned, turn_too_long)
+  KhongNoi --> [*]: session.ended<br/>(no_speech)<br/>hoặc server.error<br/>(no_audio,<br/>turn_failed)
+  BiDong --> [*]: server.error<br/>(turn_abandoned,<br/>turn_too_long)
   Loi --> [*]: server.error
   Huy --> [*]
