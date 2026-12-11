@@ -6,6 +6,7 @@
 // independently, with arbitrary source/target language pairs and notes.
 import { z } from 'zod';
 import { languageCodeSchema } from '../domain/languages.js';
+import { normalizeForSearch } from './conversations.js';
 
 export const GLOSSARY_LIMITS = {
   MAX_NAME_CHARS: 60,
@@ -95,3 +96,18 @@ export const glossaryItemListResponseSchema = z.object({
   items: z.array(glossaryItemSchema),
 });
 export type GlossaryItemListResponse = z.infer<typeof glossaryItemListResponseSchema>;
+
+/** Filter term pairs identically on web and mobile without changing display text. */
+export function filterGlossaryItems<T extends Pick<GlossaryItem, 'original' | 'translation'>>(
+  items: T[],
+  filter: string,
+): T[] {
+  const trimmed = filter.trim();
+  if (!trimmed) return items;
+  const q = normalizeForSearch(trimmed);
+  if (!q) return [];
+  return items.filter(
+    (item) =>
+      normalizeForSearch(item.original).includes(q) || normalizeForSearch(item.translation).includes(q),
+  );
+}

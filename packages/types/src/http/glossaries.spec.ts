@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { filterGlossaryItems } from './glossaries.js';
+
+const items = [
+  { id: 'first', original: 'Tiếng Việt', translation: 'Vietnamese' },
+  { id: 'second', original: 'map', translation: 'Bản đồ' },
+  { id: 'third', original: '会议', translation: 'Meeting' },
+  { id: 'fourth', original: 'Cửa hàng'.normalize('NFD'), translation: 'Store' },
+];
+
+describe('filterGlossaryItems', () => {
+  it('finds stacked Vietnamese accents from a trimmed, unaccented query', () => {
+    expect(filterGlossaryItems(items, '  TIENG  ')).toEqual([items[0]]);
+  });
+
+  it('finds a translation containing đ without diacritics in the query', () => {
+    expect(filterGlossaryItems(items, 'ban do')).toEqual([items[1]]);
+  });
+
+  it('matches composed and decomposed forms in either direction', () => {
+    expect(filterGlossaryItems(items, 'Tiếng'.normalize('NFD'))).toEqual([items[0]]);
+    expect(filterGlossaryItems(items, 'Cửa hàng')).toEqual([items[3]]);
+  });
+
+  it('preserves Chinese and English matching, order, and display text', () => {
+    expect(filterGlossaryItems(items, '会')).toEqual([items[2]]);
+    expect(filterGlossaryItems(items, 'MEET')).toEqual([items[2]]);
+    expect(filterGlossaryItems(items, ' ')).toBe(items);
+    expect(filterGlossaryItems(items, 'missing')).toEqual([]);
+    expect(items[0]?.original).toBe('Tiếng Việt');
+  });
+});

@@ -176,6 +176,7 @@ export type {
 // independently of TranslationContext.
 export {
   GLOSSARY_LIMITS,
+  filterGlossaryItems,
   saveGlossaryRequestSchema,
   patchGlossaryRequestSchema,
   glossarySchema,

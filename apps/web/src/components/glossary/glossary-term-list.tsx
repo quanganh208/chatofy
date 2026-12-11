@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { Button, Input, Skeleton } from '@chatofy/ui/react';
-import { LANGUAGES } from '@chatofy/types';
+import { LANGUAGES, filterGlossaryItems } from '@chatofy/types';
 import type { GlossaryItem } from '@chatofy/types';
 import { ConfirmDeleteButton } from '@/components/layout/confirm-delete-button';
 import { useTranslate } from '@/i18n/provider';
@@ -27,14 +27,7 @@ export function GlossaryTermList({ items, status, readOnly, onEdit, onRemove }: 
   const t = useTranslate();
   const [filter, setFilter] = useState('');
 
-  const filtered = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
-        item.original.toLowerCase().includes(q) || item.translation.toLowerCase().includes(q),
-    );
-  }, [items, filter]);
+  const filtered = useMemo(() => filterGlossaryItems(items, filter), [items, filter]);
 
   return (
     <div className="flex flex-col gap-3">
