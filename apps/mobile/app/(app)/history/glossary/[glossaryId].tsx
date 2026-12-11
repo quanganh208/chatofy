@@ -17,7 +17,7 @@ import { FlatList, Pressable, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Trash2 } from 'lucide-react-native';
-import { GLOSSARY_LIMITS, type GlossaryItem } from '@chatofy/types';
+import { GLOSSARY_LIMITS, filterGlossaryItems, type GlossaryItem } from '@chatofy/types';
 import {
   deleteGlossary,
   deleteGlossaryItem,
@@ -44,14 +44,6 @@ import { useSheetHandoff } from '@/ui/components/use-sheet-handoff';
 import { useFieldRecess } from '@/ui/elevation';
 
 type Sheet = 'term' | 'deleteTerm' | 'deleteGlossary';
-
-/** Web's filter: case-blind, matching the original or the translation as written. */
-function matches(item: GlossaryItem, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  return (
-    !q || item.original.toLowerCase().includes(q) || item.translation.toLowerCase().includes(q)
-  );
-}
 
 export default function GlossaryDetailScreen() {
   const t = useT();
@@ -155,7 +147,7 @@ export default function GlossaryDetailScreen() {
   }
 
   const all = items.data?.items ?? [];
-  const shown = all.filter((item) => matches(item, filter));
+  const shown = filterGlossaryItems(all, filter);
   // From the glossary's own count, which is loaded before its terms: a full glossary
   // never offers Add term while its terms are loading or failed to load.
   const atLimit =
