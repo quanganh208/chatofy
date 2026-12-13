@@ -375,3 +375,60 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Bố cục: ô bảng giãn dòng đơn, cách đoạn 1 pt; TLTK cách đoạn 1 pt; Hình 4.14–4.17 một hàng; mục 4.6 rút gọn. Phần chữ thêm vào bù hết phần tiết kiệm: ước lượng bằng LibreOffice, chương 1–4 không đổi số trang.
 - Chưa làm: mục nghiên cứu liên quan (cần thêm tài liệu và đánh số lại); nguồn ViYT-Diar; người nói trong bản ghi production và sự đồng ý; URL thay cho [58].
 - Chưa dựng lại BCĐATN.docx: script Word chỉ chạy trên Windows.
+
+## Vòng 29 (13/12/2026): sắp xếp lại cấu trúc theo góp ý GVHD
+
+- Góp ý: Chương 1 bỏ chữ "tổng quan", tổ chức lại; cơ sở lý thuyết giới thiệu công nghệ và có phần khảo sát sản phẩm;
+  microservice và truyền thông thời gian thực đưa vào công nghệ phát triển. Chương 2 cũ rối, nên đi theo các bước phân
+  tích thiết kế; kiến trúc xuống Chương 4. Chương 3 cũ lên Chương 2, đổi tên "Khảo sát và đánh giá phương pháp dịch
+  thoại thời gian thực", gói trong 5 mục, đề ra giải pháp mô hình cho chương phân tích thiết kế. Chương 4 là "Cài đặt
+  và kiểm thử", nêu cách tích hợp giải pháp AI vào kiến trúc. Mỗi chương tối đa 5–6 mục.
+- Chương 1 "Cơ sở lý thuyết" (5 mục): 1.4 "Công nghệ phát triển" gộp truyền thông thời gian thực (1.4 cũ),
+  microservice và container (1.5 cũ), bảng công nghệ (1.6 cũ). Mục đối tượng người dùng (1.2.6 cũ) chuyển sang 3.1.2.
+- Chương 2 (5 mục): 2.1 phương pháp; 2.2 năm khâu xử lý tiếng nói (3.2, 3.3, 3.6, 3.7, 3.4 cũ; tiêu đề cấp ba cũ thành
+  câu dẫn in đậm); 2.3 dịch máy (3.8 cũ); 2.4 luồng thời gian thực và họp video (3.5, 3.9 cũ); 2.5 giải pháp đề xuất
+  (Bảng 2.16 mới: phương án chọn, phương án đã so, căn cứ), bài học, kết luận.
+- Chương 3 (6 mục): phân tích yêu cầu, use case và kịch bản, tuần tự và trạng thái (thêm 3.3.1 luồng một lượt dịch từ
+  2.4.4 cũ), cơ sở dữ liệu, giao diện lập trình và bảo mật, kết luận.
+- Chương 4 (6 mục): 4.1 kiến trúc (2.4.1–2.4.3 cũ; 4.1.4 mới "Tích hợp giải pháp AI vào kiến trúc" với Bảng 4.4 và
+  Hình 4.2; 4.1.5 truy vết yêu cầu từ 2.9 cũ); 4.2 môi trường, cài đặt, triển khai; 4.3–4.6 giữ nguyên.
+- Đánh số lại bảng, hình và mọi tham chiếu "mục", "Bảng", "Hình" bằng script (đọc bản cũ từ git, ánh xạ tự động, sửa
+  tay ba câu nhắc "Chương N"). Kiểm tra: mọi "mục X.Y" có thật; 72 chú thích đều được dẫn. Mở đầu (bố cục) và Kết
+  luận cập nhật theo.
+- Build: 97 trang (trước 90), 31/31 ảnh. Tăng do khoảng 2,5 trang mới (Bảng 2.16, mục 4.1.4) và hình bị đẩy sang trang
+  sau; trang 46 trống nửa dưới trước Hình 3.7. Mũ chiều cao 16,2 cm của Hình 3.8 (Hình 2.9 cũ) chỉnh cho bố cục cũ.
+
+## Vòng 30 (13/12/2026): Chương 3 theo các bước phân tích thiết kế hướng đối tượng; rút về khoảng 90 trang
+
+- Câu hỏi: Chương 3 đã đúng phân tích thiết kế theo chuẩn (UML/OOAD, bài giảng PTIT) chưa. Thiếu biểu đồ lớp, chưa tách
+  pha phân tích và pha thiết kế, biểu đồ tuần tự chưa ở mức lớp.
+- Chương 3 mới: 3.1 Xác định yêu cầu; 3.2 Phân tích use case (biểu đồ, kịch bản); 3.3 Phân tích hệ thống (3.3.1 biểu đồ
+  lớp thực thể, Hình 3.5 mới, 16 lớp; 3.3.2 ba biểu đồ tuần tự vẽ lại ở mức lớp theo mã nguồn main f1ac542f: lượt dịch,
+  tham gia phòng họp, làm mới token; 3.3.3 biểu đồ trạng thái); 3.4 Thiết kế hệ thống (3.4.1 biểu đồ lớp pha thiết kế
+  của luồng dịch, Hình 3.10 mới, ba tầng biên/điều phối/mô hình; 3.4.2 cơ sở dữ liệu, Bảng 3.8 mới thay hai bảng danh
+  sách trường; 3.4.3 REST và WebSocket; 3.4.4 bảo mật); 3.5 Kết luận.
+- Công cụ mới `cong-cu/ve-bieu-do-lop-uml.mjs`: vẽ hai biểu đồ lớp ra SVG/PNG qua Chrome (lưới cột/hàng, cạnh định
+  tuyến vuông góc, bội số ở hai đầu). Mermaid classDiagram cho bố cục chồng chéo nên không dùng.
+- Biểu đồ tuần tự dựng với `-w 1100` để chữ in ra khoảng 7 pt; ERD hội thoại đổi `direction LR` (cao 9,9 cm, trước 30 cm).
+- Rút trang (99 → 91): Chương 4 bỏ ba ảnh (dịch một chiều, lịch sử, sảnh chờ), ghép các ảnh còn lại thành hàng đôi,
+  đánh số lại Hình 4.x; Bảng 4.9 gộp còn 8 dòng (tổng giữ nguyên 8.775/28/0); Bảng 4.10 và mục 4.6 viết gọn; Bảng 2.2
+  (bộ giải mã) và Bảng 2.15 (cục bộ/đám mây) chuyển thành câu văn giữ đủ số liệu, đánh số lại bảng Chương 2; danh sách
+  gạch đầu dòng Chương 3 gộp lại thành văn xuôi; Bảng 1.3 rút ô; Kết luận gộp hạn chế và hướng phát triển.
+- Kiểm tra: mọi "mục X.Y.Z" có thật; mọi tham chiếu Hình/Bảng có chú thích; không chú thích trùng.
+- Rà soát chính tả và trình bày (script máy móc trên nguồn Markdown, DOCX và PDF, cộng đọc tay mọi dòng viết mới):
+  không còn âm tiết sai, từ thiếu dấu, dấu đậm/nghiêng/mã không đóng, khoảng trắng thừa hay ký tự Unicode lạ; kiểu bỏ dấu
+  thống nhất (hoá, khoá, xoá, tuỳ). Sửa: "chương 4" viết hoa; bốn câu dẫn in đậm đứng riêng ("Tham gia phòng họp",
+  "Làm mới token", "REST API", "Sự kiện WebSocket") thêm câu giới thiệu hình/bảng; mục 5 của luồng một lượt dịch theo
+  cùng kiểu "**Tên bước:**". DOCX: A4, lề 2/2/3/2 cm, Times New Roman 13, giãn dòng 1,2, căn đều, tiêu đề và chú thích
+  bảng giữ với đoạn sau; mọi hình và bảng có dòng nguồn; PDF không sót ký tự Markdown hay lỗi trường.
+- Rà soát độ đọc được của hình (cỡ chữ in = cỡ chữ gốc × tỉ lệ thu nhỏ; xem lại bằng ảnh trang 150 dpi): use case,
+  trạng thái, lược đồ CSDL, kiến trúc và Hình 2.1 từ 7,4 pt trở lên; ba biểu đồ tuần tự khoảng 6,2 pt và hai biểu đồ lớp
+  6,1–6,7 pt, đọc được nhưng nhỏ (biểu đồ tuần tự bị giới hạn theo chiều cao nên tăng cỡ chữ Mermaid không giúp; khoá
+  cỡ chữ có hiệu lực là `fontSize` ở gốc và trong `sequence`, không phải `messageFontSize`). Ảnh desktop ghép đôi
+  nguyên khổ in chữ giao diện chỉ khoảng 2 pt: cắt sát vùng có thông tin (tệp `anh/*-cat.png`, ảnh gốc giữ nguyên), ảnh
+  chụp đơn rộng tối đa 15,5 cm (trước 12 cm), Hình 4.8 phòng họp đứng riêng vì đoạn văn mô tả cả bốn vùng màn hình, ô
+  ảnh ghép căn dưới để chú thích thẳng hàng. Chữ giao diện trong ảnh chụp nay 3,3–5,8 pt (màn hình chính 4–6 pt).
+- Theo quyết định của nhóm, nới chiều cao ba biểu đồ tuần tự: Hình 3.6 và 3.7 cao 22,5 cm (trước 20 cm), Hình 3.8 cao
+  17,5 cm (trước 15 cm); chữ in ra khoảng 6,8–6,9 pt, cả ba chạm bề rộng 15,5 cm. Có thể tốn thêm khoảng 1 trang.
+- Chưa làm: bản dựng cuối (sau khi rút Kết luận) chưa chạy được vì Word trên máy báo hết giấy phép; bản PDF/DOCX hiện có là
+  91 trang. Ghi chú nguồn ảnh (comment HTML cuối Chương 4) còn dùng số hình cũ.

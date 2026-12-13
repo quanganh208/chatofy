@@ -14,9 +14,11 @@ const baseDir = dirname(resolve(inPath));
 const PX_PER_CM = 96 / 2.54;
 const MAX_W = 15.5 * PX_PER_CM;
 const MAX_H = 20 * PX_PER_CM;
-// Sơ đồ cao tối đa 23 cm (gần trọn trang) để chữ trong sơ đồ in ra từ khoảng 7 pt; ảnh chụp màn hình rộng tối đa 12 cm; ảnh đặt cạnh nhau cao tối đa 11 cm.
+// Sơ đồ cao tối đa 23 cm (gần trọn trang) để chữ trong sơ đồ in ra từ khoảng 7 pt; ảnh chụp màn hình rộng tối đa bằng
+// khổ ảnh 15,5 cm (ảnh desktop 1440 px in ra chữ giao diện khoảng 4 pt; hẹp hơn thì không đọc được); ảnh đặt cạnh nhau
+// cao tối đa 11 cm, nên ảnh trong hàng đôi được cắt sát vùng có thông tin (tệp *-cat.png).
 const MAX_H_DIAGRAM = 23 * PX_PER_CM;
-const MAX_W_SHOT = 12 * PX_PER_CM;
+const MAX_W_SHOT = 15.5 * PX_PER_CM;
 const MAX_H_ROW = 11 * PX_PER_CM;
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -195,10 +197,11 @@ for (let i = 0; i < lines.length;) {
 
   // Hai ảnh trở lên trên cùng một dòng: đặt cạnh nhau trong một bảng không viền, mỗi ô một ảnh kèm chú thích
   // (dùng cho ảnh dọc như ảnh chụp điện thoại). Chú thích vẫn mang style "Chu thich hinh" nên vẫn vào danh mục hình.
+  // Ô căn dưới để chú thích của các ảnh cao khác nhau nằm trên cùng một dòng.
   const imgs = [...line.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)];
   if (imgs.length >= 2 && line.replace(/!\[[^\]]*\]\([^)]+\)/g, '').trim() === '') {
     const cellW = (MAX_W - 12) / imgs.length;
-    const cells = imgs.map(([, alt, src]) => `<td width="${Math.round(100 / imgs.length)}%" valign=top>${figure(alt, src, cellW, MAX_H_ROW)}</td>`);
+    const cells = imgs.map(([, alt, src]) => `<td width="${Math.round(100 / imgs.length)}%" valign=bottom>${figure(alt, src, cellW, MAX_H_ROW)}</td>`);
     out.push(`<table class=AnhHang border=0 cellspacing=0 cellpadding=0 width="100%"><tr>${cells.join('')}</tr></table>`);
     i++;
     continue;

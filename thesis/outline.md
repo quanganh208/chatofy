@@ -13,7 +13,7 @@ Trạng thái: **bản nháp đề cương, chờ nhóm duyệt** · Tạo: 18/1
 | Đơn vị    | Học viện Công nghệ Bưu chính Viễn thông — Khoa Công nghệ thông tin 1 |
 | Thời điểm | Hà Nội, tháng 12 năm 2026                                            |
 | Xưng hô   | "chúng em" (nhóm 2 người)                                            |
-| Định dạng | Times New Roman 13, giãn dòng 1.5; ~70 trang phần thân               |
+| Định dạng | Theo phụ lục QĐ 4228/QĐ-HV: A4, lề trên/dưới 2 cm, trái 3 cm, phải 2 cm; Times New Roman 13, giãn dòng 1,2 |
 | Đánh số   | Chương 1, 1.1, 1.1.1; Hình 2.5, Bảng 2.1 (gắn theo chương)           |
 | Trích dẫn | IEEE (số thứ tự trong ngoặc vuông `[1]`), như các mẫu                |
 | Đầu ra    | Markdown, nhóm tự chuyển sang `.docx`                                |
@@ -86,11 +86,20 @@ Câu tóm tắt dùng trong Mở đầu/Kết luận: "Đóng góp của đồ �
 | Phần                                                        | Trang |
 | ----------------------------------------------------------- | ----- |
 | Mở đầu                                                      | 3     |
-| Chương 1. Tổng quan và cơ sở lý thuyết                      | 15    |
-| Chương 2. Phân tích và thiết kế hệ thống                    | 20    |
-| Chương 3. Kỹ thuật dịch thoại thời gian thực và thực nghiệm | 18    |
-| Chương 4. Cài đặt, giao diện và kiểm thử                    | 12    |
-| Kết luận                                                    | 2     |
+| Chương 1. Cơ sở lý thuyết                                   | 8     |
+| Chương 2. Khảo sát và đánh giá phương pháp dịch thoại thời gian thực | 20 |
+| Chương 3. Phân tích và thiết kế hệ thống                    | 25    |
+| Chương 4. Cài đặt và kiểm thử                               | 20    |
+| Kết luận                                                    | 3     |
+
+Số trang theo bản dựng 13/12/2026 (91 trang cả bản; mục tiêu ≤ 90 trang).
+
+**Cấu trúc đổi ngày 13/12/2026 theo góp ý GVHD** (chi tiết ở `thesis-review-log-261130.md`, vòng 29–30): chương kỹ
+thuật và thực nghiệm lên Chương 2 (gói trong 5 mục, kết thúc bằng giải pháp đề xuất); phân tích thiết kế thành Chương 3,
+theo các bước phân tích thiết kế hướng đối tượng (xác định yêu cầu → use case → phân tích: lớp thực thể, tuần tự mức
+lớp, trạng thái → thiết kế: lớp pha thiết kế, cơ sở dữ liệu, API, bảo mật); kiến trúc xuống Chương 4, thêm mục tích
+hợp giải pháp AI vào kiến trúc; mỗi chương tối đa 6 mục cấp hai. Đề cương chi tiết ở mục 4 dưới đây là bản gốc
+18/11/2026; tiêu đề hiện hành nằm trong các file chương.
 
 Phần đầu (bìa, lời cảm ơn, nhận xét ×2, mục lục, danh mục hình/bảng/từ viết tắt) và tài liệu tham khảo
 không tính vào 70 trang.
@@ -266,7 +275,7 @@ sang `.docx` từng phần.
 | Kết luận                               | `05-ket-luan.md`              | Bản nháp 1                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Tài liệu tham khảo                     | `06-tai-lieu-tham-khao.md`    | 31 mục, IEEE; nhóm kiểm lại các mục đánh dấu (*)                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Bản ghép                               | `bao-cao-do-an-tot-nghiep.md` | Ghép 19/11/2026 từ 8 file trên theo thứ tự; sửa ở file phần rồi ghép lại                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Bản Word                               | `D22_Nhom10_DoAnTotNghiep.docx` | 92 trang, số trang Ả Rập liên tục (bìa không số, lời cảm ơn là trang 1, MỞ ĐẦU trang 13); đoạn văn lùi đầu dòng 1 cm. Dựng lại: `node cong-cu/md-sang-word-html.mjs bao-cao-do-an-tot-nghiep.md <tạm>.html` rồi `cong-cu/word-hoan-thien-docx.ps1 -Html <tạm>.html -Docx <đích>.docx` (cần Word trên Windows). Trang bìa lấy từ `cong-cu/trang-bia.docx` (mẫu FINGENIUS, tạo lại bằng `cong-cu/tao-trang-bia.ps1`); đầu trang "ĐỒ ÁN TỐT NGHIỆP" có đường kẻ, trừ trang bìa |
+| Bản Word                               | `D22_Nhom10_DoAnTotNghiep.docx` | 91 trang (dựng lại 13/12/2026 sau khi đổi cấu trúc và rút gọn; bản nguồn hiện tại rút thêm phần Kết luận nhưng chưa dựng lại được vì giấy phép Word trên máy hết hạn), số trang Ả Rập liên tục (bìa không số, lời cảm ơn là trang 1, MỞ ĐẦU trang 13); đoạn văn lùi đầu dòng 1 cm. Dựng lại: `node cong-cu/md-sang-word-html.mjs bao-cao-do-an-tot-nghiep.md <tạm>.html` rồi `cong-cu/word-hoan-thien-docx.ps1 -Html <tạm>.html -Docx <đích>.docx` (cần Word trên Windows). Trang bìa lấy từ `cong-cu/trang-bia.docx` (mẫu FINGENIUS, tạo lại bằng `cong-cu/tao-trang-bia.ps1`); đầu trang "ĐỒ ÁN TỐT NGHIỆP" có đường kẻ, trừ trang bìa |
 
 Tự review (19/11/2026): đánh số bảng, hình liền mạch; tham chiếu chéo đều trỏ tới mục có thật; mọi số liệu đối chiếu
 với `docs/development-journey.md`, `benchmarks/*/README.md`, mã nguồn và log CI run 43833150235. Ước tính 67–72 trang

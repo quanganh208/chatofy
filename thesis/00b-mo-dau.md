@@ -50,6 +50,8 @@ thật, production); kho mã có khoảng 25 bộ đo trong thư mục `benchmar
 
 ## 5. Bố cục của báo cáo
 
-Chương 1 trình bày tổng quan và cơ sở lý thuyết; Chương 2 phân tích và thiết kế hệ thống; Chương 3 trình bày các kỹ thuật
-dịch thoại thời gian thực và thực nghiệm; Chương 4 trình bày cài đặt, giao diện, kiểm thử và đối chiếu yêu cầu; phần Kết luận, kiến nghị tổng kết kết quả, hạn chế
-và hướng phát triển.
+Chương 1 trình bày cơ sở lý thuyết: bài toán dịch thoại thời gian thực, khảo sát các sản phẩm hiện có, lý thuyết xử lý
+tiếng nói và dịch máy, và các công nghệ phát triển. Chương 2 khảo sát và đánh giá các phương pháp cho từng khâu của
+luồng dịch thoại thời gian thực, từ đó đề xuất giải pháp mô hình và kỹ thuật. Chương 3 phân tích và thiết kế hệ thống
+dựa trên giải pháp đó. Chương 4 trình bày kiến trúc hệ thống, cách tích hợp giải pháp AI vào kiến trúc, cài đặt, giao
+diện và kiểm thử, kèm đối chiếu yêu cầu. Phần Kết luận, kiến nghị tổng kết kết quả, hạn chế và hướng phát triển.

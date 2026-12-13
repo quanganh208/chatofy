@@ -1,27 +1,33 @@
+%%{init: {"sequence": {"messageMargin": 8, "boxMargin": 5}}}%%
 sequenceDiagram
-  participant W as Web (cookie phiên)
-  participant A as API /auth/refresh
-  participant R as Redis
+  participant W as Web
+  participant A as :Auth<br/>Controller
+  participant S as :SessionRefresh<br/>Service
+  participant R as :RefreshToken<br/>Store
+  participant X as Redis
 
-  W->>A: refresh token RT1
-  A->>R: Lua: kiểm tra băm(RT1)
+  W->>A: POST /auth/refresh (RT1)
+  A->>S: refresh(RT1)
+  S->>R: rotate(RT1)
+  R->>X: script Lua: kiểm tra băm(RT1)
   alt RT1 hợp lệ, chưa dùng
-    R->>R: đánh dấu RT1 đã dùng, tạo RT2 cùng họ
-    R-->>A: RT2
-    A-->>W: access token mới (15 phút) + RT2
-  else token thế hệ sau RT1 đã được dùng (nghi bị đánh cắp)
-    R->>R: thu hồi cả họ token
-    R-->>A: reuse
-    A-->>W: 401, yêu cầu đăng nhập lại
-  else RT1 đã dùng dưới 10 giây (yêu cầu đồng thời)
-    R->>R: tạo RT3 cùng họ
-    R-->>A: RT3
-    A-->>W: access token mới + RT3
-  else RT1 đã dùng quá 10 giây, chưa có thế hệ sau được dùng (phản hồi trước bị mất)
-    R->>R: tha một lần: tạo RT4, vô hiệu RT2 chưa từng được nhận
-    R-->>A: RT4
-    A-->>W: access token mới + RT4
-  else họ token quá 30 ngày hoặc đã bị thu hồi
-    R-->>A: không hợp lệ
-    A-->>W: 401
+    X->>X: đánh dấu RT1 đã dùng, tạo RT2
+    X-->>S: RT2
+    S-->>W: access token (15 phút) + RT2
+  else thế hệ sau RT1 đã được dùng
+    X->>X: thu hồi cả họ token
+    X-->>S: reuse
+    S->>S: thu hồi phiên, đóng socket
+    S-->>W: 401
+  else RT1 đã dùng dưới 10 giây
+    X->>X: tạo RT3 cùng họ
+    X-->>S: RT3
+    S-->>W: access token + RT3
+  else RT1 đã dùng, chưa có thế hệ sau được dùng
+    X->>X: tạo RT4, vô hiệu RT2
+    X-->>S: RT4 (recovered)
+    S-->>W: access token + RT4
+  else hết hạn 30 ngày hoặc đã thu hồi
+    X-->>S: expired / revoked
+    S-->>W: 401
   end

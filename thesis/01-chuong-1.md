@@ -1,4 +1,4 @@
-# CHƯƠNG 1. TỔNG QUAN VÀ CƠ SỞ LÝ THUYẾT
+# CHƯƠNG 1. CƠ SỞ LÝ THUYẾT
 
 <!--
 Ghi chú biên soạn (xoá khi chuyển sang Word):
@@ -7,9 +7,9 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
 - Trích dẫn đã đánh số theo IEEE, khớp với 06-tai-lieu-tham-khao.md.
 -->
 
-Chương này giới thiệu bài toán dịch thoại thời gian thực, khảo sát một số sản phẩm hiện có, trình bày cơ sở
-lý thuyết về xử lý tiếng nói, dịch máy, truyền thông thời gian thực, kiến trúc microservice, và các công nghệ được
-dùng để xây dựng hệ thống Chatofy.
+Chương này trình bày cơ sở lý thuyết của đồ án: phát biểu bài toán dịch thoại thời gian thực, khảo sát các sản
+phẩm hiện có, lý thuyết về xử lý tiếng nói và dịch máy, và các công nghệ dùng để xây dựng hệ thống Chatofy, gồm
+truyền thông thời gian thực, kiến trúc microservice, container và các nền tảng phát triển.
 
 ## 1.1 Bài toán dịch thoại thời gian thực
 
@@ -35,8 +35,8 @@ là độ trễ cộng dồn qua ba bước và lỗi của bước trước lan
 giọng nói. Hướng này có thể giảm độ trễ và giữ được ngữ điệu, nhưng khó kiểm soát từng bước, khó thêm thuật ngữ
 riêng, thường chỉ có dưới dạng dịch vụ đám mây, và không nhất thiết hỗ trợ mọi cặp ngôn ngữ.
 
-Chatofy chọn hướng tầng. Nhóm đã dùng thử một mô hình đầu-cuối (Gemini Live [1]); lý do lựa chọn được trình bày ở mục
-3.1.1.
+Chatofy chọn hướng tầng. Nhóm đã dùng thử một mô hình đầu-cuối (Gemini Live [1]); lý do lựa chọn được trình bày ở
+mục 2.1.1.
 
 ### 1.1.3 Các thách thức kỹ thuật
 
@@ -102,25 +102,7 @@ này không tốn phí theo lượt và giọng nói không phải gửi tới d
 dịch được gửi tới nhà cung cấp dịch. Bản ghi âm (nếu bật lưu) nằm trên Cloudflare R2, và media cuộc họp đi qua
 Cloudflare.
 
-### 1.2.6 Đối tượng người dùng
-
-Từ các khoảng trống ở Bảng 1.1, đồ án đặt giả định về hai nhóm người dùng chính và hai nhóm phụ. Đây là giả định
-thiết kế để định hướng chức năng, chưa được kiểm chứng bằng khảo sát hay phỏng vấn người dùng:
-
-- **Người đi làm Việt Nam trao đổi với đối tác nói tiếng Anh hoặc tiếng Trung** (nhóm chính): cần dịch trong các
-  buổi gặp trực tiếp và các cuộc gọi trên Google Meet hoặc Zoom.
-- **Nhóm làm việc đa quốc gia quy mô nhỏ** (nhóm chính): cần một phòng họp mà mỗi người nói tiếng của mình.
-- **Khách du lịch và người Việt ra nước ngoài** (nhóm phụ): cần hội thoại ngắn mặt đối mặt.
-- **Doanh nghiệp nhỏ có thuật ngữ chuyên ngành** (nhóm phụ): cần một bảng thuật ngữ dùng chung cho cả nhóm.
-
-Hai số liệu chính thức cho thấy bối cảnh của các giả định trên. Năm 2025, Việt Nam đón khoảng 21,2 triệu lượt khách
-quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt và Hàn Quốc với
-khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [7]. Tiếng Trung là một trong ba ngôn ngữ của Chatofy. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
-EF EPI công bố năm 2026 xếp Việt Nam thứ 62 với 489 điểm, thuộc nhóm thấp, và kỹ năng nghe chỉ đạt 440 điểm, thuộc nhóm
-rất thấp [8]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
-thấy nghe hiểu, đúng là kỹ năng mà một cuộc trò chuyện trực tiếp cần nhất, đang là điểm yếu.
-
-## 1.3 Cơ sở lý thuyết xử lý tiếng nói
+## 1.3 Cơ sở lý thuyết xử lý tiếng nói và dịch máy
 
 ### 1.3.1 Nhận dạng tiếng nói
 
@@ -217,15 +199,16 @@ chấm; biến thể CometKiwi [25] không cần bản tham chiếu. Khung MQM (
 [26] phân loại từng lỗi theo loại và mức độ nghiêm trọng. Gần đây, nhiều nghiên cứu dùng chính LLM làm giám khảo
 (_LLM-as-a-judge_) [27]; cách này cần được hiệu chuẩn trên các lỗi biết trước để đảm bảo đáng tin.
 
-## 1.4 Truyền thông thời gian thực
+## 1.4 Công nghệ phát triển
 
-### 1.4.1 WebSocket
+### 1.4.1 Truyền thông thời gian thực
+
+Hệ thống dùng hai giao thức truyền thông thời gian thực: WebSocket cho luồng âm thanh, văn bản và bản dịch giữa client
+và máy chủ, và WebRTC cho hình ảnh, âm thanh của cuộc họp video.
 
 WebSocket [28] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
 bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSocket để gửi khung âm thanh từ trang web, tiện ích hoặc
 ứng dụng di động lên máy chủ và nhận văn bản, bản dịch, âm thanh về.
-
-### 1.4.2 WebRTC
 
 WebRTC [29] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
 UDP. Hai bên trao đổi mô tả phiên (SDP) theo mô hình offer/answer qua một kênh báo hiệu riêng. Giao thức thiết lập kết nối
@@ -233,7 +216,7 @@ ICE [30] tìm đường vượt qua bộ chuyển đổi địa chỉ mạng (NA
 (_Session Traversal Utilities for NAT_) cho biết, và cuối cùng là chuyển tiếp qua máy chủ TURN (_Traversal Using
 Relays around NAT_).
 
-### 1.4.3 Mô hình kết nối cho cuộc họp nhiều người
+**Mô hình kết nối cho cuộc họp nhiều người.** Một cuộc họp nhiều người có thể tổ chức theo ba mô hình kết nối, so sánh trong Bảng 1.2.
 
 **Bảng 1.2. So sánh các mô hình kết nối cuộc họp**
 
@@ -248,9 +231,7 @@ _Nguồn: nhóm tổng hợp._
 Trong ba mô hình ở Bảng 1.2, Chatofy dùng SFU do Cloudflare Realtime cung cấp. API giữ khoá bí mật và điều khiển SFU qua HTTPS; trình duyệt và ứng
 dụng di động chỉ trao đổi media với SFU qua WebRTC.
 
-## 1.5 Kiến trúc microservice và triển khai container
-
-### 1.5.1 Kiến trúc nguyên khối và kiến trúc microservice
+### 1.4.2 Kiến trúc nguyên khối và kiến trúc microservice
 
 Ứng dụng nguyên khối (_monolith_) gói mọi chức năng trong một tiến trình và triển khai một lần cho cả hệ thống. Kiến trúc
 microservice chia ứng dụng thành nhiều service nhỏ, mỗi service phụ trách một miền nghiệp vụ, chạy trong tiến trình riêng
@@ -268,7 +249,7 @@ khoá ngoại hay giao dịch chung; tính nhất quán giữa chúng do tầng 
 lời mới làm tiếp được. Giao tiếp bất đồng bộ qua hàng đợi hoặc luồng sự kiện, ví dụ Redis Streams [34], dùng khi bên gửi
 không cần chờ: bên nhận đọc sự kiện theo nhịp của mình, và sự kiện vẫn được giữ lại nếu bên nhận tạm ngừng.
 
-### 1.5.2 Container và điều phối bằng Kubernetes
+### 1.4.3 Container và điều phối bằng Kubernetes
 
 Container đóng gói một ứng dụng cùng các thư viện nó cần thành một image, chạy giống nhau trên mọi máy. Kubernetes [35]
 điều phối container trên một cụm nhiều máy (_node_). Đơn vị chạy nhỏ nhất là pod, gồm một hoặc vài container dùng chung
@@ -279,10 +260,10 @@ tệp chạy, phù hợp với cụm nhỏ. Helm [37] gói các tệp cấu hìn
 lần cài hoặc nâng cấp tạo một bản phát hành (_release_) có thể quay lại bản trước.
 
 Khi các node nằm ở những mạng khác nhau, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [38] là giao thức mạng
-riêng ảo (VPN) mã hoá mọi gói tin giữa hai máy; Tailscale dựng mạng riêng giữa nhiều máy dựa trên WireGuard. Mục 2.4.3
-và 4.1.2 trình bày cách Chatofy áp dụng các khái niệm này.
+riêng ảo (VPN) mã hoá mọi gói tin giữa hai máy; Tailscale dựng mạng riêng giữa nhiều máy dựa trên WireGuard. Mục 4.1.3
+và 4.2.3 trình bày cách Chatofy áp dụng các khái niệm này.
 
-## 1.6 Công nghệ phát triển
+### 1.4.4 Các công nghệ sử dụng
 
 Bảng 1.3 tóm tắt các công nghệ được dùng và lý do lựa chọn; chi tiết kỹ thuật tham khảo từ tài liệu chính thức
 của một số công nghệ chính [39]–[48].
@@ -293,29 +274,31 @@ của một số công nghệ chính [39]–[48].
 | -------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Tổ chức mã nguồn                 | Turborepo + pnpm (monorepo)                          | Dùng chung mã giữa web, extension, mobile; cache build                         |
 | Ngôn ngữ                         | TypeScript (ứng dụng), Python (sidecar tiếng nói)    | Kiểu tĩnh xuyên suốt; hệ sinh thái mô hình tiếng nói của Python                |
-| Hợp đồng dữ liệu                 | zod                                                  | Một schema vừa kiểm tra lúc chạy, vừa sinh kiểu TypeScript và tài liệu OpenAPI |
+| Hợp đồng dữ liệu                 | zod                                                  | Một schema vừa kiểm tra lúc chạy, vừa sinh kiểu TypeScript |
 | Máy chủ                          | NestJS (Express), chia năm service                   | Hỗ trợ WebSocket, tiêm phụ thuộc, tổ chức theo module                          |
-| Web                              | Next.js, React, Tailwind CSS, shadcn/ui              | Kết xuất phía máy chủ cho trang công khai; bộ component hỗ trợ khả năng truy cập |
+| Web                              | Next.js, React, Tailwind CSS, shadcn/ui              | Kết xuất phía máy chủ; component hỗ trợ truy cập |
 | Tiện ích trình duyệt             | Chrome Manifest V3 (WXT)                             | Thu âm thanh tab cuộc gọi trên Meet, Zoom, Facebook                            |
 | Di động                          | Expo (React Native), react-native-webrtc             | Dùng lại mã TypeScript và package chung                                        |
-| Cơ sở dữ liệu                    | PostgreSQL + Prisma ORM                              | Dữ liệu quan hệ; migration có kiểm soát; chỉ mục trigram cho tìm kiếm          |
-| Bộ nhớ đệm và luồng sự kiện      | Redis                                                | Lưu refresh token xoay vòng, thao tác nguyên tử bằng Lua; Redis Streams cho sự kiện giữa các service |
+| Cơ sở dữ liệu                    | PostgreSQL + Prisma ORM                              | Dữ liệu quan hệ; migration; chỉ mục trigram |
+| Bộ nhớ đệm và luồng sự kiện      | Redis                                                | Refresh token xoay vòng (Lua nguyên tử); sự kiện giữa các service |
 | Lưu trữ tệp                      | Cloudflare R2                                        | Ảnh đại diện, bản ghi âm hội thoại                                             |
-| Media họp video                  | Cloudflare Realtime SFU                              | Không cần tự vận hành máy chủ media; máy chủ không cần nhận kết nối từ ngoài   |
+| Media họp video                  | Cloudflare Realtime SFU                              | Không cần tự vận hành máy chủ media |
 | Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime, gói vieneu                | Chạy mô hình STT, TTS, speaker embedding trên CPU                              |
-| Dịch máy, hậu biên tập, biên bản | Qua Command Code: DeepSeek V4 Flash (dịch nháp), GPT-5.6 Sol (hậu biên tập), Gemini 3.7 Flash (biên bản); dự phòng DeepSeek, Gemini | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp |
+| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash, GPT-5.6 Sol, Gemini 3.7 Flash (qua Command Code) | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp |
 | Thanh toán                       | Polar, SePay                                         | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)                 |
-| Triển khai                       | K3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy (đám mây và tại chỗ), triển khai từng service; CI kiểm tra mọi thay đổi |
-| Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Vitest cho đơn vị và tích hợp, Playwright cho e2e trên trình duyệt thật, node:test cho ứng dụng di động, pytest cho sidecar |
+| Triển khai                       | K3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy, triển khai từng service |
+| Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Đơn vị, tích hợp và e2e trên trình duyệt thật |
 
 _Nguồn: nhóm tổng hợp từ tài liệu chính thức của một số công nghệ chính [39]–[48]._
 
-## 1.7 Kết luận
+## 1.5 Kết luận
 
-Chương 1 đã phát biểu bài toán, khảo sát sản phẩm hiện có và trình bày cơ sở lý thuyết về xử lý tiếng nói, dịch máy,
-truyền thông thời gian thực và kiến trúc microservice. Từ khảo sát, đồ án chọn một luồng dịch dạng tầng, phần tiếng nói
-chạy cục bộ trên CPU, dùng chung cho hội thoại trực tiếp, họp video và cuộc gọi trên nền tảng khác; Chương 2 phân tích và
-thiết kế hệ thống theo hướng đó.
+Chương 1 đã phát biểu bài toán dịch thoại thời gian thực, khảo sát các sản phẩm hiện có, và trình bày cơ sở lý thuyết
+về xử lý tiếng nói, dịch máy cùng các công nghệ phát triển: truyền thông thời gian thực, kiến trúc microservice,
+container và các nền tảng được dùng. Khảo sát cho thấy các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc
+chỉ phục vụ cuộc họp trên chính nền tảng của mình. Đồ án hướng tới một luồng dịch dạng tầng, phần tiếng nói chạy cục bộ
+trên CPU, dùng chung cho hội thoại trực tiếp, họp video và cuộc gọi trên nền tảng khác; Chương 2 khảo sát và đánh giá
+các phương án cho từng khâu của luồng dịch này để chọn ra giải pháp.
 
 <!--
 Nguồn tra cứu cho mục 1.2 (19/11/2026):
