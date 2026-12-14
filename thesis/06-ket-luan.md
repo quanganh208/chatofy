@@ -7,12 +7,12 @@ tiếp, họp video và tiện ích Chrome, và trên ứng dụng di động (b
 
 - **Độ trễ dưới 2 giây:** đạt với giọng tổng hợp trên một máy (907 ms p50, 1.582 ms p95, tháng 7/2026); chưa đạt trên
   production: với giọng thật chiều Việt → Anh, tính từ lúc người nói dừng là khoảng 2,1 s khi dùng lại được bản dịch suy
-  đoán (khoảng 30% lượt) và 2,8 s khi không. Họp video (giọng tổng hợp): 1,38–1,43 s (p50) phía người nói (mục 2.4.5).
+  đoán (khoảng 30% lượt) và 2,8 s khi không. Họp video (giọng tổng hợp): 1,38–1,43 s (p50) phía người nói (mục 3.4.5).
 - **Tiếng nói chạy cục bộ trên CPU:** đạt. Trên một câu thử, nhận dạng tiếng Việt cục bộ trả kết quả nhanh hơn dịch vụ đám
-  mây khoảng 13 lần; trên hội thoại thật, bản chép cục bộ lệch 22,3% WER so với bản chép của dịch vụ đó (Bảng 2.2). Tổng
+  mây khoảng 13 lần; trên hội thoại thật, bản chép cục bộ lệch 22,3% WER so với bản chép của dịch vụ đó (Bảng 3.2). Tổng
   hợp tiếng Việt dạng luồng phát âm thanh đầu tiên sau khoảng 0,2 s.
 - **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ trên tập phát lại (181/181 lượt từ 1,5 s trên
-  production); trên hội thoại thật vẫn có lượt tiếng Việt bị nhận thành tiếng Anh (mục 2.3.3). Đạt một phần ở khâu gán người nói (độ chính xác 0,945 trên âm thanh sạch, 0,910 với micro xa; mục 2.2.4).
+  production); trên hội thoại thật vẫn có lượt tiếng Việt bị nhận thành tiếng Anh (mục 3.3.3). Đạt một phần ở khâu gán người nói (độ chính xác 0,945 trên âm thanh sạch, 0,910 với micro xa; mục 3.2.4).
 - **Dùng chung luồng dịch:** đạt; họp video, tiện ích và ứng dụng di động dùng lại cùng luồng xử lý và package client.
   Tiện ích mới được kiểm bằng test e2e trên trang giả lập, chưa có số đo trên cuộc gọi Google Meet, Zoom hay Facebook thật.
 - **Thực nghiệm tái lập được:** đạt một phần. Các bộ đo trên dữ liệu công khai (nhận dạng, tổng hợp, nhận diện ngôn ngữ,
@@ -40,13 +40,13 @@ từ 23,7% xuống 1,3%. Mức giảm này đến từ việc kiểm tra từng 
 - **Đánh giá chủ quan còn thiếu:** giọng đọc mới được một người nghe đánh giá; chất lượng dịch do giám khảo LLM chấm,
   chưa đối chiếu với người chấm. Mỗi số đo độ trễ là một phiên, phần lớn chỉ chiều Việt → Anh.
 - **Khả năng phục vụ đồng thời nhỏ:** phần tiếng nói chạy trên một máy không GPU, giới hạn 6 lượt dịch cùng lúc (khoảng
-  hai người nói liên tục), cuộc họp dùng tối đa 4 trong 6 lượt (mục 2.4.5). Chưa đo tải theo số người dùng.
+  hai người nói liên tục), cuộc họp dùng tối đa 4 trong 6 lượt (mục 3.4.5). Chưa đo tải theo số người dùng.
 - **Phụ thuộc vào hai nơi chạy:** mất Tailscale thì không mở được lượt dịch mới; hỏng máy đám mây là ngừng toàn hệ thống.
 - **Họp video** có tỷ lệ lượt lỗi nghiêm trọng cao hơn trang dịch 2,5–4,2 điểm phần trăm (mẫu nhỏ), và bỏ bớt lượt khi
   nhiều người nói liên tục.
 - **Chưa kiểm chứng** họp giữa hai mạng khác nhau, tiếng vọng trên loa ngoài, tiện ích trên cuộc gọi thật, thử nghiệm
   với người dùng thật, và nguyên nhân hai lần rớt WebSocket trong lần đo 10 phút.
-- **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng (4/213 lần chạy lược bỏ câu lệnh bị chèn; mục 2.3.4).
+- **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng (4/213 lần chạy lược bỏ câu lệnh bị chèn; mục 3.3.4).
 - **Bản ghi âm** nằm trong bucket đọc công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit.
 - **Phát hành:** ứng dụng di động chạy ở bản build phát triển; tiện ích Chrome chưa có trên Chrome Web Store.
 

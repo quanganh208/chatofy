@@ -200,15 +200,22 @@ _(Ký và ghi rõ họ tên)_
 
 | Từ viết tắt | Tiếng Anh                                                                        | Tiếng Việt                                                     |
 | ----------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| ACID        | Atomicity, Consistency, Isolation, Durability                                    | Tính nguyên tử, nhất quán, cô lập, bền vững của giao dịch      |
 | AI          | Artificial Intelligence                                                          | Trí tuệ nhân tạo                                               |
 | API         | Application Programming Interface                                                | Giao diện lập trình ứng dụng                                   |
+| ARIA        | Accessible Rich Internet Applications                                            | Bộ thuộc tính hỗ trợ truy cập cho ứng dụng web                 |
+| ASGI        | Asynchronous Server Gateway Interface                                            | Chuẩn giao tiếp bất đồng bộ giữa máy chủ web và ứng dụng Python |
 | ASR         | Automatic Speech Recognition                                                     | Nhận dạng tiếng nói tự động                                    |
 | CER         | Character Error Rate                                                             | Tỷ lệ lỗi ký tự                                                |
 | CI/CD       | Continuous Integration / Continuous Deployment                                   | Tích hợp liên tục / triển khai liên tục                        |
 | CPU         | Central Processing Unit                                                          | Bộ xử lý trung tâm                                             |
+| CSS         | Cascading Style Sheets                                                           | Ngôn ngữ định kiểu trang web                                   |
 | DNS         | Domain Name System                                                               | Hệ thống phân giải tên miền                                    |
+| DOM         | Document Object Model                                                            | Mô hình đối tượng tài liệu                                     |
+| DTLS        | Datagram Transport Layer Security                                                | Bảo mật tầng giao vận cho gói tin UDP                          |
 | e2e         | End-to-end                                                                       | Đầu-cuối                                                       |
 | GPU         | Graphics Processing Unit                                                         | Bộ xử lý đồ hoạ                                                |
+| HTML        | HyperText Markup Language                                                        | Ngôn ngữ đánh dấu siêu văn bản                                 |
 | HTTP(S)     | Hypertext Transfer Protocol (Secure)                                             | Giao thức truyền siêu văn bản (bảo mật)                        |
 | IP          | Internet Protocol                                                                | Giao thức Internet                                             |
 | ITN         | Inverse Text Normalization                                                       | Chuẩn hoá văn bản ngược                                        |
@@ -221,6 +228,7 @@ _(Ký và ghi rõ họ tên)_
 | MOS         | Mean Opinion Score                                                               | Điểm đánh giá trung bình                                       |
 | MQM         | Multidimensional Quality Metrics                                                 | Thước đo chất lượng đa chiều                                   |
 | MT          | Machine Translation                                                              | Dịch máy                                                       |
+| MVCC        | Multi-Version Concurrency Control                                                | Điều khiển truy cập đồng thời đa phiên bản                     |
 | OCI         | Oracle Cloud Infrastructure                                                      | Hạ tầng đám mây Oracle                                         |
 | OCPU        | Oracle CPU                                                                       | Đơn vị CPU của OCI (một nhân vật lý)                           |
 | ONNX        | Open Neural Network Exchange                                                     | Định dạng trao đổi mô hình nơ-ron mở                           |
@@ -235,10 +243,14 @@ _(Ký và ghi rõ họ tên)_
 | SDP         | Session Description Protocol                                                     | Giao thức mô tả phiên                                          |
 | SFU         | Selective Forwarding Unit                                                        | Bộ chuyển tiếp chọn lọc                                        |
 | SMTP        | Simple Mail Transfer Protocol                                                    | Giao thức truyền thư đơn giản                                  |
+| SRTP        | Secure Real-time Transport Protocol                                              | Giao thức truyền tải thời gian thực bảo mật                    |
+| SSR         | Server-Side Rendering                                                            | Kết xuất phía máy chủ                                          |
 | STT         | Speech-to-Text                                                                   | Chuyển tiếng nói thành văn bản                                 |
 | TCP         | Transmission Control Protocol                                                    | Giao thức điều khiển truyền vận                                |
 | TDT         | Token-and-Duration Transducer                                                    | Transducer dự đoán token và thời lượng                         |
+| TLS         | Transport Layer Security                                                         | Bảo mật tầng giao vận                                          |
 | TTFA        | Time to First Audio                                                              | Thời gian tới âm thanh đầu tiên                                |
+| TTL         | Time To Live                                                                     | Thời hạn sống của dữ liệu                                      |
 | TTS         | Text-to-Speech                                                                   | Tổng hợp tiếng nói                                             |
 | UDP         | User Datagram Protocol                                                           | Giao thức gói dữ liệu người dùng                               |
 | UML         | Unified Modeling Language                                                        | Ngôn ngữ mô hình hoá thống nhất                                |
@@ -251,6 +263,7 @@ _(Ký và ghi rõ họ tên)_
 | WCAG        | Web Content Accessibility Guidelines                                             | Hướng dẫn về khả năng truy cập nội dung web                    |
 | WebRTC      | Web Real-Time Communication                                                      | Truyền thông thời gian thực trên web                           |
 | WER         | Word Error Rate                                                                  | Tỷ lệ lỗi từ                                                   |
+| YAML        | YAML Ain't Markup Language                                                       | Định dạng tệp cấu hình dạng văn bản                            |
 
 # DANH MỤC CÁC BẢNG
 

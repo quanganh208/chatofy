@@ -120,20 +120,21 @@ try {
   }
   Write-Output "cong thuc: $eq"
 
-  # Muc luc: Heading 1-2 cung cac trang "DANH MUC ..." (theo mau); danh muc hinh/bang theo style chu thich.
-  # Chi lay hai cap de muc luc gon; muc cap 3 van danh so trong than bai.
+  # Muc luc: Heading 1-3 cung cac trang "DANH MUC ..." (theo mau); muc con cua MO DAU khong co cap de muc nen khong vao.
+  # Danh muc hinh/bang lay chu thich vao cap 9 (style TOC 9) de khong dung chung dinh dang dam cua cap 1.
   $r = Clear-MarkerParagraph $doc '@@TOC@@'
-  $null = $doc.Fields.Add($r, -1, 'TOC \o "1-2" \h \z \t "Tieu de danh muc,1"', $false)
+  $null = $doc.Fields.Add($r, -1, 'TOC \o "1-3" \h \z \t "Tieu de danh muc,1"', $false)
   $r = Clear-MarkerParagraph $doc '@@TOF_HINH@@'
-  $null = $doc.Fields.Add($r, -1, 'TOC \h \z \t "Chu thich hinh,1"', $false)
+  $null = $doc.Fields.Add($r, -1, 'TOC \h \z \t "Chu thich hinh,9"', $false)
   $r = Clear-MarkerParagraph $doc '@@TOF_BANG@@'
-  $null = $doc.Fields.Add($r, -1, 'TOC \h \z \t "Chu thich bang,1"', $false)
-  foreach ($lv in -20, -21, -22) {   # wdStyleTOC1..3
+  $null = $doc.Fields.Add($r, -1, 'TOC \h \z \t "Chu thich bang,9"', $false)
+  foreach ($lv in -20, -21, -22, -28) {   # wdStyleTOC1..3, wdStyleTOC9
     $st = $doc.Styles.Item($lv)
-    # Mẫu 7: tên chương và mục lớn in đậm, in hoa, cỡ 12. Cấp 1 vốn đã in hoa trong văn bản; không bật AllCaps ở cấp 1
-    # vì số trang La Mã của phần đầu (i, ii...) cũng sẽ bị in hoa.
+    # Chỉ cấp 1 (tên chương, mở đầu, kết luận...) in đậm; cấp 2, 3 và danh mục hình/bảng chữ thường.
+    # Cấp 1 vốn đã in hoa trong văn bản; không bật AllCaps vì số trang La Mã (i, ii...) cũng sẽ bị in hoa.
     $st.Font.Name = 'Times New Roman'; $st.Font.Size = 12
-    $st.Font.Bold = ($lv -ne -22); $st.Font.AllCaps = ($lv -eq -21)
+    $st.Font.Bold = ($lv -eq -20); $st.Font.AllCaps = $false
+    if ($lv -eq -28) { $st.ParagraphFormat.LeftIndent = 0 }
     $st.ParagraphFormat.SpaceBefore = 0; $st.ParagraphFormat.SpaceAfter = 0
     $st.ParagraphFormat.LineSpacingRule = 4; $st.ParagraphFormat.LineSpacing = 13   # exactly 13 pt: muc luc va danh muc gon
   }
@@ -225,6 +226,9 @@ try {
   foreach ($t in $doc.TablesOfContents) { $t.Update() }
   $doc.Repaginate()
   $null = $doc.Fields.Update()
+  # Danh muc bang/hinh chep ca chu dam cua nhan "Bang x.y." tu chu thich; bo dam de ca dong chu thuong nhu style TOC 9.
+  # (Cap nhat lai truong trong Word se dam lai nhan; chay lai script nay de sua.)
+  foreach ($k in 2..$doc.TablesOfContents.Count) { $doc.TablesOfContents.Item($k).Range.Font.Bold = $false }
 
   $doc.SaveAs2($Docx, 16)   # wdFormatDocumentDefault (.docx)
   Write-Output "so trang: $($doc.ComputeStatistics(2))"

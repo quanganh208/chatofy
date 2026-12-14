@@ -65,6 +65,17 @@ h3 {
   font-style: italic;
   color: black;
 }
+/* Mục con của MỞ ĐẦU: trông như Heading 2 nhưng không có cấp đề mục, nên không vào mục lục. */
+p.TieuMucMoDau {
+  mso-style-name: "Tieu muc mo dau";
+  margin: 9pt 0cm 3pt 0cm;
+  line-height: 120%;
+  page-break-after: avoid;
+  font-family: "Times New Roman", serif;
+  font-size: 13pt;
+  font-weight: bold;
+  color: black;
+}
 /* Tiêu đề các trang phần đầu: giống Heading 1 nhưng không có cấp đề mục.
    "Tieu de trang" (lời cảm ơn, nhận xét, mục lục) không vào mục lục; "Tieu de danh muc" thì có. */
 p.TieuDeTrang {

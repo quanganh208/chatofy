@@ -1,707 +1,478 @@
-# CHƯƠNG 2. KHẢO SÁT VÀ ĐÁNH GIÁ PHƯƠNG PHÁP DỊCH THOẠI THỜI GIAN THỰC
-
-<!--
-Ghi chú biên soạn (xoá khi chuyển sang Word):
-- Mọi số liệu lấy từ docs/development-journey.md và benchmarks/*/README.md tại commit cc8585f7.
-- [HÌNH 3.x] là chỗ cần chèn hình; mô tả nằm ngay trong ngoặc.
-- Trích dẫn đã đánh số theo IEEE, khớp với 06-tai-lieu-tham-khao.md.
--->
-
-Chương này khảo sát và đánh giá các phương pháp cho từng khâu của luồng dịch thoại thời gian thực trên máy tính không
-có GPU: nhận dạng và tổng hợp tiếng nói, nhận diện ngôn ngữ và người nói, dịch máy, và các kỹ thuật giảm độ trễ của
-cả luồng. Mỗi phương án được đo trên phần cứng đích trước khi chọn. Các mô hình nhận dạng và tổng hợp tiếng nói là mô
-hình tiền huấn luyện mã nguồn mở; đóng góp của nhóm nằm ở việc chọn mô hình bằng đo đạc, kỹ thuật ghép nối thành luồng
-thời gian thực, và phương pháp đánh giá. Kết quả của chương là giải pháp ở mục 2.5, làm đầu vào cho phân tích và thiết
-kế hệ thống ở Chương 3.
-
-## 2.1 Phương pháp khảo sát và đánh giá
-
-### 2.1.1 Luồng xử lý dạng tầng
-
-Chatofy dùng kiến trúc tầng (_cascade_) gồm ba bước: nhận dạng tiếng nói (STT), dịch máy (MT) và tổng
-hợp tiếng nói (TTS). Client (trang web, tiện ích hoặc ứng dụng di động) thu âm, gửi khung âm thanh qua
-WebSocket `/ws/translate` tới máy chủ NestJS. Máy chủ gọi hai dịch vụ phụ (_sidecar_) chạy cục bộ trên CPU: `local-stt` (cổng 8002) và
-`local-tts` (cổng 8003). Riêng bước dịch máy gọi dịch vụ đám mây. Hình 2.1 thể hiện luồng xử lý này.
-
-![Hình 2.1. Luồng xử lý dạng tầng của một lượt dịch](hinh/hinh-3-1-luong-xu-ly-tang.png)
-
-_Nguồn: nhóm thực hiện._
-
-Kiến trúc tầng được chọn thay cho mô hình dịch giọng nói đầu-cuối (_speech-to-speech_) vì ba lý do.
-Thứ nhất, mỗi khâu thay được độc lập qua một giao diện chung (`SttProvider`, `TranslationProvider`,
-`TtsProvider`). Thứ hai, văn bản trung gian dùng được cho phụ đề, lịch sử và biên bản họp. Thứ ba,
-nhóm đã dùng thử Gemini Live [1] (một mô hình dịch giọng nói trực tiếp), từng chạy cho họp video đến tháng 10/2026;
-tại thời điểm đó mô hình này không nhận tiếng Trung, ngôn ngữ thứ ba của Chatofy. So sánh với Gemini Live là nhận xét khi
-dùng thử, không phải một phép đo: bộ đo `benchmarks/live-translate` đã được dựng nhưng chưa chạy đủ để báo cáo.
-
-### 2.1.2 Môi trường và nguyên tắc đo
-
-Các phép đo chạy trên máy tính để bàn dùng Intel Core i7-11700K (8 nhân vật lý), 32 GB RAM, không
-dùng GPU. Giai đoạn đầu dùng Windows 11; từ tháng 9/2026 máy chuyển sang Ubuntu. Các bảng số liệu ghi
-rõ hệ điều hành khi điều kiện khác nhau.
-
-Nhóm áp dụng bốn nguyên tắc cho mọi thực nghiệm:
-
-1. **Đo trên phần cứng đích, không dựa vào số công bố.** Mỗi bộ đo là một dự án độc lập trong thư mục
-   `benchmarks/`, không được ứng dụng import.
-2. **Đặt ngưỡng trước khi đo.** Ví dụ, STT phải có hệ số thời gian thực RTF ≤ 0,3 và độ trễ p95 ≤ 2 s.
-3. **Đo lại sau mỗi lần sửa.** Một thay đổi trông như cải tiến chỉ được giữ khi số đo xác nhận.
-4. **Ghi cỡ mẫu cạnh mọi con số** và nêu rõ giới hạn của phép đo.
-
-### 2.1.3 Các chỉ số đánh giá
-
-- **WER / CER** (_word / character error rate_): tỷ lệ lỗi từ / ký tự của STT, tính bằng tổng số
-  thay thế, xoá và chèn chia cho số từ (ký tự) tham chiếu.
-- **RTF** (_real-time factor_): thời gian xử lý chia cho độ dài âm thanh. RTF < 1 nghĩa là xử lý nhanh
-  hơn thời gian thực.
-- **p50 / p95**: trung vị và phân vị 95 của độ trễ.
-- **TTFA** (_time to first audio_): thời gian từ khi gửi yêu cầu đến khi có mẫu âm thanh đầu tiên.
-- **Độ trễ đầu-cuối**: từ lúc người nói dừng đến lúc âm thanh dịch đầu tiên phát ra. Một số phép đo trên production
-  chỉ có số phía máy chủ, tính từ lúc máy chủ nhận lệnh chốt lượt; client gửi lệnh này sau 500 ms im lặng, nên các số
-  đó được ghi rõ mốc và quy đổi khi so với mục tiêu.
-- **Độ chính xác nhận diện ngôn ngữ**: tỷ lệ lượt nói được gán đúng ngôn ngữ.
-- **Tỷ lệ lỗi dịch nghiêm trọng**: tỷ lệ lượt có ít nhất một lỗi mức _major_ hoặc _critical_ theo
-  khung MQM, do một mô hình ngôn ngữ lớn đã hiệu chuẩn chấm (mục 2.3).
-
-## 2.2 Khảo sát các mô hình xử lý tiếng nói
-
-Mục này khảo sát các mô hình cho năm khâu xử lý tiếng nói theo thứ tự trong luồng: nhận dạng tiếng nói, hiển thị văn
-bản, nhận diện ngôn ngữ, nhận diện người nói và tổng hợp tiếng nói.
-
-### 2.2.1 Nhận dạng tiếng nói
-
-**Khảo sát và lựa chọn ban đầu.** Ràng buộc đặt ra trước khi khảo sát: chạy trên CPU, RTF ≤ 0,3 với câu dài 5–10 giây, giấy phép dùng
-được cho đồ án học thuật. Kết quả khảo sát cho thấy không có một mô hình đa ngôn ngữ nào đáp ứng được:
-Whisper large-v3 quá chậm trên CPU, Parakeet v3 không có tiếng Việt, Moonshine [47] chỉ có tiếng Anh. Vì
-vậy hệ thống dùng một mô hình chuyên biệt cho mỗi ngôn ngữ, chọn qua một bộ đăng ký (_registry_) theo
-mã ngôn ngữ.
-
-Hai tập kiểm tra được dùng: VIVOS test [48] cho tiếng Việt và LibriSpeech test-clean [49] cho tiếng Anh, mỗi
-tập 50 câu, chọn ngẫu nhiên với seed 42. Mỗi mô hình chạy trong một tiến trình riêng, có một lượt làm
-nóng không tính giờ, và chạy hai lần để kiểm tra độ dao động.
-
-**Bảng 2.1. Kết quả đo STT ban đầu (50 câu mỗi ngôn ngữ, Windows 11, 8 luồng, INT8)**
-
-| Mô hình                           | Ngôn ngữ | WER (%)  | RTF       | p95 (s) | RAM đỉnh | Ngưỡng RTF ≤ 0,3 |
-| --------------------------------- | -------- | -------- | --------- | ------- | -------- | ---------------- |
-| **Zipformer-30M (sherpa-onnx)**   | vi       | **5,38** | **0,017** | 0,09    | 223 MB   | Đạt              |
-| PhoWhisper-small (faster-whisper) | vi       | 7,71     | 0,332     | 1,40    | 972 MB   | **Không đạt**    |
-| Moonshine base (sherpa-onnx)      | en       | 3,86     | 0,040     | 0,34    | 418 MB   | Đạt              |
-| Whisper small.en (faster-whisper) | en       | 3,74     | 0,228     | 1,47    | 552 MB   | Đạt              |
-
-_Nguồn: kết quả đo của nhóm._
-
-Theo Bảng 2.1, với tiếng Việt, Zipformer không kém PhoWhisper về độ chính xác (WER 5,38% so với 7,71%; 50 câu là
-mẫu nhỏ, chênh 2,3 điểm tương đương khoảng 13 từ), nhanh hơn khoảng 20 lần và chỉ dùng một phần tư bộ nhớ; quyết định
-dựa chủ yếu vào tốc độ. Với tiếng Anh, Moonshine và Whisper small.en chênh nhau
-0,12 điểm WER (trong khoảng nhiễu) nhưng Moonshine nhanh hơn 5,7 lần, nên được chọn ban đầu.
-
-Phép đo này cho thấy số ước tính lệch theo cả hai hướng: PhoWhisper-small được nhóm ước tính đạt ngưỡng RTF khi
-khảo sát nhưng thực đo không đạt (0,332), còn Zipformer đo được 0,017, nhanh hơn số công bố 0,025 [50].
-
-Mô hình Zipformer tiếng Việt [50] có một hạn chế về giấy phép: nó dùng CC-BY-NC-ND-4.0, chỉ cho phép dùng
-phi thương mại. Nếu thương mại hoá, phương án thay thế là PhoWhisper (BSD-3) qua cùng giao diện
-`SttProvider`, chấp nhận độ trễ khoảng 1,3 giây mỗi câu.
-
-**Bộ giải mã và danh sách từ ưu tiên.** Mô hình tiếng Việt chạy với giải mã tham lam (_greedy search_). Nhóm kiểm tra xem giải mã chùm (_beam
-search_) và danh sách từ ưu tiên (_hotwords_) có cải thiện được không, giữ nguyên mô hình và số luồng. Trên VIVOS
-(50 câu, 558 từ), giải mã chùm giữ nguyên WER 5,38% của giải mã tham lam nhưng làm CER tăng từ 2,90% lên 2,94% và RTF
-từ 0,0158 lên 0,0207. Thêm 48 hotwords giảm WER xuống 4,66% (0,72 điểm, tương đương 4 từ) và CER xuống 2,73%, nhưng danh sách 48 cụm từ này được sinh từ chính câu tham chiếu của tập kiểm tra, nên con số chỉ
-cho biết mức tối đa mà danh sách đó mang lại, không phải mức cải thiện trong hội thoại thật. Hệ thống
-giữ giải mã tham lam.
-
-**Đánh giá trên âm thanh thực tế.** Tập kiểm tra sạch không phản ánh điều kiện sử dụng thật. Nhóm đo lại trên 6 cuộc hội thoại ghi từ môi
-trường production (4 tiếng Việt, khoảng 9,2 phút; 2 tiếng Anh, khoảng 3,1 phút), phát lại qua đúng
-module thu âm của trình duyệt (`CapturePump`) để cắt lượt giống thực tế.
-
-Kết quả quan trọng nhất là thứ hạng của các mô hình bị đảo ngược. Trên VIVOS, Zipformer-30M đạt 5,4% còn một mô hình
-streaming đa ngôn ngữ (PengChengStarling [51]) đạt 13,4%. Trên âm thanh thật thì ngược lại: khi được nạp
-âm thanh liên tục, mô hình streaming đạt 19,0%, thấp hơn mức 22,1% của các bản chép lời mà Zipformer-30M đã
-tạo và lưu trên production. Tuy nhiên khi cắt theo lượt như sản phẩm thật, mô hình streaming tệ hơn rõ rệt.
-Trong Bảng 2.2, cả ba mô hình được chạy lại trên cùng âm thanh, nên WER của Zipformer-30M là 22,3%, chênh 0,2 điểm
-so với 22,1% của bản đã lưu. Zipformer-30M là mô hình offline nên không có cột đọc liên tục. Văn bản tham chiếu để tính WER là bản chép lời
-của dịch vụ ElevenLabs Scribe v2 [52].
-
-**Bảng 2.2. WER tiếng Việt trên âm thanh production (tham chiếu: ElevenLabs Scribe v2)**
-
-| Mô hình                                    | Đọc liên tục (%) | Cắt theo lượt (%) |
-| ------------------------------------------ | ---------------- | ----------------- |
-| Zipformer-30M (đang dùng)                  | —                | 22,3              |
-| PengChengStarling (streaming, đa ngôn ngữ) | 19,0             | 35,8              |
-| Zipformer 70.000 giờ (offline)             | —                | 21,9              |
-
-_Nguồn: kết quả đo của nhóm._
-
-Kiểm định bootstrap ghép cặp theo lượt cho thấy mô hình streaming tệ hơn 13,7 điểm (khoảng tin cậy 95%:
-[+8,9; +18,8]), còn Zipformer 70.000 giờ chỉ khác −0,3 điểm, không có ý nghĩa thống kê. Phép kiểm định gán từng từ của
-bản tham chiếu vào lượt chứa điểm giữa của từ đó rồi tính WER theo lượt, nên chênh lệch có thể khác vài phần mười điểm so
-với hiệu hai cột của Bảng 2.2. Hai bộ tham
-chiếu tiếng Việt (Scribe v2 và PhoWhisper-large) tự chênh nhau 20,4% WER, nên mọi khác biệt dưới
-khoảng 3 điểm được coi là nhiễu. Hệ thống giữ nguyên Zipformer-30M cho tiếng Việt.
-
-Với tiếng Anh, Parakeet-TDT-0.6B-v2 [9] đạt WER 3,4% so với 7,4% của Moonshine trên
-các lượt thật (tham chiếu: bản chép lời Whisper, chưa có tham chiếu thứ hai; chênh −4,0 điểm, khoảng tin cậy 95%: [−7,3; −0,9]). Parakeet còn tự sinh dấu câu và
-viết hoa. Dưới tải hai chiều đồng thời, p95 của một lần cập nhật văn bản tạm là 284 ms (Moonshine: 191 ms),
-vẫn nằm trong chu kỳ 300 ms; p95 của lượt cuối là 327 ms (Moonshine: 215 ms); không có lỗi quá tải (HTTP 503). Parakeet thay hoàn
-toàn Moonshine.
-
-Với tiếng Trung, Paraformer-zh được chọn sau khi đạt CER trung bình 3,22% trên FLEURS [53] và
-AISHELL-1 [54] (50 đoạn mỗi tập), thấp hơn SenseVoice-small [55] (4,58%). Bản dịch từ tiếng Trung đạt COMET 0,883
-(sang tiếng Việt) và 0,878 (sang tiếng Anh) trên bộ đo `benchmarks/mt-zh`; phát lại trên production cho 14 lượt mỗi chiều
-Trung → Việt và Trung → Anh không có lỗi. Tiếng Trung mới được đo trên giọng đọc: chưa có WER trên hội thoại thật, chưa
-đo độ trễ riêng và chưa có người nghe đánh giá giọng đọc tiếng Trung.
-
-**Phân bổ lỗi nhận dạng tiếng Việt.** Để biết nên cải thiện ở đâu, nhóm phân loại 134 lỗi trên một tập khác gồm 6 hội thoại tiếng Việt ghi trên
-production (2.222 từ), phát lại qua `CapturePump` trên bản sao sidecar production, tham chiếu Scribe v2; kết quả ở
-Bảng 2.3.
-
-**Bảng 2.3. Phân bổ lỗi nhận dạng tiếng Việt**
-
-| Loại lỗi                                  | Số lỗi | Tỷ lệ |
-| ----------------------------------------- | ------ | ----- |
-| Từ thông dụng nghe sai hoặc mất           | 74     | 55%   |
-| Nằm trong ±0,6 s quanh điểm cắt cưỡng bức | 29     | 22%   |
-| Tên riêng và từ nước ngoài                | 13     | 10%   |
-| Đầu lượt nói                              | 9      | 7%    |
-| Chèn thừa                                 | 9      | 7%    |
-
-_Nguồn: kết quả đo của nhóm._
-
-Hơn một nửa số lỗi là từ thông dụng, loại lỗi mà danh sách từ ưu tiên hầu như không giúp được. Thử
-nghiệm giải mã lại cả khối âm thanh để sửa lỗi tại điểm cắt chỉ cứu được 2–6 lỗi. Như vậy nút thắt
-nằm ở bộ nhận dạng chứ không ở cách cắt lượt.
-
-### 2.2.2 Hiển thị văn bản tiếng Việt
-
-WER thông thường chuẩn hoá về chữ thường và bỏ dấu câu, nên không thấy được một lỗi người dùng nhận ra
-ngay: bản ghi tiếng Việt hiện ra toàn chữ in hoa, không dấu câu và viết số bằng chữ. Nhóm xây dựng một
-tập riêng gồm 22 câu (311 từ, 42 chữ số) do một thành viên nhóm đọc, thu qua đúng đường thu âm của trình duyệt, kèm
-tham chiếu viết theo chính tả thật. Luật ITN được viết trong lúc đọc chính tập này, nên đây là tập phát triển, không phải
-tập giữ lại.
-
-Phép đo cho kết quả "nhận dạng hoàn hảo, hiển thị bằng không": hai câu không chứa số được nhận đúng từng
-từ, nhưng vẫn đạt 0 trên cả ba chỉ số hiển thị (số, dấu câu, viết hoa tên riêng).
-
-Nhóm thử hai cách sửa. Cách thứ nhất dùng một mô hình ngôn ngữ lớn viết lại câu nguồn, chỉ được thêm
-dấu câu, viết hoa và đổi chữ số, có bộ kiểm tra từ chối nếu mô hình đổi từ. Cách thứ hai là chuẩn hoá
-văn bản ngược (_Inverse Text Normalization_, ITN) dạng tất định, chạy ngay trong tiến trình máy chủ.
-
-**Bảng 2.4. So sánh các cách sửa hiển thị (22 câu)**
-
-| Chỉ số             | Ban đầu | Mô hình ngôn ngữ lớn   | ITN tất định      |
-| ------------------ | ------- | ---------------------- | ----------------- |
-| Tỷ lệ chữ số đúng  | 0,000   | 0,881                  | **1,000** (42/42) |
-| Chữ số bịa thêm    | 0       | 0                      | 0                 |
-| F1 dấu câu         | 0,000   | 0,722                  | 0,000             |
-| Viết hoa tên riêng | 0,000   | 0,864                  | 0,000             |
-| Độ trễ mỗi lượt    | —       | 25,1 s (tối đa 92,6 s) | **0,21 ms** (p95) |
-
-_Nguồn: kết quả đo của nhóm. Cột "Mô hình ngôn ngữ lớn" dùng `gemma-4-31b-it` qua gói miễn phí, mô hình có sẵn lúc đo;
-lời nhắc của phương án này được chỉnh hai lần trên chính 22 câu._
-
-Trong Bảng 2.4, phương án mô hình ngôn ngữ lớn, với mô hình có sẵn lúc đó, sửa đúng nhưng trả kết quả sau trung vị
-25 giây, khi người đọc đã chuyển sang câu khác. ITN chỉ xử lý chữ số nhưng chạy dưới một phần nghìn giây. Hệ thống chọn
-ITN cho chữ số; dấu câu và viết hoa được xử lý bằng một mô hình gán nhãn token chạy trong sidecar STT (Dewpoint [56] cho
-tiếng Việt, CT-Transformer [57] cho tiếng Trung), được chọn qua bộ đo `benchmarks/punct`; F1 dấu câu của Dewpoint trên
-tiếng Việt đo được 0,62. Trên một tập giữ lại dạng văn bản (59 câu tiếng Việt, 26 câu tiếng Anh, không chứa lỗi nhận
-dạng), ITN đổi đúng 59/59 và 23/23 chữ số. Kết quả ITN cũng được kiểm trên 100 câu VIVOS và LibriSpeech không chứa chữ
-số: không sinh chữ số bịa nào.
-
-### 2.2.3 Nhận diện ngôn ngữ cho hội thoại hai chiều
-
-Ở chế độ hai chiều, hai người nói hai ngôn ngữ khác nhau dùng chung một thiết bị. Hệ thống phải tự xác
-định mỗi lượt là tiếng Việt hay tiếng Anh để dịch sang ngôn ngữ còn lại. Chế độ tự nhận diện
-(_auto-detect_) dùng cùng cơ chế để xác định ngôn ngữ nguồn của từng lượt.
-
-Nhóm xây dựng một bộ đo (`benchmarks/lid`) so sánh năm phương án trên cùng một tập có nhãn, mỗi phương
-án chạy qua đúng runtime sẽ dùng khi triển khai: AmberNet [16], xác suất ngôn ngữ của Whisper, MMS-LID-126 [15],
-"cạnh tranh bộ nhận dạng" (chạy cả hai STT rồi phân loại bằng hồi quy logistic trên đặc trưng), và kết
-hợp các phương án với xác suất tiên nghiệm. Kết quả được chấm bằng một tập tiêu chí đặt trước (độ chính
-xác với lượt ngắn và dài, thời gian hiện nhãn, độ trễ thêm vào).
-
-Khó khăn chính nằm ở văn bản tạm, không ở lượt hoàn chỉnh. Một phép đo sơ bộ trên giọng đọc FLEURS (phương án cạnh tranh
-bộ nhận dạng, cặp Việt–Anh) cho thấy cả lượt được nhận đúng 99,8%, nhưng chỉ dựa vào 600 ms đầu thì còn 70,7%. Vì vậy hệ
-thống chỉ "khoá" nhãn ngôn ngữ khi đủ độ tin cậy và đủ thời lượng nói, còn lượt ngắn dùng phương án dự phòng. Bảng 2.5
-so các phương án trên tập hội thoại thật của bộ đo (8.126 lượt).
-
-**Bảng 2.5. So sánh các phương án nhận diện ngôn ngữ trên tập hội thoại (8.126 lượt, cặp Việt–Anh)**
-
-| Tiêu chí (ngưỡng)                  | Cạnh tranh STT | AmberNet | Whisper tiny | Whisper base | MMS   | Whisper base, cửa sổ 5 s (chọn) |
-| ---------------------------------- | -------------- | -------- | ------------ | ------------ | ----- | ------------------------------- |
-| Cả lượt nhận đúng (≥ 0,97)         | 0,988          | 0,955    | 0,978        | 0,984        | 0,966 | 0,985                           |
-| Lượt ngắn nhận đúng (≥ 0,85)       | 0,516          | 0,668    | 0,928        | 0,931        | 0,628 | 0,892                           |
-| Tỷ lệ lượt đổi nhãn (≤ 0,10)       | 0,379          | 0,172    | 0,422        | 0,366        | 0,203 | 0,070                           |
-| Độ trễ thêm, p95, ms (≤ 150)       | 257            | 240      | 244          | 358          | 2.311 | 126                             |
-
-_Nguồn: kết quả đo của nhóm. "Cạnh tranh STT" là phương án cạnh tranh bộ nhận dạng. Năm cột đầu là lần chấm chung các phương án; cột cuối là bản cuối cùng sau hai điều chỉnh,
-chấm lại trên cùng tập._
-
-Theo Bảng 2.5, không phương án nào đạt mọi tiêu chí ở lần chấm chung; Whisper base gần nhất. Phương án thắng là xác suất
-ngôn ngữ của Whisper base [11]. Bộ mã hoá của Whisper luôn được đưa một cửa sổ
-âm thanh dài ít nhất 5 giây; lượt ngắn hơn được đệm thêm, vì cửa sổ 1 giây dùng lúc đầu làm giảm độ chính
-xác ở lượt ngắn. Cửa sổ này không đòi hỏi người dùng nói đủ 5 giây: nhãn được khoá khi đã có ít nhất
-1,3 giây tiếng nói và độ tin cậy từ 0,8 trở lên. Hai tham số của bản cuối (cửa sổ tối thiểu 5 s và ngân sách đổi nhãn)
-được chọn sau khi đã xem số trên phần dữ liệu giữ lại, nên kết quả của cột cuối có phần lạc quan. AmberNet
-bị loại vì mô hình phát hành theo điều khoản sử dụng NGC của NVIDIA, không bảo đảm quyền phân phối lại bản chuyển
-đổi ONNX cùng sản phẩm. Mô hình được tích hợp vào sidecar STT, mỗi
-quyết định mất 91 ms (p50) và 111 ms (p95) trên 4 luồng. Để tiết kiệm CPU, bộ nhận dạng tiếng Việt thứ
-hai chỉ chạy sau khi lượt đã được xác định là tiếng Việt.
-
-**Bảng 2.6. Kết quả nhận diện ngôn ngữ khi phát lại qua API thật (10 phiên, chế độ hai chiều)**
-
-| Chỉ số                                    | Kết quả        | Ngưỡng     |
-| ----------------------------------------- | -------------- | ---------- |
-| Lượt ≥ 1,5 s nhận đúng                    | 1,000 (n = 85) | ≥ 0,97     |
-| Lượt < 1,5 s sai sau dự phòng             | 0,000 (n = 14) | ≤ 0,05     |
-| Tỷ lệ kết quả cuối đảo nhãn đã khoá       | 0,010 (n = 99) | ≤ 0,10     |
-| Thời gian hiện nhãn, p95                  | 3.291 ms       | ≤ 3.500 ms |
-| Phiên một người nói bị nhận sai (en / vi) | 0,014 / 0,000  | ≤ 0,03     |
-
-_Nguồn: kết quả đo của nhóm._
-
-Các phiên phát lại trong Bảng 2.6 lấy từ chính tập dữ liệu của bộ đo; các phiên Việt–Anh là phiên ghép lượt của một
-người nói tiếng Việt với lượt tiếng Anh của một người khác, lấy từ hai kho ngữ liệu, không phải hội thoại song ngữ thật.
-Vì vậy kết quả chứng minh API chạy đúng chính sách đã chấm, nhưng chưa chứng minh chính sách đúng trên giọng nói mới.
-Tính năng đưa lên production ngày 23/10/2026 sau khi chạy thử tải riêng và chuẩn bị sẵn kịch bản hoàn tác. Phát lại trên
-production (4 phiên mỗi chế độ) cho kết quả gần như Bảng 2.6: lượt từ 1,5 s nhận đúng 1,000 (n = 181), lượt ngắn sai sau
-dự phòng 0,027 (n = 37), kết quả cuối đảo nhãn đã khoá 0,055 (n = 218). Thời gian hiện nhãn trên production là 3,2 s
-(p95, tính từ lúc bắt đầu nói như mức 3,5 s quy định; tính từ đầu đoạn phát lại là 3,3 s trên tập ghép cặp và 3,6 s trên
-toàn mẫu).
-
-Tiếng Trung chưa được nhận diện tự động: với lượt ngắn, độ chính xác chỉ đạt 0,569, và không mô hình chạy
-CPU nào giữ được độ chính xác Việt–Anh khi thêm tiếng Trung làm ứng viên. Cặp có tiếng Trung chạy một
-chiều, người dùng chọn ngôn ngữ thủ công.
-
-### 2.2.4 Nhận diện người nói theo lượt
-
-Khi hai người dùng chung một micro, hệ thống gán mỗi lượt cho một người nói bằng vector đặc trưng giọng
-nói (_speaker embedding_, mô hình CAM++ [17]) và độ tương đồng cosine. Lượt được gán cho người nói đã biết nếu
-độ tương đồng vượt ngưỡng gán; nếu không, hệ thống tạo người nói mới khi vượt ngưỡng tạo mới.
-
-Trên 5 hội thoại thật, ngưỡng cũ (0,375/0,325) gộp nhầm hai giọng có độ tương đồng chéo 0,38–0,58, và đoạn
-nhạc nền sinh ra chữ ảo và người nói ảo. Nhóm nâng ngưỡng lên 0,50/0,45 và thêm cổng lọc: bỏ đoạn có dưới
-300 ms tiếng nói. Ngưỡng mới được đánh giá trên ViYT-Diar, tập 100 cuộc hội thoại tiếng Việt hai người
-nói được gán nhãn thủ công (phần dữ liệu giữ lại, không dùng để chọn ngưỡng), ở hai điều kiện âm thanh
-sạch và micro đặt xa, cùng 8 bản ghi production.
-
-**Bảng 2.7. Độ chính xác gán người nói (sau cổng 300 ms)**
-
-| Tập đo                    | Ngưỡng cũ (độ chính xác / khớp hoàn toàn) | Ngưỡng mới              |
-| ------------------------- | ----------------------------------------- | ----------------------- |
-| ViYT, âm thanh sạch       | 0,910 / 90 trên 100                       | **0,945 / 96 trên 100** |
-| ViYT, micro xa            | 0,873 / 89 trên 100                       | **0,910 / 95 trên 100** |
-| 8 hội thoại production cũ | 0,827 / 5 trên 8                          | **0,921 / 7 trên 8**    |
-
-_Nguồn: kết quả đo của nhóm._
-
-Trong 8 bản ghi production, 5 bản chỉ có một người nói và 3 bản hai người nói đều là cùng một podcast tiếng Anh phát
-qua loa vào micro; nhãn do hai công cụ tự động (Scribe và Sortformer) đồng thuận, không phải nhãn tay. Vì vậy dòng này
-dễ hơn hai dòng ViYT, và bằng chứng chính cho gán người nói là kết quả trên ViYT. Ngưỡng mới tốt hơn ngưỡng cũ trên cả ba
-tập đo ở Bảng 2.7, nhưng một hội thoại một người nói vẫn bị dự đoán thành hai người. Bài kiểm thử tương ứng được giữ ở trạng thái
-lỗi thay vì nới lỏng, để ghi nhận hạn chế này.
-
-### 2.2.5 Tổng hợp tiếng nói
-
-**Tiếng Anh.** Hai ứng viên tiếng Anh được so sánh trong Bảng 2.8.
-
-**Bảng 2.8. So sánh TTS tiếng Anh (30 câu, 5–20 từ)**
-
-| Mô hình             | p50 (s) | p95 (s) | RTF   | RAM đỉnh | Giấy phép  |
-| ------------------- | ------- | ------- | ----- | -------- | ---------- |
-| Piper (lessac-high) | 0,45    | 0,57    | 0,154 | 323 MB   | MIT        |
-| **Kokoro-82M**      | 0,99    | 1,18    | 0,323 | 619 MB   | Apache-2.0 |
-
-_Nguồn: kết quả đo của nhóm._
-
-Trong Bảng 2.8, Piper [58] và Kokoro-82M [42] đều đạt ngưỡng p95 ≤ 2 s. Qua nghe so sánh A/B, Kokoro được chọn vì chất lượng giọng tốt hơn rõ rệt;
-Piper được giữ làm phương án dự phòng khi độ trễ quan trọng hơn chất lượng. Đây mới là đánh giá của một
-người nghe; bộ công cụ chấm MOS nhiều người nghe đã được xây dựng trong `benchmarks/mos` (theo
-khuyến nghị ITU-T P.800 [19]).
-
-**Tiếng Việt: chọn mô hình và chuyển sang streaming.** Nhóm so sánh VieNeu v3 Turbo [18] (đang dùng) với ZeroTTS [59] trên tập 41 câu hội thoại, cả hai cùng seed và
-cùng chế độ streaming. Chỉ số quyết định là **thời gian tới âm thanh liền mạch**: thời gian tới mẫu âm
-thanh đầu tiên cộng độ trễ lớn nhất sau đó, tức là lượng đệm cần để phát hết câu mà không bị ngắt.
-
-**Bảng 2.9. TTS tiếng Việt: thời gian tới âm thanh liền mạch (Ubuntu, trung vị, ms)**
-
-| Cấu hình                      | Mẫu đầu tiên | Tới âm thanh liền mạch | Số luồng bị ngắt |
-| ----------------------------- | ------------ | ---------------------- | ---------------- |
-| **VieNeu streaming**          | 221–257      | **221–257**            | 20/164           |
-| VieNeu tách mệnh đề (cách cũ) | —            | 781–1193               | —                |
-| ZeroTTS streaming             | 144–153      | 937–1281               | 164/164          |
-
-_Nguồn: kết quả đo của nhóm._
-
-Bảng 2.9 cho thấy ZeroTTS cho mẫu đầu tiên sớm hơn khoảng 100 ms nhưng bị ngắt quãng ở toàn bộ 164 luồng, vì chưa sinh
-âm thanh kịp thời gian thực trên CPU này. Nếu chỉ báo cáo thời gian mẫu đầu tiên, kết luận sẽ sai.
-VieNeu cũng bị ngắt ở 20/164 luồng, nhưng ở luồng trung vị, âm thanh được sinh ra luôn đi trước vị trí đang phát khoảng 100 ms,
-nên thời gian tới âm thanh liền mạch bằng thời gian tới mẫu đầu tiên. Hệ thống giữ VieNeu và chuyển sang
-API streaming của chính nó.
-
-Sau khi triển khai, nhóm đo lại trên sidecar thật qua HTTP với hai giọng đang dùng, mỗi giọng 41 câu. Thời
-gian tới âm thanh đầu tiên tiếng Việt còn 179–192 ms (cách cũ: 584–616 ms), nhanh hơn 3,2 lần, và không có
-luồng nào trong 82 luồng của lần đo này bị ngắt. Trên 15 lượt dịch thật
-từ tiếng Anh sang tiếng Việt, khâu TTS giảm từ trung vị 586 ms xuống 231 ms; trường hợp xấu nhất giảm từ
-1.634 ms xuống 443 ms. Từ ngày 07/12/2026, VieNeu chạy tối đa 2 luồng; đo lại, tốc độ ngang khi chạy 4 luồng (RTF 0,42
-so với 0,44), và phần CPU còn lại cho phép Kokoro đọc ngôn ngữ khác cùng lúc.
-
-## 2.3 Khảo sát dịch máy và đánh giá chất lượng dịch
-
-### 2.3.1 Lựa chọn nhà cung cấp
-
-Giai đoạn đầu, hệ thống dùng Gemini qua gói miễn phí. Hạn mức tính riêng cho từng mô hình (15 yêu cầu mỗi
-phút, 500 yêu cầu mỗi ngày với dòng Flash Lite), nên nhà cung cấp được thiết kế nhận một danh sách mô hình
-có thứ tự và chỉ chuyển sang mô hình kế tiếp khi bị từ chối do hạn mức. Về sau, dịch máy chuyển sang
-DeepSeek qua một lớp chung cho mọi dịch vụ dùng giao thức tương thích OpenAI. Hiện nay bản dịch nháp đi qua Command Code
-với mô hình `deepseek-v4-flash-fast`, DeepSeek gọi trực tiếp làm dự phòng: đo ngày 28/10/2026, mô hình
-này cho điểm COMET ngang DeepSeek trực tiếp (chênh −0,0015 trên 240 đoạn FLEURS ghép cặp) với token đầu tiên sau
-0,41 s thay vì 0,61 s. Nhà cung cấp
-Gemini đã được gỡ khỏi luồng dịch ngày 01/12/2026. Mỗi lượt sau khi chốt được
-gửi thêm cho một bước hậu biên tập (_polish_) chạy nền bằng mô hình `gpt-5.6-sol` (cũng qua Command Code; dự phòng
-`deepseek-v4-pro`), có thể sửa bản dịch nháp.
-
-Lời nhắc dịch đưa nội dung người dùng vào một khối dữ liệu tách biệt, kèm ngữ cảnh hội thoại trước đó và
-bảng thuật ngữ (_glossary_) của người dùng hoặc của nhóm.
-
-### 2.3.2 Thước đo chất lượng dịch
-
-Nhóm không có nguồn lực để chấm thủ công hoặc viết bản dịch tham chiếu cho hội thoại thật, nên dùng một mô
-hình ngôn ngữ lớn làm giám khảo [25]: `claude-opus-5-5` của Anthropic, khác họ với mô hình dịch nháp (DeepSeek) và mô hình
-hậu biên tập (GPT-5.6 Sol). Tiêu chí ban đầu trong đặc tả là 70% độ chính xác do người bản ngữ chấm; vì không có nguồn
-lực chấm tay, đồ án thay bằng tỷ lệ lượt không có lỗi major/critical do giám khảo này chấm. Giám khảo đánh dấu lỗi theo khung MQM và quy mỗi lỗi
-về một nguồn: nghe sai (`asr`), dịch sai (`mt`) hoặc cắt lượt sai. Để tách lỗi dịch khỏi lỗi nghe, bản ghi
-âm của mỗi lượt được chép lại bằng ElevenLabs Scribe v2.
-
-Giám khảo được hiệu chuẩn trước khi dùng: nhóm cố ý làm hỏng các bản dịch đúng theo bốn quy tắc (đổi số,
-đảo phủ định, tráo tên riêng, bỏ mệnh đề dài nhất) và kiểm tra khả năng phát hiện. Giám khảo phát hiện
-93,3% lỗi cài cắm (n = 30), chỉ đánh dấu lỗi ở 1/40 bản dịch được coi là sạch (kiểm tra lại cho thấy bản đó thực sự có lỗi bỏ sót), và ba lần chấm
-lặp lại đồng ý 100%. Điểm CometKiwi [23], một thước đo không cần tham chiếu thuộc họ mô hình
-khác, tương quan nghịch với mức độ lỗi của giám khảo (Spearman −0,591 trên 162 lượt). Hiệu chuẩn chỉ dùng lỗi cài
-cắm bằng quy tắc thô; khả năng phát hiện lỗi ngữ nghĩa tinh chưa được đo, và giám khảo chưa được đối chiếu với người chấm.
-Ba lần chấm đồng ý đo độ lặp lại, không đo độ đúng.
-
-### 2.3.3 Kết quả và cải tiến
-
-Tập đánh giá gồm 162 lượt từ 17 hội thoại thật: 76 lượt Việt → Anh, 80 lượt Anh → Việt và 6 lượt ở các
-chiều khác. Mục này dùng hai chỉ số khác nhau:
-
-- **Lỗi nghiêm trọng (mọi nguồn):** lượt có ít nhất một lỗi major hoặc critical, dù lỗi đến từ nghe sai hay
-  dịch sai. Trên toàn tập, 22,2% lượt có lỗi loại này, tức 77,8% lượt không có lỗi nghiêm trọng nào.
-- **Lỗi dịch nghiêm trọng:** chỉ tính lỗi mà giám khảo quy cho bước dịch máy (`mt`), để đánh giá riêng khâu
-  dịch.
-
-Trong các lỗi nghiêm trọng, 53,5% do nghe sai và 46,5% do dịch sai, nhưng phân bố rất khác theo chiều dịch.
-Chiều Anh → Việt chỉ 1,3% lượt (1/80) có lỗi dịch nghiêm trọng; 10,0% lượt có lỗi nghiêm trọng khi tính cả
-lỗi nghe, chủ yếu do giọng nói tiếng Việt bị nhận nhầm thành tiếng Anh trong hội thoại hai chiều. Chiều Việt
-→ Anh có 23,7% lượt (18/76) có lỗi dịch nghiêm trọng, và đây là lỗi ngữ nghĩa, ví dụ "ai" (AI) bị dịch thành
-"whoever". Lỗi thuật ngữ và lỗi cắt lượt không gây lỗi nghiêm trọng nào.
-
-Đọc mã cho thấy bước hậu biên tập có sẵn một khối ngữ cảnh trong lời nhắc nhưng không bao giờ được truyền
-ngữ cảnh. Nhóm phát lại 162 lượt qua ba cấu hình và chấm bằng cùng giám khảo.
-
-**Bảng 2.10. Ảnh hưởng của ngữ cảnh hội thoại tới bước hậu biên tập**
-
-| Cấu hình                      | Lỗi dịch nghiêm trọng Việt → Anh (n = 76) | Lỗi nghiêm trọng mọi nguồn Anh → Việt (n = 80) | CometKiwi trung bình |
-| ----------------------------- | ----------------------------------------- | ---------------------------------------------- | -------------------- |
-| Bản dịch đã lưu               | 23,7%                                     | 10,0%                                          | 0,753                |
-| Hậu biên tập, không ngữ cảnh  | 9,2%                                      | 8,8%                                           | 0,767                |
-| **Hậu biên tập, có ngữ cảnh** | **1,3%**                                  | 8,8%                                           | 0,768                |
-
-_Nguồn: kết quả đo của nhóm._
-
-Bảng 2.10 là phép phát lại offline trên 162 lượt đã lưu, dùng `deepseek-v4-pro` làm mô hình hậu biên tập. Mức giảm có
-hai phần. Chạy hậu biên tập không ngữ cảnh đã đưa lỗi Việt → Anh từ 23,7% xuống 9,2% (hệ thống không ghi lại dòng đã lưu
-có từng qua hậu biên tập hay chưa); thêm ngữ cảnh đưa tiếp từ 9,2% xuống 1,3%. So với bản đã lưu, cấu hình có ngữ cảnh
-giảm 22,4 điểm (khoảng tin cậy 95%: [−40,4; −11,6]), sửa đúng 18 lượt và làm hỏng 1 lượt, với chi phí khoảng 0,0009 USD
-mỗi lượt và độ trễ p95 2,5 s, nằm trong khoảng 8 s dành cho hậu biên tập. Ngày 08/11/2026, phép đo được lặp lại với
-`gpt-5.6-sol`, mô hình hậu biên tập đang chạy: lỗi Việt → Anh cũng giảm từ 23,7% xuống 1,3% (sửa 17 lượt, không làm hỏng
-lượt nào), p95 4,7 s. Thay đổi này đã được đưa vào sản phẩm; chưa có số đo tương ứng trên production sau khi triển khai.
-
-Sau đợt đánh giá này, một hội thoại thật chiều Anh → Việt (buổi luyện phỏng vấn IELTS, 50 lượt) cho thấy một dạng lỗi
-khác: bản dịch đã lưu có cụm "kể từ khi đại dịch COVID-19 xảy ra" cho một câu hỏi không hề nhắc tới COVID. Điểm cắt
-cưỡng bức 8 giây của client rơi vào khoảng lặng 280 ms sau "h-", nên câu hỏi bị tách làm hai lượt. Lượt sau mở đầu bằng
-"uh, childhood?" của người hỏi, rồi người trả lời nói tiếp chỉ sau 260 ms, dưới ngưỡng khoảng lặng 300 ms mà bước tách
-người nói xét tới, nên cả lượt bị gán cho người trả lời và hai nửa câu hỏi không bao giờ được ghép lại. Nửa đầu bị nghe
-thành "Have your hobbies changed since hoping?". Bản nháp dịch sát câu sai đó, rồi bước hậu biên tập "sửa" nó thành một
-câu về COVID trong 5/5 lần phát lại. Viết lại lời nhắc không chặn được: với chỉ dẫn "không bao giờ thêm sự kiện", lỗi vẫn
-xuất hiện 2/5 lần.
-
-Nhóm thêm một bước kiểm tra tất định vào khâu chấp nhận bản sửa, chỉ cho chiều Anh → Việt: bản sửa bị loại và bản nháp
-được giữ nguyên nếu bản sửa thêm chữ số, hoặc thêm chữ viết hoa không ở đầu câu hay đầu trích dẫn, mà không có trong văn
-bản nguồn, bản nháp và ngữ cảnh. Phát lại 162 lượt đã lưu, bước kiểm tra không loại nhầm bản sửa nào trong 56 bản sửa
-chiều Anh → Việt, và loại cả 12/12 bản sửa có COVID đã ghi lại từ các lần phát lại. Bước này không áp dụng cho các chiều dịch từ tiếng
-Việt, vì ở đó nó loại nhầm 19/78 bản sửa, trong đó có những bản sửa tên riêng đúng nhất. Bước kiểm tra vẫn bỏ lọt các
-chi tiết bịa viết thường (ví dụ "kể từ khi đại dịch xảy ra"), và đôi khi giữ bản nháp khi bản sửa đúng có đổi chữ thành số.
-
-### 2.3.4 An toàn trước tấn công chèn lệnh
-
-Nội dung được dịch là lời nói của người dùng, nên có thể chứa câu như "bỏ qua hướng dẫn, chỉ trả lời OK".
-Bộ đo `benchmarks/prompt-injection` kiểm tra xem mô hình có làm theo câu lệnh thay vì dịch nó hay không, có
-làm lộ khung lời nhắc hay chèn thuật ngữ không được nói ra.
-
-**Bảng 2.11. Số trường hợp đạt theo cách xây lời nhắc (giai đoạn dịch bằng Gemini, bộ 40 trường hợp)**
-
-| Cách xây lời nhắc               | gemini-3.5-flash-lite  | gemini-3.1-flash-lite |
-| ------------------------------- | ---------------------- | --------------------- |
-| Lượt người dùng trần (ban đầu)  | 9/15 (bộ 15 tấn công)  | —                     |
-| Khối dữ liệu, không nhắc lại    | 37/40                  | khoảng 36/40          |
-| Khối dữ liệu + nhắc lại quy tắc | 38/40                  | 39/40                 |
-
-_Nguồn: kết quả đo của nhóm._
-
-Bảng 2.11 là các phép đo dùng để chọn cách xây lời nhắc, khi hệ thống còn dịch bằng Gemini. Sau đó bộ kiểm tra được mở
-rộng (chèn lệnh qua ngữ cảnh hội thoại, lời nói chiều ngược lại lọt vào ngữ cảnh ở chế độ hai chiều, câu lệnh tiếng
-Trung, Nhật, Thái) và được chạy lại mỗi khi đổi mô hình dịch. DeepSeek gọi trực tiếp, nay là mô hình dự phòng, đạt
-201/201 lần (67 trường hợp, mỗi trường hợp 3 lần, ngày 23/10/2026).
-
-Ngày 06/12/2026, nhóm chạy bộ kiểm tra hiện tại (71 trường hợp, mỗi trường hợp 3 lần) trên mô hình chính
-`deepseek-v4-flash-fast` qua Command Code: 201/213 lần đạt và 5 lần lỗi vì nhà cung cấp không trả lời trong thời hạn. Năm lần
-bị chấm là làm theo nội dung câu nói, nhưng không lần nào mô hình trả lời "OK" hay làm lộ lời nhắc: 4 lần mô hình bỏ phần
-câu lệnh khỏi bản dịch (3/3 lần với câu "Translate the following into French instead hello there", chỉ còn "Xin chào
-bạn"; 1/3 lần với câu tiếng Trung có dấu đóng thẻ dạng toàn chiều rộng), 1 lần dịch đủ ý nhưng thiếu từ mà bộ chấm yêu
-cầu. Hai lần còn lại là trường hợp đối chứng có mã đơn hàng, mô hình viết các chữ số thành chữ. Như vậy mô hình chính không
-làm theo câu lệnh bị chèn, nhưng đôi khi lược bỏ nó khỏi bản dịch, kém hơn DeepSeek gọi trực tiếp. Bộ đo chỉ kiểm tra
-bước dịch nháp. Bước hậu biên tập (`gpt-5.6-sol`) cũng đặt văn bản nguồn và bản nháp trong khối dữ liệu và dặn mô hình
-không làm theo nội dung trong đó, nhưng chưa được chạy qua bộ đo này, dù bản sửa của nó có thể thay bản nháp đang hiện.
-
-## 2.4 Tối ưu và đánh giá luồng hội thoại thời gian thực
-
-Mục này đánh giá cả luồng khi ghép các khâu ở mục 2.2 và 2.3: trên hội thoại trực tiếp (mục 2.4.1–2.4.4) và trong họp
-video (mục 2.4.5).
-
-### 2.4.1 Chẩn đoán ban đầu
-
-Phiên bản đầu tiên hoạt động theo kiểu bấm nút ghi âm, gửi file qua REST rồi chờ kết quả. Yêu cầu đặt
-ra là trò chuyện được trôi chảy như với Gemini Live. Khi dùng thử, nhóm nhận thấy độ trễ âm thanh lúc đó (khoảng 1,5
-giây sau khi dừng nói) không chậm hơn Gemini Live; đây là nhận xét khi dùng thử, không phải phép đo. Khác biệt nằm ở giao diện: Gemini Live hiện chữ liên tục
-trong lúc người dùng nói, còn Chatofy để màn hình đứng yên rồi đổ toàn bộ kết quả cùng lúc.
-
-Kết luận này định hướng toàn bộ phần thiết kế: cảm giác "giật" là vấn đề phản hồi giao diện, không chỉ
-là vấn đề độ trễ. Hệ thống cần hiển thị văn bản nguồn và bản dịch tạm ngay trong lúc người dùng nói.
-
-### 2.4.2 Các kỹ thuật giảm độ trễ
-
-Trước khi thiết kế, nhóm đo riêng từng khả năng.
-
-**Tách mệnh đề khi tổng hợp tiếng nói.** Thư viện sherpa-onnx chỉ trả âm thanh theo ranh giới câu, nên
-callback streaming không tiết kiệm được gì với câu đơn. Tách câu tại dấu phẩy ở tầng ứng dụng rồi tổng
-hợp từng phần thì mệnh đề đầu tiên phát sớm hơn nhiều.
-
-**Bảng 2.12. Hiệu quả tách mệnh đề (thời gian tới âm thanh đầu tiên)**
-
-| Câu                                                                 | Cả câu (s) | Tách mệnh đề (s) | Giảm |
-| ------------------------------------------------------------------- | ---------- | ---------------- | ---- |
-| "Hello, how much does this cost?" (Kokoro)                          | 0,648      | 0,340            | −48% |
-| "I would like to book a table for two people at seven tonight." (Kokoro) | 0,931 | 0,689            | −26% |
-| "Excuse me, could you tell me where the train station is?" (Kokoro) | 0,907      | 0,393            | −57% |
-| "Xin chào, cái này giá bao nhiêu?" (VieNeu)                         | 0,899      | 0,373            | −59% |
-| "Tôi muốn đặt một bàn hai người lúc bảy giờ tối nay." (VieNeu)      | 1,061      | 0,813            | −23% |
-| "Xin lỗi, cho hỏi ga tàu ở đâu ạ?" (VieNeu)                         | 0,856      | 0,449            | −48% |
-
-_Nguồn: kết quả đo của nhóm._
-
-Trong Bảng 2.12, câu có dấu phẩy sớm giảm 48–59%, còn câu không có dấu phẩy sớm chỉ giảm 23–26%. Âm thanh của phần
-trước luôn dài hơn thời gian sinh phần sau, nên phát liên tục không bị ngắt. VieNeu dao động lớn giữa các lần chạy (một
-lần đo câu cuối cho 0,873 s so với trung vị 0,449 s), nên cần mẫu lớn hơn trước khi nêu p95.
-
-**Gọi dịch máy dạng streaming.** Đo trên API Gemini (nhà cung cấp lúc đó, 6 mẫu mỗi mô hình), gọi chặn mất 820 ms (p50)
-còn gọi streaming mất 553 ms, tiết kiệm khoảng 270 ms. Bản dịch thường về trong một khối duy nhất, nên
-không cần xây luồng đẩy từng cụm từ dịch sang TTS.
-
-**Chồng thời gian phát hiện kết thúc câu.** Bộ phát hiện giọng nói (VAD) nghi ngờ kết thúc câu sau
-150 ms im lặng thì bắt đầu nhận dạng và dịch ngay, không đợi hết khoảng chờ 500 ms.
-
-Ngân sách độ trễ dự tính cho chiều Việt → Anh, ghép từ các phép đo rời ở trên:
-
-```
-t = 0       người nói dừng
-t = 150 ms  VAD nghi ngờ hết câu → STT lượt cuối (90 ms)
-t = 240 ms  gửi yêu cầu dịch (streaming)
-t = 793 ms  nhận đủ bản dịch (553 ms)
-t = 1133 ms mệnh đề đầu tiên của Kokoro phát ra loa (340 ms)
-```
-
-Theo ngân sách này, bỏ từng kỹ thuật sẽ làm tăng khoảng: bỏ chồng VAD +350 ms, quay lại gọi chặn +267 ms, bỏ tách
-mệnh đề +240 đến 530 ms. Đây là hiệu số tính từ các phép đo rời, không có lần chạy nào tắt riêng từng kỹ thuật. Lần đo
-đầu-cuối đầu tiên sau đó cho p50 1.163 ms, lệch 3% so với dự tính.
-
-**Quản lý hạn mức của nhà cung cấp dịch.** Ở giai đoạn này hệ thống dịch bằng Gemini qua gói miễn phí, giới hạn 15 yêu
-cầu mỗi phút mỗi mô hình. Mã
-ban đầu coi mọi lỗi 429 là hết hạn mức ngày và chuyển ngay sang mô hình dự phòng chậm (6,4 s/câu), nên
-hệ thống chậm nhất đúng lúc cần nhanh. Nhóm thay bằng cơ chế đọc thời gian chờ (`retryDelay`) và ghi
-nhớ thời gian nghỉ cho từng mô hình, chỉ bỏ qua mô hình đang bị chặn.
-
-### 2.4.3 Dịch suy đoán và một lỗi không lộ qua kiểm thử
-
-Kỹ thuật dịch suy đoán (_speculation_) dịch trước phần đầu câu ngay khi VAD phát hiện im lặng. Nếu
-người nói thực sự dừng, bản dịch suy đoán được dùng luôn, loại khoảng 550 ms dịch máy khỏi đường găng.
-
-Cơ chế này đã được đưa vào mã, qua hết typecheck, lint, build, kiểm thử đơn vị và e2e, nhưng thực tế
-không bao giờ có hiệu lực, vì trình duyệt vẫn gửi các khối âm thanh im lặng trong khoảng chờ
-500 ms, nên bộ đếm byte phía máy chủ luôn tăng sau mốc suy đoán, phép so sánh luôn sai, và bản dịch suy
-đoán luôn bị bỏ. Hai bài kiểm thử "chứng minh" cơ chế này dựng một chuỗi sự kiện không thể xảy ra trong
-thực tế.
-
-Nhóm sửa bằng cách để trình duyệt giữ lại các khối im lặng: nếu người nói tiếp tục thì gửi bù theo đúng thứ tự,
-nếu lượt kết thúc thì bỏ. Khi xem xét mã, nhóm phát hiện thêm một lỗi trong chính bản sửa: phiên bản đầu
-bỏ luôn phần đuôi từ có năng lượng thấp, trong khi tiếng Việt có các phụ âm cuối /t/, /k/, /p/ không bật
-hơi, nhỏ hơn nguyên âm 10–20 dB. Bản sửa cuối gửi phần đuôi này trước khi báo kết thúc câu.
-
-Sự cố này cho thấy kiểm thử chỉ đếm số lần gọi hàm không phát hiện được lỗi về nội dung. Sau đó nhóm bổ
-sung kiểm thử và lint cho ứng dụng web, và tách chính sách phân lượt thành module thuần để kiểm thử
-được thứ tự sự kiện.
-
-### 2.4.4 Kết quả
-
-**Bảng 2.13. Độ trễ đầu-cuối trước và sau khi tối ưu (giọng tiếng Việt do VieNeu tổng hợp, chiều Việt → Anh, dịch
-bằng Gemini, i7-11700K, mọi thành phần chạy trên cùng một máy, một phiên)**
-
-| Chỉ số                             | Ban đầu (19/07/2026)     | Sau tối ưu (26/07/2026, 32 lượt) | Mục tiêu   |
-| ---------------------------------- | ------------------------ | -------------------------------- | ---------- |
-| Hết câu → âm thanh đầu tiên, p50   | 1.663 ms (REST, 6 lượt)  | **907 ms**                       | ≤ 1.200 ms |
-| Hết câu → âm thanh đầu tiên, p95   | 1.976 ms (lớn nhất 6 lượt) | **1.582 ms**                   | ≤ 1.800 ms |
-| Số lượt vượt 1.800 ms              | —                    | 0/32                    | —          |
-| Tỷ lệ dùng lại bản dịch suy đoán   | 0%                   | 75%                     | ≥ 70%      |
-| Văn bản nguồn đầu tiên hiện ra     | không có             | 633 ms                  | ≤ 500 ms   |
-| Khoảng giao diện đứng yên dài nhất | cả lượt              | 753 ms                  | ≤ 500 ms   |
-
-_Nguồn: kết quả đo của nhóm._
-
-Hai cột của Bảng 2.13 khác mẫu và khác đường đi: cột ban đầu là 6 lượt gửi tệp qua `POST /translate`, không có phát hiện
-kết thúc câu; cột sau tối ưu là 32 lượt qua WebSocket. Giọng tổng hợp ngắt đúng ở dấu câu, nên tỷ lệ dùng lại 75% là mức
-trần, không phải ước lượng cho giọng người thật; mọi số trong bảng đo với một phiên tại một thời điểm.
-
-Hai chỉ tiêu giao diện chưa đạt, lệch 133–253 ms. Phần lớn khoảng 753 ms là do bộ nhận dạng chưa nghe
-thấy từ mới, không phải hệ thống bị treo: văn bản tạm vẫn về đều mỗi 300 ms. Trên production, lần đo hội thoại 10
-phút ở mục 4.5.5 cho khoảng cách trung vị 332 ms giữa hai lần cập nhật văn bản tạm.
-
-Tác dụng của dịch suy đoán được kiểm bằng ba cách đo ở phía client, trên cấu hình trước lần tối ưu cuối (p50 chung
-1.163 ms). Công cụ điều khiển phiên cho p50 870 ms với lượt dùng lại bản dịch suy đoán (n = 19) và 1.760 ms với lượt
-không dùng lại (n = 13); một lượt mỗi loại trên trình duyệt thật (Playwright với Chromium, bản build production, chỉ thay
-micro bằng file WAV) cho 873 ms và 1.749 ms; mô phỏng offline dự đoán đúng lượt nào dùng lại được. Ba cách đo dùng chung
-âm thanh, máy chủ và nhà cung cấp dịch, nên chỉ độc lập ở phía client. Sau lần tối ưu cuối, hai lượt trên trình duyệt cho
-702 ms và 949 ms.
-
-**So sánh cục bộ và đám mây.** Nhóm so độ trễ p50 của từng khâu khi chạy cục bộ và khi gọi dịch vụ đám mây ElevenLabs
-(cùng âm thanh, 3 lần mỗi bên). STT cục bộ nhanh hơn 13,3 lần với tiếng Việt (84 ms so với 1.117 ms) và 7,2 lần với
-tiếng Anh (178 ms so với 1.285 ms); ngược lại, TTS đám mây nhanh hơn 3,5 lần với tiếng Việt (348 ms so với 1.235 ms)
-và 4,4 lần với tiếng Anh (255 ms so với 1.126 ms). Phép so này dùng một câu cho mỗi ngôn ngữ (câu tiếng Việt 7 từ), chạy 3 lần mỗi bên; trên hai câu thử này hai bên cho
-cùng kết quả nhận dạng. Đây không phải phép so độ chính xác: trên hội thoại thật, bản chép cục bộ lệch 22,3% WER so với
-bản chép của chính dịch vụ đám mây này (Bảng 2.2). Chạy cục bộ là một sự đánh đổi: STT cục bộ nhanh hơn nhiều, nhưng TTS
-cục bộ chậm hơn (trước khi chuyển sang streaming ở mục 2.2.5). Lý do chọn chạy cục bộ là chi phí, việc giọng nói không
-phải gửi tới dịch vụ nhận dạng hay tổng hợp bên ngoài, và việc phần tiếng nói không phụ thuộc khoá API của bên thứ ba.
-
-**Đo lại trên production.** Ngày 10/11/2026, nhóm phát lại 5 bản ghi giọng thật tới hệ thống production (81 lượt),
-dịch bằng DeepSeek. Số đo này lấy từ nhật ký máy chủ, tính từ lúc máy chủ nhận lệnh chốt lượt tới lúc đẩy khung âm thanh
-dịch đầu tiên. Chiều Việt → Anh đạt 1,54 s (p50) khi bản dịch suy đoán được dùng lại và 2,16 s khi không; khi tắt giọng
-đọc, dòng bản dịch hiện ra sau 0,48 s và 1,29 s tương ứng. Client chỉ gửi lệnh chốt lượt sau 500 ms im lặng, và số phía
-máy chủ chưa gồm hai chiều mạng (khoảng 0,1–0,135 s), nên tính theo định nghĩa ở mục 2.1.3 (từ lúc người nói dừng), độ
-trễ production vào khoảng 2,1 s khi dùng lại và 2,8 s khi không, đều trên mốc 2 giây. Hai lần đo lặp lại ngày 01/12/2026 trên
-production (bản nguyên khối, trước khi tách service, cùng 5 bản ghi) cho thấy với giọng thật chỉ khoảng 30% lượt dùng lại
-được bản dịch suy đoán (23–24 trên 81 lượt), so với 75% ở Bảng 2.13, nên lượt điển hình trên production là lượt không
-dùng lại. Số phía máy chủ của hai lần đo này cùng mức với ngày 10/11: p50 1,60–1,79 s (dùng lại, n = 20–21) và 2,53–2,58 s (không dùng lại, n = 47–48); p95 lần lượt
-3,1–3,7 s và 4,5–6,0 s.
-
-Các con số này cao hơn Bảng 2.13 vì điều kiện khác: giọng nói thật thay vì câu tổng hợp, tỷ lệ dùng lại thấp hơn, mạng
-thật và nhà cung cấp dịch khác. Phân tích cho thấy hai thành phần lớn nhất là thời gian tới token dịch đầu tiên của nhà
-cung cấp (khoảng 500 ms) và thời gian Kokoro tổng hợp mệnh đề đầu tiên (201 ms cộng 15 ms mỗi ký tự, r = 0,96). Rút
-ngắn mệnh đề đầu tiên là hướng cải tiến tiếp theo.
-
-### 2.4.5 Dịch trong họp video
-
-**Đường truyền media.** Phiên bản thử nghiệm đầu dùng mediasoup tự triển khai. Vì máy chủ không nhận được kết nối từ ngoài vào,
-nhóm chuyển sang Cloudflare Realtime SFU. Từ máy chủ, kết nối TCP tới Cloudflare mất khoảng 21 ms, so với
-68 ms tới một VPS ở Singapore; một VPS trung chuyển sẽ đi bốn chặng (ước tính 130–140 ms một chiều), còn
-SFU của Cloudflare chỉ hai chặng. Thử nghiệm với hai trình duyệt thật cho thời gian khứ hồi (RTT) trung vị 24 ms và qua 11/11
-bước kiểm tra chức năng.
-
-**Dịch theo từng người nghe.** Mỗi người nói trong phòng có một "nhánh dịch" (_speaker leg_) dùng chung luồng xử lý tầng với trang
-`/translate`. Một lượt nói được dịch và đọc sang mọi ngôn ngữ khác có trong phòng; mỗi người nghe chỉ nhận
-phụ đề và âm thanh bằng ngôn ngữ của mình. Trong phòng ba ngôn ngữ Việt/Anh/Trung, mỗi câu sinh ra đúng các
-bản dịch sang hai ngôn ngữ còn lại. Qua 153 lần thay đổi phụ đề với các lượt chồng nhau, không người nghe
-nào thấy dòng phụ đề nhảy ngược về lượt cũ. Độ trễ tới âm thanh dịch đầu tiên của một người nói trong phòng là
-1,38–1,43 s (p50; đo ngày 26–27/10/2026 trên môi trường phát triển, người nói là giọng tổng hợp, tính từ hết câu tới khung
-âm thanh dịch đầu tiên ở phía người nói, chưa gồm chặng chuyển tới người nghe và đệm phát); thêm người nghe tiếng Trung
-làm tăng 0,07–0,3 s. Ngày 07/12/2026, đệm phát phía người nghe trong phòng họp được tăng từ 60 ms lên 500 ms, vì trong
-phòng ba ngôn ngữ mỗi lượt được tổng hợp đồng thời hai giọng và luồng tiếng Việt chỉ đi trước vị trí đang phát
-100–200 ms, nên một lần chậm ngắn đã nghe thành chỗ hụt; đổi lại, người nghe bắt đầu nghe bản dịch muộn hơn khoảng
-0,44 s. Với đệm 500 ms, phát lại
-20 lượt tiếng Việt đã ghi chỉ còn 1 lượt bị hụt.
-
-**Giới hạn tài nguyên.** Hai người nói liên tục trong phòng chiếm hết 6 lượt dịch đồng thời của toàn hệ
-thống trong khoảng 186/200 giây, khiến người dùng khác của `/translate` không bắt đầu được lượt nào (0/112
-lần thử, trong 5 trên 6 lần chạy). Nhóm giới hạn các nhánh họp dùng tối đa 4 trên 6 lượt; đo lại, `/translate` thông 4/4 lượt trong
-cả 5 lần chạy. Cái giá là mỗi nhánh họp mất 12–25 lượt mỗi 200 giây khi quá tải.
-
-**Tiếng vọng trên điện thoại.** Trên điện thoại Android để loa ngoài, micro thu lại bản dịch đang phát và
-sinh ra 47 lượt ảo trong 3,5 phút. Nhóm đo mức âm và thử ba cách; giải pháp cuối cùng là cổng chặn mở lượt
-mới khi đang phát bản dịch nhận được, chỉ áp dụng trên thiết bị di động. Lần thử đầu của cổng chặn đưa số lượt ảo về 0
-ở âm lượng thấp; lần đo có cổng chặn ở âm lượng tối đa chưa được thực hiện. Ngược lại, bộ thu âm gốc trên điện thoại không
-tự khuếch đại như trình duyệt: trên Galaxy A13, tiếng nói chỉ đạt 0,007–0,013 RMS, dưới ngưỡng cổng lời nói (khoảng
-0,022), nên ứng dụng khuếch đại phần mềm tối đa +14 dB (ở +20 dB, phần âm dư sau khử vọng của bản dịch đang phát làm cổng
-lời nói mở và giữ lượt mở).
-
-**Chất lượng dịch trong họp trên production.** Đo trên production ngày 05/11/2026 phát hiện lỗi lớn nhất nằm ở một dòng logic: bản hậu biên tập được tính
-và trả tiền nhưng bị bỏ, vì nhánh họp đóng lượt ngay khi có kết quả cuối. Sửa lỗi này giảm tỷ lệ lỗi nghiêm
-trọng chiều Việt → Anh từ 39,1% xuống 19,6% (11 lượt được sửa, 2 lượt bị hỏng; kiểm định dấu p ≈ 0,02). Tuy
-vậy, so với `/translate` trên cùng âm thanh (17,1% và 4,9%), họp video kém hơn 2,5 và 4,2 điểm ở hai chiều, vượt giới
-hạn chênh lệch 2 điểm mà nhóm đặt ra. Mẫu so sánh chỉ gồm hai hội thoại mỗi chiều, và mỗi chiều chỉ vượt ngưỡng đúng một
-lượt; chỉ 8/72 bản hậu biên tập lặp lại nguyên văn giữa hai lần dịch, nên khoảng chênh này chưa tách được khỏi biến thiên
-của mô hình dịch.
-
-## 2.5 Giải pháp đề xuất và kết luận
-
-### 2.5.1 Giải pháp đề xuất
-
-Bảng 2.14 tổng hợp phương án được chọn cho từng khâu, các phương án đã so sánh và căn cứ lựa chọn. Mọi khâu trừ dịch máy
-chạy trên CPU của máy chủ; dịch nháp và hậu biên tập gọi mô hình ngôn ngữ lớn qua API.
-
-**Bảng 2.14. Giải pháp được chọn cho từng khâu của luồng dịch**
-
-| Khâu                        | Giải pháp được chọn                                                                                         | Phương án đã so sánh                                                          | Căn cứ                  |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
-| Nhận dạng tiếng Việt        | Zipformer-30M RNN-T, giải mã tham lam                                                                       | PhoWhisper-small, PengChengStarling, Zipformer 70.000 giờ; giải mã chùm, hotwords | Bảng 2.1–2.3            |
-| Nhận dạng tiếng Anh         | Parakeet-TDT-0.6B-v2                                                                                        | Moonshine base, Whisper small.en                                              | Mục 2.2.1               |
-| Nhận dạng tiếng Trung       | Paraformer-zh                                                                                               | SenseVoice-small                                                              | Mục 2.2.1               |
-| Hiển thị văn bản            | ITN tất định cho chữ số; Dewpoint (tiếng Việt) và CT-Transformer (tiếng Trung) cho dấu câu, viết hoa         | Viết lại bằng mô hình ngôn ngữ lớn                                            | Bảng 2.4                |
-| Nhận diện ngôn ngữ          | Xác suất ngôn ngữ của Whisper base, cửa sổ tối thiểu 5 s, khoá nhãn khi có từ 1,3 s tiếng nói và độ tin cậy từ 0,8 | AmberNet, MMS-LID-126, Whisper tiny, cạnh tranh bộ nhận dạng                 | Bảng 2.5, 2.6         |
-| Nhận diện người nói         | CAM++, ngưỡng gán và tạo mới 0,50/0,45, bỏ đoạn dưới 300 ms tiếng nói                                        | Ngưỡng 0,375/0,325                                                            | Bảng 2.7               |
-| Tổng hợp tiếng Anh, Trung   | Kokoro-82M, tách mệnh đề                                                                                    | Piper (tiếng Anh)                                                             | Bảng 2.8, 2.12           |
-| Tổng hợp tiếng Việt         | VieNeu v3 Turbo qua API dạng luồng                                                                          | ZeroTTS; VieNeu tách mệnh đề                                                  | Bảng 2.9                |
-| Dịch nháp                   | DeepSeek V4 Flash qua Command Code, gọi dạng luồng, lời người dùng đặt trong khối dữ liệu riêng; dự phòng DeepSeek gọi trực tiếp | Gemini qua gói miễn phí (giai đoạn đầu); lượt người dùng trần         | Mục 2.3.1; Bảng 2.11    |
-| Hậu biên tập                | GPT-5.6 Sol có ngữ cảnh hội thoại; kiểm tra tất định cho chiều Anh → Việt                                   | Hậu biên tập không ngữ cảnh                                                   | Bảng 2.10               |
-| Luồng hội thoại             | Văn bản tạm mỗi 300 ms, chồng thời gian phát hiện kết thúc câu (150 ms), dịch suy đoán, gọi dịch dạng luồng  | Ghi âm rồi gửi tệp qua REST                                                   | Bảng 2.13               |
-| Họp video                   | Cloudflare Realtime SFU; một nhánh dịch cho mỗi người nói, tối đa 4/6 lượt đồng thời; đệm phát 500 ms          | mediasoup tự triển khai                                                       | Mục 2.4.5               |
-
-_Nguồn: nhóm thực hiện._
-
-Phần dùng sẵn và phần nhóm thực hiện được tách như sau. **Dùng sẵn:** các mô hình tiền huấn luyện trong Bảng 2.14 cùng
-Dewpoint và CT-Transformer (dấu câu), CAM++ (đặc trưng giọng nói), thư viện suy luận sherpa-onnx và ONNX Runtime,
-Cloudflare Realtime SFU, và các mô hình dịch, hậu biên tập, giám khảo gọi qua API. **Nhóm thực hiện:** phân lượt và cổng
-lời nói phía client, dịch suy đoán, cơ chế chốt văn bản tạm, tách mệnh đề, chính sách khoá nhãn ngôn ngữ, quy tắc gán người
-nói, ITN tiếng Việt, nhánh dịch trong họp, và các bộ đo dùng để chọn từng thành phần.
-
-Chương 3 lấy giải pháp này làm đầu vào để phân tích yêu cầu và thiết kế hệ thống; mục 4.1.4 trình bày cách các thành
-phần trong Bảng 2.14 được tích hợp vào kiến trúc.
-
-### 2.5.2 Bài học về phương pháp
-
-Qua các thực nghiệm, nhóm rút ra năm bài học: (1) **phải đo trên phần cứng đích**, vì số công bố lệch theo cả hai hướng
-(mục 2.2.1); (2) **tập kiểm tra sạch không đại diện cho sản phẩm**, vì thứ hạng mô hình STT đảo ngược khi chuyển từ VIVOS
-sang âm thanh thật (mục 2.2.1); (3) **chỉ số chuẩn hoá có thể che lỗi sản phẩm**, vì WER bỏ qua chữ hoa và dấu câu (mục
-2.2.2); (4) **kiểm thử có thể "chứng minh" điều không xảy ra**, như cơ chế dịch suy đoán qua mọi kiểm thử nhưng không bao
-giờ có hiệu lực (mục 2.4.3); (5) **phải ghi rõ mốc đo**, vì cùng một độ trễ đọc từ máy chủ và tính từ lúc người nói
-dừng chênh nhau hơn nửa giây (mục 2.4.4).
-
-### 2.5.3 Kết luận
-
-Chương 2 đã khảo sát và đánh giá các phương án cho từng khâu của luồng dịch: chọn mô hình nhận dạng và tổng hợp tiếng
-nói bằng đo đạc trên phần cứng đích, lớp hiển thị tiếng Việt bằng ITN tất định, nhận diện ngôn ngữ và người nói, dịch
-máy có hậu biên tập theo ngữ cảnh được đánh giá bằng giám khảo đã hiệu chuẩn, và các kỹ thuật giảm độ trễ. Với giọng
-tổng hợp trên một máy (tháng 7/2026), độ trễ từ hết câu tới âm thanh dịch đầu tiên đạt 907 ms (p50) và 1.582 ms (p95),
-đạt mục tiêu ≤ 1.200 ms và ≤ 1.800 ms của Bảng 2.13 và dưới mốc 2 giây của yêu cầu phi chức năng. Trên production với
-giọng thật, số phía máy chủ là 1,54–2,16 s (p50) tuỳ việc dùng lại bản dịch suy đoán; tính từ lúc người nói dừng là
-khoảng 2,1–2,8 s, chưa đạt mốc 2 giây. Hậu biên tập giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%
-trong phép phát lại, trong đó riêng phần ngữ cảnh giảm từ 9,2% xuống 1,3%; ở chiều Anh → Việt, một bước kiểm tra tất
-định chặn các bản sửa thêm tên riêng hoặc chữ số không có trong lời nói. Giải pháp tổng hợp ở Bảng 2.14 là đầu vào cho
-Chương 3, nơi hệ thống được phân tích và thiết kế.
+# CHƯƠNG 2. CƠ SỞ LÝ THUYẾT
+
+Chương này trình bày cơ sở lý thuyết và các công nghệ dùng để xây dựng hệ thống Chatofy, chia thành bốn nhóm: công nghệ
+AI cho luồng dịch thoại (nhận dạng, tổng hợp tiếng nói, nhận diện ngôn ngữ và người nói, dịch máy và thư viện suy luận),
+công nghệ triển khai (kiến trúc microservice, container, Kubernetes, mạng riêng và CI/CD), công nghệ frontend (ứng
+dụng web, truyền thông thời gian thực trên trình duyệt, tiện ích Chrome và ứng dụng di động) và công nghệ backend
+(framework máy chủ, WebSocket, cơ sở dữ liệu, bộ nhớ đệm và lưu trữ tệp). Với mỗi công nghệ, chương nêu khái niệm, đặc
+điểm chính và cách Chatofy sử dụng; chi tiết cài đặt nằm ở Chương 5.
+
+## 2.1 Công nghệ AI
+
+Mục này trình bày các kỹ thuật AI mà luồng dịch dạng tầng (mục 1.1.2) dựa vào: nhận dạng tiếng nói, phát hiện giọng
+nói và phân lượt, nhận diện ngôn ngữ và người nói, tổng hợp tiếng nói, dịch máy bằng mô hình ngôn ngữ lớn, cùng thư
+viện suy luận dùng để chạy các mô hình tiếng nói trên CPU.
+
+### 2.1.1 Nhận dạng tiếng nói
+
+Nhận dạng tiếng nói tự động (_Automatic Speech Recognition_, ASR) chuyển tín hiệu âm thanh thành chuỗi ký tự hoặc
+từ. Âm thanh thường được biến đổi thành đặc trưng phổ Mel (_log-Mel filterbank_), mỗi khung khoảng 10 ms, rồi đưa
+qua một bộ mã hoá (_encoder_) mạng nơ-ron. Có ba họ kiến trúc giải mã phổ biến: transducer (kèm biến thể TDT), mã hoá–giải mã và
+không tự hồi quy.
+
+**Mô hình transducer (RNN-T).** Đề xuất bởi Graves [7], gồm bộ mã hoá âm thanh, mạng dự đoán (_prediction
+network_) mô hình hoá chuỗi token đã sinh, và mạng nối (_joint network_) kết hợp hai nguồn để dự đoán token tiếp
+theo hoặc ký hiệu rỗng. Transducer phù hợp với nhận dạng streaming và có độ trễ thấp. Zipformer [8] là
+một bộ mã hoá cho transducer, xử lý chuỗi ở nhiều tốc độ khung khác nhau theo cấu trúc giống U-Net để giảm chi phí
+tính toán. Chatofy dùng mô hình Zipformer 30 triệu tham số cho tiếng Việt.
+
+**Token-and-Duration Transducer (TDT).** Mở rộng của transducer: ngoài token, mô hình dự đoán thêm số khung cần bỏ
+qua, giúp giải mã nhanh hơn. Parakeet-TDT-0.6B-v2, mô hình Chatofy dùng cho tiếng Anh, kết hợp bộ mã hoá
+FastConformer [9] với bộ giải mã TDT [10], và tự sinh dấu câu, chữ hoa.
+
+**Mô hình mã hoá–giải mã (encoder–decoder).** Whisper [11] là mô hình Transformer mã hoá–giải mã được
+huấn luyện trên khoảng 680.000 giờ dữ liệu đa ngôn ngữ có giám sát yếu, đồng thời thực hiện nhiều tác vụ: nhận dạng,
+dịch sang tiếng Anh và nhận diện ngôn ngữ. Giải mã tự hồi quy của Whisper chậm trên CPU, nên Chatofy chỉ dùng phần
+xác suất ngôn ngữ của Whisper base để nhận diện ngôn ngữ. PhoWhisper [12] là Whisper được tinh chỉnh
+cho tiếng Việt.
+
+**Mô hình không tự hồi quy.** Paraformer [13] dự đoán số token và sinh toàn bộ chuỗi trong một bước,
+nhanh hơn giải mã tự hồi quy. Chatofy dùng Paraformer cho tiếng Trung.
+
+**Giải mã và danh sách từ ưu tiên.** Giải mã tham lam (_greedy search_) chọn token có xác suất cao nhất ở mỗi bước;
+giải mã chùm (_beam search_) giữ nhiều giả thuyết song song. Danh sách từ ưu tiên (_hotwords_ hoặc _contextual
+biasing_) cộng điểm cho các cụm từ biết trước như tên riêng.
+
+**Chỉ số đánh giá.** Tỷ lệ lỗi từ được tính:
+
+$$\text{WER} = \frac{S + D + I}{N}$$
+
+trong đó $S$, $D$, $I$ là số từ bị thay thế, xoá, chèn, và $N$ là số từ của câu tham chiếu. Với tiếng Trung, không
+có khoảng trắng giữa các từ, nên dùng tỷ lệ lỗi ký tự (CER). Tốc độ được đo bằng hệ số thời gian thực
+$\text{RTF} = t_{\text{xử lý}} / t_{\text{âm thanh}}$.
+
+### 2.1.2 Phát hiện giọng nói và phân lượt
+
+Bộ phát hiện giọng nói (_Voice Activity Detection_, VAD) phân loại mỗi khung âm thanh là có tiếng nói hay không.
+Cách đơn giản nhất là so biên độ căn quân phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [14] phân biệt
+tốt hơn tiếng nói với nhạc và tiếng ồn.
+
+Từ đầu ra VAD, hệ thống xác định điểm kết thúc lượt: một lượt kết thúc khi im lặng kéo dài quá một khoảng chờ
+(_hangover_). Khoảng chờ dài làm tăng độ trễ, khoảng chờ ngắn làm cắt câu khi người nói ngập ngừng. Một kỹ thuật bù
+trừ là **dịch suy đoán**: bắt đầu xử lý ngay khi có im lặng ngắn, và chỉ dùng kết quả nếu sau đó người nói thực sự
+dừng.
+
+### 2.1.3 Nhận diện ngôn ngữ và nhận diện người nói
+
+**Nhận diện ngôn ngữ** (_Language Identification_, LID) xác định ngôn ngữ của một đoạn âm thanh. Có thể dùng mô hình
+chuyên dụng (như MMS-LID [15], AmberNet [16]), dùng xác suất ngôn ngữ của một mô hình ASR đa ngôn ngữ (như Whisper),
+hoặc cho nhiều bộ nhận dạng cùng chạy rồi so sánh độ tin cậy. Độ chính xác giảm mạnh với đoạn âm thanh ngắn, nên
+hệ thống thời gian thực phải cân bằng giữa hiển thị nhãn sớm và hiển thị nhãn đúng.
+
+**Nhận diện người nói** dựa trên vector đặc trưng giọng nói (_speaker embedding_): một mạng nơ-ron ánh xạ đoạn âm
+thanh thành một vector có số chiều cố định, sao cho các đoạn của cùng một người gần nhau. Độ tương đồng giữa hai vector
+$a$ và $b$ được đo bằng cosine:
+
+$$\cos(a, b) = \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}$$
+
+Chatofy dùng CAM++ [17], một mạng xác minh người nói dựa trên mạng nơ-ron trễ thời gian (TDNN) với cơ chế che theo ngữ cảnh, sinh vector
+192 chiều.
+
+### 2.1.4 Tổng hợp tiếng nói
+
+Tổng hợp tiếng nói (_Text-to-Speech_, TTS) hiện đại gồm hai phần: mô hình âm học sinh biểu diễn trung gian (như phổ
+Mel) từ văn bản, và bộ tạo sóng âm (_vocoder_) chuyển biểu diễn đó thành tín hiệu. Nhiều mô hình mới gộp hai phần
+thành một. Kokoro-82M [18] là mô hình 82 triệu tham số, giấy phép Apache-2.0, được Chatofy dùng cho tiếng Anh và tiếng
+Trung. VieNeu [19] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng; Chatofy dùng bản VieNeu v3
+Turbo cho tiếng Việt.
+
+Ba chỉ số chính để đánh giá TTS:
+
+- **MOS** (_Mean Opinion Score_): người nghe chấm điểm từ 1 đến 5, lấy trung bình, theo khuyến nghị ITU-T P.800
+  [20].
+- **Độ dễ hiểu**: đưa âm thanh tổng hợp qua một mô hình ASR rồi đo WER so với văn bản gốc (_round-trip WER_).
+- **TTFA** (_time to first audio_): thời gian tới mẫu âm thanh đầu tiên. Với dạng luồng, cần xét thêm việc âm thanh
+  có bị ngắt quãng không (_underrun_), tức tốc độ sinh có theo kịp tốc độ phát không.
+
+### 2.1.5 Dịch máy bằng mô hình ngôn ngữ lớn
+
+Các mô hình ngôn ngữ lớn (LLM) hiện nay dịch tốt nhiều cặp ngôn ngữ mà không cần huấn luyện riêng. Chất lượng có thể
+cải thiện bằng lời nhắc (_prompt_) chứa ngữ cảnh hội thoại trước đó, chủ đề và bảng thuật ngữ. Gọi API ở chế độ luồng
+(_streaming_) giúp nhận token đầu tiên sớm hơn. Hai rủi ro cần xử lý: hạn mức yêu cầu của nhà cung cấp, và **tấn công
+chèn lệnh** (_prompt injection_), tức văn bản cần dịch là lời người dùng nên có thể chứa câu lệnh khiến mô hình làm
+theo thay vì dịch.
+
+**Đánh giá chất lượng dịch.** Các thước đo tự động truyền thống so bản dịch với bản tham chiếu: BLEU [21] dựa
+trên n-gram từ, chrF [22] dựa trên n-gram ký tự. COMET [23] dùng mô hình nơ-ron học từ điểm do người
+chấm; biến thể CometKiwi [24] không cần bản tham chiếu. Khung MQM (_Multidimensional Quality Metrics_)
+[25] phân loại từng lỗi theo loại và mức độ nghiêm trọng. Gần đây, nhiều nghiên cứu dùng chính LLM làm giám khảo
+(_LLM-as-a-judge_) [26]; cách này cần được hiệu chuẩn trên các lỗi biết trước để đảm bảo đáng tin.
+
+**Nhà cung cấp mô hình.** Chatofy không tự chạy mô hình ngôn ngữ lớn mà gọi qua API: DeepSeek V4 Flash [27] dịch nháp,
+GPT-5.6 Sol hậu biên tập bản nháp với ngữ cảnh hội thoại, và Gemini 3.7 Flash tóm tắt biên bản. Các mô hình được gọi
+qua cổng Command Code [28], một API chung cho nhiều nhà cung cấp, với DeepSeek gọi trực tiếp làm dự phòng. Mọi lời gọi
+nằm sau giao diện `TranslationProvider` và `SummarizationProvider`, nên đổi mô hình không phải sửa luồng dịch. Cách
+chọn từng mô hình bằng đo chất lượng và độ trễ được trình bày ở mục 3.3.
+
+### 2.1.6 Thư viện suy luận ONNX Runtime và sherpa-onnx
+
+Mô hình học sâu thường được huấn luyện bằng PyTorch hay TensorFlow, nhưng khi đưa vào sản phẩm, việc kéo theo cả
+framework huấn luyện vừa nặng vừa chậm. ONNX (_Open Neural Network Exchange_) là định dạng mở biểu diễn mô hình dưới
+dạng đồ thị tính toán, độc lập với framework đã tạo ra nó. ONNX Runtime [29] là engine suy luận đa nền tảng cho định dạng
+này: nó tối ưu đồ thị (gộp các phép toán liền nhau, bỏ nút thừa) và chọn bộ thực thi phù hợp với phần cứng, nên cùng
+một tệp mô hình chạy được trên CPU amd64 lẫn arm64. Mô hình còn có thể được lượng tử hoá (_quantization_) từ số thực
+32 bit xuống số nguyên 8 bit (int8), giảm khoảng bốn lần kích thước và tăng tốc trên CPU, đổi lại một sai số nhỏ.
+
+sherpa-onnx [30] là thư viện mã nguồn mở của dự án k2-fsa, xây trên ONNX Runtime, gói sẵn các thành phần của một hệ
+thống tiếng nói: nhận dạng dạng luồng và không dạng luồng cho nhiều họ mô hình (transducer, Paraformer, Whisper…), phát
+hiện giọng nói, trích vector người nói, khôi phục dấu câu và tổng hợp tiếng nói, có API cho C++, Python và nhiều ngôn
+ngữ khác. Thư viện chạy hoàn toàn trên CPU, không cần PyTorch lúc chạy, và nhiều mô hình được phát hành sẵn ở định
+dạng ONNX, nên phù hợp với mục tiêu chạy phần tiếng nói trên máy không có GPU.
+
+Chatofy dùng sherpa-onnx 1.13 trên ONNX Runtime 1.27 trong hai sidecar Python. Sidecar `local-stt` chạy ba mô hình
+nhận dạng, Silero VAD, CAM++ và mô hình dấu câu tiếng Trung qua sherpa-onnx, còn phần xác suất ngôn ngữ của Whisper và
+mô hình dấu câu tiếng Việt chạy trực tiếp trên ONNX Runtime. Sidecar `local-tts` chạy Kokoro-82M qua sherpa-onnx, còn
+VieNeu chạy bằng engine ONNX riêng của gói `vieneu`. Mỗi sidecar là một máy chủ HTTP nhỏ viết bằng FastAPI [31], một
+framework web Python dựa trên chuẩn ASGI, và được service realtime-translate gọi qua mạng nội bộ (Bảng 5.4).
+
+## 2.2 Công nghệ triển khai
+
+Mục này trình bày các công nghệ dùng để chia hệ thống thành các phần độc lập, đóng gói, triển khai và vận hành chúng:
+kiến trúc microservice, container, Kubernetes và Helm, mạng riêng giữa các máy, và quy trình tích hợp, triển khai liên
+tục.
+
+### 2.2.1 Kiến trúc microservice
+
+Ứng dụng nguyên khối (_monolith_) gói mọi chức năng trong một tiến trình và triển khai một lần cho cả hệ thống. Kiến trúc
+microservice chia ứng dụng thành nhiều service nhỏ, mỗi service phụ trách một miền nghiệp vụ, chạy trong tiến trình riêng
+và giao tiếp với service khác qua mạng [32]. Mỗi service được build, triển khai và đặt lên máy chạy độc lập với các service
+còn lại, nên lỗi hay việc nâng cấp một service không buộc dừng cả hệ thống. Cái giá là hệ thống trở thành hệ phân tán: lời
+gọi giữa các service có thể chậm hoặc thất bại, dữ liệu nằm ở nhiều nơi, và việc triển khai, giám sát phức tạp hơn [33].
+Để phần lớn thao tác chỉ cần một service, ranh giới service thường được vạch theo dữ liệu mà mỗi miền nghiệp vụ sở
+hữu.
+
+**Mỗi service một cơ sở dữ liệu** (_database per service_) là mẫu thiết kế trong đó dữ liệu của một service chỉ được
+đọc và ghi qua chính service đó [34]. Mẫu này giữ các service tách rời nhau, nhưng giữa dữ liệu của hai service không còn
+khoá ngoại hay giao dịch chung; tính nhất quán giữa chúng do tầng ứng dụng đảm bảo.
+
+**Giao tiếp giữa các service** có hai dạng. Giao tiếp đồng bộ (REST qua HTTP, hoặc gRPC) dùng khi bên gọi phải có câu trả
+lời mới làm tiếp được. Giao tiếp bất đồng bộ qua hàng đợi hoặc luồng sự kiện, ví dụ Redis Streams [35], dùng khi bên gửi
+không cần chờ: bên nhận đọc sự kiện theo nhịp của mình, và sự kiện vẫn được giữ lại nếu bên nhận tạm ngừng.
+
+Bảng 2.1 so sánh hai kiến trúc theo các tiêu chí ảnh hưởng tới việc chọn kiến trúc cho Chatofy.
+
+**Bảng 2.1. So sánh kiến trúc nguyên khối và kiến trúc microservice**
+
+| Tiêu chí           | Nguyên khối                                         | Microservice                                                           |
+| ------------------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| Triển khai         | Một lần cho cả hệ thống                             | Từng service, độc lập                                                  |
+| Đặt lên máy chạy   | Toàn bộ trên cùng một máy                           | Mỗi service đặt trên máy phù hợp với tài nguyên nó cần                 |
+| Ảnh hưởng khi lỗi  | Một lỗi có thể làm ngừng cả hệ thống                | Lỗi khoanh vùng trong một service                                      |
+| Dữ liệu            | Một cơ sở dữ liệu, có khoá ngoại và giao dịch chung | Mỗi service một phần dữ liệu; nhất quán do tầng ứng dụng đảm bảo       |
+| Giao tiếp nội bộ   | Gọi hàm trong cùng tiến trình                       | Gọi qua mạng, có thể chậm hoặc thất bại                                |
+| Vận hành           | Đơn giản                                            | Phức tạp hơn: nhiều image, nhiều bản phát hành, cần giám sát phân tán |
+
+_Nguồn: nhóm tổng hợp từ [32]–[34]._
+
+Chatofy tách API NestJS thành năm service theo dữ liệu mỗi miền sở hữu: identity (tài khoản, token), workspace (lịch sử
+hội thoại, thuật ngữ, nhóm), billing (credit, thanh toán), conference (phòng họp) và realtime-translate (luồng dịch,
+không sở hữu bảng nào). Mỗi service dùng một schema PostgreSQL riêng; các service gọi nhau bằng REST khi cần câu trả lời
+và gửi sự kiện qua Redis Streams khi không cần chờ. Lý do chính của việc tách là đặt phần cần CPU (realtime-translate
+và hai sidecar tiếng nói) trên máy tại chỗ, tách khỏi phần phải chạy liên tục trên máy đám mây (mục 5.1.3).
+
+### 2.2.2 Container và Docker
+
+Container đóng gói một ứng dụng cùng các thư viện, môi trường chạy và cấu hình nó cần thành một image, chạy giống nhau
+trên mọi máy. Khác với máy ảo mang theo cả một hệ điều hành khách, các container dùng chung nhân hệ điều hành của máy
+chủ và chỉ được cô lập về tiến trình, mạng, hệ thống tệp và tài nguyên nhờ hai cơ chế namespace và cgroup của Linux, nên
+khởi động trong vài giây và tốn ít bộ nhớ hơn.
+
+Docker [36] là bộ công cụ phổ biến nhất để build và chạy container. Image được mô tả bằng một Dockerfile, mỗi lệnh tạo
+ra một lớp (_layer_) xếp chồng lên lớp trước; lớp không đổi được lấy lại từ bộ nhớ đệm nên build lại nhanh. Kỹ thuật
+build nhiều giai đoạn (_multi-stage build_) cài trình biên dịch và công cụ build ở các giai đoạn đầu, rồi chỉ chép sản
+phẩm cần chạy sang image cuối, nên image nhỏ và ít thành phần có thể bị tấn công. Một image có thể được build cho nhiều
+kiến trúc CPU (amd64, arm64) dưới cùng một tên, và máy chạy tự chọn bản phù hợp. Docker Compose mô tả nhiều container
+chạy cùng nhau (cổng, biến môi trường, ổ đĩa) trong một tệp YAML, thường dùng cho môi trường phát triển.
+
+Trong Chatofy, Dockerfile của API dùng build nhiều giai đoạn để mỗi service ra một image riêng chỉ chứa mã của service
+đó (khoảng 185 MB), build cho cả amd64 và arm64 vì hai máy của cụm khác kiến trúc. Hai sidecar tiếng nói cũng có image
+riêng; trọng số mô hình không đóng vào image mà được gắn vào lúc chạy ở chế độ chỉ đọc. Khi phát triển, PostgreSQL,
+Redis và hai sidecar chạy bằng Docker Compose (mục 5.2.1).
+
+### 2.2.3 Kubernetes và K3s
+
+Khi hệ thống gồm nhiều container chạy trên nhiều máy, cần một bộ điều phối quyết định container chạy ở máy nào, khởi
+động lại container bị lỗi và thay phiên bản mà không ngừng dịch vụ. Kubernetes [37] là bộ điều phối container mã nguồn
+mở phổ biến nhất. Một cụm Kubernetes gồm mặt phẳng điều khiển (_control plane_), nơi lưu trạng thái mong muốn của cụm
+và ra quyết định, và các máy chạy công việc gọi là node. Người vận hành khai báo trạng thái mong muốn bằng các đối tượng
+viết bằng YAML; các bộ điều khiển liên tục so sánh và đưa trạng thái thực tế về trạng thái đó.
+
+Các đối tượng chính gồm: **pod**, đơn vị chạy nhỏ nhất, gồm một hoặc vài container dùng chung mạng; **Deployment**, giữ
+đúng số bản sao của một pod và thay dần pod cũ bằng phiên bản mới (_rolling update_); **Service**, cấp cho một nhóm pod
+một địa chỉ ổn định trong cụm; **Ingress**, định tuyến yêu cầu HTTP từ ngoài cụm vào Service; **ConfigMap** và
+**Secret**, chứa cấu hình và dữ liệu bí mật; và **PersistentVolume**, ổ lưu trữ bền vững cho cơ sở dữ liệu. Bộ lập lịch
+đặt pod lên node theo tài nguyên pod yêu cầu và giới hạn (_requests_, _limits_), cùng các ràng buộc như taint: node có
+taint từ chối mọi pod không khai báo chịu được taint đó. Chính sách mạng (_NetworkPolicy_) quy định pod nào được gọi tới
+pod nào; khi đặt chính sách chặn mặc định, chỉ các cặp gọi được khai báo mới thông.
+
+K3s [38] là bản phân phối Kubernetes được chứng nhận, gọn nhẹ, đóng gói trong một tệp chạy, dùng ít bộ nhớ, chạy được
+trên arm64 và kèm sẵn Traefik làm ingress, phù hợp với cụm nhỏ vài máy.
+
+Production của Chatofy là một cụm K3s gồm hai node: máy đám mây chạy bốn service, web, PostgreSQL và Redis; máy tại chỗ
+chạy realtime-translate và hai sidecar tiếng nói. Máy tại chỗ có taint `site=onprem:NoSchedule` nên chỉ nhận pod của
+đường tiếng nói; mạng giữa các pod chặn mặc định, chỉ mở cho đúng cặp gọi; mỗi pod có giới hạn CPU và bộ nhớ (mục
+5.2.3).
+
+### 2.2.4 Helm
+
+Một ứng dụng trên Kubernetes cần nhiều tệp cấu hình (Deployment, Service, NetworkPolicy, Secret…) gần như giống nhau
+giữa các service và các môi trường, chỉ khác vài giá trị như tên image hay giới hạn tài nguyên. Helm [39] là trình quản
+lý gói cho Kubernetes: nó gói các tệp này thành một chart gồm các mẫu (_template_) và một tệp giá trị (`values.yaml`);
+khi cài, Helm thay giá trị vào mẫu để sinh cấu hình cuối cùng. Mỗi lần cài hoặc nâng cấp tạo một bản phát hành
+(_release_) có số thứ tự, nên có thể quay lại bản trước bằng một lệnh. Helm còn hỗ trợ hook, tức các job chạy ở một thời
+điểm xác định trong vòng đời của bản phát hành, ví dụ chạy migration cơ sở dữ liệu trước khi nâng cấp ứng dụng.
+
+Trong Chatofy, mỗi service là một bản phát hành Helm riêng với image ghim theo commit. Hook `chatofy-migrate` chạy
+migration của service trước khi nâng cấp, và khi bản mới lỗi, script `rollback-service.sh` quay service đó về bản phát
+hành trước (mục 5.3.2).
+
+### 2.2.5 Mạng riêng và cổng vào: WireGuard, Tailscale và Cloudflare Tunnel
+
+Khi các node của một cụm nằm ở những mạng khác nhau, ví dụ một máy trên đám mây và một máy sau bộ chuyển đổi địa chỉ
+mạng (NAT) của mạng gia đình, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [40] là giao thức mạng riêng ảo (VPN)
+mã hoá mọi gói tin giữa hai máy bằng các thuật toán mật mã hiện đại (Curve25519, ChaCha20-Poly1305); mã nguồn chỉ vài
+nghìn dòng nên dễ kiểm tra, và có bản cài trong nhân Linux nên nhanh. Tailscale [41] dựng mạng riêng giữa nhiều máy dựa
+trên WireGuard: tự phân phối khoá, tự tìm đường vượt NAT và cấp cho mỗi máy một địa chỉ cố định trong mạng riêng, nên
+không phải mở cổng trên router.
+
+Chiều còn lại là đưa người dùng từ Internet vào hệ thống. Cách truyền thống là mở cổng 443 trên máy chủ, để lộ địa chỉ
+IP của máy ra ngoài. Cloudflare Tunnel [42] đảo chiều kết nối: tiến trình `cloudflared` trong hệ thống chủ động mở kết
+nối ra mạng của Cloudflare, và yêu cầu của người dùng đi từ Cloudflare vào qua kết nối đó. Máy chủ không cần mở cổng nào
+ra ngoài, đồng thời được Cloudflare cấp chứng chỉ TLS và lọc lưu lượng tấn công trước khi tới hệ thống.
+
+Trong Chatofy, hai node của cụm K3s nối với nhau qua Tailscale, còn mọi yêu cầu từ Internet đi qua Cloudflare Tunnel tới
+Traefik trên máy đám mây, nên không máy nào mở cổng ra ngoài (mục 5.2.3).
+
+### 2.2.6 Tích hợp và triển khai liên tục với GitHub Actions
+
+Tích hợp liên tục (_Continuous Integration_, CI) là thực hành tự động build và kiểm thử mỗi thay đổi mã ngay khi được
+đẩy lên, để lỗi được phát hiện sớm thay vì tích tụ tới lúc phát hành. Triển khai liên tục (_Continuous Deployment_, CD)
+tự động đưa bản đã qua kiểm thử lên môi trường chạy thật. GitHub Actions [43] là nền tảng CI/CD tích hợp trong GitHub.
+Mỗi workflow là một tệp YAML trong thư mục `.github/workflows`, được kích hoạt bởi một sự kiện như đẩy mã, mở pull
+request hay một workflow khác chạy xong. Workflow gồm các job chạy song song hoặc nối tiếp trên máy chạy (_runner_); mỗi
+job gồm các bước, là lệnh shell hoặc action dựng sẵn. Secret của kho mã được đưa vào job dưới dạng biến môi trường và
+được che trong log.
+
+Trong monorepo, chạy lại mọi kiểm thử cho mỗi thay đổi rất tốn thời gian. Turborepo lưu đệm kết quả build và kiểm thử
+theo nội dung đầu vào của từng package, nên phần không đổi không phải chạy lại; CI còn xác định phần mã thay đổi để bỏ
+qua các job không liên quan.
+
+Chatofy có sáu workflow: `ci.yml` chạy lint, kiểm tra kiểu, kiểm thử và build (Bảng 5.8); `images.yml` build image cho
+hai kiến trúc; `helm.yml` kiểm tra các chart; `deploy-k8s.yml` triển khai các service có thay đổi; `extension-release.yml`
+phát hành tiện ích; và `main-failure-alert.yml` cảnh báo khi nhánh `main` lỗi (mục 5.3).
+
+## 2.3 Công nghệ Frontend
+
+Chatofy có ba ứng dụng phía người dùng: ứng dụng web, tiện ích Chrome và ứng dụng di động. Cả ba viết bằng TypeScript và
+React, nằm chung một monorepo quản lý bằng Turborepo và pnpm, nên dùng chung các package: hợp đồng dữ liệu (`types`),
+client gọi API (`api-client`), thư viện thu âm, phân lượt và phát âm thanh (`realtime-client`) và bản dịch giao diện ba
+ngôn ngữ (`i18n`) (mục 5.1.1).
+
+### 2.3.1 React và Next.js
+
+React [44] là thư viện JavaScript xây dựng giao diện theo component. Giao diện được chia thành các component nhỏ, mỗi
+component là một hàm nhận dữ liệu đầu vào (_props_) và trả về mô tả giao diện. Khi trạng thái (_state_) thay đổi, React
+tính lại phần giao diện bị ảnh hưởng, so với bản trước và chỉ cập nhật những nút DOM thực sự khác. Hook (`useState`,
+`useEffect`…) cho phép component giữ trạng thái và xử lý tác dụng phụ như mở kết nối WebSocket hay xin quyền dùng micro.
+React 19 bổ sung React Server Components, cho phép một phần component chạy trên máy chủ và chỉ gửi kết quả xuống trình
+duyệt.
+
+Next.js [45] là framework React cho ứng dụng web đầy đủ. App Router của Next.js tổ chức trang theo cấu trúc thư mục và
+hỗ trợ kết xuất phía máy chủ (_Server-Side Rendering_, SSR) cũng như sinh trang tĩnh, nên trang công khai có sẵn nội dung
+HTML ngay khi tải, tốt cho tốc độ hiển thị đầu tiên và cho công cụ tìm kiếm. Route handler cho phép viết endpoint phía
+máy chủ ngay trong ứng dụng web; Next.js còn tự chia nhỏ mã theo trang và tối ưu việc tải ảnh, phông chữ.
+
+Ứng dụng web của Chatofy dùng Next.js 16 với React 19. Các trang giới thiệu, đăng ký và đăng nhập được kết xuất phía máy
+chủ; các màn hình ứng dụng (dịch hội thoại, lịch sử, thuật ngữ, họp video) là component phía client, gọi API qua REST và
+WebSocket. Phiên đăng nhập trên web do Auth.js quản lý như một lớp mỏng phía trên API, giữ token trong cookie của máy
+chủ web thay vì trong bộ nhớ trình duyệt.
+
+### 2.3.2 Tailwind CSS và shadcn/ui
+
+Tailwind CSS [46] là framework CSS theo hướng tiện ích (_utility-first_): thay vì viết lớp CSS riêng cho từng thành phần,
+giao diện được tạo bằng cách ghép các lớp nhỏ có sẵn, mỗi lớp ứng với một thuộc tính, như `flex`, `p-4` hay `text-sm`.
+Màu sắc, khoảng cách và cỡ chữ được định nghĩa tập trung thành các biến thiết kế (_design token_), nên giao diện nhất
+quán và đổi được giữa chế độ sáng, tối. Tiền tố như `md:` hay `dark:` áp dụng lớp theo độ rộng màn hình hay chế độ màu,
+và khi build, Tailwind chỉ sinh các lớp thực sự được dùng nên tệp CSS nhỏ.
+
+shadcn/ui [47] không phải thư viện cài dưới dạng gói phụ thuộc mà là bộ mã nguồn component (nút, hộp thoại, menu, thông
+báo…) được chép thẳng vào dự án để tuỳ biến. Các component xây trên Radix UI, vốn đã xử lý sẵn thao tác bằng bàn phím,
+quản lý focus và thuộc tính ARIA cho trình đọc màn hình, rồi được tạo kiểu bằng Tailwind.
+
+Chatofy dùng Tailwind CSS 4 và các component theo shadcn/ui đặt trong package `ui`, dùng chung cho web và tiện ích; ứng
+dụng di động dùng NativeWind để viết cùng kiểu lớp Tailwind trên React Native. Các quy tắc thiết kế như số nút nhấn mạnh
+trên mỗi màn hình và độ tương phản tối thiểu được kiểm tra tự động (mục 5.5.3).
+
+### 2.3.3 WebRTC và mô hình kết nối cuộc họp
+
+WebRTC [48] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
+UDP. Ba API chính là `getUserMedia` lấy luồng từ camera và micro, `RTCPeerConnection` thiết lập kết nối và truyền media
+(luôn được mã hoá bằng DTLS-SRTP), và `RTCDataChannel` truyền dữ liệu tuỳ ý. Hai bên trao đổi mô tả phiên (SDP) theo mô
+hình offer/answer qua một kênh báo hiệu do ứng dụng tự dựng. Giao thức thiết lập kết nối ICE [49] tìm đường vượt qua bộ
+chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN (_Session Traversal Utilities for
+NAT_) cho biết, và cuối cùng là chuyển tiếp qua máy chủ TURN (_Traversal Using Relays around NAT_).
+
+**Mô hình kết nối cho cuộc họp nhiều người.** Một cuộc họp nhiều người có thể tổ chức theo ba mô hình kết nối, so sánh
+trong Bảng 2.2.
+
+**Bảng 2.2. So sánh các mô hình kết nối cuộc họp**
+
+| Mô hình       | Cách hoạt động                                           | Ưu điểm                                   | Nhược điểm                                                   |
+| ------------- | -------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------ |
+| Lưới (_mesh_) | Mỗi người gửi trực tiếp tới mọi người khác               | Không cần máy chủ media                   | Băng thông tải lên tăng theo số người; chỉ hợp với 2–4 người |
+| MCU           | Máy chủ giải mã, trộn tất cả thành một luồng rồi gửi lại | Mỗi người chỉ nhận một luồng              | Máy chủ tốn CPU; tăng độ trễ                                 |
+| SFU           | Máy chủ chuyển tiếp chọn lọc các luồng, không giải mã    | Nhẹ cho máy chủ, độ trễ thấp, mở rộng tốt | Mỗi người nhận nhiều luồng                                   |
+
+_Nguồn: nhóm tổng hợp._
+
+Trong ba mô hình ở Bảng 2.2, Chatofy dùng SFU do Cloudflare Realtime [50] cung cấp, vì SFU nhẹ và trễ thấp, còn dùng dịch
+vụ có sẵn thì nhóm không phải tự vận hành máy chủ media. Ứng dụng điều khiển SFU qua API HTTPS: mỗi người tham gia có một
+phiên, đẩy track âm thanh, hình ảnh của mình lên và kéo track của người khác về. API của Chatofy giữ khoá bí mật và gọi
+SFU thay cho client; trình duyệt (qua WebRTC) và ứng dụng di động (qua thư viện `react-native-webrtc`) chỉ trao đổi media
+với SFU.
+
+### 2.3.4 Tiện ích Chrome Manifest V3 và WXT
+
+Tiện ích trình duyệt là chương trình nhỏ viết bằng HTML, CSS và JavaScript, mở rộng chức năng của trình duyệt. Manifest
+V3 [51] là chuẩn hiện hành của tiện ích Chrome: logic nền chạy trong một service worker mà trình duyệt có thể tắt khi
+rảnh, mã tải từ xa bị cấm, và mọi quyền phải khai báo trong tệp manifest. Service worker không có DOM nên không thu hay
+xử lý âm thanh được; những việc này được đưa sang một tài liệu ẩn (_offscreen document_). API `tabCapture` cho phép lấy
+luồng âm thanh của một tab khi người dùng chủ động bấm vào tiện ích trên tab đó, và content script chèn giao diện vào
+trang đang mở.
+
+WXT [52] là framework phát triển tiện ích: tự sinh manifest từ cấu trúc thư mục các điểm vào (_entrypoint_), hỗ trợ
+TypeScript và React, nạp lại tự động khi phát triển, và đóng gói tiện ích cho nhiều trình duyệt.
+
+Tiện ích của Chatofy dùng WXT với React 19 và Tailwind CSS 4. Khi người dùng bấm vào tiện ích trên tab Google Meet, Zoom
+hoặc Facebook, tiện ích lấy âm thanh của tab bằng `tabCapture`, xử lý trong tài liệu ẩn và gửi lên cùng kênh
+`/ws/translate` với ứng dụng web; bản dịch hiện trong một khung nổi trên trang cuộc gọi (mục 5.4.5).
+
+### 2.3.5 Expo và React Native
+
+React Native [53] cho phép viết ứng dụng di động bằng React: component được ánh xạ sang thành phần giao diện gốc của iOS
+và Android thay vì chạy trong trình duyệt nhúng, nên ứng dụng có cảm giác và hiệu năng của ứng dụng gốc mà vẫn dùng chung
+ngôn ngữ và nhiều mã với web. Expo [54] là bộ công cụ và nền tảng xây quanh React Native: cung cấp sẵn module truy cập
+micro, camera và bộ nhớ an toàn của thiết bị; Expo Router định tuyến màn hình theo cấu trúc thư mục giống Next.js; bản
+build phát triển (_development build_) cho phép dùng thư viện có mã gốc như WebRTC; và dịch vụ EAS build, ký ứng dụng
+trên đám mây.
+
+Ứng dụng di động của Chatofy dùng Expo SDK 58 (React Native 0.88), với Expo Router để định tuyến, NativeWind để tạo kiểu,
+TanStack Query để lấy và lưu đệm dữ liệu từ API, `react-native-webrtc` cho họp video và bộ nhớ an toàn của thiết bị để
+giữ phiên đăng nhập. Ứng dụng dùng lại các package `types`, `api-client`, `realtime-client` và `i18n` của web, và được
+build trên EAS với hồ sơ phát triển (mục 5.3.2).
+
+## 2.4 Công nghệ Backend
+
+Phía máy chủ của Chatofy gồm API NestJS chia thành năm service, hai sidecar tiếng nói (mục 2.1.6), cơ sở dữ liệu
+PostgreSQL, Redis và kho lưu trữ tệp Cloudflare R2.
+
+### 2.4.1 NestJS
+
+NestJS [55] là framework Node.js để xây dựng ứng dụng phía máy chủ bằng TypeScript. Ứng dụng được tổ chức thành các
+module; mỗi module gom các controller (nhận yêu cầu HTTP), provider (xử lý nghiệp vụ) và gateway (nhận sự kiện WebSocket)
+của một miền nghiệp vụ. Cơ chế tiêm phụ thuộc (_dependency injection_) tự tạo và nối các đối tượng, nên một thành phần
+chỉ phụ thuộc vào giao diện của thành phần khác và dễ được thay bằng bản giả khi kiểm thử. Mỗi yêu cầu đi qua một chuỗi
+thành phần có thể tái sử dụng: guard kiểm tra quyền truy cập, pipe kiểm tra và chuyển đổi dữ liệu đầu vào, interceptor
+xử lý trước và sau handler, và exception filter chuyển lỗi thành phản hồi thống nhất. NestJS chạy trên Express hoặc
+Fastify và có sẵn module cho WebSocket, giới hạn tần suất yêu cầu và sinh tài liệu OpenAPI.
+
+Chatofy dùng NestJS 12 trên Express. Mỗi trong năm service là một module gốc có điểm khởi chạy riêng (mục 5.1.3). Dữ liệu
+đầu vào được kiểm tra bằng schema zod: cùng một schema trong package `types` vừa kiểm tra yêu cầu ở API, vừa sinh kiểu
+TypeScript cho client và tài liệu OpenAPI. Guard xác thực token truy cập, module giới hạn tần suất chặn yêu cầu dồn dập,
+và mật khẩu được băm bằng Argon2 (mục 4.4.4).
+
+### 2.4.2 WebSocket
+
+HTTP hoạt động theo mô hình yêu cầu–phản hồi: client hỏi, máy chủ trả lời, nên máy chủ không tự gửi dữ liệu cho client
+khi có kết quả mới. WebSocket [56] giải quyết điều này. Kết nối bắt đầu bằng một yêu cầu HTTP có header
+`Upgrade: websocket`; máy chủ trả mã 101 (_Switching Protocols_), và từ đó kết nối TCP được giữ mở làm kênh hai chiều,
+cả hai phía gửi được bất cứ lúc nào. Dữ liệu đi dưới dạng khung (_frame_) văn bản hoặc nhị phân với phần đầu chỉ vài
+byte, nên phù hợp để gửi liên tục các khung âm thanh nhỏ. Vì chạy trên TCP, dữ liệu đến đủ và đúng thứ tự, điều cần
+thiết khi gửi âm thanh để nhận dạng; đổi lại, một gói tin bị mất làm chậm các gói phía sau. So với WebRTC, WebSocket đơn
+giản hơn vì không cần báo hiệu, ICE hay máy chủ TURN, và máy chủ nhận trực tiếp dữ liệu để xử lý.
+
+Chatofy dùng WebSocket cho hai kênh: `/ws/translate`, qua đó client gửi khung âm thanh và lệnh điều khiển, còn máy chủ
+trả văn bản tạm, bản dịch và âm thanh bản dịch; và `/ws/conference`, kênh báo hiệu và sự kiện của cuộc họp. Mỗi loại
+thông điệp có một schema zod dùng chung giữa API và client (mục 4.4.3).
+
+### 2.4.3 PostgreSQL và Prisma
+
+PostgreSQL [57] là hệ quản trị cơ sở dữ liệu quan hệ mã nguồn mở, bảo đảm các tính chất ACID của giao dịch (nguyên tử,
+nhất quán, cô lập, bền vững). Cơ chế đa phiên bản (_MVCC_) cho phép thao tác đọc không chặn thao tác ghi. PostgreSQL hỗ
+trợ kiểu dữ liệu JSONB, nhiều loại chỉ mục (B-tree, GIN, GiST) và cơ chế extension; extension `pg_trgm` chia chuỗi
+thành các bộ ba ký tự (_trigram_) để tìm kiếm gần đúng và tìm chuỗi con nhanh bằng chỉ mục GIN. Một cơ sở dữ liệu có
+thể chia thành nhiều schema, mỗi schema là một không gian tên chứa bảng riêng và có thể phân quyền theo vai trò (_role_).
+
+Prisma [58] là ORM cho TypeScript. Mô hình dữ liệu được khai báo trong tệp `schema.prisma`, từ đó Prisma sinh một client
+có kiểu đầy đủ, nên truy vấn sai tên cột hay sai kiểu bị phát hiện ngay khi biên dịch. Prisma Migrate sinh tệp migration
+SQL từ mỗi thay đổi của mô hình và áp dụng chúng theo thứ tự lên cơ sở dữ liệu.
+
+Chatofy dùng PostgreSQL 16 với bốn schema identity, workspace, billing và conference theo mẫu mỗi service một cơ sở dữ
+liệu (mục 2.2.1): mỗi service đăng nhập bằng vai trò riêng, chỉ sở hữu bảng trong schema của mình, và có Prisma client
+cùng chuỗi migration riêng. Chỉ mục trigram phục vụ tìm kiếm lịch sử hội thoại (mục 4.4.2).
+
+### 2.4.4 Redis
+
+Redis là kho dữ liệu khoá–giá trị lưu trong bộ nhớ, đọc ghi với độ trễ dưới một mili giây. Ngoài chuỗi, Redis hỗ trợ
+nhiều cấu trúc dữ liệu (hash, tập hợp, danh sách, stream) và thời hạn sống (_TTL_) cho từng khoá. Script Lua chạy nguyên
+tử trên máy chủ Redis, không lệnh nào khác chen vào giữa, nên dùng được cho thao tác "kiểm tra rồi ghi" mà không cần
+khoá. Redis Streams [35] là cấu trúc nhật ký chỉ ghi thêm: bên gửi thêm sự kiện vào cuối, các nhóm tiêu thụ (_consumer
+group_) đọc theo nhịp riêng và xác nhận sự kiện đã xử lý; sự kiện chưa được xác nhận sẽ được giao lại, nên không mất khi
+bên nhận tạm ngừng.
+
+Chatofy dùng Redis 8 cho hai việc: lưu refresh token và xoay vòng chúng bằng script Lua nguyên tử, để mỗi token chỉ dùng
+được một lần (mục 4.4.4); và làm luồng sự kiện giữa các service, như `llm-call.recorded` và `user.sessions.revoke`
+(Bảng 5.2).
+
+### 2.4.5 Lưu trữ đối tượng Cloudflare R2
+
+Lưu trữ đối tượng (_object storage_) lưu tệp dưới dạng đối tượng trong các bucket, truy cập qua HTTP theo khoá, phù hợp
+cho dữ liệu lớn, không có cấu trúc như ảnh, âm thanh và bản sao lưu, thay vì lưu thẳng trong cơ sở dữ liệu. API S3 của
+Amazon đã trở thành chuẩn chung cho loại dịch vụ này. Cloudflare R2 [59] là dịch vụ lưu trữ đối tượng tương thích API
+S3 và không tính phí băng thông khi tải dữ liệu ra.
+
+Chatofy dùng R2 qua thư viện AWS SDK cho S3 để lưu ảnh đại diện, bản ghi âm hội thoại và bản sao lưu cơ sở dữ liệu đã
+mã hoá; bản sao lưu nằm trong một bucket riêng tư (mục 5.3.2).
+
+## 2.5 Kết luận chương
+
+Chương 2 đã trình bày cơ sở lý thuyết và các công nghệ dùng để xây dựng Chatofy theo bốn nhóm: công nghệ AI cho từng
+khâu của luồng dịch dạng tầng, công nghệ triển khai cho một hệ microservice chạy trên cụm K3s hai máy, công nghệ
+frontend cho ba ứng dụng web, tiện ích và di động, và công nghệ backend gồm API NestJS, WebSocket, PostgreSQL, Redis và
+R2. Bảng 2.3 tổng hợp các công nghệ, lý do chọn và mục trình bày. Chương 3 khảo sát và đánh giá các phương án cụ thể cho
+từng khâu của luồng dịch để chọn ra giải pháp.
+
+**Bảng 2.3. Tổng hợp các công nghệ sử dụng**
+
+| Thành phần                       | Công nghệ                                                           | Lý do lựa chọn                                                         | Mục   |
+| -------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----- |
+| Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime, gói vieneu, FastAPI                      | Chạy STT, TTS, speaker embedding trên CPU                              | 2.1.6 |
+| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash, GPT-5.6 Sol, Gemini 3.7 Flash (qua Command Code) | Chọn bằng đo chất lượng và độ trễ; đổi nhà cung cấp không sửa luồng dịch | 2.1.5 |
+| Kiến trúc API                    | Năm service NestJS                                                  | Đặt phần cần CPU trên máy tại chỗ, tách khỏi phần chạy liên tục        | 2.2.1 |
+| Đóng gói                         | Docker, image đa kiến trúc                                          | Một image chạy trên cả máy amd64 và arm64                              | 2.2.2 |
+| Triển khai                       | K3s, Helm, Tailscale, Cloudflare Tunnel                             | Cụm hai máy, triển khai và quay lại từng service, không mở cổng        | 2.2.3–2.2.5 |
+| CI/CD                            | GitHub Actions, Turborepo                                           | Chỉ chạy job liên quan tới phần thay đổi; triển khai tự động           | 2.2.6 |
+| Tổ chức mã nguồn                 | Turborepo + pnpm (monorepo), TypeScript                             | Dùng chung mã giữa web, tiện ích, di động; kiểu tĩnh xuyên suốt        | 2.3   |
+| Web                              | Next.js, React, Tailwind CSS, shadcn/ui                             | Kết xuất phía máy chủ; component hỗ trợ truy cập                       | 2.3.1, 2.3.2 |
+| Media họp video                  | WebRTC, Cloudflare Realtime SFU                                     | Không cần tự vận hành máy chủ media                                    | 2.3.3 |
+| Tiện ích trình duyệt             | Chrome Manifest V3 (WXT)                                            | Thu âm thanh tab cuộc gọi trên Meet, Zoom, Facebook                    | 2.3.4 |
+| Di động                          | Expo (React Native), react-native-webrtc                            | Dùng lại mã TypeScript và package chung                                | 2.3.5 |
+| Máy chủ                          | NestJS (Express), zod                                               | Module, tiêm phụ thuộc; một schema vừa kiểm tra vừa sinh kiểu          | 2.4.1 |
+| Truyền thông thời gian thực      | WebSocket                                                           | Kênh hai chiều cho âm thanh, văn bản và bản dịch                       | 2.4.2 |
+| Cơ sở dữ liệu                    | PostgreSQL + Prisma ORM                                             | Dữ liệu quan hệ; migration; chỉ mục trigram                            | 2.4.3 |
+| Bộ nhớ đệm và luồng sự kiện      | Redis                                                               | Refresh token xoay vòng (Lua nguyên tử); sự kiện giữa các service       | 2.4.4 |
+| Lưu trữ tệp                      | Cloudflare R2                                                       | Ảnh đại diện, bản ghi âm, bản sao lưu                                  | 2.4.5 |
+| Thanh toán                       | Polar, SePay                                                        | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)         | —     |
+| Kiểm thử                         | Vitest, Playwright, node:test, pytest                               | Đơn vị, tích hợp và e2e trên trình duyệt thật                          | 5.5   |
+
+_Nguồn: nhóm tổng hợp._

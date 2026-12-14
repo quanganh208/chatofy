@@ -164,6 +164,9 @@ for (let i = 0; i < lines.length;) {
     } else if (frontMatter) {
       // Tiêu đề phụ trên một trang phần đầu (vd. "NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ"): không vào mục lục.
       out.push(`<p class=TieuDeTrang style="margin-top:18pt">${inline(text)}</p>`);
+    } else if (lastH1 === 'MỞ ĐẦU') {
+      // Mục con của MỞ ĐẦU ("1. Lý do chọn đề tài"...) giữ dáng tiêu đề nhưng không vào mục lục.
+      out.push(`<p class=TieuMucMoDau>${inline(text)}</p>`);
     } else out.push(`<h${level}>${inline(text)}</h${level}>`);
     i++;
     continue;
