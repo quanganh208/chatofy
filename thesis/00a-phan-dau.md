@@ -204,12 +204,13 @@ _(Ký và ghi rõ họ tên)_
 | API         | Application Programming Interface                                                | Giao diện lập trình ứng dụng                                   |
 | ASR         | Automatic Speech Recognition                                                     | Nhận dạng tiếng nói tự động                                    |
 | CER         | Character Error Rate                                                             | Tỷ lệ lỗi ký tự                                                |
-| CI          | Continuous Integration                                                           | Tích hợp liên tục                                              |
+| CI/CD       | Continuous Integration / Continuous Deployment                                   | Tích hợp liên tục / triển khai liên tục                        |
 | CPU         | Central Processing Unit                                                          | Bộ xử lý trung tâm                                             |
 | DNS         | Domain Name System                                                               | Hệ thống phân giải tên miền                                    |
 | e2e         | End-to-end                                                                       | Đầu-cuối                                                       |
 | GPU         | Graphics Processing Unit                                                         | Bộ xử lý đồ hoạ                                                |
 | HTTP(S)     | Hypertext Transfer Protocol (Secure)                                             | Giao thức truyền siêu văn bản (bảo mật)                        |
+| IP          | Internet Protocol                                                                | Giao thức Internet                                             |
 | ITN         | Inverse Text Normalization                                                       | Chuẩn hoá văn bản ngược                                        |
 | ITU-T       | International Telecommunication Union – Telecommunication Standardization Sector | Bộ phận tiêu chuẩn viễn thông của Liên minh Viễn thông Quốc tế |
 | JSON        | JavaScript Object Notation                                                       | Ký pháp đối tượng JavaScript                                   |
@@ -223,6 +224,7 @@ _(Ký và ghi rõ họ tên)_
 | OCI         | Oracle Cloud Infrastructure                                                      | Hạ tầng đám mây Oracle                                         |
 | OCPU        | Oracle CPU                                                                       | Đơn vị CPU của OCI (một nhân vật lý)                           |
 | ONNX        | Open Neural Network Exchange                                                     | Định dạng trao đổi mô hình nơ-ron mở                           |
+| ORM         | Object-Relational Mapping                                                        | Ánh xạ đối tượng – quan hệ                                     |
 | p50 / p95   | 50th / 95th percentile                                                           | Trung vị / phân vị 95                                          |
 | PCM         | Pulse-Code Modulation                                                            | Điều chế xung mã                                               |
 | QR          | Quick Response (code)                                                            | Mã phản hồi nhanh                                              |
@@ -239,9 +241,12 @@ _(Ký và ghi rõ họ tên)_
 | TTFA        | Time to First Audio                                                              | Thời gian tới âm thanh đầu tiên                                |
 | TTS         | Text-to-Speech                                                                   | Tổng hợp tiếng nói                                             |
 | UDP         | User Datagram Protocol                                                           | Giao thức gói dữ liệu người dùng                               |
+| UML         | Unified Modeling Language                                                        | Ngôn ngữ mô hình hoá thống nhất                                |
+| URL         | Uniform Resource Locator                                                         | Địa chỉ tài nguyên thống nhất                                  |
 | VAD         | Voice Activity Detection                                                         | Phát hiện hoạt động giọng nói                                  |
 | VPN         | Virtual Private Network                                                          | Mạng riêng ảo                                                  |
 | VPS         | Virtual Private Server                                                           | Máy chủ riêng ảo                                               |
+| WAN         | Wide Area Network                                                                | Mạng diện rộng                                                 |
 | WAV         | Waveform Audio File Format                                                       | Định dạng tệp âm thanh dạng sóng                               |
 | WCAG        | Web Content Accessibility Guidelines                                             | Hướng dẫn về khả năng truy cập nội dung web                    |
 | WebRTC      | Web Real-Time Communication                                                      | Truyền thông thời gian thực trên web                           |

@@ -204,12 +204,13 @@ _(Ký và ghi rõ họ tên)_
 | API         | Application Programming Interface                                                | Giao diện lập trình ứng dụng                                   |
 | ASR         | Automatic Speech Recognition                                                     | Nhận dạng tiếng nói tự động                                    |
 | CER         | Character Error Rate                                                             | Tỷ lệ lỗi ký tự                                                |
-| CI          | Continuous Integration                                                           | Tích hợp liên tục                                              |
+| CI/CD       | Continuous Integration / Continuous Deployment                                   | Tích hợp liên tục / triển khai liên tục                        |
 | CPU         | Central Processing Unit                                                          | Bộ xử lý trung tâm                                             |
 | DNS         | Domain Name System                                                               | Hệ thống phân giải tên miền                                    |
 | e2e         | End-to-end                                                                       | Đầu-cuối                                                       |
 | GPU         | Graphics Processing Unit                                                         | Bộ xử lý đồ hoạ                                                |
 | HTTP(S)     | Hypertext Transfer Protocol (Secure)                                             | Giao thức truyền siêu văn bản (bảo mật)                        |
+| IP          | Internet Protocol                                                                | Giao thức Internet                                             |
 | ITN         | Inverse Text Normalization                                                       | Chuẩn hoá văn bản ngược                                        |
 | ITU-T       | International Telecommunication Union – Telecommunication Standardization Sector | Bộ phận tiêu chuẩn viễn thông của Liên minh Viễn thông Quốc tế |
 | JSON        | JavaScript Object Notation                                                       | Ký pháp đối tượng JavaScript                                   |
@@ -223,6 +224,7 @@ _(Ký và ghi rõ họ tên)_
 | OCI         | Oracle Cloud Infrastructure                                                      | Hạ tầng đám mây Oracle                                         |
 | OCPU        | Oracle CPU                                                                       | Đơn vị CPU của OCI (một nhân vật lý)                           |
 | ONNX        | Open Neural Network Exchange                                                     | Định dạng trao đổi mô hình nơ-ron mở                           |
+| ORM         | Object-Relational Mapping                                                        | Ánh xạ đối tượng – quan hệ                                     |
 | p50 / p95   | 50th / 95th percentile                                                           | Trung vị / phân vị 95                                          |
 | PCM         | Pulse-Code Modulation                                                            | Điều chế xung mã                                               |
 | QR          | Quick Response (code)                                                            | Mã phản hồi nhanh                                              |
@@ -239,9 +241,12 @@ _(Ký và ghi rõ họ tên)_
 | TTFA        | Time to First Audio                                                              | Thời gian tới âm thanh đầu tiên                                |
 | TTS         | Text-to-Speech                                                                   | Tổng hợp tiếng nói                                             |
 | UDP         | User Datagram Protocol                                                           | Giao thức gói dữ liệu người dùng                               |
+| UML         | Unified Modeling Language                                                        | Ngôn ngữ mô hình hoá thống nhất                                |
+| URL         | Uniform Resource Locator                                                         | Địa chỉ tài nguyên thống nhất                                  |
 | VAD         | Voice Activity Detection                                                         | Phát hiện hoạt động giọng nói                                  |
 | VPN         | Virtual Private Network                                                          | Mạng riêng ảo                                                  |
 | VPS         | Virtual Private Server                                                           | Máy chủ riêng ảo                                               |
+| WAN         | Wide Area Network                                                                | Mạng diện rộng                                                 |
 | WAV         | Waveform Audio File Format                                                       | Định dạng tệp âm thanh dạng sóng                               |
 | WCAG        | Web Content Accessibility Guidelines                                             | Hướng dẫn về khả năng truy cập nội dung web                    |
 | WebRTC      | Web Real-Time Communication                                                      | Truyền thông thời gian thực trên web                           |
@@ -426,23 +431,23 @@ từ. Âm thanh thường được biến đổi thành đặc trưng phổ Mel 
 qua một bộ mã hoá (_encoder_) mạng nơ-ron. Có ba họ kiến trúc giải mã phổ biến: transducer (kèm biến thể TDT), mã hoá–giải mã và
 không tự hồi quy.
 
-**Mô hình transducer (RNN-T).** Đề xuất bởi Graves [9], gồm bộ mã hoá âm thanh, mạng dự đoán (_prediction
+**Mô hình transducer (RNN-T).** Đề xuất bởi Graves [7], gồm bộ mã hoá âm thanh, mạng dự đoán (_prediction
 network_) mô hình hoá chuỗi token đã sinh, và mạng nối (_joint network_) kết hợp hai nguồn để dự đoán token tiếp
-theo hoặc ký hiệu rỗng. Transducer phù hợp với nhận dạng streaming và có độ trễ thấp. Zipformer [10] là
+theo hoặc ký hiệu rỗng. Transducer phù hợp với nhận dạng streaming và có độ trễ thấp. Zipformer [8] là
 một bộ mã hoá cho transducer, xử lý chuỗi ở nhiều tốc độ khung khác nhau theo cấu trúc giống U-Net để giảm chi phí
 tính toán. Chatofy dùng mô hình Zipformer 30 triệu tham số cho tiếng Việt.
 
 **Token-and-Duration Transducer (TDT).** Mở rộng của transducer: ngoài token, mô hình dự đoán thêm số khung cần bỏ
 qua, giúp giải mã nhanh hơn. Parakeet-TDT-0.6B-v2, mô hình Chatofy dùng cho tiếng Anh, kết hợp bộ mã hoá
-FastConformer [11] với bộ giải mã TDT [12], và tự sinh dấu câu, chữ hoa.
+FastConformer [9] với bộ giải mã TDT [10], và tự sinh dấu câu, chữ hoa.
 
-**Mô hình mã hoá–giải mã (encoder–decoder).** Whisper [13] là mô hình Transformer mã hoá–giải mã được
+**Mô hình mã hoá–giải mã (encoder–decoder).** Whisper [11] là mô hình Transformer mã hoá–giải mã được
 huấn luyện trên khoảng 680.000 giờ dữ liệu đa ngôn ngữ có giám sát yếu, đồng thời thực hiện nhiều tác vụ: nhận dạng,
 dịch sang tiếng Anh và nhận diện ngôn ngữ. Giải mã tự hồi quy của Whisper chậm trên CPU, nên Chatofy chỉ dùng phần
-xác suất ngôn ngữ của Whisper base để nhận diện ngôn ngữ. PhoWhisper [14] là Whisper được tinh chỉnh
+xác suất ngôn ngữ của Whisper base để nhận diện ngôn ngữ. PhoWhisper [12] là Whisper được tinh chỉnh
 cho tiếng Việt.
 
-**Mô hình không tự hồi quy.** Paraformer [15] dự đoán số token và sinh toàn bộ chuỗi trong một bước,
+**Mô hình không tự hồi quy.** Paraformer [13] dự đoán số token và sinh toàn bộ chuỗi trong một bước,
 nhanh hơn giải mã tự hồi quy. Chatofy dùng Paraformer cho tiếng Trung.
 
 **Giải mã và danh sách từ ưu tiên.** Giải mã tham lam (_greedy search_) chọn token có xác suất cao nhất ở mỗi bước;
@@ -460,7 +465,7 @@ $\text{RTF} = t_{\text{xử lý}} / t_{\text{âm thanh}}$.
 ### 1.3.2 Phát hiện giọng nói và phân lượt
 
 Bộ phát hiện giọng nói (_Voice Activity Detection_, VAD) phân loại mỗi khung âm thanh là có tiếng nói hay không.
-Cách đơn giản nhất là so biên độ căn quân phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [16] phân biệt
+Cách đơn giản nhất là so biên độ căn quân phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [14] phân biệt
 tốt hơn tiếng nói với nhạc và tiếng ồn.
 
 Từ đầu ra VAD, hệ thống xác định điểm kết thúc lượt: một lượt kết thúc khi im lặng kéo dài quá một khoảng chờ
@@ -471,7 +476,7 @@ dừng.
 ### 1.3.3 Nhận diện ngôn ngữ và nhận diện người nói
 
 **Nhận diện ngôn ngữ** (_Language Identification_, LID) xác định ngôn ngữ của một đoạn âm thanh. Có thể dùng mô hình
-chuyên dụng (như MMS-LID [17], AmberNet [18]), dùng xác suất ngôn ngữ của một mô hình ASR đa ngôn ngữ (như Whisper),
+chuyên dụng (như MMS-LID [15], AmberNet [16]), dùng xác suất ngôn ngữ của một mô hình ASR đa ngôn ngữ (như Whisper),
 hoặc cho nhiều bộ nhận dạng cùng chạy rồi so sánh độ tin cậy. Độ chính xác giảm mạnh với đoạn âm thanh ngắn, nên
 hệ thống thời gian thực phải cân bằng giữa hiển thị nhãn sớm và hiển thị nhãn đúng.
 
@@ -481,7 +486,7 @@ $a$ và $b$ được đo bằng cosine:
 
 $$\cos(a, b) = \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}$$
 
-Chatofy dùng CAM++ [19], một mạng xác minh người nói dựa trên mạng nơ-ron trễ thời gian (TDNN) với cơ chế che theo ngữ cảnh, sinh vector
+Chatofy dùng CAM++ [17], một mạng xác minh người nói dựa trên mạng nơ-ron trễ thời gian (TDNN) với cơ chế che theo ngữ cảnh, sinh vector
 192 chiều.
 
 ### 1.3.4 Tổng hợp tiếng nói
@@ -489,13 +494,13 @@ Chatofy dùng CAM++ [19], một mạng xác minh người nói dựa trên mạn
 Tổng hợp tiếng nói (_Text-to-Speech_, TTS) hiện đại gồm hai phần: mô hình âm học sinh biểu diễn trung gian (như phổ
 Mel) từ văn bản, và bộ tạo sóng âm (_vocoder_) chuyển biểu diễn đó thành tín hiệu. Nhiều mô hình mới gộp hai phần
 thành một. Kokoro-82M là mô hình 82 triệu tham số, giấy phép Apache-2.0, được Chatofy dùng cho tiếng Anh và tiếng
-Trung. VieNeu [20] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng; Chatofy dùng bản VieNeu v3
+Trung. VieNeu [18] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng; Chatofy dùng bản VieNeu v3
 Turbo cho tiếng Việt.
 
 Ba chỉ số chính để đánh giá TTS:
 
 - **MOS** (_Mean Opinion Score_): người nghe chấm điểm từ 1 đến 5, lấy trung bình, theo khuyến nghị ITU-T P.800
-  [21].
+  [19].
 - **Độ dễ hiểu**: đưa âm thanh tổng hợp qua một mô hình ASR rồi đo WER so với văn bản gốc (_round-trip WER_).
 - **TTFA** (_time to first audio_): thời gian tới mẫu âm thanh đầu tiên. Với dạng luồng, cần xét thêm việc âm thanh
   có bị ngắt quãng không (_underrun_), tức tốc độ sinh có theo kịp tốc độ phát không.
@@ -508,11 +513,11 @@ cải thiện bằng lời nhắc (_prompt_) chứa ngữ cảnh hội thoại t
 chèn lệnh** (_prompt injection_), tức văn bản cần dịch là lời người dùng nên có thể chứa câu lệnh khiến mô hình làm
 theo thay vì dịch.
 
-**Đánh giá chất lượng dịch.** Các thước đo tự động truyền thống so bản dịch với bản tham chiếu: BLEU [22] dựa
-trên n-gram từ, chrF [23] dựa trên n-gram ký tự. COMET [24] dùng mô hình nơ-ron học từ điểm do người
-chấm; biến thể CometKiwi [25] không cần bản tham chiếu. Khung MQM (_Multidimensional Quality Metrics_)
-[26] phân loại từng lỗi theo loại và mức độ nghiêm trọng. Gần đây, nhiều nghiên cứu dùng chính LLM làm giám khảo
-(_LLM-as-a-judge_) [27]; cách này cần được hiệu chuẩn trên các lỗi biết trước để đảm bảo đáng tin.
+**Đánh giá chất lượng dịch.** Các thước đo tự động truyền thống so bản dịch với bản tham chiếu: BLEU [20] dựa
+trên n-gram từ, chrF [21] dựa trên n-gram ký tự. COMET [22] dùng mô hình nơ-ron học từ điểm do người
+chấm; biến thể CometKiwi [23] không cần bản tham chiếu. Khung MQM (_Multidimensional Quality Metrics_)
+[24] phân loại từng lỗi theo loại và mức độ nghiêm trọng. Gần đây, nhiều nghiên cứu dùng chính LLM làm giám khảo
+(_LLM-as-a-judge_) [25]; cách này cần được hiệu chuẩn trên các lỗi biết trước để đảm bảo đáng tin.
 
 ## 1.4 Công nghệ phát triển
 
@@ -521,13 +526,13 @@ chấm; biến thể CometKiwi [25] không cần bản tham chiếu. Khung MQM (
 Hệ thống dùng hai giao thức truyền thông thời gian thực: WebSocket cho luồng âm thanh, văn bản và bản dịch giữa client
 và máy chủ, và WebRTC cho hình ảnh, âm thanh của cuộc họp video.
 
-WebSocket [28] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
+WebSocket [26] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
 bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSocket để gửi khung âm thanh từ trang web, tiện ích hoặc
 ứng dụng di động lên máy chủ và nhận văn bản, bản dịch, âm thanh về.
 
-WebRTC [29] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
+WebRTC [27] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
 UDP. Hai bên trao đổi mô tả phiên (SDP) theo mô hình offer/answer qua một kênh báo hiệu riêng. Giao thức thiết lập kết nối
-ICE [30] tìm đường vượt qua bộ chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN
+ICE [28] tìm đường vượt qua bộ chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN
 (_Session Traversal Utilities for NAT_) cho biết, và cuối cùng là chuyển tiếp qua máy chủ TURN (_Traversal Using
 Relays around NAT_).
 
@@ -550,38 +555,38 @@ dụng di động chỉ trao đổi media với SFU qua WebRTC.
 
 Ứng dụng nguyên khối (_monolith_) gói mọi chức năng trong một tiến trình và triển khai một lần cho cả hệ thống. Kiến trúc
 microservice chia ứng dụng thành nhiều service nhỏ, mỗi service phụ trách một miền nghiệp vụ, chạy trong tiến trình riêng
-và giao tiếp với service khác qua mạng [31]. Mỗi service được build, triển khai và đặt lên máy chạy độc lập với các service
+và giao tiếp với service khác qua mạng [29]. Mỗi service được build, triển khai và đặt lên máy chạy độc lập với các service
 còn lại, nên lỗi hay việc nâng cấp một service không buộc dừng cả hệ thống. Cái giá là hệ thống trở thành hệ phân tán: lời
-gọi giữa các service có thể chậm hoặc thất bại, dữ liệu nằm ở nhiều nơi, và việc triển khai, giám sát phức tạp hơn [32].
+gọi giữa các service có thể chậm hoặc thất bại, dữ liệu nằm ở nhiều nơi, và việc triển khai, giám sát phức tạp hơn [30].
 Để phần lớn thao tác chỉ cần một service, ranh giới service thường được vạch theo dữ liệu mà mỗi miền nghiệp vụ sở
 hữu.
 
 **Mỗi service một cơ sở dữ liệu** (_database per service_) là mẫu thiết kế trong đó dữ liệu của một service chỉ được
-đọc và ghi qua chính service đó [33]. Mẫu này giữ các service tách rời nhau, nhưng giữa dữ liệu của hai service không còn
+đọc và ghi qua chính service đó [31]. Mẫu này giữ các service tách rời nhau, nhưng giữa dữ liệu của hai service không còn
 khoá ngoại hay giao dịch chung; tính nhất quán giữa chúng do tầng ứng dụng đảm bảo.
 
 **Giao tiếp giữa các service** có hai dạng. Giao tiếp đồng bộ (REST qua HTTP, hoặc gRPC) dùng khi bên gọi phải có câu trả
-lời mới làm tiếp được. Giao tiếp bất đồng bộ qua hàng đợi hoặc luồng sự kiện, ví dụ Redis Streams [34], dùng khi bên gửi
+lời mới làm tiếp được. Giao tiếp bất đồng bộ qua hàng đợi hoặc luồng sự kiện, ví dụ Redis Streams [32], dùng khi bên gửi
 không cần chờ: bên nhận đọc sự kiện theo nhịp của mình, và sự kiện vẫn được giữ lại nếu bên nhận tạm ngừng.
 
 ### 1.4.3 Container và điều phối bằng Kubernetes
 
-Container đóng gói một ứng dụng cùng các thư viện nó cần thành một image, chạy giống nhau trên mọi máy. Kubernetes [35]
+Container đóng gói một ứng dụng cùng các thư viện nó cần thành một image, chạy giống nhau trên mọi máy. Kubernetes [33]
 điều phối container trên một cụm nhiều máy (_node_). Đơn vị chạy nhỏ nhất là pod, gồm một hoặc vài container dùng chung
 mạng. Kubernetes đặt pod lên node theo tài nguyên còn trống và theo các ràng buộc như taint (node có taint từ chối mọi pod
 không khai báo chịu được taint đó), khởi động lại pod bị lỗi và thay dần pod cũ bằng phiên bản mới. Chính sách mạng
-(_NetworkPolicy_) quy định pod nào được gọi tới pod nào. K3s [36] là bản phân phối Kubernetes gọn nhẹ, đóng gói trong một
-tệp chạy, phù hợp với cụm nhỏ. Helm [37] gói các tệp cấu hình Kubernetes của một ứng dụng thành một chart có tham số; mỗi
+(_NetworkPolicy_) quy định pod nào được gọi tới pod nào. K3s [34] là bản phân phối Kubernetes gọn nhẹ, đóng gói trong một
+tệp chạy, phù hợp với cụm nhỏ. Helm [35] gói các tệp cấu hình Kubernetes của một ứng dụng thành một chart có tham số; mỗi
 lần cài hoặc nâng cấp tạo một bản phát hành (_release_) có thể quay lại bản trước.
 
-Khi các node nằm ở những mạng khác nhau, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [38] là giao thức mạng
+Khi các node nằm ở những mạng khác nhau, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [36] là giao thức mạng
 riêng ảo (VPN) mã hoá mọi gói tin giữa hai máy; Tailscale dựng mạng riêng giữa nhiều máy dựa trên WireGuard. Mục 4.1.3
 và 4.2.3 trình bày cách Chatofy áp dụng các khái niệm này.
 
 ### 1.4.4 Các công nghệ sử dụng
 
 Bảng 1.3 tóm tắt các công nghệ được dùng và lý do lựa chọn; chi tiết kỹ thuật tham khảo từ tài liệu chính thức
-của một số công nghệ chính [39]–[48].
+của một số công nghệ chính [37]–[46].
 
 **Bảng 1.3. Các công nghệ sử dụng**
 
@@ -599,12 +604,12 @@ của một số công nghệ chính [39]–[48].
 | Lưu trữ tệp                      | Cloudflare R2                                        | Ảnh đại diện, bản ghi âm hội thoại                                             |
 | Media họp video                  | Cloudflare Realtime SFU                              | Không cần tự vận hành máy chủ media |
 | Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime, gói vieneu                | Chạy mô hình STT, TTS, speaker embedding trên CPU                              |
-| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash, GPT-5.6 Sol, Gemini 3.7 Flash (qua Command Code) | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp |
+| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash, GPT-5.6 Sol, Gemini 3.7 Flash (qua Command Code) | Chọn bằng đo chất lượng và độ trễ (mục 2.3); đổi nhà cung cấp không phải sửa luồng dịch |
 | Thanh toán                       | Polar, SePay                                         | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)                 |
 | Triển khai                       | K3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy, triển khai từng service |
 | Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Đơn vị, tích hợp và e2e trên trình duyệt thật |
 
-_Nguồn: nhóm tổng hợp từ tài liệu chính thức của một số công nghệ chính [39]–[48]._
+_Nguồn: nhóm tổng hợp từ tài liệu chính thức của một số công nghệ chính [37]–[46]._
 
 ## 1.5 Kết luận
 
@@ -701,11 +706,11 @@ bản, nhận diện ngôn ngữ, nhận diện người nói và tổng hợp t
 
 **Khảo sát và lựa chọn ban đầu.** Ràng buộc đặt ra trước khi khảo sát: chạy trên CPU, RTF ≤ 0,3 với câu dài 5–10 giây, giấy phép dùng
 được cho đồ án học thuật. Kết quả khảo sát cho thấy không có một mô hình đa ngôn ngữ nào đáp ứng được:
-Whisper large-v3 quá chậm trên CPU, Parakeet v3 không có tiếng Việt, Moonshine [49] chỉ có tiếng Anh. Vì
+Whisper large-v3 quá chậm trên CPU, Parakeet v3 không có tiếng Việt, Moonshine [47] chỉ có tiếng Anh. Vì
 vậy hệ thống dùng một mô hình chuyên biệt cho mỗi ngôn ngữ, chọn qua một bộ đăng ký (_registry_) theo
 mã ngôn ngữ.
 
-Hai tập kiểm tra được dùng: VIVOS test [50] cho tiếng Việt và LibriSpeech test-clean [51] cho tiếng Anh, mỗi
+Hai tập kiểm tra được dùng: VIVOS test [48] cho tiếng Việt và LibriSpeech test-clean [49] cho tiếng Anh, mỗi
 tập 50 câu, chọn ngẫu nhiên với seed 42. Mỗi mô hình chạy trong một tiến trình riêng, có một lượt làm
 nóng không tính giờ, và chạy hai lần để kiểm tra độ dao động.
 
@@ -726,9 +731,9 @@ dựa chủ yếu vào tốc độ. Với tiếng Anh, Moonshine và Whisper sma
 0,12 điểm WER (trong khoảng nhiễu) nhưng Moonshine nhanh hơn 5,7 lần, nên được chọn ban đầu.
 
 Phép đo này cho thấy số ước tính lệch theo cả hai hướng: PhoWhisper-small được nhóm ước tính đạt ngưỡng RTF khi
-khảo sát nhưng thực đo không đạt (0,332), còn Zipformer đo được 0,017, nhanh hơn số công bố 0,025 [52].
+khảo sát nhưng thực đo không đạt (0,332), còn Zipformer đo được 0,017, nhanh hơn số công bố 0,025 [50].
 
-Mô hình Zipformer tiếng Việt [52] có một hạn chế về giấy phép: nó dùng CC-BY-NC-ND-4.0, chỉ cho phép dùng
+Mô hình Zipformer tiếng Việt [50] có một hạn chế về giấy phép: nó dùng CC-BY-NC-ND-4.0, chỉ cho phép dùng
 phi thương mại. Nếu thương mại hoá, phương án thay thế là PhoWhisper (BSD-3) qua cùng giao diện
 `SttProvider`, chấp nhận độ trễ khoảng 1,3 giây mỗi câu.
 
@@ -744,12 +749,12 @@ trường production (4 tiếng Việt, khoảng 9,2 phút; 2 tiếng Anh, kho�
 module thu âm của trình duyệt (`CapturePump`) để cắt lượt giống thực tế.
 
 Kết quả quan trọng nhất là thứ hạng của các mô hình bị đảo ngược. Trên VIVOS, Zipformer-30M đạt 5,4% còn một mô hình
-streaming đa ngôn ngữ (PengChengStarling [53]) đạt 13,4%. Trên âm thanh thật thì ngược lại: khi được nạp
+streaming đa ngôn ngữ (PengChengStarling [51]) đạt 13,4%. Trên âm thanh thật thì ngược lại: khi được nạp
 âm thanh liên tục, mô hình streaming đạt 19,0%, thấp hơn mức 22,1% của các bản chép lời mà Zipformer-30M đã
 tạo và lưu trên production. Tuy nhiên khi cắt theo lượt như sản phẩm thật, mô hình streaming tệ hơn rõ rệt.
 Trong Bảng 2.2, cả ba mô hình được chạy lại trên cùng âm thanh, nên WER của Zipformer-30M là 22,3%, chênh 0,2 điểm
 so với 22,1% của bản đã lưu. Zipformer-30M là mô hình offline nên không có cột đọc liên tục. Văn bản tham chiếu để tính WER là bản chép lời
-của dịch vụ ElevenLabs Scribe v2 [54].
+của dịch vụ ElevenLabs Scribe v2 [52].
 
 **Bảng 2.2. WER tiếng Việt trên âm thanh production (tham chiếu: ElevenLabs Scribe v2)**
 
@@ -768,14 +773,14 @@ với hiệu hai cột của Bảng 2.2. Hai bộ tham
 chiếu tiếng Việt (Scribe v2 và PhoWhisper-large) tự chênh nhau 20,4% WER, nên mọi khác biệt dưới
 khoảng 3 điểm được coi là nhiễu. Hệ thống giữ nguyên Zipformer-30M cho tiếng Việt.
 
-Với tiếng Anh, Parakeet-TDT-0.6B-v2 [11] đạt WER 3,4% so với 7,4% của Moonshine trên
+Với tiếng Anh, Parakeet-TDT-0.6B-v2 [9] đạt WER 3,4% so với 7,4% của Moonshine trên
 các lượt thật (tham chiếu: bản chép lời Whisper, chưa có tham chiếu thứ hai; chênh −4,0 điểm, khoảng tin cậy 95%: [−7,3; −0,9]). Parakeet còn tự sinh dấu câu và
 viết hoa. Dưới tải hai chiều đồng thời, p95 của một lần cập nhật văn bản tạm là 284 ms (Moonshine: 191 ms),
 vẫn nằm trong chu kỳ 300 ms; p95 của lượt cuối là 327 ms (Moonshine: 215 ms); không có lỗi quá tải (HTTP 503). Parakeet thay hoàn
 toàn Moonshine.
 
-Với tiếng Trung, Paraformer-zh được chọn sau khi đạt CER trung bình 3,22% trên FLEURS [55] và
-AISHELL-1 [56] (50 đoạn mỗi tập), thấp hơn SenseVoice-small [57] (4,58%). Bản dịch từ tiếng Trung đạt COMET 0,883
+Với tiếng Trung, Paraformer-zh được chọn sau khi đạt CER trung bình 3,22% trên FLEURS [53] và
+AISHELL-1 [54] (50 đoạn mỗi tập), thấp hơn SenseVoice-small [55] (4,58%). Bản dịch từ tiếng Trung đạt COMET 0,883
 (sang tiếng Việt) và 0,878 (sang tiếng Anh) trên bộ đo `benchmarks/mt-zh`; phát lại trên production cho 14 lượt mỗi chiều
 Trung → Việt và Trung → Anh không có lỗi. Tiếng Trung mới được đo trên giọng đọc: chưa có WER trên hội thoại thật, chưa
 đo độ trễ riêng và chưa có người nghe đánh giá giọng đọc tiếng Trung.
@@ -830,8 +835,8 @@ lời nhắc của phương án này được chỉnh hai lần trên chính 22 
 
 Trong Bảng 2.4, phương án mô hình ngôn ngữ lớn, với mô hình có sẵn lúc đó, sửa đúng nhưng trả kết quả sau trung vị
 25 giây, khi người đọc đã chuyển sang câu khác. ITN chỉ xử lý chữ số nhưng chạy dưới một phần nghìn giây. Hệ thống chọn
-ITN cho chữ số; dấu câu và viết hoa được xử lý bằng một mô hình gán nhãn token chạy trong sidecar STT (Dewpoint [58] cho
-tiếng Việt, CT-Transformer [59] cho tiếng Trung), được chọn qua bộ đo `benchmarks/punct`; F1 dấu câu của Dewpoint trên
+ITN cho chữ số; dấu câu và viết hoa được xử lý bằng một mô hình gán nhãn token chạy trong sidecar STT (Dewpoint [56] cho
+tiếng Việt, CT-Transformer [57] cho tiếng Trung), được chọn qua bộ đo `benchmarks/punct`; F1 dấu câu của Dewpoint trên
 tiếng Việt đo được 0,62. Trên một tập giữ lại dạng văn bản (59 câu tiếng Việt, 26 câu tiếng Anh, không chứa lỗi nhận
 dạng), ITN đổi đúng 59/59 và 23/23 chữ số. Kết quả ITN cũng được kiểm trên 100 câu VIVOS và LibriSpeech không chứa chữ
 số: không sinh chữ số bịa nào.
@@ -843,7 +848,7 @@ số: không sinh chữ số bịa nào.
 (_auto-detect_) dùng cùng cơ chế để xác định ngôn ngữ nguồn của từng lượt.
 
 Nhóm xây dựng một bộ đo (`benchmarks/lid`) so sánh năm phương án trên cùng một tập có nhãn, mỗi phương
-án chạy qua đúng runtime sẽ dùng khi triển khai: AmberNet [18], xác suất ngôn ngữ của Whisper, MMS-LID-126 [17],
+án chạy qua đúng runtime sẽ dùng khi triển khai: AmberNet [16], xác suất ngôn ngữ của Whisper, MMS-LID-126 [15],
 "cạnh tranh bộ nhận dạng" (chạy cả hai STT rồi phân loại bằng hồi quy logistic trên đặc trưng), và kết
 hợp các phương án với xác suất tiên nghiệm. Kết quả được chấm bằng một tập tiêu chí đặt trước (độ chính
 xác với lượt ngắn và dài, thời gian hiện nhãn, độ trễ thêm vào).
@@ -866,7 +871,7 @@ _Nguồn: kết quả đo của nhóm. "Cạnh tranh STT" là phương án cạn
 chấm lại trên cùng tập._
 
 Theo Bảng 2.5, không phương án nào đạt mọi tiêu chí ở lần chấm chung; Whisper base gần nhất. Phương án thắng là xác suất
-ngôn ngữ của Whisper base [13]. Bộ mã hoá của Whisper luôn được đưa một cửa sổ
+ngôn ngữ của Whisper base [11]. Bộ mã hoá của Whisper luôn được đưa một cửa sổ
 âm thanh dài ít nhất 5 giây; lượt ngắn hơn được đệm thêm, vì cửa sổ 1 giây dùng lúc đầu làm giảm độ chính
 xác ở lượt ngắn. Cửa sổ này không đòi hỏi người dùng nói đủ 5 giây: nhãn được khoá khi đã có ít nhất
 1,3 giây tiếng nói và độ tin cậy từ 0,8 trở lên. Hai tham số của bản cuối (cửa sổ tối thiểu 5 s và ngân sách đổi nhãn)
@@ -904,7 +909,7 @@ chiều, người dùng chọn ngôn ngữ thủ công.
 ### 2.2.4 Nhận diện người nói theo lượt
 
 Khi hai người dùng chung một micro, hệ thống gán mỗi lượt cho một người nói bằng vector đặc trưng giọng
-nói (_speaker embedding_, mô hình CAM++ [19]) và độ tương đồng cosine. Lượt được gán cho người nói đã biết nếu
+nói (_speaker embedding_, mô hình CAM++ [17]) và độ tương đồng cosine. Lượt được gán cho người nói đã biết nếu
 độ tương đồng vượt ngưỡng gán; nếu không, hệ thống tạo người nói mới khi vượt ngưỡng tạo mới.
 
 Trên 5 hội thoại thật, ngưỡng cũ (0,375/0,325) gộp nhầm hai giọng có độ tương đồng chéo 0,38–0,58, và đoạn
@@ -942,12 +947,12 @@ lỗi thay vì nới lỏng, để ghi nhận hạn chế này.
 
 _Nguồn: kết quả đo của nhóm._
 
-Trong Bảng 2.8, Piper [60] và Kokoro-82M [44] đều đạt ngưỡng p95 ≤ 2 s. Qua nghe so sánh A/B, Kokoro được chọn vì chất lượng giọng tốt hơn rõ rệt;
+Trong Bảng 2.8, Piper [58] và Kokoro-82M [42] đều đạt ngưỡng p95 ≤ 2 s. Qua nghe so sánh A/B, Kokoro được chọn vì chất lượng giọng tốt hơn rõ rệt;
 Piper được giữ làm phương án dự phòng khi độ trễ quan trọng hơn chất lượng. Đây mới là đánh giá của một
 người nghe; bộ công cụ chấm MOS nhiều người nghe đã được xây dựng trong `benchmarks/mos` (theo
-khuyến nghị ITU-T P.800 [21]).
+khuyến nghị ITU-T P.800 [19]).
 
-**Tiếng Việt: chọn mô hình và chuyển sang streaming.** Nhóm so sánh VieNeu v3 Turbo [20] (đang dùng) với ZeroTTS [61] trên tập 41 câu hội thoại, cả hai cùng seed và
+**Tiếng Việt: chọn mô hình và chuyển sang streaming.** Nhóm so sánh VieNeu v3 Turbo [18] (đang dùng) với ZeroTTS [59] trên tập 41 câu hội thoại, cả hai cùng seed và
 cùng chế độ streaming. Chỉ số quyết định là **thời gian tới âm thanh liền mạch**: thời gian tới mẫu âm
 thanh đầu tiên cộng độ trễ lớn nhất sau đó, tức là lượng đệm cần để phát hết câu mà không bị ngắt.
 
@@ -995,7 +1000,7 @@ bảng thuật ngữ (_glossary_) của người dùng hoặc của nhóm.
 ### 2.3.2 Thước đo chất lượng dịch
 
 Nhóm không có nguồn lực để chấm thủ công hoặc viết bản dịch tham chiếu cho hội thoại thật, nên dùng một mô
-hình ngôn ngữ lớn làm giám khảo [27]: `claude-opus-5-5` của Anthropic, khác họ với mô hình dịch nháp (DeepSeek) và mô hình
+hình ngôn ngữ lớn làm giám khảo [25]: `claude-opus-5-5` của Anthropic, khác họ với mô hình dịch nháp (DeepSeek) và mô hình
 hậu biên tập (GPT-5.6 Sol). Tiêu chí ban đầu trong đặc tả là 70% độ chính xác do người bản ngữ chấm; vì không có nguồn
 lực chấm tay, đồ án thay bằng tỷ lệ lượt không có lỗi major/critical do giám khảo này chấm. Giám khảo đánh dấu lỗi theo khung MQM và quy mỗi lỗi
 về một nguồn: nghe sai (`asr`), dịch sai (`mt`) hoặc cắt lượt sai. Để tách lỗi dịch khỏi lỗi nghe, bản ghi
@@ -1004,7 +1009,7 @@ về một nguồn: nghe sai (`asr`), dịch sai (`mt`) hoặc cắt lượt sai
 Giám khảo được hiệu chuẩn trước khi dùng: nhóm cố ý làm hỏng các bản dịch đúng theo bốn quy tắc (đổi số,
 đảo phủ định, tráo tên riêng, bỏ mệnh đề dài nhất) và kiểm tra khả năng phát hiện. Giám khảo phát hiện
 93,3% lỗi cài cắm (n = 30), chỉ đánh dấu lỗi ở 1/40 bản dịch được coi là sạch (kiểm tra lại cho thấy bản đó thực sự có lỗi bỏ sót), và ba lần chấm
-lặp lại đồng ý 100%. Điểm CometKiwi [25], một thước đo không cần tham chiếu thuộc họ mô hình
+lặp lại đồng ý 100%. Điểm CometKiwi [23], một thước đo không cần tham chiếu thuộc họ mô hình
 khác, tương quan nghịch với mức độ lỗi của giám khảo (Spearman −0,591 trên 162 lượt). Hiệu chuẩn chỉ dùng lỗi cài
 cắm bằng quy tắc thô; khả năng phát hiện lỗi ngữ nghĩa tinh chưa được đo, và giám khảo chưa được đối chiếu với người chấm.
 Ba lần chấm đồng ý đo độ lặp lại, không đo độ đúng.
@@ -1375,9 +1380,10 @@ thiết kế để định hướng chức năng, chưa được kiểm chứng 
 
 Hai số liệu chính thức cho thấy bối cảnh của các giả định trên. Năm 2025, Việt Nam đón khoảng 21,2 triệu lượt khách
 quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt và Hàn Quốc với
-khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [7]. Tiếng Trung là một trong ba ngôn ngữ của Chatofy. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
+khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [60]; tiếng Trung của nhóm khách đông nhất này là
+một trong ba ngôn ngữ Chatofy hỗ trợ. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
 EF EPI công bố năm 2026 xếp Việt Nam thứ 62 với 489 điểm, thuộc nhóm thấp, và kỹ năng nghe chỉ đạt 440 điểm, thuộc nhóm
-rất thấp [8]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
+rất thấp [61]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
 thấy nghe hiểu, đúng là kỹ năng mà một cuộc trò chuyện trực tiếp cần nhất, đang là điểm yếu.
 
 ### 3.1.3 Xác định các tác nhân
@@ -2300,7 +2306,7 @@ nhận diện ngôn ngữ và khả năng chịu rớt kết nối; (5) kiểm t
 | `web`                                                              | 2.614       | 0      | 0     |
 | `api` (đơn vị)                                                     | 2.339       | 0      | 0     |
 | `api` e2e (không và có PostgreSQL: 105 + 319)                      | 424         | 12     | 0     |
-| `extension` (đơn vị 1.100, e2e trên Chromium 139)                  | 1.239       | 0      | 0     |
+| `extension` (1.100 test đơn vị, 139 test e2e trên Chromium)        | 1.239       | 0      | 0     |
 | `mobile`                                                           | 266         | 0      | 0     |
 | Sáu package dùng chung (realtime-client 626, ai-providers 426, types 256, ui 194, i18n 55, api-client 41) và script gốc (16) | 1.614 | 8 | 0 |
 | Realtime replay                                                    | 121         | 1      | 0     |
@@ -2415,16 +2421,17 @@ nhật văn bản tạm, riêng tư của bản ghi âm), và hai yêu cầu ch�
 nghiệm với người dùng.
 
 <!--
-Nguồn gốc ảnh chương 4 (cập nhật 03/12/2026):
-- 4.1, 4.12: chụp lại 04/12/2026 trên production (1440×900, sáng, tiếng Việt; 4.12 chụp mục Chung để không lộ email;
-  script ở bang-chung/doi-chieu-giao-dien-261203/).
-- 4.8, 4.9: chụp lại 03/12/2026 trên production (main df603891, 1440×900, camera giả, micro im lặng, mã cuộc họp làm mờ;
-  script ở bang-chung/doi-chieu-giao-dien-261203/).
-- 4.2: chụp lại 29/11/2026 trên production. 4.3, 4.7, 4.13: chụp lại 30/11/2026 trên production khi đối chiếu giao diện.
-- 4.4: production 30/11/2026, lần đo 10 phút (giọng tổng hợp tiếng Anh).
-- 4.5, 4.6, 4.10: production 28/11/2026 (tài khoản thử B22DCCN748); 4.10 khớp nhãn hiện tại.
-- 4.11: bộ test e2e tiện ích bản 0.7.1, 03/12/2026, dữ liệu mẫu.
-- 4.14–4.17: nhóm chụp trên iPhone, 01/12/2026.
+Nguồn gốc ảnh chương 4 (số hình theo bản hiện tại, cập nhật 14/12/2026; tên tệp trong anh/ giữ số cũ):
+- 4.3 (anh-4-1), 4.11 (anh-4-12): chụp lại 04/12/2026 trên production (1440×900, sáng, tiếng Việt; 4.11 chụp mục Chung
+  để không lộ email; script ở bang-chung/doi-chieu-giao-dien-261203/).
+- 4.8 (anh-4-9): chụp lại 03/12/2026 trên production (main df603891, 1440×900, camera giả, micro im lặng, mã cuộc họp
+  làm mờ; script ở bang-chung/doi-chieu-giao-dien-261203/).
+- 4.4 (anh-4-2): chụp lại 29/11/2026 trên production. 4.7 (anh-4-7), 4.12 (anh-4-13): chụp lại 30/11/2026 trên
+  production khi đối chiếu giao diện.
+- 4.5 (anh-4-4): production 30/11/2026, lần đo 10 phút (giọng tổng hợp tiếng Anh).
+- 4.6 (anh-4-6), 4.9 (anh-4-10): production 28/11/2026 (tài khoản thử B22DCCN748); 4.9 khớp nhãn hiện tại.
+- 4.10 (anh-4-11): bộ test e2e tiện ích bản 0.7.1, 03/12/2026, dữ liệu mẫu.
+- 4.13–4.16 (anh-4-14 đến anh-4-17): nhóm chụp trên iPhone, 30/11 và 01/12/2026.
 -->
 
 # KẾT LUẬN, KIẾN NGHỊ
@@ -2440,9 +2447,8 @@ tiếp, họp video và tiện ích Chrome, và trên ứng dụng di động (b
 - **Tiếng nói chạy cục bộ trên CPU:** đạt. Trên một câu thử, nhận dạng tiếng Việt cục bộ trả kết quả nhanh hơn dịch vụ đám
   mây khoảng 13 lần; trên hội thoại thật, bản chép cục bộ lệch 22,3% WER so với bản chép của dịch vụ đó (Bảng 2.2). Tổng
   hợp tiếng Việt dạng luồng phát âm thanh đầu tiên sau khoảng 0,2 s.
-- **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ trên tập phát lại (181/181 lượt trên production); trên
-  hội thoại thật vẫn có lượt tiếng Việt bị nhận thành tiếng Anh (mục
-  2.3.3). Đạt một phần ở khâu gán người nói (độ chính xác 0,945 trên âm thanh sạch, 0,910 với micro xa; mục 2.2.4).
+- **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ trên tập phát lại (181/181 lượt từ 1,5 s trên
+  production); trên hội thoại thật vẫn có lượt tiếng Việt bị nhận thành tiếng Anh (mục 2.3.3). Đạt một phần ở khâu gán người nói (độ chính xác 0,945 trên âm thanh sạch, 0,910 với micro xa; mục 2.2.4).
 - **Dùng chung luồng dịch:** đạt; họp video, tiện ích và ứng dụng di động dùng lại cùng luồng xử lý và package client.
   Tiện ích mới được kiểm bằng test e2e trên trang giả lập, chưa có số đo trên cuộc gọi Google Meet, Zoom hay Facebook thật.
 - **Thực nghiệm tái lập được:** đạt một phần. Các bộ đo trên dữ liệu công khai (nhận dạng, tổng hợp, nhận diện ngôn ngữ,
@@ -2455,7 +2461,8 @@ mất chức năng dịch.
 
 Về chất lượng dịch, 77,8% trong 162 lượt hội thoại thật không có lỗi nghiêm trọng theo giám khảo LLM, vượt mức 70% đặt ra
 (chưa có người bản ngữ chấm). Trong phép phát lại, hậu biên tập có ngữ cảnh giảm lỗi dịch nghiêm trọng chiều Việt → Anh
-từ 23,7% xuống 1,3%. Bài học rút ra là quyết định đúng thường đến từ việc đo đúng chỗ hơn là chọn mô hình mạnh hơn.
+từ 23,7% xuống 1,3%. Mức giảm này đến từ việc kiểm tra từng khâu (bước hậu biên tập chưa từng
+được truyền ngữ cảnh), không phải từ một mô hình mạnh hơn.
 
 ## 2. Hạn chế
 
@@ -2475,7 +2482,7 @@ từ 23,7% xuống 1,3%. Bài học rút ra là quyết định đúng thường
   nhiều người nói liên tục.
 - **Chưa kiểm chứng** họp giữa hai mạng khác nhau, tiếng vọng trên loa ngoài, tiện ích trên cuộc gọi thật, thử nghiệm
   với người dùng thật, và nguyên nhân hai lần rớt WebSocket trong lần đo 10 phút.
-- **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng (4/208 lần lược bỏ câu lệnh bị chèn; mục 2.3.4).
+- **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng (4/213 lần chạy lược bỏ câu lệnh bị chèn; mục 2.3.4).
 - **Bản ghi âm** nằm trong bucket đọc công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit.
 - **Phát hành:** ứng dụng di động chạy ở bản build phát triển; tiện ích Chrome chưa có trên Chrome Web Store.
 
@@ -2506,112 +2513,112 @@ Ghi chú biên soạn:
 
 [6] Zoom, "Live voice translation in Zoom: just talk, we'll handle the rest," Zoom Blog, 22/07/2026. [Online]. Available: https://www.zoom.com/en/blog/voice-translation-zoom/ (truy cập 01/12/2026).
 
-[7] Bộ Văn hoá, Thể thao và Du lịch, "Du lịch Việt Nam năm 2025: Dấu mốc bứt phá, khẳng định vị thế mới," 08/01/2026. [Online]. Available: https://bvhttdl.gov.vn/du-lich-viet-nam-nam-2025-dau-moc-but-pha-khang-dinh-vi-the-moi-20260108102401774.htm (truy cập 01/12/2026).
+[7] A. Graves, "Sequence transduction with recurrent neural networks," arXiv:1211.3711, 2012.
 
-[8] EF Education First, "EF English Proficiency Index: Vietnam fact sheet," Signum International AG, 2026. [Online]. Available: https://www.ef.com/assetscdn/WIBIwq6RdJvcD9bc8RMd/cefcom-epi-site/fact-sheets/2026/ef-epi-fact-sheet-vietnam-english.pdf (truy cập 01/12/2026).
+[8] Z. Yao _et al._, "Zipformer: A faster and better encoder for automatic speech recognition," in _Proc. Int. Conf. Learning Representations (ICLR)_, 2024.
 
-[9] A. Graves, "Sequence transduction with recurrent neural networks," arXiv:1211.3711, 2012.
+[9] D. Rekesh _et al._, "Fast Conformer with linearly scalable attention for efficient speech recognition," in _Proc. IEEE Automatic Speech Recognition and Understanding Workshop (ASRU)_, 2023.
 
-[10] Z. Yao _et al._, "Zipformer: A faster and better encoder for automatic speech recognition," in _Proc. Int. Conf. Learning Representations (ICLR)_, 2024.
+[10] H. Xu, F. Jia, S. Majumdar, H. Huang, S. Watanabe, and B. Ginsburg, "Efficient sequence transduction by jointly predicting tokens and durations," in _Proc. Int. Conf. Machine Learning (ICML)_, 2023.
 
-[11] D. Rekesh _et al._, "Fast Conformer with linearly scalable attention for efficient speech recognition," in _Proc. IEEE Automatic Speech Recognition and Understanding Workshop (ASRU)_, 2023.
+[11] A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, and I. Sutskever, "Robust speech recognition via large-scale weak supervision," in _Proc. Int. Conf. Machine Learning (ICML)_, 2023.
 
-[12] H. Xu, F. Jia, S. Majumdar, H. Huang, S. Watanabe, and B. Ginsburg, "Efficient sequence transduction by jointly predicting tokens and durations," in _Proc. Int. Conf. Machine Learning (ICML)_, 2023.
+[12] T.-T. Le, L. T. Nguyen, and D. Q. Nguyen, "PhoWhisper: Automatic speech recognition for Vietnamese," in _Proc. ICLR 2024 Tiny Papers Track_, 2024.
 
-[13] A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, and I. Sutskever, "Robust speech recognition via large-scale weak supervision," in _Proc. Int. Conf. Machine Learning (ICML)_, 2023.
+[13] Z. Gao, S. Zhang, I. McLoughlin, and Z. Yan, "Paraformer: Fast and accurate parallel transformer for non-autoregressive end-to-end speech recognition," in _Proc. Interspeech_, 2022.
 
-[14] T.-T. Le, L. T. Nguyen, and D. Q. Nguyen, "PhoWhisper: Automatic speech recognition for Vietnamese," in _Proc. ICLR 2024 Tiny Papers Track_, 2024.
+[14] Silero Team, "Silero VAD: pre-trained enterprise-grade voice activity detector," GitHub repository. [Online]. Available: https://github.com/snakers4/silero-vad (truy cập 19/11/2026).
 
-[15] Z. Gao, S. Zhang, I. McLoughlin, and Z. Yan, "Paraformer: Fast and accurate parallel transformer for non-autoregressive end-to-end speech recognition," in _Proc. Interspeech_, 2022.
+[15] V. Pratap _et al._, "Scaling speech technology to 1,000+ languages," _Journal of Machine Learning Research_, vol. 25, no. 97, pp. 1–52, 2024.
 
-[16] Silero Team, "Silero VAD: pre-trained enterprise-grade voice activity detector," GitHub repository. [Online]. Available: https://github.com/snakers4/silero-vad (truy cập 19/11/2026).
+[16] F. Jia, N. R. Koluguri, J. Balam, and B. Ginsburg, "A compact end-to-end model with local and global context for spoken language identification," arXiv:2210.15781, 2022.
 
-[17] V. Pratap _et al._, "Scaling speech technology to 1,000+ languages," _Journal of Machine Learning Research_, vol. 25, no. 97, pp. 1–52, 2024.
+[17] H. Wang, S. Zheng, Y. Chen, L. Cheng, and Q. Chen, "CAM++: A fast and efficient network for speaker verification using context-aware masking," in _Proc. Interspeech_, 2023.
 
-[18] F. Jia, N. R. Koluguri, J. Balam, and B. Ginsburg, "A compact end-to-end model with local and global context for spoken language identification," arXiv:2210.15781, 2022.
+[18] pnnbao97, "VieNeu-TTS," GitHub repository. [Online]. Available: https://github.com/pnnbao97/VieNeu-TTS (truy cập 19/11/2026).
 
-[19] H. Wang, S. Zheng, Y. Chen, L. Cheng, and Q. Chen, "CAM++: A fast and efficient network for speaker verification using context-aware masking," in _Proc. Interspeech_, 2023.
+[19] ITU-T, "Methods for subjective determination of transmission quality," Recommendation P.800, International Telecommunication Union, 1996.
 
-[20] pnnbao97, "VieNeu-TTS," GitHub repository. [Online]. Available: https://github.com/pnnbao97/VieNeu-TTS (truy cập 19/11/2026).
+[20] K. Papineni, S. Roukos, T. Ward, and W.-J. Zhu, "BLEU: A method for automatic evaluation of machine translation," in _Proc. 40th Annu. Meeting of the Association for Computational Linguistics (ACL)_, 2002, pp. 311–318.
 
-[21] ITU-T, "Methods for subjective determination of transmission quality," Recommendation P.800, International Telecommunication Union, 1996.
+[21] M. Popović, "chrF: Character n-gram F-score for automatic MT evaluation," in _Proc. 10th Workshop on Statistical Machine Translation (WMT)_, 2015, pp. 392–395.
 
-[22] K. Papineni, S. Roukos, T. Ward, and W.-J. Zhu, "BLEU: A method for automatic evaluation of machine translation," in _Proc. 40th Annu. Meeting of the Association for Computational Linguistics (ACL)_, 2002, pp. 311–318.
+[22] R. Rei, C. Stewart, A. C. Farinha, and A. Lavie, "COMET: A neural framework for MT evaluation," in _Proc. Conf. Empirical Methods in Natural Language Processing (EMNLP)_, 2020, pp. 2685–2702.
 
-[23] M. Popović, "chrF: Character n-gram F-score for automatic MT evaluation," in _Proc. 10th Workshop on Statistical Machine Translation (WMT)_, 2015, pp. 392–395.
+[23] R. Rei _et al._, "CometKiwi: IST-Unbabel 2022 submission for the quality estimation shared task," in _Proc. 7th Conf. Machine Translation (WMT)_, 2022.
 
-[24] R. Rei, C. Stewart, A. C. Farinha, and A. Lavie, "COMET: A neural framework for MT evaluation," in _Proc. Conf. Empirical Methods in Natural Language Processing (EMNLP)_, 2020, pp. 2685–2702.
+[24] A. Lommel, H. Uszkoreit, and A. Burchardt, "Multidimensional Quality Metrics (MQM): A framework for declaring and describing translation quality metrics," _Tradumàtica_, no. 12, pp. 455–463, 2014.
 
-[25] R. Rei _et al._, "CometKiwi: IST-Unbabel 2022 submission for the quality estimation shared task," in _Proc. 7th Conf. Machine Translation (WMT)_, 2022.
+[25] L. Zheng _et al._, "Judging LLM-as-a-judge with MT-Bench and Chatbot Arena," in _Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track_, 2023.
 
-[26] A. Lommel, H. Uszkoreit, and A. Burchardt, "Multidimensional Quality Metrics (MQM): A framework for declaring and describing translation quality metrics," _Tradumàtica_, no. 12, pp. 455–463, 2014.
+[26] I. Fette and A. Melnikov, "The WebSocket Protocol," RFC 6455, IETF, 2011.
 
-[27] L. Zheng _et al._, "Judging LLM-as-a-judge with MT-Bench and Chatbot Arena," in _Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track_, 2023.
+[27] H. Alvestrand, "Overview: Real-time protocols for browser-based applications," RFC 8825, IETF, 2021.
 
-[28] I. Fette and A. Melnikov, "The WebSocket Protocol," RFC 6455, IETF, 2011.
+[28] A. Keranen, C. Holmberg, and J. Rosenberg, "Interactive Connectivity Establishment (ICE): A protocol for Network Address Translator (NAT) traversal," RFC 8445, IETF, 2018.
 
-[29] H. Alvestrand, "Overview: Real-time protocols for browser-based applications," RFC 8825, IETF, 2021.
+[29] J. Lewis and M. Fowler, "Microservices: a definition of this new architectural term," martinfowler.com, 25/03/2014. [Online]. Available: https://martinfowler.com/articles/microservices.html (truy cập 06/12/2026).
 
-[30] A. Keranen, C. Holmberg, and J. Rosenberg, "Interactive Connectivity Establishment (ICE): A protocol for Network Address Translator (NAT) traversal," RFC 8445, IETF, 2018.
+[30] S. Newman, _Building Microservices: Designing Fine-Grained Systems_, 2nd ed. Sebastopol, CA, USA: O'Reilly Media, 2021.
 
-[31] J. Lewis and M. Fowler, "Microservices: a definition of this new architectural term," martinfowler.com, 25/03/2014. [Online]. Available: https://martinfowler.com/articles/microservices.html (truy cập 06/12/2026).
+[31] C. Richardson, _Microservices Patterns: With Examples in Java_. Shelter Island, NY, USA: Manning, 2018.
 
-[32] S. Newman, _Building Microservices: Designing Fine-Grained Systems_, 2nd ed. Sebastopol, CA, USA: O'Reilly Media, 2021.
+[32] Redis, "Redis Streams," Redis documentation. [Online]. Available: https://redis.io/docs/latest/develop/data-types/streams/ (truy cập 06/12/2026).
 
-[33] C. Richardson, _Microservices Patterns: With Examples in Java_. Shelter Island, NY, USA: Manning, 2018.
+[33] The Kubernetes Authors, "Kubernetes documentation: Concepts." [Online]. Available: https://kubernetes.io/docs/concepts/ (truy cập 06/12/2026).
 
-[34] Redis, "Redis Streams," Redis documentation. [Online]. Available: https://redis.io/docs/latest/develop/data-types/streams/ (truy cập 06/12/2026).
+[34] K3s Project, "K3s: Lightweight Kubernetes," K3s documentation. [Online]. Available: https://docs.k3s.io (truy cập 06/12/2026).
 
-[35] The Kubernetes Authors, "Kubernetes documentation: Concepts." [Online]. Available: https://kubernetes.io/docs/concepts/ (truy cập 06/12/2026).
+[35] Helm, "Helm documentation." [Online]. Available: https://helm.sh/docs/ (truy cập 06/12/2026).
 
-[36] K3s Project, "K3s: Lightweight Kubernetes," K3s documentation. [Online]. Available: https://docs.k3s.io (truy cập 06/12/2026).
+[36] J. A. Donenfeld, "WireGuard: Next generation kernel network tunnel," in _Proc. Network and Distributed System Security Symp. (NDSS)_, 2017.
 
-[37] Helm, "Helm documentation." [Online]. Available: https://helm.sh/docs/ (truy cập 06/12/2026).
+[37] NestJS, "NestJS documentation." [Online]. Available: https://docs.nestjs.com (truy cập 19/11/2026).
 
-[38] J. A. Donenfeld, "WireGuard: Next generation kernel network tunnel," in _Proc. Network and Distributed System Security Symp. (NDSS)_, 2017.
+[38] Vercel, "Next.js documentation." [Online]. Available: https://nextjs.org/docs (truy cập 19/11/2026).
 
-[39] NestJS, "NestJS documentation." [Online]. Available: https://docs.nestjs.com (truy cập 19/11/2026).
+[39] Prisma, "Prisma ORM documentation." [Online]. Available: https://www.prisma.io/docs (truy cập 19/11/2026).
 
-[40] Vercel, "Next.js documentation." [Online]. Available: https://nextjs.org/docs (truy cập 19/11/2026).
+[40] k2-fsa, "sherpa-onnx," GitHub repository. [Online]. Available: https://github.com/k2-fsa/sherpa-onnx (truy cập 19/11/2026).
 
-[41] Prisma, "Prisma ORM documentation." [Online]. Available: https://www.prisma.io/docs (truy cập 19/11/2026).
+[41] Cloudflare, "Cloudflare Realtime SFU documentation." [Online]. Available: https://developers.cloudflare.com/realtime/sfu/ (truy cập 19/11/2026).
 
-[42] k2-fsa, "sherpa-onnx," GitHub repository. [Online]. Available: https://github.com/k2-fsa/sherpa-onnx (truy cập 19/11/2026).
+[42] hexgrad, "Kokoro-82M," Hugging Face model card. [Online]. Available: https://huggingface.co/hexgrad/Kokoro-82M (truy cập 19/11/2026).
 
-[43] Cloudflare, "Cloudflare Realtime SFU documentation." [Online]. Available: https://developers.cloudflare.com/realtime/sfu/ (truy cập 19/11/2026).
+[43] DeepSeek, "DeepSeek API documentation." [Online]. Available: https://api-docs.deepseek.com (truy cập 19/11/2026).
 
-[44] hexgrad, "Kokoro-82M," Hugging Face model card. [Online]. Available: https://huggingface.co/hexgrad/Kokoro-82M (truy cập 19/11/2026).
+[44] Google, "Chrome Extensions." [Online]. Available: https://developer.chrome.com/docs/extensions/ (truy cập 19/11/2026).
 
-[45] DeepSeek, "DeepSeek API documentation." [Online]. Available: https://api-docs.deepseek.com (truy cập 19/11/2026).
+[45] Expo, "Expo documentation." [Online]. Available: https://docs.expo.dev (truy cập 30/11/2026).
 
-[46] Google, "Chrome Extensions." [Online]. Available: https://developer.chrome.com/docs/extensions/ (truy cập 19/11/2026).
+[46] Command Code, "Command Code Provider API," Command Code documentation. [Online]. Available: https://commandcode.ai/docs/provider (truy cập 08/12/2026).
 
-[47] Expo, "Expo documentation." [Online]. Available: https://docs.expo.dev (truy cập 30/11/2026).
+[47] N. Jeffries, E. King, M. Kudlur, G. Nicholson, J. Wang, and P. Warden, "Moonshine: Speech recognition for live transcription and voice commands," arXiv:2410.15608, 2024.
 
-[48] Command Code, "Command Code Provider API," Command Code documentation. [Online]. Available: https://commandcode.ai/docs/provider (truy cập 08/12/2026).
+[48] H.-T. Luong and H.-Q. Vu, "A non-expert Kaldi recipe for Vietnamese speech recognition system," in _Proc. 3rd Int. Workshop on Worldwide Language Service Infrastructure and 2nd Workshop on Open Infrastructures and Analysis Frameworks for Human Language Technologies (WLSI/OIAF4HLT)_, 2016, pp. 51–55.
 
-[49] N. Jeffries, E. King, M. Kudlur, G. Nicholson, J. Wang, and P. Warden, "Moonshine: Speech recognition for live transcription and voice commands," arXiv:2410.15608, 2024.
+[49] V. Panayotov, G. Chen, D. Povey, and S. Khudanpur, "Librispeech: An ASR corpus based on public domain audio books," in _Proc. IEEE Int. Conf. Acoustics, Speech and Signal Processing (ICASSP)_, 2015, pp. 5206–5210.
 
-[50] H.-T. Luong and H.-Q. Vu, "A non-expert Kaldi recipe for Vietnamese speech recognition system," in _Proc. 3rd Int. Workshop on Worldwide Language Service Infrastructure and 2nd Workshop on Open Infrastructures and Analysis Frameworks for Human Language Technologies (WLSI/OIAF4HLT)_, 2016, pp. 51–55.
+[50] hynt, "Zipformer-30M-RNNT-6000h," Hugging Face model card. [Online]. Available: https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h (truy cập 19/11/2026).
 
-[51] V. Panayotov, G. Chen, D. Povey, and S. Khudanpur, "Librispeech: An ASR corpus based on public domain audio books," in _Proc. IEEE Int. Conf. Acoustics, Speech and Signal Processing (ICASSP)_, 2015, pp. 5206–5210.
+[51] stdo (Peng Cheng Laboratory), "PengChengStarling: Multilingual ASR toolkit built on icefall," Hugging Face model card. [Online]. Available: https://huggingface.co/stdo/PengChengStarling (truy cập 19/11/2026).
 
-[52] hynt, "Zipformer-30M-RNNT-6000h," Hugging Face model card. [Online]. Available: https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h (truy cập 19/11/2026).
+[52] ElevenLabs, "Speech to Text (Scribe v2)," ElevenLabs documentation. [Online]. Available: https://elevenlabs.io/docs/overview/capabilities/speech-to-text (truy cập 19/11/2026; bản Scribe v2 dùng làm tham chiếu khi đo, trang nay giới thiệu Scribe v3).
 
-[53] stdo (Peng Cheng Laboratory), "PengChengStarling: Multilingual ASR toolkit built on icefall," Hugging Face model card. [Online]. Available: https://huggingface.co/stdo/PengChengStarling (truy cập 19/11/2026).
+[53] A. Conneau _et al._, "FLEURS: Few-shot learning evaluation of universal representations of speech," in _Proc. IEEE Spoken Language Technology Workshop (SLT)_, 2023, pp. 798–805.
 
-[54] ElevenLabs, "Speech to Text (Scribe v2)," ElevenLabs documentation. [Online]. Available: https://elevenlabs.io/docs/overview/capabilities/speech-to-text (truy cập 19/11/2026; bản Scribe v2 dùng làm tham chiếu khi đo, trang nay giới thiệu Scribe v3).
+[54] H. Bu, J. Du, X. Na, B. Wu, and H. Zheng, "AISHELL-1: An open-source Mandarin speech corpus and a speech recognition baseline," in _Proc. 20th Conf. Oriental Chapter of the Int. Coordinating Committee on Speech Databases and Speech I/O Systems and Assessment (O-COCOSDA)_, 2017, pp. 1–5.
 
-[55] A. Conneau _et al._, "FLEURS: Few-shot learning evaluation of universal representations of speech," in _Proc. IEEE Spoken Language Technology Workshop (SLT)_, 2023, pp. 798–805.
+[55] K. An _et al._, "FunAudioLLM: Voice understanding and generation foundation models for natural interaction between humans and LLMs," arXiv:2407.04051, 2024.
 
-[56] H. Bu, J. Du, X. Na, B. Wu, and H. Zheng, "AISHELL-1: An open-source Mandarin speech corpus and a speech recognition baseline," in _Proc. 20th Conf. Oriental Chapter of the Int. Coordinating Committee on Speech Databases and Speech I/O Systems and Assessment (O-COCOSDA)_, 2017, pp. 1–5.
+[56] valkayuh, "dewpoint," Hugging Face model card. [Online]. Available: https://huggingface.co/valkayuh/dewpoint (truy cập 19/11/2026; kho đã gỡ khỏi Hugging Face, kiểm lại ngày 08/12/2026 không mở được).
 
-[57] K. An _et al._, "FunAudioLLM: Voice understanding and generation foundation models for natural interaction between humans and LLMs," arXiv:2407.04051, 2024.
+[57] Q. Chen, M. Chen, B. Li, and W. Wang, "Controllable time-delay transformer for real-time punctuation prediction and disfluency detection," in _Proc. IEEE Int. Conf. Acoustics, Speech and Signal Processing (ICASSP)_, 2020, pp. 8069–8073.
 
-[58] valkayuh, "dewpoint," Hugging Face model card. [Online]. Available: https://huggingface.co/valkayuh/dewpoint (truy cập 19/11/2026; kho đã gỡ khỏi Hugging Face, kiểm lại ngày 08/12/2026 không mở được).
+[58] Rhasspy, "Piper: A fast, local neural text to speech system," GitHub repository. [Online]. Available: https://github.com/rhasspy/piper (truy cập 19/11/2026; kho đã được lưu trữ, phát triển chuyển sang OHF-Voice/piper1-gpl).
 
-[59] Q. Chen, M. Chen, B. Li, and W. Wang, "Controllable time-delay transformer for real-time punctuation prediction and disfluency detection," in _Proc. IEEE Int. Conf. Acoustics, Speech and Signal Processing (ICASSP)_, 2020, pp. 8069–8073.
+[59] zeroweight-ai, "ZeroTTS," Hugging Face model card. [Online]. Available: https://huggingface.co/zeroweight-ai/ZeroTTS (truy cập 19/11/2026).
 
-[60] Rhasspy, "Piper: A fast, local neural text to speech system," GitHub repository. [Online]. Available: https://github.com/rhasspy/piper (truy cập 19/11/2026; kho đã được lưu trữ, phát triển chuyển sang OHF-Voice/piper1-gpl).
+[60] Bộ Văn hoá, Thể thao và Du lịch, "Du lịch Việt Nam năm 2025: Dấu mốc bứt phá, khẳng định vị thế mới," 08/01/2026. [Online]. Available: https://bvhttdl.gov.vn/du-lich-viet-nam-nam-2025-dau-moc-but-pha-khang-dinh-vi-the-moi-20260108102401774.htm (truy cập 01/12/2026).
 
-[61] zeroweight-ai, "ZeroTTS," Hugging Face model card. [Online]. Available: https://huggingface.co/zeroweight-ai/ZeroTTS (truy cập 19/11/2026).
+[61] EF Education First, "EF English Proficiency Index: Vietnam fact sheet," Signum International AG, 2026. [Online]. Available: https://www.ef.com/assetscdn/WIBIwq6RdJvcD9bc8RMd/cefcom-epi-site/fact-sheets/2026/ef-epi-fact-sheet-vietnam-english.pdf (truy cập 01/12/2026).

@@ -38,9 +38,10 @@ thiết kế để định hướng chức năng, chưa được kiểm chứng 
 
 Hai số liệu chính thức cho thấy bối cảnh của các giả định trên. Năm 2025, Việt Nam đón khoảng 21,2 triệu lượt khách
 quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt và Hàn Quốc với
-khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [7]. Tiếng Trung là một trong ba ngôn ngữ của Chatofy. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
+khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [60]; tiếng Trung của nhóm khách đông nhất này là
+một trong ba ngôn ngữ Chatofy hỗ trợ. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
 EF EPI công bố năm 2026 xếp Việt Nam thứ 62 với 489 điểm, thuộc nhóm thấp, và kỹ năng nghe chỉ đạt 440 điểm, thuộc nhóm
-rất thấp [8]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
+rất thấp [61]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
 thấy nghe hiểu, đúng là kỹ năng mà một cuộc trò chuyện trực tiếp cần nhất, đang là điểm yếu.
 
 ### 3.1.3 Xác định các tác nhân

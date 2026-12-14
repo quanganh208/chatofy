@@ -111,23 +111,23 @@ từ. Âm thanh thường được biến đổi thành đặc trưng phổ Mel 
 qua một bộ mã hoá (_encoder_) mạng nơ-ron. Có ba họ kiến trúc giải mã phổ biến: transducer (kèm biến thể TDT), mã hoá–giải mã và
 không tự hồi quy.
 
-**Mô hình transducer (RNN-T).** Đề xuất bởi Graves [9], gồm bộ mã hoá âm thanh, mạng dự đoán (_prediction
+**Mô hình transducer (RNN-T).** Đề xuất bởi Graves [7], gồm bộ mã hoá âm thanh, mạng dự đoán (_prediction
 network_) mô hình hoá chuỗi token đã sinh, và mạng nối (_joint network_) kết hợp hai nguồn để dự đoán token tiếp
-theo hoặc ký hiệu rỗng. Transducer phù hợp với nhận dạng streaming và có độ trễ thấp. Zipformer [10] là
+theo hoặc ký hiệu rỗng. Transducer phù hợp với nhận dạng streaming và có độ trễ thấp. Zipformer [8] là
 một bộ mã hoá cho transducer, xử lý chuỗi ở nhiều tốc độ khung khác nhau theo cấu trúc giống U-Net để giảm chi phí
 tính toán. Chatofy dùng mô hình Zipformer 30 triệu tham số cho tiếng Việt.
 
 **Token-and-Duration Transducer (TDT).** Mở rộng của transducer: ngoài token, mô hình dự đoán thêm số khung cần bỏ
 qua, giúp giải mã nhanh hơn. Parakeet-TDT-0.6B-v2, mô hình Chatofy dùng cho tiếng Anh, kết hợp bộ mã hoá
-FastConformer [11] với bộ giải mã TDT [12], và tự sinh dấu câu, chữ hoa.
+FastConformer [9] với bộ giải mã TDT [10], và tự sinh dấu câu, chữ hoa.
 
-**Mô hình mã hoá–giải mã (encoder–decoder).** Whisper [13] là mô hình Transformer mã hoá–giải mã được
+**Mô hình mã hoá–giải mã (encoder–decoder).** Whisper [11] là mô hình Transformer mã hoá–giải mã được
 huấn luyện trên khoảng 680.000 giờ dữ liệu đa ngôn ngữ có giám sát yếu, đồng thời thực hiện nhiều tác vụ: nhận dạng,
 dịch sang tiếng Anh và nhận diện ngôn ngữ. Giải mã tự hồi quy của Whisper chậm trên CPU, nên Chatofy chỉ dùng phần
-xác suất ngôn ngữ của Whisper base để nhận diện ngôn ngữ. PhoWhisper [14] là Whisper được tinh chỉnh
+xác suất ngôn ngữ của Whisper base để nhận diện ngôn ngữ. PhoWhisper [12] là Whisper được tinh chỉnh
 cho tiếng Việt.
 
-**Mô hình không tự hồi quy.** Paraformer [15] dự đoán số token và sinh toàn bộ chuỗi trong một bước,
+**Mô hình không tự hồi quy.** Paraformer [13] dự đoán số token và sinh toàn bộ chuỗi trong một bước,
 nhanh hơn giải mã tự hồi quy. Chatofy dùng Paraformer cho tiếng Trung.
 
 **Giải mã và danh sách từ ưu tiên.** Giải mã tham lam (_greedy search_) chọn token có xác suất cao nhất ở mỗi bước;
@@ -145,7 +145,7 @@ $\text{RTF} = t_{\text{xử lý}} / t_{\text{âm thanh}}$.
 ### 1.3.2 Phát hiện giọng nói và phân lượt
 
 Bộ phát hiện giọng nói (_Voice Activity Detection_, VAD) phân loại mỗi khung âm thanh là có tiếng nói hay không.
-Cách đơn giản nhất là so biên độ căn quân phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [16] phân biệt
+Cách đơn giản nhất là so biên độ căn quân phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [14] phân biệt
 tốt hơn tiếng nói với nhạc và tiếng ồn.
 
 Từ đầu ra VAD, hệ thống xác định điểm kết thúc lượt: một lượt kết thúc khi im lặng kéo dài quá một khoảng chờ
@@ -156,7 +156,7 @@ dừng.
 ### 1.3.3 Nhận diện ngôn ngữ và nhận diện người nói
 
 **Nhận diện ngôn ngữ** (_Language Identification_, LID) xác định ngôn ngữ của một đoạn âm thanh. Có thể dùng mô hình
-chuyên dụng (như MMS-LID [17], AmberNet [18]), dùng xác suất ngôn ngữ của một mô hình ASR đa ngôn ngữ (như Whisper),
+chuyên dụng (như MMS-LID [15], AmberNet [16]), dùng xác suất ngôn ngữ của một mô hình ASR đa ngôn ngữ (như Whisper),
 hoặc cho nhiều bộ nhận dạng cùng chạy rồi so sánh độ tin cậy. Độ chính xác giảm mạnh với đoạn âm thanh ngắn, nên
 hệ thống thời gian thực phải cân bằng giữa hiển thị nhãn sớm và hiển thị nhãn đúng.
 
@@ -166,7 +166,7 @@ $a$ và $b$ được đo bằng cosine:
 
 $$\cos(a, b) = \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}$$
 
-Chatofy dùng CAM++ [19], một mạng xác minh người nói dựa trên mạng nơ-ron trễ thời gian (TDNN) với cơ chế che theo ngữ cảnh, sinh vector
+Chatofy dùng CAM++ [17], một mạng xác minh người nói dựa trên mạng nơ-ron trễ thời gian (TDNN) với cơ chế che theo ngữ cảnh, sinh vector
 192 chiều.
 
 ### 1.3.4 Tổng hợp tiếng nói
@@ -174,13 +174,13 @@ Chatofy dùng CAM++ [19], một mạng xác minh người nói dựa trên mạn
 Tổng hợp tiếng nói (_Text-to-Speech_, TTS) hiện đại gồm hai phần: mô hình âm học sinh biểu diễn trung gian (như phổ
 Mel) từ văn bản, và bộ tạo sóng âm (_vocoder_) chuyển biểu diễn đó thành tín hiệu. Nhiều mô hình mới gộp hai phần
 thành một. Kokoro-82M là mô hình 82 triệu tham số, giấy phép Apache-2.0, được Chatofy dùng cho tiếng Anh và tiếng
-Trung. VieNeu [20] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng; Chatofy dùng bản VieNeu v3
+Trung. VieNeu [18] là mô hình TTS tiếng Việt mã nguồn mở có API sinh âm thanh dạng luồng; Chatofy dùng bản VieNeu v3
 Turbo cho tiếng Việt.
 
 Ba chỉ số chính để đánh giá TTS:
 
 - **MOS** (_Mean Opinion Score_): người nghe chấm điểm từ 1 đến 5, lấy trung bình, theo khuyến nghị ITU-T P.800
-  [21].
+  [19].
 - **Độ dễ hiểu**: đưa âm thanh tổng hợp qua một mô hình ASR rồi đo WER so với văn bản gốc (_round-trip WER_).
 - **TTFA** (_time to first audio_): thời gian tới mẫu âm thanh đầu tiên. Với dạng luồng, cần xét thêm việc âm thanh
   có bị ngắt quãng không (_underrun_), tức tốc độ sinh có theo kịp tốc độ phát không.
@@ -193,11 +193,11 @@ cải thiện bằng lời nhắc (_prompt_) chứa ngữ cảnh hội thoại t
 chèn lệnh** (_prompt injection_), tức văn bản cần dịch là lời người dùng nên có thể chứa câu lệnh khiến mô hình làm
 theo thay vì dịch.
 
-**Đánh giá chất lượng dịch.** Các thước đo tự động truyền thống so bản dịch với bản tham chiếu: BLEU [22] dựa
-trên n-gram từ, chrF [23] dựa trên n-gram ký tự. COMET [24] dùng mô hình nơ-ron học từ điểm do người
-chấm; biến thể CometKiwi [25] không cần bản tham chiếu. Khung MQM (_Multidimensional Quality Metrics_)
-[26] phân loại từng lỗi theo loại và mức độ nghiêm trọng. Gần đây, nhiều nghiên cứu dùng chính LLM làm giám khảo
-(_LLM-as-a-judge_) [27]; cách này cần được hiệu chuẩn trên các lỗi biết trước để đảm bảo đáng tin.
+**Đánh giá chất lượng dịch.** Các thước đo tự động truyền thống so bản dịch với bản tham chiếu: BLEU [20] dựa
+trên n-gram từ, chrF [21] dựa trên n-gram ký tự. COMET [22] dùng mô hình nơ-ron học từ điểm do người
+chấm; biến thể CometKiwi [23] không cần bản tham chiếu. Khung MQM (_Multidimensional Quality Metrics_)
+[24] phân loại từng lỗi theo loại và mức độ nghiêm trọng. Gần đây, nhiều nghiên cứu dùng chính LLM làm giám khảo
+(_LLM-as-a-judge_) [25]; cách này cần được hiệu chuẩn trên các lỗi biết trước để đảm bảo đáng tin.
 
 ## 1.4 Công nghệ phát triển
 
@@ -206,13 +206,13 @@ chấm; biến thể CometKiwi [25] không cần bản tham chiếu. Khung MQM (
 Hệ thống dùng hai giao thức truyền thông thời gian thực: WebSocket cho luồng âm thanh, văn bản và bản dịch giữa client
 và máy chủ, và WebRTC cho hình ảnh, âm thanh của cuộc họp video.
 
-WebSocket [28] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
+WebSocket [26] cung cấp kênh truyền hai chiều, liên tục giữa client và máy chủ trên một kết nối TCP, được thiết lập
 bằng cách nâng cấp (_upgrade_) một yêu cầu HTTP. Chatofy dùng WebSocket để gửi khung âm thanh từ trang web, tiện ích hoặc
 ứng dụng di động lên máy chủ và nhận văn bản, bản dịch, âm thanh về.
 
-WebRTC [29] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
+WebRTC [27] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
 UDP. Hai bên trao đổi mô tả phiên (SDP) theo mô hình offer/answer qua một kênh báo hiệu riêng. Giao thức thiết lập kết nối
-ICE [30] tìm đường vượt qua bộ chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN
+ICE [28] tìm đường vượt qua bộ chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN
 (_Session Traversal Utilities for NAT_) cho biết, và cuối cùng là chuyển tiếp qua máy chủ TURN (_Traversal Using
 Relays around NAT_).
 
@@ -235,38 +235,38 @@ dụng di động chỉ trao đổi media với SFU qua WebRTC.
 
 Ứng dụng nguyên khối (_monolith_) gói mọi chức năng trong một tiến trình và triển khai một lần cho cả hệ thống. Kiến trúc
 microservice chia ứng dụng thành nhiều service nhỏ, mỗi service phụ trách một miền nghiệp vụ, chạy trong tiến trình riêng
-và giao tiếp với service khác qua mạng [31]. Mỗi service được build, triển khai và đặt lên máy chạy độc lập với các service
+và giao tiếp với service khác qua mạng [29]. Mỗi service được build, triển khai và đặt lên máy chạy độc lập với các service
 còn lại, nên lỗi hay việc nâng cấp một service không buộc dừng cả hệ thống. Cái giá là hệ thống trở thành hệ phân tán: lời
-gọi giữa các service có thể chậm hoặc thất bại, dữ liệu nằm ở nhiều nơi, và việc triển khai, giám sát phức tạp hơn [32].
+gọi giữa các service có thể chậm hoặc thất bại, dữ liệu nằm ở nhiều nơi, và việc triển khai, giám sát phức tạp hơn [30].
 Để phần lớn thao tác chỉ cần một service, ranh giới service thường được vạch theo dữ liệu mà mỗi miền nghiệp vụ sở
 hữu.
 
 **Mỗi service một cơ sở dữ liệu** (_database per service_) là mẫu thiết kế trong đó dữ liệu của một service chỉ được
-đọc và ghi qua chính service đó [33]. Mẫu này giữ các service tách rời nhau, nhưng giữa dữ liệu của hai service không còn
+đọc và ghi qua chính service đó [31]. Mẫu này giữ các service tách rời nhau, nhưng giữa dữ liệu của hai service không còn
 khoá ngoại hay giao dịch chung; tính nhất quán giữa chúng do tầng ứng dụng đảm bảo.
 
 **Giao tiếp giữa các service** có hai dạng. Giao tiếp đồng bộ (REST qua HTTP, hoặc gRPC) dùng khi bên gọi phải có câu trả
-lời mới làm tiếp được. Giao tiếp bất đồng bộ qua hàng đợi hoặc luồng sự kiện, ví dụ Redis Streams [34], dùng khi bên gửi
+lời mới làm tiếp được. Giao tiếp bất đồng bộ qua hàng đợi hoặc luồng sự kiện, ví dụ Redis Streams [32], dùng khi bên gửi
 không cần chờ: bên nhận đọc sự kiện theo nhịp của mình, và sự kiện vẫn được giữ lại nếu bên nhận tạm ngừng.
 
 ### 1.4.3 Container và điều phối bằng Kubernetes
 
-Container đóng gói một ứng dụng cùng các thư viện nó cần thành một image, chạy giống nhau trên mọi máy. Kubernetes [35]
+Container đóng gói một ứng dụng cùng các thư viện nó cần thành một image, chạy giống nhau trên mọi máy. Kubernetes [33]
 điều phối container trên một cụm nhiều máy (_node_). Đơn vị chạy nhỏ nhất là pod, gồm một hoặc vài container dùng chung
 mạng. Kubernetes đặt pod lên node theo tài nguyên còn trống và theo các ràng buộc như taint (node có taint từ chối mọi pod
 không khai báo chịu được taint đó), khởi động lại pod bị lỗi và thay dần pod cũ bằng phiên bản mới. Chính sách mạng
-(_NetworkPolicy_) quy định pod nào được gọi tới pod nào. K3s [36] là bản phân phối Kubernetes gọn nhẹ, đóng gói trong một
-tệp chạy, phù hợp với cụm nhỏ. Helm [37] gói các tệp cấu hình Kubernetes của một ứng dụng thành một chart có tham số; mỗi
+(_NetworkPolicy_) quy định pod nào được gọi tới pod nào. K3s [34] là bản phân phối Kubernetes gọn nhẹ, đóng gói trong một
+tệp chạy, phù hợp với cụm nhỏ. Helm [35] gói các tệp cấu hình Kubernetes của một ứng dụng thành một chart có tham số; mỗi
 lần cài hoặc nâng cấp tạo một bản phát hành (_release_) có thể quay lại bản trước.
 
-Khi các node nằm ở những mạng khác nhau, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [38] là giao thức mạng
+Khi các node nằm ở những mạng khác nhau, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [36] là giao thức mạng
 riêng ảo (VPN) mã hoá mọi gói tin giữa hai máy; Tailscale dựng mạng riêng giữa nhiều máy dựa trên WireGuard. Mục 4.1.3
 và 4.2.3 trình bày cách Chatofy áp dụng các khái niệm này.
 
 ### 1.4.4 Các công nghệ sử dụng
 
 Bảng 1.3 tóm tắt các công nghệ được dùng và lý do lựa chọn; chi tiết kỹ thuật tham khảo từ tài liệu chính thức
-của một số công nghệ chính [39]–[48].
+của một số công nghệ chính [37]–[46].
 
 **Bảng 1.3. Các công nghệ sử dụng**
 
@@ -284,12 +284,12 @@ của một số công nghệ chính [39]–[48].
 | Lưu trữ tệp                      | Cloudflare R2                                        | Ảnh đại diện, bản ghi âm hội thoại                                             |
 | Media họp video                  | Cloudflare Realtime SFU                              | Không cần tự vận hành máy chủ media |
 | Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime, gói vieneu                | Chạy mô hình STT, TTS, speaker embedding trên CPU                              |
-| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash, GPT-5.6 Sol, Gemini 3.7 Flash (qua Command Code) | Chất lượng tốt, chi phí thấp, dễ đổi nhà cung cấp |
+| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash, GPT-5.6 Sol, Gemini 3.7 Flash (qua Command Code) | Chọn bằng đo chất lượng và độ trễ (mục 2.3); đổi nhà cung cấp không phải sửa luồng dịch |
 | Thanh toán                       | Polar, SePay                                         | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)                 |
 | Triển khai                       | K3s, Helm, Tailscale, GitHub Actions                 | Cụm hai máy, triển khai từng service |
 | Kiểm thử                         | Vitest, Playwright, node:test, pytest                | Đơn vị, tích hợp và e2e trên trình duyệt thật |
 
-_Nguồn: nhóm tổng hợp từ tài liệu chính thức của một số công nghệ chính [39]–[48]._
+_Nguồn: nhóm tổng hợp từ tài liệu chính thức của một số công nghệ chính [37]–[46]._
 
 ## 1.5 Kết luận
 

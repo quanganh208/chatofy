@@ -11,9 +11,8 @@ tiếp, họp video và tiện ích Chrome, và trên ứng dụng di động (b
 - **Tiếng nói chạy cục bộ trên CPU:** đạt. Trên một câu thử, nhận dạng tiếng Việt cục bộ trả kết quả nhanh hơn dịch vụ đám
   mây khoảng 13 lần; trên hội thoại thật, bản chép cục bộ lệch 22,3% WER so với bản chép của dịch vụ đó (Bảng 2.2). Tổng
   hợp tiếng Việt dạng luồng phát âm thanh đầu tiên sau khoảng 0,2 s.
-- **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ trên tập phát lại (181/181 lượt trên production); trên
-  hội thoại thật vẫn có lượt tiếng Việt bị nhận thành tiếng Anh (mục
-  2.3.3). Đạt một phần ở khâu gán người nói (độ chính xác 0,945 trên âm thanh sạch, 0,910 với micro xa; mục 2.2.4).
+- **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ trên tập phát lại (181/181 lượt từ 1,5 s trên
+  production); trên hội thoại thật vẫn có lượt tiếng Việt bị nhận thành tiếng Anh (mục 2.3.3). Đạt một phần ở khâu gán người nói (độ chính xác 0,945 trên âm thanh sạch, 0,910 với micro xa; mục 2.2.4).
 - **Dùng chung luồng dịch:** đạt; họp video, tiện ích và ứng dụng di động dùng lại cùng luồng xử lý và package client.
   Tiện ích mới được kiểm bằng test e2e trên trang giả lập, chưa có số đo trên cuộc gọi Google Meet, Zoom hay Facebook thật.
 - **Thực nghiệm tái lập được:** đạt một phần. Các bộ đo trên dữ liệu công khai (nhận dạng, tổng hợp, nhận diện ngôn ngữ,
@@ -26,7 +25,8 @@ mất chức năng dịch.
 
 Về chất lượng dịch, 77,8% trong 162 lượt hội thoại thật không có lỗi nghiêm trọng theo giám khảo LLM, vượt mức 70% đặt ra
 (chưa có người bản ngữ chấm). Trong phép phát lại, hậu biên tập có ngữ cảnh giảm lỗi dịch nghiêm trọng chiều Việt → Anh
-từ 23,7% xuống 1,3%. Bài học rút ra là quyết định đúng thường đến từ việc đo đúng chỗ hơn là chọn mô hình mạnh hơn.
+từ 23,7% xuống 1,3%. Mức giảm này đến từ việc kiểm tra từng khâu (bước hậu biên tập chưa từng
+được truyền ngữ cảnh), không phải từ một mô hình mạnh hơn.
 
 ## 2. Hạn chế
 
@@ -46,7 +46,7 @@ từ 23,7% xuống 1,3%. Bài học rút ra là quyết định đúng thường
   nhiều người nói liên tục.
 - **Chưa kiểm chứng** họp giữa hai mạng khác nhau, tiếng vọng trên loa ngoài, tiện ích trên cuộc gọi thật, thử nghiệm
   với người dùng thật, và nguyên nhân hai lần rớt WebSocket trong lần đo 10 phút.
-- **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng (4/208 lần lược bỏ câu lệnh bị chèn; mục 2.3.4).
+- **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng (4/213 lần chạy lược bỏ câu lệnh bị chèn; mục 2.3.4).
 - **Bản ghi âm** nằm trong bucket đọc công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit.
 - **Phát hành:** ứng dụng di động chạy ở bản build phát triển; tiện ích Chrome chưa có trên Chrome Web Store.
 

@@ -432,3 +432,24 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
   17,5 cm (trước 15 cm); chữ in ra khoảng 6,8–6,9 pt, cả ba chạm bề rộng 15,5 cm. Có thể tốn thêm khoảng 1 trang.
 - Chưa làm: bản dựng cuối (sau khi rút Kết luận) chưa chạy được vì Word trên máy báo hết giấy phép; bản PDF/DOCX hiện có là
   91 trang. Ghi chú nguồn ảnh (comment HTML cuối Chương 4) còn dùng số hình cũ.
+
+## Vòng 31 (14/12/2026): dựng lại Word/PDF, quét văn phong AI và quét lỗi
+
+- Dựng lại `D22_Nhom10_DoAnTotNghiep.docx` và PDF (Word chạy lại được): 93 trang, 30/30 ảnh, 37 bảng; Kết luận trang
+  89–90, Tài liệu tham khảo từ trang 91. Bản trước (91 trang) vẫn là cấu trúc chương cũ.
+- Trích dẫn: [7] (Bộ VHTTDL) và [8] (EF EPI) chỉ được trích lần đầu ở mục 3.1.2, sau [9]–[61], trái quy tắc IEEE. Đánh
+  số lại: hai tài liệu này thành [60], [61], các tài liệu [9]–[61] lùi thành [7]–[59]; danh mục sắp lại. Kiểm tra: 61/61
+  tài liệu được trích, đúng thứ tự xuất hiện lần đầu, kể cả khoảng [4]–[6] và [37]–[46].
+- Văn phong AI (quét từ sáo ngữ, từ mở câu, nhãn đậm đứng riêng trên toàn bài, rồi đọc lại cả năm chương): rất ít. Sửa
+  câu chen ngang "Tiếng Trung là một trong ba ngôn ngữ của Chatofy." (3.1.2) thành mệnh đề nối với số liệu khách Trung
+  Quốc; câu châm ngôn "Bài học rút ra là quyết định đúng thường đến từ việc đo đúng chỗ…" (Kết luận) thành câu cụ thể về
+  bước hậu biên tập chưa được truyền ngữ cảnh; lý do chung chung "Chất lượng tốt, chi phí thấp…" ở Bảng 1.3 thành căn cứ
+  có tham chiếu mục 2.3.
+- Đúng đắn: Kết luận ghi "181/181 lượt" mà bỏ điều kiện "lượt từ 1,5 s" của mục 2.2.3; ghi "4/208" trong khi mục 2.3.4
+  chỉ có 213 lần chạy (5 lần nhà cung cấp không trả lời) — sửa thành 4/213. Bảng 4.9 "e2e trên Chromium 139" dễ đọc
+  thành phiên bản Chromium; ghi rõ 139 test e2e. Các số khác của Mở đầu và Kết luận khớp thân bài.
+- Danh mục chữ viết tắt thêm CI/CD (thay CI), IP, ORM, UML, URL, WAN.
+- Lỗi máy móc (theo đoạn, bỏ khối mã và comment): không còn ngoặc, dấu nháy, đậm/nghiêng lệch, lặp từ, khoảng trắng
+  thừa; không âm tiết hai dấu thanh; mọi tệp chuẩn NFC. Bảng 4.9 cộng đúng 8.775/28/0; Bảng 4.10: 7 đạt, 3 một phần,
+  2 chưa kiểm chứng, khớp mục 4.6. DOCX không còn TODO, lỗi trường hay ký hiệu Markdown.
+- Ghi chú nguồn ảnh cuối Chương 4 đổi sang số hình hiện tại (kèm tên tệp gốc).

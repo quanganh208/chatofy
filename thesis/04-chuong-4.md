@@ -472,7 +472,7 @@ nhận diện ngôn ngữ và khả năng chịu rớt kết nối; (5) kiểm t
 | `web`                                                              | 2.614       | 0      | 0     |
 | `api` (đơn vị)                                                     | 2.339       | 0      | 0     |
 | `api` e2e (không và có PostgreSQL: 105 + 319)                      | 424         | 12     | 0     |
-| `extension` (đơn vị 1.100, e2e trên Chromium 139)                  | 1.239       | 0      | 0     |
+| `extension` (1.100 test đơn vị, 139 test e2e trên Chromium)        | 1.239       | 0      | 0     |
 | `mobile`                                                           | 266         | 0      | 0     |
 | Sáu package dùng chung (realtime-client 626, ai-providers 426, types 256, ui 194, i18n 55, api-client 41) và script gốc (16) | 1.614 | 8 | 0 |
 | Realtime replay                                                    | 121         | 1      | 0     |
@@ -587,14 +587,15 @@ nhật văn bản tạm, riêng tư của bản ghi âm), và hai yêu cầu ch�
 nghiệm với người dùng.
 
 <!--
-Nguồn gốc ảnh chương 4 (cập nhật 03/12/2026):
-- 4.1, 4.12: chụp lại 04/12/2026 trên production (1440×900, sáng, tiếng Việt; 4.12 chụp mục Chung để không lộ email;
-  script ở bang-chung/doi-chieu-giao-dien-261203/).
-- 4.8, 4.9: chụp lại 03/12/2026 trên production (main df603891, 1440×900, camera giả, micro im lặng, mã cuộc họp làm mờ;
-  script ở bang-chung/doi-chieu-giao-dien-261203/).
-- 4.2: chụp lại 29/11/2026 trên production. 4.3, 4.7, 4.13: chụp lại 30/11/2026 trên production khi đối chiếu giao diện.
-- 4.4: production 30/11/2026, lần đo 10 phút (giọng tổng hợp tiếng Anh).
-- 4.5, 4.6, 4.10: production 28/11/2026 (tài khoản thử B22DCCN748); 4.10 khớp nhãn hiện tại.
-- 4.11: bộ test e2e tiện ích bản 0.7.1, 03/12/2026, dữ liệu mẫu.
-- 4.14–4.17: nhóm chụp trên iPhone, 01/12/2026.
+Nguồn gốc ảnh chương 4 (số hình theo bản hiện tại, cập nhật 14/12/2026; tên tệp trong anh/ giữ số cũ):
+- 4.3 (anh-4-1), 4.11 (anh-4-12): chụp lại 04/12/2026 trên production (1440×900, sáng, tiếng Việt; 4.11 chụp mục Chung
+  để không lộ email; script ở bang-chung/doi-chieu-giao-dien-261203/).
+- 4.8 (anh-4-9): chụp lại 03/12/2026 trên production (main df603891, 1440×900, camera giả, micro im lặng, mã cuộc họp
+  làm mờ; script ở bang-chung/doi-chieu-giao-dien-261203/).
+- 4.4 (anh-4-2): chụp lại 29/11/2026 trên production. 4.7 (anh-4-7), 4.12 (anh-4-13): chụp lại 30/11/2026 trên
+  production khi đối chiếu giao diện.
+- 4.5 (anh-4-4): production 30/11/2026, lần đo 10 phút (giọng tổng hợp tiếng Anh).
+- 4.6 (anh-4-6), 4.9 (anh-4-10): production 28/11/2026 (tài khoản thử B22DCCN748); 4.9 khớp nhãn hiện tại.
+- 4.10 (anh-4-11): bộ test e2e tiện ích bản 0.7.1, 03/12/2026, dữ liệu mẫu.
+- 4.13–4.16 (anh-4-14 đến anh-4-17): nhóm chụp trên iPhone, 30/11 và 01/12/2026.
 -->
