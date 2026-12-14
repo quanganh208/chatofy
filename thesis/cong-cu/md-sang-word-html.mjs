@@ -106,8 +106,8 @@ let chapter = 0; // số chương hiện tại, để đánh số công thức (
 let eqNo = 0;
 
 const isBlockStart = (l) => /^(#{1,3} |```|\||- |\$\$|!\[|---\s*$)/.test(l);
-// Dòng nguồn dưới hình/bảng: _Nguồn: ..._ (theo ghi chú Mẫu 9 của phụ lục).
-const NGUON = /^[_*]Nguồn: (.*)[_*]$/;
+// Dòng nguồn (chỉ khi hình/bảng lấy từ tài liệu ngoài) hoặc ghi chú dưới bảng: _Nguồn: ..._ / _Ghi chú: ..._
+const NGUON = /^[_*](Nguồn|Ghi chú): (.*)[_*]$/;
 const nextNonEmpty = (i) => {
   while (i < lines.length && !lines[i].trim()) i++;
   return lines[i] ?? '';
@@ -271,7 +271,7 @@ for (let i = 0; i < lines.length;) {
   }
   const nguon = text.match(NGUON);
   if (nguon) {
-    out.push(`<p class=Nguon>Nguồn: ${inline(nguon[1])}</p>`);
+    out.push(`<p class=Nguon>${nguon[1]}: ${inline(nguon[2])}</p>`);
     continue;
   }
   const cap = text.match(/^\*\*(Bảng \d+\.\d+\.)\s*(.*)\*\*$/);

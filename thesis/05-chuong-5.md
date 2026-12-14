@@ -20,8 +20,6 @@ kiểm thử hệ thống.
 
 ![Hình 5.1. Kiến trúc tổng thể của hệ thống Chatofy](hinh/hinh-2-5-kien-truc-tong-the.png)
 
-_Nguồn: nhóm thực hiện._
-
 Hình 5.1 thể hiện các thành phần của hệ thống. Mã nguồn là một monorepo (Turborepo + pnpm) gồm ba nhóm thư mục:
 `apps/` chứa bốn ứng dụng (`api` NestJS, `web` Next.js, `extension` Chrome Manifest V3, `mobile` Expo); `packages/`
 chứa thư viện dùng chung (`types` với hợp đồng zod, `api-client`, `ai-providers`, `realtime-client` cho thu âm, phân
@@ -62,8 +60,6 @@ kiến trúc microservice (mục 2.2.1); Bảng 5.1 liệt kê nơi chạy, modu
 | conference         | Đám mây  | `conference` (phòng họp, `/ws/conference`, điều khiển SFU, chat)          | conference (6)   |
 | realtime-translate | Tại chỗ  | `translate` (`POST /translate`, `/ws/translate`), `metering`              | Không có         |
 
-_Nguồn: nhóm thực hiện._
-
 **Ranh giới service** được vạch theo dữ liệu. Service identity giữ tài khoản, token và khoá ký; workspace giữ lịch sử hội
 thoại, biên bản, thư viện ngữ cảnh dịch và nhóm; billing giữ sổ cái credit, thanh toán và bản ghi chi phí gọi mô hình
 ngôn ngữ lớn; conference giữ phòng họp và kênh `/ws/conference`. Service realtime-translate không sở hữu bảng nào: nó chỉ xử lý
@@ -91,8 +87,6 @@ trình, các lời gọi giữa service được nối trực tiếp trong tiế
 | Redis stream        | workspace, conference, realtime-translate           | billing                        | `llm-call.recorded`: bản ghi mỗi lần gọi mô hình ngôn ngữ lớn (mô hình, độ trễ, số token) |
 | Redis stream        | identity                                            | realtime-translate, conference | `user.sessions.revoke`: đóng các socket mở trước thời điểm thu hồi phiên                   |
 
-_Nguồn: nhóm thực hiện._
-
 Lời gọi REST dùng cho việc mà bên gọi phải chờ; hợp đồng của chúng là schema zod trong `@chatofy/types`, giống API
 công khai. REST được chọn thay cho gRPC hay NATS vì chỉ có khoảng mười lời gọi nội bộ với lưu lượng thấp, và một
 lượt dịch chỉ giữ chỗ rồi quyết toán credit, không gọi service khác theo từng khung âm thanh. Hai sự kiện trong Bảng 5.2
@@ -114,8 +108,6 @@ Bảng 5.3 cho thấy ảnh hưởng của từng loại sự cố sau khi tách
 | Mạng Tailscale giữa hai máy  | Không mở được lượt dịch mới; lượt đang chạy dừng sau lần giữ chỗ credit kế tiếp; lệnh thu hồi phiên tới máy tại chỗ muộn; chức năng trên máy đám mây vẫn chạy |
 | Máy đám mây                  | Ngừng toàn hệ thống, vì máy này giữ cơ sở dữ liệu, cổng vào từ Internet và phần điều khiển của cụm K3s                                                |
 | identity không trả lời       | Các yêu cầu cần xác thực nhận 503 cho tới khi identity hoạt động lại                                                                                  |
-
-_Nguồn: nhóm thực hiện._
 
 Hai trường hợp đầu đã được diễn tập trước khi chuyển sang kiến trúc mới ngày 01/12/2026 (mục 5.5.5). Cái giá của kiến trúc này là chức năng dịch phụ thuộc
 cả hai nơi chạy, mỗi socket dịch thêm khoảng 35 ms đường mạng (Cloudflare → máy đám mây → máy tại chỗ), và việc vận
@@ -141,8 +133,6 @@ Bảng 5.4 cho biết mỗi thành phần AI chạy ở đâu và được servi
 | Tổng hợp tiếng nói             | VieNeu v3 Turbo (vi), Kokoro-82M (en, zh)                         | Sidecar `local-tts` (cổng 8003)       | realtime-translate (`TtsProvider`)                                             |
 | Dịch nháp, hậu biên tập        | DeepSeek V4 Flash, GPT-5.6 Sol qua Command Code; dự phòng DeepSeek | Đám mây                               | realtime-translate (`TranslationProvider`); conference khi dịch tin nhắn chat |
 | Tóm tắt biên bản               | Gemini 3.7 Flash qua Command Code; dự phòng Gemini                | Đám mây                               | workspace, conference (`SummarizationProvider`)                                |
-
-_Nguồn: nhóm thực hiện._
 
 **Đường đi của một lượt nói.** Package `realtime-client`, dùng chung cho web, tiện ích và ứng dụng di động, thu âm,
 chạy cổng lời nói và phân lượt ngay trên client, nên chỉ khung âm thanh có tiếng nói mới được gửi qua `/ws/translate`.
@@ -171,8 +161,6 @@ từ Moonshine sang Parakeet (mục 3.2.1), mà các client không phải thay �
 **Trong họp video**, giải pháp AI được dùng lại mà không thêm thành phần mới.
 
 ![Hình 5.2. Luồng media và dịch trong họp video](hinh/hinh-2-6-luong-hop-video.png)
-
-_Nguồn: nhóm thực hiện._
 
 Như Hình 5.2, service conference giữ khoá bí mật của Cloudflare và điều khiển SFU qua HTTPS; mỗi người tham gia có một
 phiên SFU để phát và một để nhận. Client nói chuyện với service conference qua `/ws/conference` và với SFU qua WebRTC.
@@ -208,8 +196,6 @@ Bảng 5.5 nối mỗi yêu cầu chức năng ở Bảng 4.2 với use case, k�
 | F18 | Mua credit (4.1)                   | 4.7      | billing (`credits`)                  | `/billing/*`, `/billing/webhooks/*`                  |
 | F19 | Dịch cuộc gọi qua tiện ích (4.1)   | 4.6      | identity, realtime-translate         | `/auth/extension/*`, `/ws/translate`                 |
 
-_Nguồn: nhóm thực hiện._
-
 Cột "Kịch bản" ghi số bảng kịch bản. Mọi yêu cầu đều có use case và phần thiết kế tương ứng; các yêu cầu không có
 kịch bản riêng là thao tác tạo, đọc, sửa, xoá đơn giản, đã được mô tả đủ qua endpoint.
 
@@ -231,8 +217,6 @@ của môi trường phát triển.
 | Bộ nhớ đệm                 | Redis (Docker)                                     |
 | Sidecar tiếng nói          | Python, quản lý bằng `uv`, chạy trong Docker       |
 | Máy phát triển và chạy thử | Intel Core i7-11700K, 8 nhân, 32 GB RAM, không GPU |
-
-_Nguồn: nhóm thực hiện._
 
 ### 5.2.2 Cài đặt hệ thống
 
@@ -260,8 +244,6 @@ Tunnel tới Traefik trên máy đám mây, nên không máy nào mở cổng ra
 | Phần cứng           | OCI A1 (arm64), 4 OCPU, 24 GB RAM, Singapore                                        | Intel Core i7-11700K (amd64), 32 GB RAM                         |
 | Pod                 | identity, workspace, billing, conference, web, PostgreSQL 16, Redis 8, cloudflared | realtime-translate, local-stt, local-tts                        |
 | Bộ nhớ đo 01/12     | Cả node dùng 2,8 GiB                                                                | local-stt 3,4 GiB, local-tts 1,9 GiB, realtime-translate 92 MiB |
-
-_Nguồn: nhóm thực hiện._
 
 Hai sidecar tiếng nói được cấp cố định 8,25 CPU logic (STT) và 6 CPU logic (TTS), với giới hạn bộ nhớ lần lượt 5 GiB
 và 4 GiB. i7-11700K có 8 nhân, 16 luồng; sau khi giữ lại 1,5 CPU cho hệ điều hành và K3s và 0,25 CPU cho
@@ -299,8 +281,6 @@ Ngoài CI, husky, commitlint và lint-staged kiểm tra thông điệp commit v�
 | Supply chain                 | Kiểm tra chuỗi cung ứng phụ thuộc                                                                           |
 | API image                    | Build image của một service và kiểm tra image chỉ chứa mã của service đó                                   |
 
-_Nguồn: nhóm thực hiện._
-
 ### 5.3.2 Quy trình triển khai liên tục
 
 Workflow `deploy-k8s.yml` chạy khi CI và workflow build image trên `main` đều thành công, và chỉ triển khai lại các
@@ -335,8 +315,6 @@ bên có mục Tiện ích.
 
 ![Hình 5.3. Trang giới thiệu](anh/anh-4-1-trang-gioi-thieu-cat.png) ![Hình 5.4. Trang đăng nhập](anh/anh-4-2-dang-nhap-cat.png)
 
-_Nguồn: nhóm chụp từ hệ thống Chatofy._
-
 Trang giới thiệu (Hình 5.3) trình bày sản phẩm, ba tình huống sử dụng và bảng giá; trang có dữ liệu có cấu trúc
 (JSON-LD), sitemap và tệp `llms.txt`. Trên trang đăng nhập (Hình 5.4), người dùng đăng nhập bằng email và mật khẩu
 hoặc tài khoản Google. Trên màn hình rộng, các trang tài khoản chia đôi: khung thương hiệu bên trái, biểu mẫu bên phải;
@@ -345,8 +323,6 @@ trên màn hình hẹp chỉ còn biểu mẫu. Trang đăng ký hiện yêu c�
 ### 5.4.2 Dịch hội thoại
 
 ![Hình 5.5. Trang dịch hai chiều trong lúc dịch](anh/anh-4-4-dich-hai-chieu.png)
-
-_Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 Hình 5.5 là trang dịch hai chiều, chụp trên production ở phút thứ hai của lần đo hội
 thoại 10 phút (mục 5.5.5); đầu vào là giọng tổng hợp tiếng Anh qua micro giả, còn văn bản, bản dịch và nhãn ngôn ngữ
@@ -363,8 +339,6 @@ chính thức khi lượt kết thúc. Bộ chọn ngôn ngữ nguồn có tuỳ
 
 ![Hình 5.6. Chi tiết một hội thoại hai chiều, thẻ Biên bản](anh/anh-4-6-chi-tiet-hoi-thoai-cat.png) ![Hình 5.7. Trang bảng thuật ngữ](anh/anh-4-7-thuat-ngu-cat.png)
 
-_Nguồn: nhóm chụp từ hệ thống Chatofy._
-
 Trang lịch sử tìm kiếm không phân biệt dấu (chuẩn hoá văn bản ở cả phía ghi và phía truy vấn, kết hợp chỉ mục
 trigram): ví dụ, từ khoá "ha noi" tìm ra cụm "ga tàu Hà Nội". Trang chi tiết có thẻ Bản chép lời (từng lượt
 kèm thời điểm, văn bản gốc và bản dịch) và thẻ Biên bản (Hình 5.6: tóm tắt, ý chính, quyết định, việc cần làm), cùng
@@ -375,11 +349,7 @@ thuật ngữ; khi bật, các mục được đưa vào lời nhắc dịch đ�
 
 ![Hình 5.8. Phòng họp](anh/anh-4-9-phong-hop.png)
 
-_Nguồn: nhóm chụp từ hệ thống Chatofy._
-
 ![Hình 5.9. Màn hình kết thúc cuộc họp kèm biên bản](anh/anh-4-10-ket-thuc-hop-cat.png "cao 9 cm")
-
-_Nguồn: nhóm chụp từ hệ thống Chatofy._
 
 Sảnh chờ cho xem trước camera kèm thanh mức âm micro, và chọn tên hiển thị, ngôn ngữ nói, micro, camera và
 giọng đọc bản dịch. Trong phòng họp (Hình 5.8), thanh trên có mã cuộc họp, mã QR để vào từ điện thoại, nút sao chép
@@ -393,8 +363,6 @@ màn hình này. Web và ứng dụng di động hiện chưa có nút gọi API
 ### 5.4.5 Tiện ích Chrome
 
 ![Hình 5.10. Khung dịch của tiện ích bản 0.7.1, dựng bằng bộ test e2e với dữ liệu mẫu](anh/anh-4-11-tien-ich-meet.png "cao 8 cm")
-
-_Nguồn: nhóm chụp từ bộ test e2e của tiện ích._
 
 Hình 5.10 do bộ test e2e của tiện ích chụp ngày 03/12/2026: bản build 0.7.1 nạp vào Chromium, khung dịch dựng trên một trang giả lập
 địa chỉ Google Meet với ba lượt hội thoại mẫu, giao diện tiếng Anh. Tiện ích thu âm thanh của tab cuộc gọi; khung dịch
@@ -414,8 +382,6 @@ ghi đè anh/anh-4-11-tien-ich-meet.png và bỏ câu giải thích về dữ li
 
 ![Hình 5.11. Hộp thoại cài đặt, mục Chung](anh/anh-4-12-cai-dat-cat.png) ![Hình 5.12. Hộp thoại cài đặt, mục Điểm và gói](anh/anh-4-13-credit-cat.png)
 
-_Nguồn: nhóm chụp từ hệ thống Chatofy._
-
 Cài đặt là một hộp thoại (Hình 5.11) chia ba nhóm: cá nhân (chung, dịch), không gian làm việc (nhóm, ngữ cảnh AI) và
 tài khoản (tài khoản, điểm và gói); giao diện tiếng Việt gọi credit là "điểm". Mục Chung (Hình 5.11) chọn chế độ màu
 sáng, tối hoặc theo hệ thống, chọn ngôn ngữ giao diện (cũng là ngôn ngữ của email Chatofy gửi) và đặt lại mọi tuỳ chọn
@@ -427,8 +393,6 @@ VietQR.
 ### 5.4.7 Ứng dụng di động
 
 ![Hình 5.13. Trang chủ của ứng dụng di động](anh/anh-4-14-di-dong-trang-chu.png) ![Hình 5.14. Dịch hai chiều trên ứng dụng di động](anh/anh-4-15-di-dong-dich.png) ![Hình 5.15. Thư viện: lịch sử hội thoại theo ngày](anh/anh-4-16-di-dong-thu-vien.png) ![Hình 5.16. Phòng họp trên ứng dụng di động](anh/anh-4-17-di-dong-phong-hop.png)
-
-_Nguồn: nhóm chụp trên ứng dụng Chatofy chạy trên iPhone._
 
 Hình 5.13–5.16 được chụp trên iPhone bằng bản build phát triển ngày 30/11 và 01/12/2026 (đã cắt thanh trạng thái, làm
 mờ mã cuộc họp), trước đợt đồng bộ giao diện ứng dụng di động với web ngày 05/12/2026; bố cục chung không đổi, còn
@@ -479,9 +443,7 @@ nhận diện ngôn ngữ và khả năng chịu rớt kết nối; (5) kiểm t
 | Sidecar STT, TTS (pytest: 58 + 100)                                | 158         | 7      | 0     |
 | **Tổng**                   | **8.775**   | **28** | **0** |
 
-_Nguồn: lần chạy CI 46696674932 trên GitHub Actions, ngày 01/12/2026._
-
-Bảng 5.9 tổng hợp số test của từng bộ. Cả 14 job của workflow CI đều thành công; lint và kiểm tra kiểu chạy sạch trên mọi
+Bảng 5.9 tổng hợp số test của từng bộ trong lần chạy CI 46696674932 trên GitHub Actions ngày 01/12/2026. Cả 14 job của workflow CI đều thành công; lint và kiểm tra kiểu chạy sạch trên mọi
 workspace. So với lần chạy ngày 29/11/2026 (8.215 test), số test tăng thêm 560, phần lớn ở tiện ích (từ 912 lên 1.100
 test đơn vị) và API (từ 2.125 lên 2.339 test đơn vị, từ 261 lên 319 test e2e trên PostgreSQL) khi API được tách thành
 năm service.
@@ -574,8 +536,6 @@ chứng hiện có; một yêu cầu chỉ được đánh giá "Đạt" khi có
 | Ba ngôn ngữ giao diện, ba độ rộng, tương phản AA | 90 lần tải trang công khai (ba ngôn ngữ) và 30 lần tải màn hình ứng dụng, ba độ rộng: không trang nào cuộn ngang; axe: 0 vi phạm tương phản trên 3.972 nút chữ (mục 5.5.5). Ứng dụng di động chưa đo                          | Đạt trên web                                |
 | 120 credit miễn phí mỗi tháng, chặn khi hết     | Đã triển khai sổ cái credit, đo theo giây, không mở lượt mới khi dưới 1 credit                                                                                                                                                                  | Đạt                                         |
 | Người dùng thử tự cài đặt và dùng không cần hỗ trợ | Chưa tổ chức thử nghiệm người dùng                                                                                                                                                                                                           | Chưa kiểm chứng                             |
-
-_Nguồn: nhóm tổng hợp từ các kết quả ở Chương 3 và Chương 5._
 
 ## 5.6 Kết luận chương
 

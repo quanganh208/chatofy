@@ -87,8 +87,7 @@ kèm ZoomMate hoặc gói Live Translation; tính năng hỗ trợ tiếng Anh, 
 | Biên bản tự động                      | Không            | Có (gói trả phí)      | Có (gói trả phí)       | Có                        |
 | Tự triển khai trên máy chủ riêng      | Không            | Không                 | Không                  | Có (phần tiếng nói)       |
 
-_Nguồn: nhóm tổng hợp từ thông tin công bố của các sản phẩm [4]–[6]; cột Google Translate, cùng hai dòng lưu lịch sử và
-biên bản tự động, theo dùng thử của nhóm._
+_Nguồn: tổng hợp từ [4]–[6]; cột Google Translate và hai dòng lưu lịch sử, biên bản tự động theo dùng thử của nhóm._
 
 Microsoft Translator (mục 1.2.2) không được đưa vào Bảng 1.1 vì hội thoại nhiều thiết bị chỉ còn tạo được từ ứng dụng di
 động [3] và chỉ phục vụ hội thoại mặt đối mặt, không dùng được cho họp trực tuyến hay cuộc gọi trên nền tảng khác. Với
@@ -136,8 +135,6 @@ Bảng 1.2 cho biết mỗi mục tiêu xuất phát từ thách thức hay kho�
 | Một luồng dịch cho ba tình huống                  | Mỗi sản phẩm chỉ phục vụ một tình huống (Bảng 1.1)                   | Mục 3.4.5, Chương 5     |
 | Thực nghiệm tái lập được                          | Số liệu công bố của mô hình không phản ánh phần cứng và dữ liệu thật | Chương 3                |
 | Người dùng tự cài đặt và sử dụng                  | Hệ thống hướng tới người dùng phổ thông, không có người hỗ trợ       | Bảng 5.10               |
-
-_Nguồn: nhóm thực hiện._
 
 ## 1.4 Kết luận chương
 
