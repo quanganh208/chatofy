@@ -84,10 +84,23 @@ function table(rows, cellClass = 'OBang') {
       .map((c) => c.trim());
   const head = cells(rows[0]);
   const body = rows.slice(2).map(cells);
-  const td = (c, tag) => `<${tag}><p class=${cellClass}>${inline(c) || '&nbsp;'}</p></${tag}>`;
+  // Ô có danh sách ("- a<br>• b"): mỗi ý một đoạn thụt treo, ý con "•" lùi sâu hơn.
+  const listItem = (t) => {
+    const indent = t.startsWith('• ') ? 0.95 : t.startsWith('- ') ? 0.3 : 0;
+    const style = indent ? ` style="margin-left:${indent}cm;text-indent:-0.23cm;margin-top:0;margin-bottom:0"` : '';
+    return `<p class=${cellClass}${style}>${inline(t)}</p>`;
+  };
+  const cell = (c) =>
+    c.startsWith('- ') && c.includes('<br>')
+      ? c.split('<br>').map(listItem).join('')
+      : `<p class=${cellClass}>${inline(c) || '&nbsp;'}</p>`;
+  // Bảng có ô danh sách (phân công nhiệm vụ): cột tên cố định 20%, nếu không Word tự nới cột này và làm rớt dòng.
+  const hasList = body.some((r) => r[1]?.startsWith('- ') && r[1].includes('<br>'));
+  const width = (col) => (hasList && head.length === 2 ? ` width="${col ? 80 : 20}%"` : '');
+  const td = (c, tag, col) => `<${tag}${width(col)}>${cell(c)}</${tag}>`;
   let html = '<table class=Bang border=1 cellspacing=0 cellpadding=0 width="100%">\n';
-  html += `<thead><tr>${head.map((c) => td(c, 'th')).join('')}</tr></thead>\n<tbody>\n`;
-  for (const r of body) html += `<tr>${r.map((c) => td(c, 'td')).join('')}</tr>\n`;
+  html += `<thead><tr>${head.map((c, col) => td(c, 'th', col)).join('')}</tr></thead>\n<tbody>\n`;
+  for (const r of body) html += `<tr>${r.map((c, col) => td(c, 'td', col)).join('')}</tr>\n`;
   return html + '</tbody></table>';
 }
 
