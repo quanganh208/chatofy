@@ -40,6 +40,8 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
 | Nguyễn Việt Tú | - Nghiên cứu giải pháp họp video: thử nghiệm mediasoup, đo sức chứa SFU, thiết kế đường đi của âm thanh dịch<br>- Phát triển họp video trên web: phòng họp, phụ đề và giọng dịch hai chiều, chat có dịch, tham gia bằng mã QR<br>- Phát triển bảng thuật ngữ và biên bản hội thoại bằng mô hình ngôn ngữ lớn<br>- Thiết kế lại giao diện web: trang giới thiệu, dịch, họp, lịch sử, thuật ngữ<br>- Phát triển họp video và giao diện năm thẻ trên ứng dụng di động<br>- Đánh giá chất lượng: phân loại lỗi dịch, bộ chấm MOS, kiểm thử chống chèn lệnh; kiểm thử và sửa lỗi<br>- Chuẩn bị và vẽ các sơ đồ; viết phần lớn báo cáo |
 | Nguyễn Mạc Quang Anh | - Thiết kế kiến trúc hệ thống, tách API thành năm service<br>- Phát triển luồng dịch thoại thời gian thực và các kỹ thuật giảm độ trễ<br>- Khảo sát, đo và chọn mô hình tiếng nói, nhận diện ngôn ngữ và người nói<br>- Phát triển API: xác thực, lịch sử, nhóm, credit và thanh toán<br>- Phát triển phần nền của web và ứng dụng di động, tiện ích Chrome<br>- Chuyển media họp video sang Cloudflare Realtime SFU; thiết lập CI/CD và cụm K3s<br>- Kiểm thử, sửa lỗi và tham gia viết báo cáo |
 
+**Link dự án:** https://github.com/quanganh208/chatofy
+
 ## NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ
 
 | TT  | SV thực hiện         | Thái độ tham gia | Mức hoàn thành CV | Kỹ năng giao tiếp | Kỹ năng hợp tác | Kỹ năng lãnh đạo |
