@@ -147,13 +147,8 @@ for (let i = 0; i < lines.length;) {
         chapter = Number(ch[1]);
         eqNo = 0;
       }
-      // Các danh mục chạy liền sau mục lục và sau nhau (không sang trang) để phần đầu gọn.
-      const continuous = text.startsWith('DANH MỤC');
-      const brk = continuous
-        ? ' style="margin-top:12pt"'
-        : out.length
-          ? ' style="page-break-before:always"'
-          : '';
+      // Mỗi phần cấp 1, kể cả mục lục và từng danh mục, bắt đầu ở một trang riêng.
+      const brk = out.length ? ' style="page-break-before:always"' : '';
       if (frontMatter) {
         // Lời cảm ơn, mục lục và các trang "DANH MỤC ..." được liệt kê trong mục lục (theo Mẫu 7), các trang khác thì không.
         const inToc = text.startsWith('DANH MỤC') || text === 'LỜI CẢM ƠN' || text === 'MỤC LỤC';

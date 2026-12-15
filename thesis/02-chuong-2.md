@@ -1,17 +1,12 @@
 # CHƯƠNG 2. CƠ SỞ LÝ THUYẾT
 
-Chương này trình bày cơ sở lý thuyết và các công nghệ dùng để xây dựng hệ thống Chatofy, chia thành bốn nhóm: công nghệ
-AI cho luồng dịch thoại (nhận dạng, tổng hợp tiếng nói, nhận diện ngôn ngữ và người nói, dịch máy và thư viện suy luận),
-công nghệ triển khai (kiến trúc microservice, container, Kubernetes, mạng riêng và CI/CD), công nghệ frontend (ứng
-dụng web, truyền thông thời gian thực trên trình duyệt, tiện ích Chrome và ứng dụng di động) và công nghệ backend
-(framework máy chủ, WebSocket, cơ sở dữ liệu, bộ nhớ đệm và lưu trữ tệp). Với mỗi công nghệ, chương nêu khái niệm, đặc
-điểm chính và cách Chatofy sử dụng; chi tiết thiết kế và cài đặt nằm ở Chương 4 và Chương 5.
+Chương này trình bày cơ sở lý thuyết và các công nghệ dùng để xây dựng Chatofy, chia thành bốn nhóm: công nghệ AI, công
+nghệ triển khai, công nghệ frontend và công nghệ backend. Với mỗi công nghệ, chương nêu khái niệm, đặc điểm chính và cách
+Chatofy sử dụng; chi tiết thiết kế và cài đặt nằm ở Chương 4 và Chương 5.
 
 ## 2.1. Công nghệ AI
 
-Mục này trình bày các kỹ thuật AI mà luồng dịch dạng tầng (mục 1.1.2) dựa vào: nhận dạng tiếng nói, phát hiện giọng
-nói và phân lượt, nhận diện ngôn ngữ và người nói, tổng hợp tiếng nói, dịch máy bằng mô hình ngôn ngữ lớn, cùng thư
-viện suy luận dùng để chạy các mô hình tiếng nói trên CPU.
+Mục này trình bày các kỹ thuật AI mà luồng dịch dạng tầng (mục 1.1.2) dựa vào, theo thứ tự xử lý trong luồng.
 
 ### 2.1.1. Nhận dạng tiếng nói
 
@@ -27,7 +22,7 @@ một bộ mã hoá cho transducer, xử lý chuỗi ở nhiều tốc độ khu
 tính toán. Chatofy dùng mô hình Zipformer 30 triệu tham số cho tiếng Việt.
 
 **Token-and-Duration Transducer (TDT).** Mở rộng của transducer: ngoài token, mô hình dự đoán thêm số khung cần bỏ
-qua, giúp giải mã nhanh hơn. Parakeet-TDT-0.6B-v2, mô hình Chatofy dùng cho tiếng Anh, kết hợp bộ mã hoá
+qua, giúp giải mã nhanh hơn. Parakeet-TDT-0.6B-v2, mô hình Chatofy dùng cho tiếng Anh, ghép bộ mã hoá
 FastConformer [9] với bộ giải mã TDT [10], và tự sinh dấu câu, chữ hoa.
 
 **Mô hình mã hoá–giải mã (encoder–decoder).** Whisper [11] là mô hình Transformer mã hoá–giải mã được
@@ -119,27 +114,23 @@ chọn từng mô hình bằng đo chất lượng và độ trễ được trì
 Mô hình học sâu thường được huấn luyện bằng PyTorch hay TensorFlow, nhưng khi đưa vào sản phẩm, việc kéo theo cả
 framework huấn luyện vừa nặng vừa chậm. ONNX (_Open Neural Network Exchange_) là định dạng mở biểu diễn mô hình dưới
 dạng đồ thị tính toán, độc lập với framework đã tạo ra nó. ONNX Runtime [29] là engine suy luận đa nền tảng cho định dạng
-này: nó tối ưu đồ thị (gộp các phép toán liền nhau, bỏ nút thừa) và chọn bộ thực thi phù hợp với phần cứng, nên cùng
-một tệp mô hình chạy được trên CPU amd64 lẫn arm64. Mô hình còn có thể được lượng tử hoá (_quantization_) từ số thực
-32 bit xuống số nguyên 8 bit (int8), giảm khoảng bốn lần kích thước và tăng tốc trên CPU, đổi lại một sai số nhỏ.
+này: nó tối ưu đồ thị và chọn bộ thực thi phù hợp với phần cứng, nên cùng một tệp mô hình chạy được trên CPU amd64 lẫn
+arm64. Mô hình còn có thể được lượng tử hoá (_quantization_) từ số thực 32 bit xuống số nguyên 8 bit (int8), giảm khoảng
+bốn lần kích thước và tăng tốc trên CPU, đổi lại một sai số nhỏ.
 
 sherpa-onnx [30] là thư viện mã nguồn mở của dự án k2-fsa, xây trên ONNX Runtime, gói sẵn các thành phần của một hệ
-thống tiếng nói: nhận dạng dạng luồng và không dạng luồng cho nhiều họ mô hình (transducer, Paraformer, Whisper…), phát
-hiện giọng nói, trích vector người nói, khôi phục dấu câu và tổng hợp tiếng nói, có API cho C++, Python và nhiều ngôn
-ngữ khác. Thư viện chạy hoàn toàn trên CPU, không cần PyTorch lúc chạy, và nhiều mô hình được phát hành sẵn ở định
-dạng ONNX, nên phù hợp với mục tiêu chạy phần tiếng nói trên máy không có GPU.
+thống tiếng nói: nhận dạng với nhiều họ mô hình (transducer, Paraformer, Whisper…), phát hiện giọng nói, trích vector
+người nói, khôi phục dấu câu và tổng hợp tiếng nói. Thư viện chạy hoàn toàn trên CPU, không cần PyTorch lúc chạy, nên phù
+hợp với mục tiêu chạy phần tiếng nói trên máy không có GPU.
 
-Chatofy dùng sherpa-onnx 1.13 trên ONNX Runtime 1.27 trong hai sidecar Python. Sidecar `local-stt` chạy ba mô hình
-nhận dạng, Silero VAD, CAM++ và mô hình dấu câu tiếng Trung qua sherpa-onnx, còn phần xác suất ngôn ngữ của Whisper và
-mô hình dấu câu tiếng Việt chạy trực tiếp trên ONNX Runtime. Sidecar `local-tts` chạy Kokoro-82M qua sherpa-onnx, còn
-VieNeu chạy bằng engine ONNX riêng của gói `vieneu`. Mỗi sidecar là một máy chủ HTTP nhỏ viết bằng FastAPI [31], một
-framework web Python dựa trên chuẩn ASGI, và được service realtime-translate gọi qua mạng nội bộ (Bảng 4.11).
+Chatofy dùng sherpa-onnx 1.13 trên ONNX Runtime 1.27 trong hai sidecar Python. Sidecar `local-stt` chạy các mô hình nhận
+dạng, nhận diện ngôn ngữ, đặc trưng giọng nói và dấu câu; sidecar `local-tts` chạy Kokoro-82M qua sherpa-onnx, còn VieNeu
+chạy bằng engine ONNX riêng của gói `vieneu`. Mỗi sidecar là một máy chủ HTTP nhỏ viết bằng FastAPI [31], một framework web
+Python dựa trên chuẩn ASGI, và được service realtime-translate gọi qua mạng nội bộ (Bảng 4.11).
 
 ## 2.2. Công nghệ triển khai
 
-Mục này trình bày các công nghệ dùng để chia hệ thống thành các phần độc lập, đóng gói, triển khai và vận hành chúng:
-kiến trúc microservice, container, Kubernetes và Helm, mạng riêng giữa các máy, và quy trình tích hợp, triển khai liên
-tục.
+Mục này trình bày các công nghệ dùng để chia hệ thống thành các phần độc lập, đóng gói, triển khai và vận hành chúng.
 
 ### 2.2.1. Kiến trúc microservice
 
@@ -159,7 +150,7 @@ khoá ngoại hay giao dịch chung; tính nhất quán giữa chúng do tầng 
 lời mới làm tiếp được. Giao tiếp bất đồng bộ qua hàng đợi hoặc luồng sự kiện, ví dụ Redis Streams [35], dùng khi bên gửi
 không cần chờ: bên nhận đọc sự kiện theo nhịp của mình, và sự kiện vẫn được giữ lại nếu bên nhận tạm ngừng.
 
-Bảng 2.1 so sánh hai kiến trúc theo các tiêu chí ảnh hưởng tới việc chọn kiến trúc cho Chatofy.
+Bảng 2.1 so sánh hai kiến trúc.
 
 **Bảng 2.1. So sánh kiến trúc nguyên khối và kiến trúc microservice**
 
@@ -174,11 +165,9 @@ Bảng 2.1 so sánh hai kiến trúc theo các tiêu chí ảnh hưởng tới v
 
 _Nguồn: tổng hợp từ [32]–[34]._
 
-Chatofy tách API NestJS thành năm service theo dữ liệu mỗi miền sở hữu: identity (tài khoản, token), workspace (lịch sử
-hội thoại, thuật ngữ, nhóm), billing (credit, thanh toán), conference (phòng họp) và realtime-translate (luồng dịch,
-không sở hữu bảng nào). Mỗi service dùng một schema PostgreSQL riêng; các service gọi nhau bằng REST khi cần câu trả lời
-và gửi sự kiện qua Redis Streams khi không cần chờ. Lý do chính của việc tách là đặt phần cần CPU (realtime-translate
-và hai sidecar tiếng nói) trên máy tại chỗ, tách khỏi phần phải chạy liên tục trên máy đám mây (mục 4.4.3).
+Chatofy tách API NestJS thành năm service theo dữ liệu mỗi miền sở hữu: identity, workspace, billing, conference và
+realtime-translate (mục 4.4.3). Lý do chính của việc tách là đặt phần cần CPU (realtime-translate và hai sidecar tiếng
+nói) trên máy tại chỗ, tách khỏi phần phải chạy liên tục trên máy đám mây.
 
 ### 2.2.2. Container và Docker
 
@@ -188,16 +177,13 @@ chủ và chỉ được cô lập về tiến trình, mạng, hệ thống tệ
 khởi động trong vài giây và tốn ít bộ nhớ hơn.
 
 Docker [36] là bộ công cụ phổ biến nhất để build và chạy container. Image được mô tả bằng một Dockerfile, mỗi lệnh tạo
-ra một lớp (_layer_) xếp chồng lên lớp trước; lớp không đổi được lấy lại từ bộ nhớ đệm nên build lại nhanh. Kỹ thuật
-build nhiều giai đoạn (_multi-stage build_) cài trình biên dịch và công cụ build ở các giai đoạn đầu, rồi chỉ chép sản
-phẩm cần chạy sang image cuối, nên image nhỏ và ít thành phần có thể bị tấn công. Một image có thể được build cho nhiều
-kiến trúc CPU (amd64, arm64) dưới cùng một tên, và máy chạy tự chọn bản phù hợp. Docker Compose mô tả nhiều container
-chạy cùng nhau (cổng, biến môi trường, ổ đĩa) trong một tệp YAML, thường dùng cho môi trường phát triển.
+ra một lớp (_layer_); lớp không đổi được lấy lại từ bộ nhớ đệm nên build lại nhanh. Kỹ thuật build nhiều giai đoạn
+(_multi-stage build_) chỉ chép sản phẩm cần chạy sang image cuối, nên image nhỏ và ít thành phần có thể bị tấn công. Một
+image có thể được build cho nhiều kiến trúc CPU (amd64, arm64) dưới cùng một tên. Docker Compose mô tả nhiều container
+chạy cùng nhau trong một tệp YAML, thường dùng cho môi trường phát triển.
 
-Trong Chatofy, Dockerfile của API dùng build nhiều giai đoạn để mỗi service ra một image riêng chỉ chứa mã của service
-đó (khoảng 185 MB), build cho cả amd64 và arm64 vì hai máy của cụm khác kiến trúc. Hai sidecar tiếng nói cũng có image
-riêng; trọng số mô hình không đóng vào image mà được gắn vào lúc chạy ở chế độ chỉ đọc. Khi phát triển, PostgreSQL,
-Redis và hai sidecar chạy bằng Docker Compose (mục 5.1.1).
+Trong Chatofy, mỗi service của API và mỗi sidecar có một image riêng; image của API được build cho cả amd64 và arm64 vì
+hai máy của cụm khác kiến trúc. Khi phát triển, PostgreSQL, Redis và hai sidecar chạy bằng Docker Compose (mục 5.1.1).
 
 ### 2.2.3. Kubernetes và K3s
 
@@ -209,67 +195,46 @@ viết bằng YAML; các bộ điều khiển liên tục so sánh và đưa tr�
 
 Các đối tượng chính gồm: **pod**, đơn vị chạy nhỏ nhất, gồm một hoặc vài container dùng chung mạng; **Deployment**, giữ
 đúng số bản sao của một pod và thay dần pod cũ bằng phiên bản mới (_rolling update_); **Service**, cấp cho một nhóm pod
-một địa chỉ ổn định trong cụm; **Ingress**, định tuyến yêu cầu HTTP từ ngoài cụm vào Service; **ConfigMap** và
-**Secret**, chứa cấu hình và dữ liệu bí mật; và **PersistentVolume**, ổ lưu trữ bền vững cho cơ sở dữ liệu. Bộ lập lịch
-đặt pod lên node theo tài nguyên pod yêu cầu và giới hạn (_requests_, _limits_), cùng các ràng buộc như taint: node có
-taint từ chối mọi pod không khai báo chịu được taint đó. Chính sách mạng (_NetworkPolicy_) quy định pod nào được gọi tới
-pod nào; khi đặt chính sách chặn mặc định, chỉ các cặp gọi được khai báo mới thông.
+một địa chỉ ổn định; **Ingress**, định tuyến yêu cầu HTTP từ ngoài cụm vào; **ConfigMap** và **Secret**, chứa cấu hình và
+dữ liệu bí mật; và **PersistentVolume**, ổ lưu trữ bền vững. Bộ lập lịch đặt pod lên node theo tài nguyên yêu cầu và các
+ràng buộc như taint: node có taint từ chối mọi pod không khai báo chịu được taint đó. Chính sách mạng (_NetworkPolicy_)
+quy định pod nào được gọi tới pod nào.
 
 K3s [38] là bản phân phối Kubernetes được chứng nhận, gọn nhẹ, đóng gói trong một tệp chạy, dùng ít bộ nhớ, chạy được
 trên arm64 và kèm sẵn Traefik làm ingress, phù hợp với cụm nhỏ vài máy.
 
-Production của Chatofy là một cụm K3s gồm hai node: máy đám mây chạy bốn service, web, PostgreSQL và Redis; máy tại chỗ
-chạy realtime-translate và hai sidecar tiếng nói. Máy tại chỗ có taint `site=onprem:NoSchedule` nên chỉ nhận pod của
-đường tiếng nói; mạng giữa các pod chặn mặc định, chỉ mở cho đúng cặp gọi; mỗi pod có giới hạn CPU và bộ nhớ (mục
-5.1.3).
+Production của Chatofy là một cụm K3s gồm hai node, một máy đám mây và một máy tại chỗ (mục 5.1.3).
 
 ### 2.2.4. Helm
 
-Một ứng dụng trên Kubernetes cần nhiều tệp cấu hình (Deployment, Service, NetworkPolicy, Secret…) gần như giống nhau
-giữa các service và các môi trường, chỉ khác vài giá trị như tên image hay giới hạn tài nguyên. Helm [39] là trình quản
-lý gói cho Kubernetes: nó gói các tệp này thành một chart gồm các mẫu (_template_) và một tệp giá trị (`values.yaml`);
-khi cài, Helm thay giá trị vào mẫu để sinh cấu hình cuối cùng. Mỗi lần cài hoặc nâng cấp tạo một bản phát hành
-(_release_) có số thứ tự, nên có thể quay lại bản trước bằng một lệnh. Helm còn hỗ trợ hook, tức các job chạy ở một thời
-điểm xác định trong vòng đời của bản phát hành, ví dụ chạy migration cơ sở dữ liệu trước khi nâng cấp ứng dụng.
-
-Trong Chatofy, mỗi service là một bản phát hành Helm riêng với image ghim theo commit. Hook `chatofy-migrate` chạy
-migration của service trước khi nâng cấp, và khi bản mới lỗi, script `rollback-service.sh` quay service đó về bản phát
-hành trước (mục 5.2.2).
+Một ứng dụng trên Kubernetes cần nhiều tệp cấu hình gần như giống nhau giữa các service và các môi trường. Helm [39] là
+trình quản lý gói cho Kubernetes: nó gói các tệp này thành một chart gồm các mẫu (_template_) và một tệp giá trị
+(`values.yaml`), rồi thay giá trị vào mẫu khi cài. Mỗi lần cài hoặc nâng cấp tạo một bản phát hành (_release_) có số thứ
+tự, nên có thể quay lại bản trước bằng một lệnh. Hook của Helm chạy một job ở thời điểm xác định, ví dụ migration cơ sở dữ
+liệu trước khi nâng cấp. Trong Chatofy, mỗi service là một bản phát hành Helm riêng (mục 5.2.2).
 
 ### 2.2.5. Mạng riêng và cổng vào: WireGuard, Tailscale và Cloudflare Tunnel
 
 Khi các node của một cụm nằm ở những mạng khác nhau, ví dụ một máy trên đám mây và một máy sau bộ chuyển đổi địa chỉ
 mạng (NAT) của mạng gia đình, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [40] là giao thức mạng riêng ảo (VPN)
-mã hoá mọi gói tin giữa hai máy bằng các thuật toán mật mã hiện đại (Curve25519, ChaCha20-Poly1305); mã nguồn chỉ vài
-nghìn dòng nên dễ kiểm tra, và có bản cài trong nhân Linux nên nhanh. Tailscale [41] dựng mạng riêng giữa nhiều máy dựa
-trên WireGuard: tự phân phối khoá, tự tìm đường vượt NAT và cấp cho mỗi máy một địa chỉ cố định trong mạng riêng, nên
-không phải mở cổng trên router.
+mã hoá mọi gói tin giữa hai máy, gọn và nhanh nhờ có bản cài trong nhân Linux. Tailscale [41] dựng mạng riêng giữa nhiều
+máy dựa trên WireGuard: tự phân phối khoá, tự tìm đường vượt NAT và cấp cho mỗi máy một địa chỉ cố định, nên không phải mở
+cổng trên router.
 
-Chiều còn lại là đưa người dùng từ Internet vào hệ thống. Cách truyền thống là mở cổng 443 trên máy chủ, để lộ địa chỉ
-IP của máy ra ngoài. Cloudflare Tunnel [42] đảo chiều kết nối: tiến trình `cloudflared` trong hệ thống chủ động mở kết
-nối ra mạng của Cloudflare, và yêu cầu của người dùng đi từ Cloudflare vào qua kết nối đó. Máy chủ không cần mở cổng nào
-ra ngoài, đồng thời được Cloudflare cấp chứng chỉ TLS và lọc lưu lượng tấn công trước khi tới hệ thống.
-
-Trong Chatofy, hai node của cụm K3s nối với nhau qua Tailscale, còn mọi yêu cầu từ Internet đi qua Cloudflare Tunnel tới
-Traefik trên máy đám mây, nên không máy nào mở cổng ra ngoài (mục 5.1.3).
+Để đưa người dùng từ Internet vào hệ thống, cách truyền thống là mở cổng 443 trên máy chủ, để lộ địa chỉ IP của máy.
+Cloudflare Tunnel [42] đảo chiều kết nối: tiến trình `cloudflared` trong hệ thống chủ động mở kết nối ra mạng của
+Cloudflare, và yêu cầu của người dùng đi vào qua kết nối đó. Trong Chatofy, hai node của cụm nối với nhau qua Tailscale,
+còn mọi yêu cầu từ Internet đi qua Cloudflare Tunnel, nên không máy nào mở cổng ra ngoài.
 
 ### 2.2.6. Tích hợp và triển khai liên tục với GitHub Actions
 
 Tích hợp liên tục (_Continuous Integration_, CI) là thực hành tự động build và kiểm thử mỗi thay đổi mã ngay khi được
 đẩy lên, để lỗi được phát hiện sớm thay vì tích tụ tới lúc phát hành. Triển khai liên tục (_Continuous Deployment_, CD)
 tự động đưa bản đã qua kiểm thử lên môi trường chạy thật. GitHub Actions [43] là nền tảng CI/CD tích hợp trong GitHub.
-Mỗi workflow là một tệp YAML trong thư mục `.github/workflows`, được kích hoạt bởi một sự kiện như đẩy mã, mở pull
-request hay một workflow khác chạy xong. Workflow gồm các job chạy song song hoặc nối tiếp trên máy chạy (_runner_); mỗi
-job gồm các bước, là lệnh shell hoặc action dựng sẵn. Secret của kho mã được đưa vào job dưới dạng biến môi trường và
-được che trong log.
-
-Trong monorepo, chạy lại mọi kiểm thử cho mỗi thay đổi rất tốn thời gian. Turborepo lưu đệm kết quả build và kiểm thử
-theo nội dung đầu vào của từng package, nên phần không đổi không phải chạy lại; CI còn xác định phần mã thay đổi để bỏ
-qua các job không liên quan.
-
-Chatofy có sáu workflow: `ci.yml` chạy lint, kiểm tra kiểu, kiểm thử và build (Bảng 5.3); `images.yml` build image cho
-hai kiến trúc; `helm.yml` kiểm tra các chart; `deploy-k8s.yml` triển khai các service có thay đổi; `extension-release.yml`
-phát hành tiện ích; và `main-failure-alert.yml` cảnh báo khi nhánh `main` lỗi (mục 5.2).
+Mỗi workflow là một tệp YAML được kích hoạt bởi một sự kiện như đẩy mã, mở pull request hay một workflow khác chạy xong,
+gồm các job chạy song song hoặc nối tiếp trên máy chạy (_runner_). Trong monorepo, Turborepo lưu đệm kết quả build và kiểm
+thử theo nội dung đầu vào của từng package, nên phần không đổi không phải chạy lại. Chatofy dùng các workflow để kiểm tra
+mã, build image, triển khai các service có thay đổi và phát hành tiện ích (mục 5.2).
 
 ## 2.3. Công nghệ Frontend
 
@@ -282,36 +247,31 @@ ngôn ngữ (`i18n`) (mục 4.4.1).
 
 React [44] là thư viện JavaScript xây dựng giao diện theo component. Giao diện được chia thành các component nhỏ, mỗi
 component là một hàm nhận dữ liệu đầu vào (_props_) và trả về mô tả giao diện. Khi trạng thái (_state_) thay đổi, React
-tính lại phần giao diện bị ảnh hưởng, so với bản trước và chỉ cập nhật những nút DOM thực sự khác. Hook (`useState`,
-`useEffect`…) cho phép component giữ trạng thái và xử lý tác dụng phụ như mở kết nối WebSocket hay xin quyền dùng micro.
-React 19 bổ sung React Server Components, cho phép một phần component chạy trên máy chủ và chỉ gửi kết quả xuống trình
-duyệt.
+tính lại phần giao diện bị ảnh hưởng, so với bản trước và chỉ cập nhật những nút DOM thực sự khác. Hook (`useState`, `useEffect`…) cho phép component giữ trạng thái và xử lý tác dụng phụ như mở kết nối WebSocket hay xin
+quyền dùng micro.
 
 Next.js [45] là framework React cho ứng dụng web đầy đủ. App Router của Next.js tổ chức trang theo cấu trúc thư mục và
 hỗ trợ kết xuất phía máy chủ (_Server-Side Rendering_, SSR) cũng như sinh trang tĩnh, nên trang công khai có sẵn nội dung
-HTML ngay khi tải, tốt cho tốc độ hiển thị đầu tiên và cho công cụ tìm kiếm. Route handler cho phép viết endpoint phía
-máy chủ ngay trong ứng dụng web; Next.js còn tự chia nhỏ mã theo trang và tối ưu việc tải ảnh, phông chữ.
+HTML ngay khi tải, tốt cho tốc độ hiển thị đầu tiên và cho công cụ tìm kiếm.
 
 Ứng dụng web của Chatofy dùng Next.js 16 với React 19. Các trang giới thiệu, đăng ký và đăng nhập được kết xuất phía máy
 chủ; các màn hình ứng dụng (dịch hội thoại, lịch sử, thuật ngữ, họp video) là component phía client, gọi API qua REST và
-WebSocket. Phiên đăng nhập trên web do Auth.js quản lý như một lớp mỏng phía trên API, giữ token trong cookie của máy
-chủ web thay vì trong bộ nhớ trình duyệt.
+WebSocket. Phiên đăng nhập trên web do Auth.js quản lý, giữ token trong cookie của máy chủ web thay vì trong bộ nhớ trình
+duyệt.
 
 ### 2.3.2. Tailwind CSS và shadcn/ui
 
 Tailwind CSS [46] là framework CSS theo hướng tiện ích (_utility-first_): thay vì viết lớp CSS riêng cho từng thành phần,
 giao diện được tạo bằng cách ghép các lớp nhỏ có sẵn, mỗi lớp ứng với một thuộc tính, như `flex`, `p-4` hay `text-sm`.
 Màu sắc, khoảng cách và cỡ chữ được định nghĩa tập trung thành các biến thiết kế (_design token_), nên giao diện nhất
-quán và đổi được giữa chế độ sáng, tối. Tiền tố như `md:` hay `dark:` áp dụng lớp theo độ rộng màn hình hay chế độ màu,
-và khi build, Tailwind chỉ sinh các lớp thực sự được dùng nên tệp CSS nhỏ.
+quán và đổi được giữa chế độ sáng, tối. Khi build, Tailwind chỉ sinh các lớp thực sự được dùng nên tệp CSS nhỏ.
 
 shadcn/ui [47] không phải thư viện cài dưới dạng gói phụ thuộc mà là bộ mã nguồn component (nút, hộp thoại, menu, thông
 báo…) được chép thẳng vào dự án để tuỳ biến. Các component xây trên Radix UI, vốn đã xử lý sẵn thao tác bằng bàn phím,
 quản lý focus và thuộc tính ARIA cho trình đọc màn hình, rồi được tạo kiểu bằng Tailwind.
 
 Chatofy dùng Tailwind CSS 4 và các component theo shadcn/ui đặt trong package `ui`, dùng chung cho web và tiện ích; ứng
-dụng di động dùng NativeWind để viết cùng kiểu lớp Tailwind trên React Native. Các quy tắc thiết kế như số nút nhấn mạnh
-trên mỗi màn hình và độ tương phản tối thiểu được kiểm tra tự động (mục 5.4.3).
+dụng di động dùng NativeWind để viết cùng kiểu lớp Tailwind trên React Native.
 
 ### 2.3.3. WebRTC và mô hình kết nối cuộc họp
 
@@ -322,8 +282,7 @@ hình offer/answer qua một kênh báo hiệu do ứng dụng tự dựng. Giao
 chuyển đổi địa chỉ mạng (NAT): thử địa chỉ cục bộ, địa chỉ công khai do máy chủ STUN (_Session Traversal Utilities for
 NAT_) cho biết, và cuối cùng là chuyển tiếp qua máy chủ TURN (_Traversal Using Relays around NAT_).
 
-**Mô hình kết nối cho cuộc họp nhiều người.** Một cuộc họp nhiều người có thể tổ chức theo ba mô hình kết nối, so sánh
-trong Bảng 2.2.
+Một cuộc họp nhiều người có thể tổ chức theo ba mô hình kết nối, so sánh trong Bảng 2.2.
 
 **Bảng 2.2. So sánh các mô hình kết nối cuộc họp**
 
@@ -334,10 +293,8 @@ trong Bảng 2.2.
 | SFU           | Máy chủ chuyển tiếp chọn lọc các luồng, không giải mã    | Nhẹ cho máy chủ, độ trễ thấp, mở rộng tốt | Mỗi người nhận nhiều luồng                                   |
 
 Trong ba mô hình ở Bảng 2.2, Chatofy dùng SFU do Cloudflare Realtime [50] cung cấp, vì SFU nhẹ và trễ thấp, còn dùng dịch
-vụ có sẵn thì nhóm không phải tự vận hành máy chủ media. Ứng dụng điều khiển SFU qua API HTTPS: mỗi người tham gia có một
-phiên, đẩy track âm thanh, hình ảnh của mình lên và kéo track của người khác về. API của Chatofy giữ khoá bí mật và gọi
-SFU thay cho client; trình duyệt (qua WebRTC) và ứng dụng di động (qua thư viện `react-native-webrtc`) chỉ trao đổi media
-với SFU.
+vụ có sẵn thì nhóm không phải tự vận hành máy chủ media. API của Chatofy giữ khoá bí mật và điều khiển SFU qua HTTPS; trình
+duyệt và ứng dụng di động (qua `react-native-webrtc`) chỉ trao đổi media với SFU.
 
 ### 2.3.4. Tiện ích Chrome Manifest V3 và WXT
 
@@ -351,9 +308,8 @@ trang đang mở.
 WXT [52] là framework phát triển tiện ích: tự sinh manifest từ cấu trúc thư mục các điểm vào (_entrypoint_), hỗ trợ
 TypeScript và React, nạp lại tự động khi phát triển, và đóng gói tiện ích cho nhiều trình duyệt.
 
-Tiện ích của Chatofy dùng WXT với React 19 và Tailwind CSS 4. Khi người dùng bấm vào tiện ích trên tab Google Meet, Zoom
-hoặc Facebook, tiện ích lấy âm thanh của tab bằng `tabCapture`, xử lý trong tài liệu ẩn và gửi lên cùng kênh
-`/ws/translate` với ứng dụng web; bản dịch hiện trong một khung nổi trên trang cuộc gọi (mục 5.3.5).
+Tiện ích của Chatofy lấy âm thanh của tab Google Meet, Zoom hoặc Facebook bằng `tabCapture`, xử lý trong tài liệu ẩn và gửi
+lên cùng kênh `/ws/translate` với ứng dụng web; bản dịch hiện trong một khung nổi trên trang cuộc gọi (mục 5.3.5).
 
 ### 2.3.5. Expo và React Native
 
@@ -364,10 +320,8 @@ micro, camera và bộ nhớ an toàn của thiết bị; Expo Router định tu
 build phát triển (_development build_) cho phép dùng thư viện có mã gốc như WebRTC; và dịch vụ EAS build, ký ứng dụng
 trên đám mây.
 
-Ứng dụng di động của Chatofy dùng Expo SDK 58 (React Native 0.88), với Expo Router để định tuyến, NativeWind để tạo kiểu,
-TanStack Query để lấy và lưu đệm dữ liệu từ API, `react-native-webrtc` cho họp video và bộ nhớ an toàn của thiết bị để
-giữ phiên đăng nhập. Ứng dụng dùng lại các package `types`, `api-client`, `realtime-client` và `i18n` của web, và được
-build trên EAS với hồ sơ phát triển (mục 5.2.2).
+Ứng dụng di động của Chatofy dùng Expo SDK 58 (React Native 0.88), với TanStack Query để lấy và lưu đệm dữ liệu từ API và
+`react-native-webrtc` cho họp video, và dùng lại các package `types`, `api-client`, `realtime-client` và `i18n` của web.
 
 ## 2.4. Công nghệ Backend
 
@@ -381,13 +335,11 @@ module; mỗi module gom các controller (nhận yêu cầu HTTP), provider (x�
 của một miền nghiệp vụ. Cơ chế tiêm phụ thuộc (_dependency injection_) tự tạo và nối các đối tượng, nên một thành phần
 chỉ phụ thuộc vào giao diện của thành phần khác và dễ được thay bằng bản giả khi kiểm thử. Mỗi yêu cầu đi qua một chuỗi
 thành phần có thể tái sử dụng: guard kiểm tra quyền truy cập, pipe kiểm tra và chuyển đổi dữ liệu đầu vào, interceptor
-xử lý trước và sau handler, và exception filter chuyển lỗi thành phản hồi thống nhất. NestJS chạy trên Express hoặc
-Fastify và có sẵn module cho WebSocket, giới hạn tần suất yêu cầu và sinh tài liệu OpenAPI.
+xử lý trước và sau handler, và exception filter chuyển lỗi thành phản hồi thống nhất.
 
-Chatofy dùng NestJS 12 trên Express. Mỗi trong năm service là một module gốc có điểm khởi chạy riêng (mục 4.4.3). Dữ liệu
+Chatofy dùng NestJS 12 trên Express; mỗi trong năm service là một module gốc có điểm khởi chạy riêng (mục 4.4.3). Dữ liệu
 đầu vào được kiểm tra bằng schema zod: cùng một schema trong package `types` vừa kiểm tra yêu cầu ở API, vừa sinh kiểu
-TypeScript cho client và tài liệu OpenAPI. Guard xác thực token truy cập, module giới hạn tần suất chặn yêu cầu dồn dập,
-và mật khẩu được băm bằng Argon2 (mục 4.5.4).
+TypeScript cho client và tài liệu OpenAPI.
 
 ### 2.4.2. WebSocket
 
@@ -415,22 +367,19 @@ Prisma [58] là ORM cho TypeScript. Mô hình dữ liệu được khai báo tro
 có kiểu đầy đủ, nên truy vấn sai tên cột hay sai kiểu bị phát hiện ngay khi biên dịch. Prisma Migrate sinh tệp migration
 SQL từ mỗi thay đổi của mô hình và áp dụng chúng theo thứ tự lên cơ sở dữ liệu.
 
-Chatofy dùng PostgreSQL 16 với bốn schema identity, workspace, billing và conference theo mẫu mỗi service một cơ sở dữ
-liệu (mục 2.2.1): mỗi service đăng nhập bằng vai trò riêng, chỉ sở hữu bảng trong schema của mình, và có Prisma client
-cùng chuỗi migration riêng. Chỉ mục trigram phục vụ tìm kiếm lịch sử hội thoại (mục 4.5.2).
+Chatofy dùng PostgreSQL 16 với bốn schema theo mẫu mỗi service một cơ sở dữ liệu (mục 2.2.1); mỗi service có vai trò đăng
+nhập, Prisma client và chuỗi migration riêng (mục 4.5.2).
 
 ### 2.4.4. Redis
 
 Redis là kho dữ liệu khoá–giá trị lưu trong bộ nhớ, đọc ghi với độ trễ dưới một mili giây. Ngoài chuỗi, Redis hỗ trợ
 nhiều cấu trúc dữ liệu (hash, tập hợp, danh sách, stream) và thời hạn sống (_TTL_) cho từng khoá. Script Lua chạy nguyên
-tử trên máy chủ Redis, không lệnh nào khác chen vào giữa, nên dùng được cho thao tác "kiểm tra rồi ghi" mà không cần
-khoá. Redis Streams [35] là cấu trúc nhật ký chỉ ghi thêm: bên gửi thêm sự kiện vào cuối, các nhóm tiêu thụ (_consumer
+tử trên máy chủ Redis, nên dùng được cho thao tác "kiểm tra rồi ghi" mà không cần khoá. Redis Streams [35] là cấu trúc nhật ký chỉ ghi thêm: bên gửi thêm sự kiện vào cuối, các nhóm tiêu thụ (_consumer
 group_) đọc theo nhịp riêng và xác nhận sự kiện đã xử lý; sự kiện chưa được xác nhận sẽ được giao lại, nên không mất khi
 bên nhận tạm ngừng.
 
-Chatofy dùng Redis 8 cho hai việc: lưu refresh token và xoay vòng chúng bằng script Lua nguyên tử, để mỗi token chỉ dùng
-được một lần (mục 4.5.4); và làm luồng sự kiện giữa các service, như `llm-call.recorded` và `user.sessions.revoke`
-(Bảng 4.9).
+Chatofy dùng Redis 8 cho hai việc: lưu refresh token xoay vòng (mục 4.5.4) và làm luồng sự kiện giữa các service (Bảng
+4.9).
 
 ### 2.4.5. Lưu trữ đối tượng Cloudflare R2
 
@@ -444,31 +393,26 @@ mã hoá; bản sao lưu nằm trong một bucket riêng tư (mục 5.2.2).
 
 ## 2.5. Kết luận chương
 
-Chương 2 đã trình bày cơ sở lý thuyết và các công nghệ dùng để xây dựng Chatofy theo bốn nhóm: công nghệ AI cho từng
-khâu của luồng dịch dạng tầng, công nghệ triển khai cho một hệ microservice chạy trên cụm K3s hai máy, công nghệ
-frontend cho ba ứng dụng web, tiện ích và di động, và công nghệ backend gồm API NestJS, WebSocket, PostgreSQL, Redis và
-R2. Bảng 2.3 tổng hợp các công nghệ, lý do chọn và mục trình bày. Chương 3 khảo sát và đánh giá các phương án cụ thể cho
-từng khâu của luồng dịch để chọn ra giải pháp.
+Chương 2 đã trình bày cơ sở lý thuyết và các công nghệ dùng để xây dựng Chatofy: công nghệ AI cho từng khâu của luồng dịch
+dạng tầng, công nghệ triển khai cho một hệ microservice trên cụm K3s hai máy, công nghệ frontend cho ba ứng dụng web, tiện
+ích và di động, và công nghệ backend gồm NestJS, WebSocket, PostgreSQL, Redis và R2. Bảng 2.3 tổng hợp các công nghệ và lý do chọn. Chương 3 khảo sát và đánh giá các
+phương án cụ thể cho từng khâu của luồng dịch để chọn ra giải pháp.
 
 **Bảng 2.3. Tổng hợp các công nghệ sử dụng**
 
-| Thành phần                       | Công nghệ                                                           | Lý do lựa chọn                                                         | Mục   |
-| -------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----- |
-| Suy luận mô hình tiếng nói       | sherpa-onnx, ONNX Runtime, gói vieneu, FastAPI                      | Chạy STT, TTS, speaker embedding trên CPU                              | 2.1.6 |
-| Dịch máy, hậu biên tập, biên bản | DeepSeek V4 Flash, GPT-5.6 Sol, Gemini 3.7 Flash (qua Command Code) | Chọn bằng đo chất lượng và độ trễ; đổi nhà cung cấp không sửa luồng dịch | 2.1.5 |
-| Kiến trúc API                    | Năm service NestJS                                                  | Đặt phần cần CPU trên máy tại chỗ, tách khỏi phần chạy liên tục        | 2.2.1 |
-| Đóng gói                         | Docker, image đa kiến trúc                                          | Một image chạy trên cả máy amd64 và arm64                              | 2.2.2 |
-| Triển khai                       | K3s, Helm, Tailscale, Cloudflare Tunnel                             | Cụm hai máy, triển khai và quay lại từng service, không mở cổng        | 2.2.3–2.2.5 |
-| CI/CD                            | GitHub Actions, Turborepo                                           | Chỉ chạy job liên quan tới phần thay đổi; triển khai tự động           | 2.2.6 |
-| Tổ chức mã nguồn                 | Turborepo + pnpm (monorepo), TypeScript                             | Dùng chung mã giữa web, tiện ích, di động; kiểu tĩnh xuyên suốt        | 2.3   |
-| Web                              | Next.js, React, Tailwind CSS, shadcn/ui                             | Kết xuất phía máy chủ; component hỗ trợ truy cập                       | 2.3.1, 2.3.2 |
-| Media họp video                  | WebRTC, Cloudflare Realtime SFU                                     | Không cần tự vận hành máy chủ media                                    | 2.3.3 |
-| Tiện ích trình duyệt             | Chrome Manifest V3 (WXT)                                            | Thu âm thanh tab cuộc gọi trên Meet, Zoom, Facebook                    | 2.3.4 |
-| Di động                          | Expo (React Native), react-native-webrtc                            | Dùng lại mã TypeScript và package chung                                | 2.3.5 |
-| Máy chủ                          | NestJS (Express), zod                                               | Module, tiêm phụ thuộc; một schema vừa kiểm tra vừa sinh kiểu          | 2.4.1 |
-| Truyền thông thời gian thực      | WebSocket                                                           | Kênh hai chiều cho âm thanh, văn bản và bản dịch                       | 2.4.2 |
-| Cơ sở dữ liệu                    | PostgreSQL + Prisma ORM                                             | Dữ liệu quan hệ; migration; chỉ mục trigram                            | 2.4.3 |
-| Bộ nhớ đệm và luồng sự kiện      | Redis                                                               | Refresh token xoay vòng (Lua nguyên tử); sự kiện giữa các service       | 2.4.4 |
-| Lưu trữ tệp                      | Cloudflare R2                                                       | Ảnh đại diện, bản ghi âm, bản sao lưu                                  | 2.4.5 |
-| Thanh toán                       | Polar, SePay                                                        | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)         | —     |
-| Kiểm thử                         | Vitest, Playwright, node:test, pytest                               | Đơn vị, tích hợp và e2e trên trình duyệt thật                          | 5.4   |
+| Thành phần | Công nghệ | Lý do lựa chọn |
+| --- | --- | --- |
+| Tiếng nói | sherpa-onnx, ONNX Runtime | Chạy các mô hình tiếng nói trên CPU |
+| Dịch máy | DeepSeek, GPT, Gemini qua API | Chọn bằng phép đo chất lượng và độ trễ |
+| Triển khai | Docker, K3s, Helm | Cụm hai máy; quay lại được từng service |
+| Mạng | Tailscale, Cloudflare Tunnel | Không máy nào mở cổng ra ngoài |
+| CI/CD | GitHub Actions, Turborepo | Chỉ chạy và triển khai phần thay đổi |
+| Web | Next.js, React, Tailwind CSS, shadcn/ui | Kết xuất phía máy chủ; component dùng lại |
+| Họp video | WebRTC, Cloudflare Realtime SFU | Không phải tự vận hành máy chủ media |
+| Tiện ích | Chrome Manifest V3, WXT | Thu được âm thanh của tab cuộc gọi |
+| Di động | Expo, React Native | Dùng lại mã TypeScript và package chung |
+| Máy chủ | NestJS, zod | Chia module; API và client chung schema |
+| Thời gian thực | WebSocket | Kênh hai chiều cho âm thanh và văn bản |
+| Cơ sở dữ liệu | PostgreSQL, Prisma | Dữ liệu quan hệ; migration; chỉ mục trigram |
+| Bộ nhớ đệm | Redis | Lưu refresh token; sự kiện giữa các service |
+| Lưu trữ tệp | Cloudflare R2 | Tương thích S3, không tính phí tải ra |

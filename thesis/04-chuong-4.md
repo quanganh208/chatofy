@@ -9,10 +9,8 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
 -->
 
 Dựa trên giải pháp đã chọn ở Chương 3, chương này phân tích và thiết kế hệ thống Chatofy theo phương pháp hướng đối
-tượng với ký pháp UML, qua năm bước: xác định yêu cầu; phân tích use case; phân tích hệ thống bằng biểu đồ lớp thực
-thể, biểu đồ tuần tự và biểu đồ trạng thái; thiết kế kiến trúc, gồm các service và cách tích hợp giải pháp AI; và thiết
-kế chi tiết gồm biểu đồ lớp pha thiết kế, cơ sở dữ liệu, giao diện lập trình và bảo mật, kèm ma trận truy vết yêu cầu.
-Việc cài đặt, triển khai và kiểm thử được trình bày ở Chương 5.
+tượng với ký pháp UML, qua năm bước: xác định yêu cầu, phân tích use case, phân tích hệ thống, thiết kế kiến trúc và thiết
+kế chi tiết. Việc cài đặt, triển khai và kiểm thử được trình bày ở Chương 5.
 
 ## 4.1. Xác định yêu cầu
 
@@ -38,13 +36,10 @@ thiết kế để định hướng chức năng, chưa được kiểm chứng 
 - **Khách du lịch và người Việt ra nước ngoài** (nhóm phụ): cần hội thoại ngắn mặt đối mặt.
 - **Doanh nghiệp nhỏ có thuật ngữ chuyên ngành** (nhóm phụ): cần một bảng thuật ngữ dùng chung cho cả nhóm.
 
-Hai số liệu chính thức cho thấy bối cảnh của các giả định trên. Năm 2025, Việt Nam đón khoảng 21,2 triệu lượt khách
-quốc tế, tăng trên 20% so với năm 2024; hai thị trường lớn nhất là Trung Quốc với hơn 5 triệu lượt và Hàn Quốc với
-khoảng 4,3 triệu lượt, đều là nơi tiếng mẹ đẻ không phải tiếng Anh [73]; tiếng Trung của nhóm khách đông nhất này là
-một trong ba ngôn ngữ Chatofy hỗ trợ. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh
-EF EPI công bố năm 2026 xếp Việt Nam thứ 62 với 489 điểm, thuộc nhóm thấp, và kỹ năng nghe chỉ đạt 440 điểm, thuộc nhóm
-rất thấp [74]. Chỉ số này đo trên những người tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số, nhưng nó cho
-thấy nghe hiểu, đúng là kỹ năng mà một cuộc trò chuyện trực tiếp cần nhất, đang là điểm yếu.
+Hai số liệu cho thấy bối cảnh của các giả định trên. Năm 2025, Việt Nam đón khoảng 21,2 triệu lượt khách quốc tế, đông nhất
+là khách Trung Quốc với hơn 5 triệu lượt [73]. Ở chiều ngược lại, chỉ số thông thạo tiếng Anh EF EPI công bố năm 2026 xếp
+Việt Nam thứ 62, thuộc nhóm thấp, và kỹ năng nghe chỉ đạt 440 điểm, thuộc nhóm rất thấp [74]; chỉ số này đo trên những người
+tự làm bài kiểm tra của EF nên không đại diện cho toàn dân số.
 
 ### 4.1.3. Xác định các tác nhân
 
@@ -90,9 +85,8 @@ chính máy chủ (mục 4.4.1); chỉ dịch vụ do bên thứ ba vận hành 
 | F18 | Xem số dư credit, lịch sử sử dụng, mua gói hoặc nạp thêm                           | Người dùng, Cổng thanh toán       | Hỗ trợ    |
 | F19 | Dịch cuộc gọi trên Google Meet, Zoom web, Facebook qua tiện ích Chrome             | Người dùng                        | Hỗ trợ    |
 
-Cột phạm vi theo cách chia ở mục 1.3.3: các yêu cầu trọng tâm (dịch hội thoại và họp video có dịch) được
-phân tích, thiết kế và đo đạc đầy đủ ở chương này, Chương 3 và Chương 5; các yêu cầu hỗ trợ được trình bày ở mức thiết kế và giao
-diện.
+Cột phạm vi trong Bảng 4.2 theo cách chia ở mục 1.3.3: các yêu cầu trọng tâm được phân tích, thiết kế và đo đạc đầy đủ; các
+yêu cầu hỗ trợ được trình bày ở mức thiết kế và giao diện.
 
 ### 4.1.5. Yêu cầu phi chức năng
 
@@ -111,8 +105,7 @@ diện.
 | Khả dụng             | Giao diện tiếng Việt, tiếng Anh và tiếng Trung; dùng được ở chiều rộng 375, 768 và 1440 px; chữ đạt tương phản tối thiểu 4,5:1 (WCAG 2.1 mức AA) |
 | Kiểm soát chi phí AI | Mỗi tài khoản có 120 credit miễn phí mỗi tháng (1 credit = 1 phút phụ đề; giao diện tiếng Việt gọi đơn vị này là "điểm"); hết credit thì không mở lượt dịch mới |
 
-Bảng 5.5 ở Chương 5 đối chiếu từng yêu cầu trong Bảng 4.3 với phép đo hoặc test kiểm chứng nó. Mục 4.5.5 nối các yêu
-cầu chức năng với phần thiết kế đáp ứng chúng.
+Bảng 5.5 ở Chương 5 đối chiếu từng yêu cầu trong Bảng 4.3 với phép đo hoặc test kiểm chứng nó.
 
 ## 4.2. Phân tích use case
 
@@ -120,31 +113,25 @@ cầu chức năng với phần thiết kế đáp ứng chúng.
 
 ![Hình 4.1. Biểu đồ use case tổng quát](hinh/hinh-2-1-use-case-tong-quat.png)
 
-Trong Hình 4.1, Khách chỉ xem được trang giới thiệu, bảng giá, đăng ký và đăng nhập. Thành viên nhóm và Người tham gia
-họp là trường hợp riêng của Người dùng (quan hệ tổng quát hoá), dùng mọi chức năng của Người dùng cộng các chức năng của
-vai trò mình; Chủ nhóm / Quản trị nhóm là trường hợp riêng của Thành viên nhóm (chi tiết ở Hình 4.4), và Chủ phòng họp
-là trường hợp riêng của Người tham gia họp. Vai trò gắn với từng tài
-nguyên, không cố định cho tài khoản. Dịch vụ AI đám mây tham gia các use case cần dịch máy hoặc tóm tắt; Cổng thanh toán
-tham gia việc mua credit.
+Trong Hình 4.1, Thành viên nhóm và Người tham gia họp là trường hợp riêng của Người dùng (quan hệ tổng quát hoá), dùng mọi
+chức năng của Người dùng cộng các chức năng của vai trò mình; Chủ nhóm / Quản trị nhóm là trường hợp riêng của Thành viên
+nhóm, và Chủ phòng họp là trường hợp riêng của Người tham gia họp. Vai trò gắn với từng tài nguyên, không cố định cho tài
+khoản.
 
 ### 4.2.2. Use case dịch hội thoại
 
-![Hình 4.2. Biểu đồ use case dịch hội thoại](hinh/hinh-2-2-use-case-dich-hoi-thoai.png)
+![Hình 4.2. Biểu đồ use case dịch hội thoại](hinh/hinh-2-2-use-case-dich-hoi-thoai.png "cao 9,6 cm")
 
 Trong Hình 4.2, "Dịch một chiều" và "Dịch hai chiều Việt–Anh" là hai dạng cụ thể của use case trừu tượng "Dịch hội thoại".
-"Dịch hội thoại" luôn bao gồm (_include_) "Nhận dạng tiếng nói", "Dịch văn bản" và "Lưu hội thoại", và được mở rộng
-(_extend_) bởi "Đọc bản dịch", "Áp dụng ngữ cảnh dịch" và "Tự nhận diện ngôn ngữ"; "Dịch hai chiều Việt–Anh" luôn bao gồm
-nhận diện ngôn ngữ và gán người nói. Chỉ "Dịch văn bản" và "Sinh biên bản" nối với Dịch vụ AI đám mây; nhận dạng và đọc
-bản dịch do hai sidecar của hệ thống thực hiện.
+Use case này luôn bao gồm (_include_) nhận dạng tiếng nói, dịch văn bản và lưu hội thoại, và được mở rộng (_extend_) bởi đọc
+bản dịch, áp dụng ngữ cảnh dịch và tự nhận diện ngôn ngữ.
 
 ### 4.2.3. Use case họp video
 
-![Hình 4.3. Biểu đồ use case họp video](hinh/hinh-2-3-use-case-hop-video.png)
+![Hình 4.3. Biểu đồ use case họp video](hinh/hinh-2-3-use-case-hop-video.png "cao 9,6 cm")
 
-Trong Hình 4.3, chủ phòng có thêm quyền tạo và kết thúc phòng. Tạo phòng bao gồm sinh đường dẫn và mã QR; tham gia phòng
-bao gồm chọn ngôn ngữ nói ở sảnh chờ, vì ngôn ngữ này quyết định bản dịch người khác nhận. Trong phòng, người tham gia
-bật/tắt micro và camera, nhận phụ đề và giọng đọc bản dịch, chat có dịch (mục Tin nhắn trên giao diện) và xem biên bản;
-ba use case cuối dùng Dịch vụ AI đám mây.
+Trong Hình 4.3, chủ phòng có thêm quyền tạo và kết thúc phòng; tạo phòng bao gồm sinh đường dẫn và mã QR. Tham gia phòng bao
+gồm chọn ngôn ngữ nói ở sảnh chờ, vì ngôn ngữ này quyết định bản dịch người khác nhận.
 
 <!-- TODO nhóm (giao diện cần sửa, ghi 03/12/2026): use case "Kết thúc phòng" của chủ phòng (Bảng 4.1, Hình 4.3, dòng
 "Chủ phòng họp" ở bảng tác nhân) mới có ở API `DELETE /conference/:id` (conference.controller.ts); web và ứng dụng di
@@ -153,19 +140,16 @@ ba use case cuối dùng Dịch vụ AI đám mây.
 
 ### 4.2.4. Use case quản lý nhóm
 
-![Hình 4.4. Biểu đồ use case quản lý nhóm](hinh/hinh-2-4-use-case-quan-ly-nhom.png)
+![Hình 4.4. Biểu đồ use case quản lý nhóm](hinh/hinh-2-4-use-case-quan-ly-nhom.png "cao 12 cm")
 
 Nhóm có ba vai trò (Hình 4.4): chủ nhóm (_owner_), quản trị (_admin_) và thành viên (_member_). Quản trị được mời thành
 viên thường, thu hồi lời mời, xoá thành viên thường và quản lý thư viện dùng chung. Chủ nhóm làm được mọi việc của
 quản trị, và chỉ chủ nhóm được mời quản trị, đổi vai trò, đổi tên hoặc xoá nhóm. Thành viên dùng được thư viện của
-nhóm và chỉ sửa được các mục do mình tạo. Người được mời trong Hình 4.4 là một Người dùng chưa thuộc nhóm, đăng nhập
-đúng email nhận lời mời. Chủ nhóm và quản trị thấy email của các thành viên, thành viên thường chỉ thấy của mình; quản trị và thành viên được rời nhóm, còn chủ nhóm phải xoá nhóm. Lịch sử, phòng
-họp và credit luôn là của cá nhân, không chia sẻ trong nhóm.
+nhóm và chỉ sửa được các mục do mình tạo. Lịch sử, phòng họp và credit luôn là của cá nhân, không chia sẻ trong nhóm.
 
 ### 4.2.5. Kịch bản các chức năng chính
 
-Bảng 4.4–4.6 là kịch bản đầy đủ của ba use case chính, mô tả tương tác ở mức người dùng; tên sự kiện và endpoint để lại cho mục 4.3.2 và 4.5.3. Số đầu mỗi dòng
-ngoại lệ chỉ bước của kịch bản chính nơi nó xảy ra.
+Bảng 4.4–4.6 là kịch bản đầy đủ của ba use case chính. Số đầu mỗi dòng ngoại lệ chỉ bước của kịch bản chính nơi nó xảy ra.
 
 **Bảng 4.4. Kịch bản use case "Dịch hội thoại hai chiều"**
 
@@ -174,7 +158,7 @@ ngoại lệ chỉ bước của kịch bản chính nơi nó xảy ra.
 | Điều kiện      | Trước: đã đăng nhập, có quyền micro, còn ít nhất 1 credit. Sau: hội thoại, các lượt và bản ghi âm được lưu; credit trừ theo số giây âm thanh đã dịch nhân hệ số của lượt (có giọng đọc thì gấp đôi) |
 | Kịch bản chính | 1. Người dùng mở trang dịch hai chiều Việt–Anh và bấm bắt đầu; hệ thống mở kết nối và giữ chỗ credit.<br>2. Người thứ nhất nói tiếng Việt; văn bản tạm và bản dịch tạm cập nhật khoảng 300 ms một lần.<br>3. Người đó dừng nói; hệ thống nhận dạng lần cuối, xác định ngôn ngữ, gán người nói, hiện và đọc bản dịch tiếng Anh.<br>4. Người thứ hai trả lời bằng tiếng Anh; bước 2–3 lặp lại theo chiều ngược.<br>5. Sau mỗi lượt, bản dịch được hậu biên tập theo ngữ cảnh; nếu bản sửa khác bản nháp, dòng dịch được thay.<br>6. Người dùng bấm kết thúc; hệ thống lưu hội thoại và trả phần credit giữ chỗ chưa dùng. |
 | Luồng thay thế | 1a. Dịch một chiều: mọi lượt theo một hướng cố định. 1b. Tự nhận diện nguồn: mỗi lượt được nhận diện riêng, dịch ra ngôn ngữ đích đã chọn                                                                                                                                                                                                                                                                                                                        |
-| Ngoại lệ       | 1c. Hết credit: không mở lượt mới, hiện liên kết mua thêm.<br>1d. Bộ nhận diện ngôn ngữ quá tải: chạy một chiều, báo lý do.<br>2a. Chạm trần lượt đồng thời (máy chủ đủ 6 lượt hoặc tài khoản đủ 3 lượt): lượt mới bị từ chối kèm thông báo.<br>3a. Không chắc ngôn ngữ của lượt (độ tin cậy dưới 0,6): dùng ngôn ngữ của lượt trước, nếu chưa có thì dùng ngôn ngữ nguồn đã chọn.<br>3b. Dịch máy chạm hạn mức: chuyển mô hình dự phòng; nếu tất cả bị chặn thì báo lỗi riêng lượt đó.<br>3c. Bộ tổng hợp bận quá 15 giây: lượt có chữ nhưng không đọc.<br>*a. Mất kết nối: tự nối lại và gửi lại các lượt chưa được trả lời. |
+| Ngoại lệ       | 1c. Hết credit: không mở lượt mới, hiện liên kết mua thêm.<br>2a. Chạm trần lượt đồng thời (máy chủ đủ 6 lượt hoặc tài khoản đủ 3 lượt): lượt mới bị từ chối kèm thông báo.<br>3a. Không chắc ngôn ngữ của lượt (độ tin cậy dưới 0,6): dùng ngôn ngữ của lượt trước.<br>3b. Dịch máy chạm hạn mức: chuyển mô hình dự phòng.<br>3c. Bộ tổng hợp bận quá 15 giây: lượt có chữ nhưng không đọc.<br>*a. Mất kết nối: tự nối lại và gửi lại các lượt chưa được trả lời. |
 
 **Bảng 4.5. Kịch bản use case "Tham gia phòng họp"**
 
@@ -199,14 +183,14 @@ Bảng 4.7 tóm tắt ba use case còn lại có luồng đơn giản hơn.
 
 | Use case (tác nhân)                     | Kịch bản chính                                                                                                                                                                                             | Luồng thay thế và ngoại lệ                                                                                                                                                                                                                                                                         |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Đăng nhập (Khách)                       | Khách nhập email và mật khẩu; hệ thống kiểm tra với giá trị băm, cấp token truy cập 15 phút và refresh token                                                                                             | Google: vào tài khoản đã liên kết hoặc tài khoản cùng email chưa có mật khẩu, hoặc tạo tài khoản mới. Email Google trùng tài khoản đã có mật khẩu: từ chối liên kết tự động (409). Email Google chưa xác thực: 401. Sai thông tin: một lỗi chung, không lộ email có tồn tại không. Quá 10 yêu cầu mỗi phút: 429 |
-| Mời thành viên (Chủ nhóm, Quản trị)     | Người mời nhập email và vai trò (quản trị chỉ mời được thành viên thường); hệ thống lưu băm mã mời và gửi email; người được mời đăng nhập đúng email, xem trước rồi chấp nhận; hệ thống tạo bản ghi thành viên | Chưa có tài khoản: đăng ký đúng email rồi quay lại liên kết. Quản trị mời quản trị: 403. Lời mời hết hạn, đã thu hồi hoặc đăng nhập sai email: từ chối. Đã là thành viên: báo thành công, không tạo bản ghi trùng                                                                                  |
-| Mua credit (Người dùng, Cổng thanh toán) | Người dùng chọn gói và VietQR; hệ thống tạo đơn có mã riêng và hiện mã QR; SePay báo giao dịch; hệ thống kiểm tra chữ ký, khớp mã đơn và số tiền, cộng credit đúng một lần                                     | Thanh toán thẻ: chuyển tới Polar, cộng khi đơn đã trả. Tài khoản ngoài danh sách cho phép (mục 4.5.2): nút mua bị tắt, API trả 403. Chữ ký sai: không ghi gì. Sai số tiền hoặc mã: chờ chủ hệ thống xem xét. Thông báo gửi lại: không cộng lần hai. Chuyển khoản sau 30 phút: vẫn cộng, ghi nhận độ trễ |
+| Đăng nhập (Khách)                       | Khách nhập email và mật khẩu; hệ thống kiểm tra với giá trị băm, cấp token truy cập 15 phút và refresh token                                                                                             | Đăng nhập bằng Google: vào tài khoản đã liên kết hoặc tạo tài khoản mới; email trùng tài khoản đã có mật khẩu thì từ chối liên kết tự động. Sai thông tin: một lỗi chung, không lộ email có tồn tại không |
+| Mời thành viên (Chủ nhóm, Quản trị)     | Người mời nhập email và vai trò (quản trị chỉ mời được thành viên thường); hệ thống lưu băm mã mời và gửi email; người được mời đăng nhập đúng email, xem trước rồi chấp nhận; hệ thống tạo bản ghi thành viên | Chưa có tài khoản: đăng ký đúng email rồi quay lại liên kết. Lời mời hết hạn, đã thu hồi hoặc đăng nhập sai email: từ chối                                                                                  |
+| Mua credit (Người dùng, Cổng thanh toán) | Người dùng chọn gói và VietQR; hệ thống tạo đơn có mã riêng và hiện mã QR; SePay báo giao dịch; hệ thống kiểm tra chữ ký, khớp mã đơn và số tiền, cộng credit đúng một lần                                     | Thanh toán thẻ: chuyển tới Polar, cộng khi đơn đã trả. Chữ ký sai: không ghi gì. Sai số tiền hoặc mã: chờ chủ hệ thống xem xét. Thông báo gửi lại: không cộng lần hai |
 
 ## 4.3. Phân tích hệ thống
 
-Pha phân tích xác định các lớp thực thể mà hệ thống phải lưu giữ (phân tích tĩnh), rồi mô tả cách các đối tượng phối
-hợp để thực hiện các use case chính và các trạng thái mà một lượt dịch đi qua (phân tích động).
+Pha phân tích xác định các lớp thực thể (phân tích tĩnh), rồi mô tả cách các đối tượng phối hợp để thực hiện các use case
+chính và các trạng thái mà một lượt dịch đi qua (phân tích động).
 
 ### 4.3.1. Biểu đồ lớp thực thể
 
@@ -218,8 +202,7 @@ những phần không tồn tại riêng: xoá một hội thoại thì các lư
 (hình thoi rỗng) giữa `Team` và thư viện dịch cho biết một ngữ cảnh dịch hay một bảng thuật ngữ thuộc về một người dùng
 và có thể được chia sẻ cho nhiều nhất một nhóm. Vai trò trong nhóm và tư cách tham gia phòng họp được tách thành lớp
 riêng (`TeamMember`, `ConferenceParticipant`), vì cùng một người có thể giữ vai trò khác nhau ở từng nhóm và từng phòng.
-Các lớp phụ được trình bày ở mục 4.5.2, gồm tuỳ chọn người dùng, việc cần làm trong biên bản, biên bản họp, gói và
-thanh toán.
+Các lớp phụ được trình bày ở mục 4.5.2.
 
 ### 4.3.2. Biểu đồ tuần tự
 
@@ -242,15 +225,14 @@ Một lượt gồm sáu bước:
 6. **Lưu hội thoại:** khi kết thúc, client gửi cả hội thoại qua `PUT /conversations/:id` rồi tải bản ghi âm lên. Mã
    hội thoại do client sinh, nên gửi lại sau khi mất mạng không tạo bản trùng.
 
-![Hình 4.6. Biểu đồ tuần tự một lượt dịch](hinh/hinh-2-7-tuan-tu-luot-dich.png "cao 22,5 cm")
-
 Hình 4.6 thể hiện các bước trên ở mức lớp (tên sự kiện bỏ tiền tố `client.` và `server.`). `TranslateGateway`
 nhận sự kiện WebSocket và hỏi `TranslationMeter` trước khi mở lượt; `TranslationSessionService` điều phối lượt và giữ
 trạng thái của từng lượt trong một đối tượng `TurnSession`; `PipelineTranslatorService` thực hiện mọi việc cần đến mô
 hình: nhận dạng và tổng hợp tiếng nói qua sidecar, dịch và hậu biên tập qua mô hình ngôn ngữ lớn. Ở bước chốt lượt, nếu `TurnSession` còn giữ một bản suy đoán dùng được thì lượt không phải dịch lại.
 
-**Tham gia phòng họp.** Hình 4.7 mô tả việc một người dùng vào phòng họp video, từ lúc mở kết nối tới khi nhận được
-media của người khác.
+![Hình 4.6. Biểu đồ tuần tự một lượt dịch](hinh/hinh-2-7-tuan-tu-luot-dich.png "cao 22,5 cm")
+
+**Tham gia phòng họp.** Hình 4.7 mô tả việc một người dùng vào phòng họp video.
 
 ![Hình 4.7. Biểu đồ tuần tự tham gia phòng họp](hinh/hinh-2-8-tuan-tu-tham-gia-hop.png "cao 22,5 cm")
 
@@ -258,36 +240,27 @@ Trong Hình 4.7, client mở `/ws/conference` với token trong header `Sec-WebS
 chuyển mỗi sự kiện cho lớp phụ trách. `ConferencePeerLifecycle` xử lý việc vào và rời phòng, ghi người tham gia qua
 `ConferencePersistenceService`; `ConferenceSfuSignaling` chuyển tiếp hai lượt đàm phán SDP tới Cloudflare qua
 `CloudflareRealtimeClient` (phiên phát, và phiên nhận cần thêm `media.renegotiate`). Media đi thẳng giữa client và SFU,
-còn phụ đề và giọng đọc bản dịch đi qua `/ws/conference`. Các nhánh lỗi gồm phòng không tồn tại hoặc đã kết thúc
-(`room_not_found`, `room_ended`), SFU lỗi (`sfu_unavailable`), cùng tài khoản vào lần nữa (socket cũ bị đóng mã 4000),
-và chủ phòng kết thúc họp (`conference.ended`, đóng mã 4001, client không kết nối lại).
+còn phụ đề và giọng đọc bản dịch đi qua `/ws/conference`.
 
 **Làm mới token.** Hình 4.8 mô tả việc trình duyệt dùng refresh token để lấy cặp token mới.
 
-![Hình 4.8. Biểu đồ tuần tự làm mới token](hinh/hinh-2-9-tuan-tu-lam-moi-token.png "cao 17,5 cm")
+![Hình 4.8. Biểu đồ tuần tự làm mới token](hinh/hinh-2-9-tuan-tu-lam-moi-token.png "cao 16 cm")
 
 Hình 4.8 mô tả refresh token xoay vòng: mỗi token chỉ dùng được một lần. `AuthController` chuyển token cho
 `SessionRefreshService`, lớp này gọi `RefreshTokenStore.rotate()`; việc kiểm tra, vô hiệu token cũ và cấp token mới chạy
 trong một script Lua nguyên tử trên Redis. Dấu hiệu bị đánh cắp được xác định theo dòng dõi token chứ không theo thời
 gian: nếu một token cũ được gửi lại sau khi token thế hệ sau của nó đã được dùng, cả họ token bị thu hồi và mọi socket
-của tài khoản bị đóng. Token đã dùng nhưng chưa có thế hệ sau nào được dùng (thường do trình duyệt không nhận được phản
-hồi lần trước) được chấp nhận lại một lần, và token kế tiếp mà trình duyệt chưa từng nhận bị vô hiệu.
+của tài khoản bị đóng.
 
 ### 4.3.3. Biểu đồ trạng thái
 
 ![Hình 4.9. Biểu đồ trạng thái của một lượt dịch](hinh/hinh-2-10-trang-thai-luot-dich.png)
 
-Hình 4.9 bổ sung mọi cách một lượt có thể kết thúc. Lượt bị từ chối ngay khi hết credit (`credits_exhausted`),
-không kiểm tra được credit (`credits_unavailable`) hoặc chạm trần lượt đồng thời (`too_many_turns`: 3 lượt mỗi kết nối
-hoặc mỗi tài khoản, 6 lượt trên máy chủ). Từ trạng thái Đang nghe, mỗi khoảng im lặng ngắn đưa lượt sang Đang suy đoán,
-tối đa bốn lần; có âm thanh mới thì bản suy đoán bị bỏ. Lượt kết thúc với một trong các lý do chính: hoàn tất (kể cả khi
-người dùng tắt giọng đọc); không có tiếng nói (`no_audio` khi không có khung âm thanh nào; lượt bị cổng lời nói từ chối
-kết thúc lặng lẽ bằng `server.session.ended` với lý do `no_speech`; nếu đã qua cổng mà nhận dạng vẫn không ra chữ thì
-báo `turn_failed` kèm chi tiết `no_speech`); quá lâu không có âm thanh (`turn_abandoned`) hoặc quá dài
-(`turn_too_long`); lỗi ở một khâu; bộ tổng hợp tiếng Việt bận quá 15 giây (có chữ nhưng không có tiếng); hoặc client
-rời đi. Hậu biên tập chạy nền ngoài vòng đời này nên không làm chậm âm thanh hay lượt kế tiếp; khi thất bại, bản nháp
-được giữ nguyên. Khi kết nối rớt, các lượt chưa được trả lời được mở lại với cùng mã lượt sau khi client nối lại, và chỉ được gửi lại
-một lần.
+Hình 4.9 bổ sung mọi cách một lượt có thể kết thúc. Lượt bị từ chối ngay khi hết credit, không kiểm tra được credit hoặc
+chạm trần lượt đồng thời (3 lượt mỗi kết nối hoặc mỗi tài khoản, 6 lượt trên máy chủ). Từ trạng thái Đang nghe, mỗi khoảng
+im lặng ngắn đưa lượt sang Đang suy đoán, tối đa bốn lần; có âm thanh mới thì bản suy đoán bị bỏ. Lượt kết thúc khi hoàn tất,
+không có tiếng nói, quá lâu không có âm thanh hoặc quá dài, gặp lỗi ở một khâu, hoặc client rời đi. Hậu biên tập chạy nền
+ngoài vòng đời này nên không làm chậm âm thanh hay lượt kế tiếp; khi thất bại, bản nháp được giữ nguyên.
 
 ## 4.4. Thiết kế kiến trúc
 
@@ -296,18 +269,14 @@ một lần.
 ![Hình 4.10. Kiến trúc tổng thể của hệ thống Chatofy](hinh/hinh-2-5-kien-truc-tong-the.png)
 
 Hình 4.10 thể hiện các thành phần của hệ thống. Mã nguồn là một monorepo (Turborepo + pnpm) gồm ba nhóm thư mục:
-`apps/` chứa bốn ứng dụng (`api` NestJS, `web` Next.js, `extension` Chrome Manifest V3, `mobile` Expo); `packages/`
-chứa thư viện dùng chung (`types` với hợp đồng zod, `api-client`, `ai-providers`, `realtime-client` cho thu âm, phân
-lượt và phát âm thanh, `i18n` ba ngôn ngữ, `ui` và `config`); `services/` chứa hai sidecar Python `local-stt` (nhận
-dạng, nhận diện ngôn ngữ, speaker embedding, khôi phục dấu câu) và `local-tts` (tổng hợp tiếng nói).
+`apps/` chứa bốn ứng dụng (`api`, `web`, `extension`, `mobile`); `packages/` chứa thư viện dùng chung (`types` với hợp đồng
+zod, `api-client`, `ai-providers`, `realtime-client` cho thu âm, phân lượt và phát âm thanh, `i18n`, `ui` và `config`);
+`services/` chứa hai sidecar Python `local-stt` và `local-tts`.
 
-API được chia thành năm service (mục 4.4.3). Từ ngày 01/12/2026, production chạy trên một cụm K3s gồm hai máy nối với
-nhau qua Tailscale. Máy đám mây (OCI A1, Singapore) chạy bốn service identity, workspace, billing, conference, cùng
-web, PostgreSQL và Redis. Máy tại chỗ (desktop) chạy realtime-translate cạnh hai sidecar tiếng nói, vì phần tiếng nói
-cần CPU của máy này, và đặt chung thì âm thanh không phải đi qua WAN hai lần. Mọi yêu cầu từ Internet vào qua
-Cloudflare Tunnel tới máy đám mây. Ảnh đại diện, bản ghi âm và bản sao lưu nằm trên Cloudflare R2; media cuộc họp đi
-qua Cloudflare Realtime SFU; dịch máy và tóm tắt gọi dịch vụ đám mây; thanh toán qua Polar và SePay; đăng nhập Google
-được xác minh bằng ID token; email gửi qua SMTP. Lý do chọn SFU thay vì lưới hay MCU đã nêu ở mục 2.3.3.
+Từ ngày 01/12/2026, production chạy trên một cụm K3s gồm hai máy nối với nhau qua Tailscale. Máy đám mây chạy bốn service
+identity, workspace, billing, conference, cùng web, PostgreSQL và Redis. Máy tại chỗ chạy realtime-translate cạnh hai sidecar
+tiếng nói, vì phần tiếng nói cần CPU của máy này, và đặt chung thì âm thanh không phải đi qua WAN hai lần. Mọi yêu cầu từ
+Internet vào qua Cloudflare Tunnel tới máy đám mây; tệp nằm trên Cloudflare R2; media cuộc họp đi qua Cloudflare Realtime SFU.
 
 ### 4.4.2. Nguyên tắc thiết kế
 
@@ -322,8 +291,8 @@ qua Cloudflare Realtime SFU; dịch máy và tóm tắt gọi dịch vụ đám 
 
 ### 4.4.3. Kiến trúc microservice của API
 
-Trước ngày 01/12/2026, API là một ứng dụng NestJS nguyên khối chạy trên một máy. Nhóm tách API thành năm service theo
-kiến trúc microservice (mục 2.2.1); Bảng 4.8 liệt kê nơi chạy, module và phần dữ liệu mỗi service sở hữu.
+Trước ngày 01/12/2026, API là một ứng dụng NestJS nguyên khối. Nhóm tách API thành năm service theo kiến trúc microservice
+(mục 2.2.1); Bảng 4.8 liệt kê nơi chạy, module và phần dữ liệu mỗi service sở hữu.
 
 **Bảng 4.8. Các service của API NestJS**
 
@@ -335,21 +304,14 @@ kiến trúc microservice (mục 2.2.1); Bảng 4.8 liệt kê nơi chạy, modu
 | conference         | Đám mây  | `conference` (phòng họp, `/ws/conference`, điều khiển SFU, chat)          | conference (6)   |
 | realtime-translate | Tại chỗ  | `translate` (`POST /translate`, `/ws/translate`), `metering`              | Không có         |
 
-**Ranh giới service** được vạch theo dữ liệu. Service identity giữ tài khoản, token và khoá ký; workspace giữ lịch sử hội
-thoại, biên bản, thư viện ngữ cảnh dịch và nhóm; billing giữ sổ cái credit, thanh toán và bản ghi chi phí gọi mô hình
-ngôn ngữ lớn; conference giữ phòng họp và kênh `/ws/conference`. Service realtime-translate không sở hữu bảng nào: nó chỉ xử lý
-luồng âm thanh, hỏi identity để xác thực người dùng và giữ chỗ credit ở billing. realtime-translate cũng không đọc thư
-viện ngữ cảnh dịch: client đọc ngữ cảnh và thuật ngữ qua REST rồi gửi kèm `client.session.start`. Nhờ cách chia này, phần
-cần CPU của máy tại chỗ (realtime-translate và hai sidecar) tách khỏi phần phải chạy liên tục trên máy đám mây.
+**Ranh giới service** được vạch theo dữ liệu. Service realtime-translate không sở hữu bảng nào: nó chỉ xử lý luồng âm thanh,
+hỏi identity để xác thực người dùng và giữ chỗ credit ở billing; ngữ cảnh dịch và thuật ngữ do client đọc qua REST rồi gửi
+kèm khi mở lượt. Nhờ cách chia này, phần cần CPU của máy tại chỗ tách khỏi phần phải chạy liên tục trên máy đám mây.
 
 **Tổ chức mã.** Mỗi service nằm trong `apps/api/src/services/<service>/`, có module gốc và điểm khởi chạy riêng; mã dùng
-chung (bộ bảo vệ xác thực, client tới identity và sổ cái credit, event stream, mail, storage, Redis) nằm trong
-`apps/api/src/libs/`. Một service chỉ được import thư mục của mình và `libs`, không import service khác; quy tắc này
-được kiểm tra bằng ESLint và bằng một test duyệt các import của từng service. Các service vẫn ở chung package
-`apps/api` để dùng chung một tệp khoá phụ thuộc, một Dockerfile và một lần chạy test; ranh giới được giữ bằng hai bước
-kiểm tra trên thay vì tách thành nhiều package. Mỗi service được build thành một image riêng (khoảng 185 MB) chỉ chứa
-mã của nó, và CI kiểm tra điều này (Bảng 5.3). Khi phát triển và chạy test e2e, cả năm service chạy chung một tiến
-trình, các lời gọi giữa service được nối trực tiếp trong tiến trình, và mỗi service vẫn dùng schema riêng.
+chung nằm trong `apps/api/src/libs/`. Một service chỉ được import thư mục của mình và `libs`; quy tắc này được kiểm tra bằng
+ESLint và bằng một test duyệt các import. Mỗi service được build thành một image riêng (khoảng 185 MB) chỉ chứa mã của nó,
+và CI kiểm tra điều này (Bảng 5.3).
 
 **Giao tiếp giữa các service** dùng cả hai dạng ở mục 2.2.1, tóm tắt trong Bảng 4.9.
 
@@ -362,17 +324,13 @@ trình, các lời gọi giữa service được nối trực tiếp trong tiế
 | Redis stream        | workspace, conference, realtime-translate           | billing                        | `llm-call.recorded`: bản ghi mỗi lần gọi mô hình ngôn ngữ lớn (mô hình, độ trễ, số token) |
 | Redis stream        | identity                                            | realtime-translate, conference | `user.sessions.revoke`: đóng các socket mở trước thời điểm thu hồi phiên                   |
 
-Lời gọi REST dùng cho việc mà bên gọi phải chờ; hợp đồng của chúng là schema zod trong `@chatofy/types`, giống API
-công khai. REST được chọn thay cho gRPC hay NATS vì chỉ có khoảng mười lời gọi nội bộ với lưu lượng thấp, và một
-lượt dịch chỉ giữ chỗ rồi quyết toán credit, không gọi service khác theo từng khung âm thanh. Hai sự kiện trong Bảng 4.9
-đi qua Redis stream vì không được làm chậm lượt dịch và có thể đến muộn: bên gửi đặt sẵn mã bản ghi nên một sự kiện bị
-giao lại không tạo bản ghi trùng, còn lệnh thu hồi chỉ đóng các socket mở trước thời điểm thu hồi nên giao muộn vẫn
-đúng. Redis đã có sẵn để lưu refresh token nên không phải thêm thành phần mới. Mỗi bên gọi nội bộ có token riêng và chỉ
-gọi được các route được phép (mục 4.5.4). Lời gọi tới identity có thời hạn 1,5 giây và được thử lại một lần khi không
-nhận được trả lời; nếu cả hai lần đều không có trả lời, yêu cầu được trả 503 (socket đóng mã 1013) thay vì bị coi là
-đăng nhập sai.
+Lời gọi REST dùng cho việc mà bên gọi phải chờ. REST được chọn thay cho gRPC hay NATS vì chỉ có khoảng mười lời gọi nội bộ
+với lưu lượng thấp, và một lượt dịch chỉ giữ chỗ rồi quyết toán credit, không gọi service khác theo từng khung âm thanh. Hai
+sự kiện trong Bảng 4.9 đi qua Redis stream vì không được làm chậm lượt dịch và có thể đến muộn; bên gửi đặt sẵn mã bản ghi
+nên một sự kiện bị giao lại không tạo bản ghi trùng. Lời gọi tới identity có thời hạn 1,5 giây và được thử lại một lần; nếu
+vẫn không có trả lời, yêu cầu được trả 503 thay vì bị coi là đăng nhập sai.
 
-**Ảnh hưởng khi sự cố.** Với bản nguyên khối, mọi chức năng chạy trên một máy nên máy đó hỏng là ngừng toàn bộ.
+**Ảnh hưởng khi sự cố.** Với bản nguyên khối, máy chủ hỏng là ngừng toàn bộ.
 Bảng 4.10 cho thấy ảnh hưởng của từng loại sự cố sau khi tách.
 
 **Bảng 4.10. Ảnh hưởng khi một phần của hệ thống gặp sự cố**
@@ -384,10 +342,9 @@ Bảng 4.10 cho thấy ảnh hưởng của từng loại sự cố sau khi tác
 | Máy đám mây                  | Ngừng toàn hệ thống, vì máy này giữ cơ sở dữ liệu, cổng vào từ Internet và phần điều khiển của cụm K3s                                                |
 | identity không trả lời       | Các yêu cầu cần xác thực nhận 503 cho tới khi identity hoạt động lại                                                                                  |
 
-Hai trường hợp đầu đã được diễn tập trước khi chuyển sang kiến trúc mới ngày 01/12/2026 (mục 5.4.5). Cái giá của kiến trúc này là chức năng dịch phụ thuộc
-cả hai nơi chạy, mỗi socket dịch thêm khoảng 35 ms đường mạng (Cloudflare → máy đám mây → máy tại chỗ), và việc vận
-hành gồm một cụm K3s, năm bản phát hành Helm cho API (tám bản cho mọi thành phần, chưa kể hai chart hạ tầng) và bốn
-chuỗi migration thay cho một ứng dụng.
+Hai trường hợp đầu đã được diễn tập trước khi chuyển sang kiến trúc mới (mục 5.4.5). Cái giá của kiến trúc này là chức năng
+dịch phụ thuộc cả hai nơi chạy, mỗi socket dịch thêm khoảng 35 ms đường mạng, và việc vận hành gồm một cụm K3s, tám bản phát
+hành Helm và bốn chuỗi migration thay cho một ứng dụng.
 
 ### 4.4.4. Tích hợp giải pháp AI vào kiến trúc
 
@@ -411,35 +368,26 @@ Bảng 4.11 cho biết mỗi thành phần AI chạy ở đâu và được serv
 
 **Đường đi của một lượt nói.** Package `realtime-client`, dùng chung cho web, tiện ích và ứng dụng di động, thu âm,
 chạy cổng lời nói và phân lượt ngay trên client, nên chỉ khung âm thanh có tiếng nói mới được gửi qua `/ws/translate`.
-Service realtime-translate giữ trạng thái của lượt và điều phối các thành phần ở Bảng 4.11. Trong lúc người dùng nói,
-cứ 300 ms service gửi đoạn âm thanh gần nhất tới `local-stt` để lấy văn bản tạm và dịch phần đã ổn định. Khi chốt
-lượt, service gọi nhận dạng lần cuối, nhận diện ngôn ngữ và lấy đặc trưng giọng nói để gán người nói, rồi chạy song song
-bước dịch nháp và bước khôi phục dấu câu (ngân sách 300 ms), sau đó áp dụng ITN cho văn bản hiển thị. Bản dịch được gửi
-sang `local-tts`, và các khung âm thanh trả về được chuyển tiếp cho client ngay khi có; hậu biên tập chạy nền sau đó.
-Ngữ cảnh dịch và bảng thuật ngữ do client đọc từ service workspace và gửi kèm `client.session.start`, nên
-realtime-translate không phải đọc cơ sở dữ liệu.
+Service realtime-translate điều phối các thành phần ở Bảng 4.11. Trong lúc người dùng nói, cứ 300 ms service gửi đoạn âm
+thanh gần nhất tới `local-stt` để lấy văn bản tạm và dịch phần đã ổn định. Khi chốt lượt, service gọi nhận dạng lần cuối,
+nhận diện ngôn ngữ và lấy đặc trưng giọng nói để gán người nói, rồi chạy song song bước dịch nháp và bước khôi phục dấu câu,
+sau đó áp dụng ITN cho văn bản hiển thị. Bản dịch được gửi sang `local-tts`, và các khung âm thanh trả về được chuyển tiếp
+cho client ngay khi có; hậu biên tập chạy nền sau đó.
 
 **Kiểm soát tài nguyên.** Phần tiếng nói chạy trên một máy không có GPU, nên realtime-translate đặt trần lượt đồng thời
 (6 lượt trên máy chủ, 3 lượt mỗi kết nối hoặc mỗi tài khoản, các nhánh họp dùng tối đa 4 lượt) trước khi gọi sidecar,
-và hai sidecar được cấp phần CPU cố định (mục 5.1.3). Mỗi kết nối giữ chỗ credit ở service billing trước khi mở lượt, và
-mỗi lần gọi mô hình ngôn ngữ lớn được ghi lại qua sự kiện `llm-call.recorded` (Bảng 4.9) để theo dõi chi phí.
+và hai sidecar được cấp phần CPU cố định (mục 5.1.3).
 
 **Xử lý khi một thành phần AI lỗi.** Mỗi thành phần có cách lùi riêng để lỗi ở một khâu không làm mất lượt: dịch nháp
 chạm hạn mức thì chuyển sang mô hình dự phòng; hậu biên tập thất bại thì giữ bản nháp; khôi phục dấu câu lỗi hoặc quá
-hạn thì chỉ hiển thị văn bản đã đổi chữ số; bộ tổng hợp tiếng Việt bận quá 15 giây thì lượt có chữ nhưng không đọc; bộ
-nhận diện ngôn ngữ quá tải thì phiên chạy một chiều (Bảng 4.4).
-
-**Thay đổi mô hình.** Vì các service chỉ phụ thuộc vào giao diện, đổi mô hình hay nhà cung cấp chỉ cần thêm một lớp
-cài đặt và đổi cấu hình. Dịch máy đã chuyển từ Gemini sang DeepSeek qua Command Code (mục 3.3.1), và nhận dạng tiếng Anh
-từ Moonshine sang Parakeet (mục 3.2.1), mà các client không phải thay đổi.
+hạn thì chỉ hiển thị văn bản đã đổi chữ số; bộ tổng hợp tiếng Việt bận quá 15 giây thì lượt có chữ nhưng không đọc.
 
 **Trong họp video**, giải pháp AI được dùng lại mà không thêm thành phần mới.
 
 ![Hình 4.11. Luồng media và dịch trong họp video](hinh/hinh-2-6-luong-hop-video.png)
 
-Như Hình 4.11, service conference giữ khoá bí mật của Cloudflare và điều khiển SFU qua HTTPS; mỗi người tham gia có một
-phiên SFU để phát và một để nhận. Client nói chuyện với service conference qua `/ws/conference` và với SFU qua WebRTC.
-Việc dịch không đi qua SFU: client của người nói mở một "nhánh dịch" tới service realtime-translate qua chính luồng
+Như Hình 4.11, service conference giữ khoá bí mật của Cloudflare và điều khiển SFU qua HTTPS; client nói chuyện với service
+conference qua `/ws/conference` và với SFU qua WebRTC. Việc dịch không đi qua SFU: client của người nói mở một "nhánh dịch" tới service realtime-translate qua chính luồng
 `/ws/translate`, gửi kết quả qua `conference.translation.broadcast`, và service conference chuyển tới từng người nghe
 đúng ngôn ngữ của họ.
 
@@ -456,17 +404,15 @@ controller – service – kho dữ liệu của NestJS.
 Các lớp trong Hình 4.12 chia thành ba tầng.
 
 - **Tầng biên:** `TranslateGateway` nhận kết nối WebSocket và chuyển từng sự kiện xuống tầng dưới.
-- **Tầng điều phối:** `TranslationSessionService` điều phối các lượt; `SessionRegistry` giữ các `TurnSession` theo
-  từng kết nối và đếm số lượt cho các trần đồng thời; mỗi `TurnSession` chứa phần dịch suy đoán (`TurnSpeculation`)
-  và phần chốt văn bản tạm (`StreamingCommitter`). `TranslationMeter` giữ chỗ và trừ credit qua giao diện
-  `CreditLedgerClientPort`, có cài đặt là `HttpCreditLedger` gọi service billing qua HTTP nội bộ.
+- **Tầng điều phối:** `TranslationSessionService` điều phối các lượt; `SessionRegistry` giữ các `TurnSession` theo từng kết
+  nối và đếm số lượt cho các trần đồng thời; `TranslationMeter` giữ chỗ và trừ credit qua service billing.
 - **Tầng mô hình:** `PipelineTranslatorService` chỉ làm việc với các interface `SttProvider`, `TranslationProvider`,
-  `TtsProvider` và `TranslationPolisher` của gói `ai-providers`. `AiProvidersFactory` chọn cài đặt theo cấu hình:
-  `LocalSpeechSttProvider` và `LocalSpeechTtsProvider` gọi hai sidecar tiếng nói; `FailoverTranslationProvider` gọi
-  mô hình chính trước và chuyển sang mô hình dự phòng ở máy chủ khác khi mô hình chính lỗi.
+  `TtsProvider` và `TranslationPolisher` của gói `ai-providers`. `AiProvidersFactory` chọn cài đặt theo cấu hình; riêng
+  `FailoverTranslationProvider` gọi mô hình chính trước và chuyển sang mô hình dự phòng khi mô hình chính lỗi.
 
 Vì luồng dịch chỉ phụ thuộc vào interface (nguyên lý đảo ngược phụ thuộc), muốn đổi mô hình chỉ cần thêm một cài đặt
-mới, không phải sửa luồng dịch (mục 4.4.4).
+mới, không phải sửa luồng dịch. Dịch máy đã chuyển từ Gemini sang DeepSeek, và nhận dạng tiếng Anh từ Moonshine sang Parakeet,
+mà các client không phải thay đổi.
 
 ### 4.5.2. Thiết kế cơ sở dữ liệu
 
@@ -474,28 +420,18 @@ Cơ sở dữ liệu PostgreSQL gồm 27 bảng, chia thành bảy nhóm (Bảng
 cùng kiểu dữ liệu và khoá; các thuộc tính phụ không được vẽ. Hai quyết định thiết kế cần giải thích:
 
 - **Mỗi service một schema, không có khoá ngoại xuyên schema.** 27 bảng nằm trong bốn schema (identity 2, workspace
-  11, billing 8, conference 6); mỗi schema có một vai trò đăng nhập riêng, chỉ đọc được bảng của mình; realtime-translate
-  không có vai trò nào, và chỉ các pod trên máy đám mây mới kết nối được tới PostgreSQL. Vì `User` ở schema identity,
-  các cột `ownerId` (và `TeamMember.userId`, `ConferenceParticipant.userId`) là cột thường, vẽ bằng nét đứt để phân
-  biệt với khoá ngoại thật. Mọi truy vấn lịch sử lọc theo `ownerId` lấy từ token đã xác thực, không theo mã do client
-  gửi, nên không đọc được dữ liệu của người khác (chống lỗi tham chiếu trực tiếp đối tượng không an toàn, IDOR). Cái
-  giá là cơ sở dữ liệu không tự xoá dữ liệu theo tài khoản; việc đó thuộc tầng ứng dụng, và hệ thống hiện chưa có chức
-  năng xoá tài khoản. Quan hệ cha–con trong cùng một schema là khoá ngoại có xoá theo (_cascade_); riêng liên kết từ
-  ngữ cảnh dịch tới bảng thuật ngữ được đặt về rỗng khi bảng thuật ngữ bị xoá, và các bảng sổ cái credit không dùng
-  khoá ngoại.
+  11, billing 8, conference 6); mỗi schema có một vai trò đăng nhập riêng, chỉ đọc được bảng của mình. Vì `User` ở schema
+  identity, các cột như `ownerId` là cột thường, vẽ bằng nét đứt để phân biệt với khoá ngoại thật. Mọi truy vấn lịch sử lọc
+  theo `ownerId` lấy từ token đã xác thực, nên không đọc được dữ liệu của người khác. Cái giá là cơ sở dữ liệu không tự xoá
+  dữ liệu theo tài khoản; việc đó thuộc tầng ứng dụng, và hệ thống hiện chưa có chức năng xoá tài khoản.
 - **Bản dịch của một lượt lưu dạng JSON** (`ConversationTurn.translations`, mã ngôn ngữ → bản dịch), vì số ngôn ngữ
   đích thay đổi theo lượt, bản dịch luôn được đọc cùng lượt và không truy vấn nào lọc theo nội dung của nó. Tìm kiếm
   đi qua cột `searchText` (văn bản gốc và mọi bản dịch đã bỏ dấu, đánh chỉ mục trigram).
 
 ![Hình 4.13. Lược đồ dữ liệu: tài khoản và hội thoại](hinh/hinh-2-11-erd-hoi-thoai.png)
 
-Trong Hình 4.13, `passwordHash` rỗng với tài khoản chỉ dùng Google; `passwordChangedAt` (không vẽ) vô hiệu các token
-cấp trước lần đổi mật khẩu; `clientId` do client sinh để lưu lặp không tạo bản trùng; `displayText` là văn bản nguồn
-đã thêm dấu câu và chữ số; `offsetMs` là vị trí của lượt trong bản ghi âm.
-
-![Hình 4.14. Lược đồ dữ liệu: ngữ cảnh dịch, thuật ngữ và nhóm](hinh/hinh-2-12-erd-ngu-canh-nhom.png)
-
-![Hình 4.15. Lược đồ dữ liệu: họp video](hinh/hinh-2-13-erd-hop-video.png)
+Trong Hình 4.13, `passwordHash` rỗng với tài khoản chỉ dùng Google; `clientId` do client sinh để lưu lặp không tạo bản
+trùng; `displayText` là văn bản nguồn đã thêm dấu câu và chữ số.
 
 **Bảng 4.12. Các nhóm bảng của cơ sở dữ liệu**
 
@@ -509,15 +445,19 @@ cấp trước lần đổi mật khẩu; `clientId` do client sinh để lưu l
 | Credit, thanh toán (billing)           | Plan, CreditGrant, CreditLease, CreditEntry, Subscription, PaymentOrder, WebhookEvent | Gói, khoản cấp, giữ chỗ khi lượt đang chạy, sổ cái bút toán, thuê bao, đơn hàng, chống xử lý trùng webhook |
 | Giám sát chi phí (billing)             | LlmCallRecord                                                                         | Mỗi lần gọi mô hình ngôn ngữ lớn: mô hình, độ trễ, số token                                              |
 
+![Hình 4.14. Lược đồ dữ liệu: ngữ cảnh dịch, thuật ngữ và nhóm](hinh/hinh-2-12-erd-ngu-canh-nhom.png "cao 12 cm")
+
+![Hình 4.15. Lược đồ dữ liệu: họp video](hinh/hinh-2-13-erd-hop-video.png "cao 14 cm")
+
 Credit dùng mô hình sổ cái: mỗi thay đổi số dư là một bút toán `CreditEntry` có khoá chống trùng (`idempotencyKey`).
 Khi một kết nối dịch bắt đầu, hệ thống giữ chỗ một lượng credit (`CreditLease`), trừ dần theo số giây được chấp nhận
-nhân hệ số của lượt, và trả lại phần chưa dùng khi kết thúc. Luồng thanh toán đã xây dựng đầy đủ nhưng chỉ mở cho các
-tài khoản trong một danh sách cho phép, vì giấy phép của mô hình nhận dạng tiếng Việt chỉ cho phép dùng phi thương mại
-(mục 3.2.1); danh sách được kiểm tra cả khi tạo đơn và khi cộng credit.
+nhân hệ số của lượt, và trả lại phần chưa dùng khi kết thúc. Luồng thanh toán đã xây dựng đầy đủ nhưng chỉ mở cho các tài
+khoản trong một danh sách cho phép, vì giấy phép của mô hình nhận dạng tiếng Việt chỉ cho phép dùng phi thương mại (mục
+3.2.1).
 
 ### 4.5.3. Thiết kế giao diện lập trình
 
-**REST API.** Bảng 4.13 liệt kê các nhóm endpoint REST chính cùng quyền truy cập của từng nhóm.
+Bảng 4.13 liệt kê các nhóm endpoint REST chính cùng quyền truy cập của từng nhóm.
 
 **Bảng 4.13. Các nhóm endpoint REST chính**
 
@@ -534,11 +474,10 @@ tài khoản trong một danh sách cho phép, vì giấy phép của mô hình 
 | Nhóm                | `/teams`, `/teams/:teamId/members`, `/teams/:teamId/invites`, `POST /team-invites/preview`, `/accept`                                         | Nhóm, thành viên, lời mời                          | Cần token, theo vai trò                                |
 | Credit              | `GET /billing/plans`, `/me`, `/usage`, `POST /billing/checkout`, `POST /billing/webhooks/polar`, `/sepay`                                     | Số dư, mua gói, webhook                            | `/plans` công khai; webhook kiểm tra chữ ký; còn lại cần token |
 
-Như cột quyền truy cập của Bảng 4.13 cho thấy, hầu hết route cần token: bộ bảo vệ JWT áp dụng toàn cục, và route chỉ mở cho người chưa đăng nhập
-khi được đánh dấu công khai. Danh tính người gọi luôn lấy từ token, không bao giờ từ tham số đường dẫn hay thân yêu
-cầu. Ngoài production, API tự sinh tài liệu OpenAPI tại `/docs` từ các schema zod.
+Bộ bảo vệ JWT áp dụng toàn cục, và route chỉ mở cho người chưa đăng nhập khi được đánh dấu công khai. Danh tính người gọi
+luôn lấy từ token, không bao giờ từ tham số đường dẫn hay thân yêu cầu.
 
-**Sự kiện WebSocket.** Bảng 4.14 liệt kê các sự kiện chính trên hai kênh `/ws/translate` và `/ws/conference`.
+Bảng 4.14 liệt kê các sự kiện WebSocket chính trên hai kênh `/ws/translate` và `/ws/conference`.
 
 **Bảng 4.14. Sự kiện WebSocket chính**
 
@@ -551,40 +490,31 @@ cầu. Ngoài production, API tự sinh tài liệu OpenAPI tại `/docs` từ c
 
 Trong Bảng 4.14, nội dung gửi vào `/ws/conference` được tin nhưng danh tính thì không: API ghi đè mọi trường định danh
 người nói bằng giá trị của chính socket đã gửi, nên không thể mạo danh người khác. Mọi mã lỗi của `server.error` được
-liệt kê trong `@chatofy/types`; mỗi client tự diễn đạt lỗi từ mã bằng ngôn ngữ giao diện của người dùng, ví dụ
-`turn_failed` với chi tiết `no_speech`.
+liệt kê trong `@chatofy/types`; mỗi client tự diễn đạt lỗi bằng ngôn ngữ giao diện của người dùng.
 
 ### 4.5.4. Thiết kế bảo mật
 
 Các biện pháp bảo mật của hệ thống gồm:
 
 - **Mật khẩu** băm bằng Argon2. Đăng ký không tạo tài khoản ngay: dữ liệu được đóng gói vào một token ký có hạn 24
-  giờ gửi qua email, và endpoint trả cùng phản hồi 202 cho mọi email nên không dò được email đã đăng ký. Lời mời nhóm
-  gắn với email được mời, dùng một lần, chỉ lưu giá trị băm.
-- **Token truy cập** là JWT ký EdDSA (Ed25519) có `kid`, hiệu lực 15 phút. Chỉ identity giữ khoá riêng; các service
-  khác kiểm tra chữ ký bằng khoá công khai identity công bố, và token ký bằng thuật toán khác đều bị từ chối. **Refresh token** 256 bit, chỉ lưu băm SHA-256 trong Redis, dùng
-  một lần; kiểm tra, vô hiệu và cấp mới chạy trong một script Lua nguyên tử; token đã dùng dưới 10 giây vẫn được chấp
-  nhận cho các yêu cầu đồng thời; họ token hết hạn tuyệt đối sau 30 ngày. Khi một
-  refresh token cũ được gửi lại sau khi thế hệ sau của nó đã được dùng, cả họ bị thu hồi và mọi token truy cập cấp
-  trước thời điểm đó cũng mất hiệu lực.
-- **Tiện ích Chrome đăng nhập qua web theo PKCE (_Proof Key for Code Exchange_, S256)**, không bao giờ nhận mật khẩu. Tiện ích giữ một chuỗi bí mật
-  và chỉ gửi giá trị băm sang web; web đã đăng nhập xin API một mã dùng một lần sống 60 giây (lưu băm trong Redis) và
-  chuyển cho tiện ích qua `externally_connectable`, chỉ mở cho đúng địa chỉ web. Thiếu chuỗi bí mật thì mã vô dụng;
-  tiện ích nhận họ refresh token riêng; mọi lần từ chối trả cùng một lỗi 401. Web chỉ xin được mã khi người dùng đã
-  đăng nhập bằng mật khẩu hoặc Google trong 10 phút gần nhất.
+  giờ gửi qua email, và endpoint trả cùng phản hồi 202 cho mọi email nên không dò được email đã đăng ký.
+- **Token truy cập** là JWT ký EdDSA (Ed25519), hiệu lực 15 phút. Chỉ identity giữ khoá riêng; các service khác kiểm tra chữ
+  ký bằng khoá công khai. **Refresh token** 256 bit, chỉ lưu băm SHA-256 trong Redis, dùng
+  một lần và hết hạn tuyệt đối sau 30 ngày; khi một token cũ được gửi lại sau khi thế hệ sau của nó đã được dùng, cả họ bị
+  thu hồi (Hình 4.8).
+- **Tiện ích Chrome đăng nhập qua web theo PKCE (_Proof Key for Code Exchange_, S256)**, không bao giờ nhận mật khẩu. Tiện ích giữ một chuỗi bí mật và chỉ gửi giá trị băm sang web; web đã đăng nhập xin API một mã
+  dùng một lần sống 60 giây và chuyển cho tiện ích. Thiếu chuỗi bí mật thì mã vô dụng; tiện ích nhận họ refresh token riêng.
 - **WebSocket** xác thực ngay khi bắt tay HTTP (`verifyClient`), từ chối 401 trước khi socket được tạo; token đi trong
   header `Sec-WebSocket-Protocol` thay vì trên URL nên không lọt vào nhật ký truy cập.
-- **Giới hạn tần suất** theo IP: đăng ký 5, quên mật khẩu 3, đăng nhập và đặt lại mật khẩu 10 yêu cầu mỗi phút (vượt
-  thì 429); nghe thử giọng chỉ tổng hợp câu mẫu của máy chủ và có giới hạn theo tài khoản.
+- **Giới hạn tần suất** theo IP: đăng ký 5, quên mật khẩu 3, đăng nhập và đặt lại mật khẩu 10 yêu cầu mỗi phút.
 - **Phân quyền theo tài nguyên:** dữ liệu cá nhân lọc theo chủ sở hữu lấy từ token; tài nguyên nhóm kiểm tra vai trò
   như mục 4.2.4. Người ngoài nhóm nhận 404 trên mọi route của nhóm, thành viên thiếu quyền nhận 403.
-- **API nội bộ giữa các service:** mỗi bên gọi có token riêng và chỉ gọi được các route được phép; `/internal`
-  không có route công khai và trả 404 với mọi cách viết đường dẫn. Mạng giữa các pod chặn mặc định, chỉ mở theo từng
-  cặp gọi.
+- **API nội bộ giữa các service:** mỗi bên gọi có token riêng và chỉ gọi được các route được phép; mạng giữa các pod chặn
+  mặc định, chỉ mở theo từng cặp gọi.
 - **Lời nhắc dịch** đặt lời người dùng trong khối dữ liệu riêng để chống chèn lệnh (mục 3.3.4); **khoá dịch vụ** chỉ
   nằm ở API.
-- **Webhook thanh toán** kiểm tra chữ ký trên dữ liệu thô (so sánh an toàn về thời gian, cửa sổ ±300 giây); bản ghi chống
-  trùng `WebhookEvent` và khoản cộng credit nằm trong cùng một giao dịch.
+- **Webhook thanh toán** kiểm tra chữ ký trên dữ liệu thô; bản ghi chống trùng và khoản cộng credit nằm trong cùng một giao
+  dịch.
 - **Bản ghi âm** chỉ nghe lại được qua route có xác thực của chủ hội thoại, nhưng tệp nằm trong bucket R2 đọc công
   khai và chỉ được bảo vệ bằng khoá đối tượng 64 bit ngẫu nhiên. Đây là đánh đổi có chủ ý; trước khi ra công chúng,
   bản ghi âm cần chuyển sang bucket riêng tư.
@@ -595,40 +525,31 @@ Bảng 4.15 nối mỗi yêu cầu chức năng ở Bảng 4.2 với use case, k
 
 **Bảng 4.15. Ma trận truy vết yêu cầu chức năng**
 
-| Mã  | Use case (hình)                    | Kịch bản | Service (module)                     | Giao diện lập trình                                  |
-| --- | ---------------------------------- | -------- | ------------------------------------ | ---------------------------------------------------- |
-| F01 | Đăng ký / Đăng nhập (4.1)          | 4.7      | identity (`auth`)                    | `/auth/register`, `/verify-email`, `/login`, `/google` |
-| F02 | Quản lý tài khoản (4.1)            | —        | identity (`auth`)                    | `/auth/forgot-password`, `/reset-password`, `/change-password`, `/revoke` |
-| F03 | Quản lý tài khoản (4.1)            | —        | identity (`users`, `preferences`)    | `/auth/me`, `/auth/me/avatar`, `/me/preferences`     |
-| F04 | Dịch một chiều (4.2)               | 4.4      | realtime-translate, billing          | `/ws/translate`                                      |
-| F05 | Dịch hai chiều (4.2)               | 4.4      | realtime-translate, billing          | `/ws/translate`, chế độ `two-way`                    |
-| F06 | Đọc bản dịch (4.2)                 | 4.4      | realtime-translate                   | `server.transcript.*`, `server.translation.*`, `server.audio.frame` |
-| F07 | Lưu hội thoại (4.2)                | 4.4      | workspace (`conversations`)          | `/conversations`, `/conversations/:id/audio`         |
-| F08 | Sinh biên bản (4.2)                | —        | workspace (`minutes`)                | `/conversations/:id/minutes`                         |
-| F09 | Quản lý ngữ cảnh dịch và thuật ngữ (4.1); Áp dụng ngữ cảnh dịch (4.2) | —        | workspace (`translation-contexts`)   | `/translation-contexts`                              |
-| F10 | Quản lý ngữ cảnh dịch và thuật ngữ (4.1) | —        | workspace (`glossaries`)             | `/glossaries`                                        |
-| F11 | Tạo phòng họp (4.3)                | —        | conference                           | `POST /conference`                                   |
-| F12 | Tham gia phòng họp (4.3)           | 4.5      | conference                           | `conference.join`, `conference.media.*`              |
-| F13 | Nhận phụ đề, giọng đọc bản dịch (4.3)      | 4.5      | conference                           | `conference.translation.*`                           |
-| F14 | Chat có dịch (4.3)                 | 4.5      | conference                           | `conference.chat`, `conference.chat.message`         |
-| F15 | Kết thúc họp, xem biên bản (4.3)   | —        | conference                           | `DELETE /conference/:id`, `/conference/:id/minutes`  |
-| F16 | Quản lý nhóm (4.4)                 | 4.7      | workspace (`teams`)                  | `/teams`, `/teams/:teamId/members`, `/invites`       |
-| F17 | Dùng thư viện nhóm (4.4)           | —        | workspace (`translation-contexts`, `glossaries`, `teams`) | `/teams/:teamId/translation-contexts`, `/glossaries` |
-| F18 | Mua credit (4.1)                   | 4.7      | billing (`credits`)                  | `/billing/*`, `/billing/webhooks/*`                  |
-| F19 | Dịch cuộc gọi qua tiện ích (4.1)   | 4.6      | identity, realtime-translate         | `/auth/extension/*`, `/ws/translate`                 |
+| Mã | Use case (hình) | Kịch bản | Service (module) |
+| --- | --- | --- | --- |
+| F01 | Đăng ký / Đăng nhập (4.1) | 4.7 | identity (`auth`) |
+| F02, F03 | Quản lý tài khoản (4.1) | — | identity (`auth`, `users`, `preferences`) |
+| F04, F05 | Dịch một chiều, Dịch hai chiều (4.2) | 4.4 | realtime-translate, billing |
+| F06 | Đọc bản dịch (4.2) | 4.4 | realtime-translate |
+| F07 | Lưu hội thoại (4.2) | 4.4 | workspace (`conversations`) |
+| F08 | Sinh biên bản (4.2) | — | workspace (`minutes`) |
+| F09, F10 | Quản lý ngữ cảnh dịch và thuật ngữ (4.1); Áp dụng ngữ cảnh dịch (4.2) | — | workspace (`translation-contexts`, `glossaries`) |
+| F11 | Tạo phòng họp (4.3) | — | conference |
+| F12 | Tham gia phòng họp (4.3) | 4.5 | conference |
+| F13, F14 | Nhận phụ đề, giọng đọc bản dịch; Chat có dịch (4.3) | 4.5 | conference |
+| F15 | Kết thúc họp, xem biên bản (4.3) | — | conference |
+| F16 | Quản lý nhóm (4.4) | 4.7 | workspace (`teams`) |
+| F17 | Dùng thư viện nhóm (4.4) | — | workspace (`teams`, `translation-contexts`, `glossaries`) |
+| F18 | Mua credit (4.1) | 4.7 | billing (`credits`) |
+| F19 | Dịch cuộc gọi qua tiện ích (4.1) | 4.6 | identity, realtime-translate |
 
-Cột "Kịch bản" ghi số bảng kịch bản. Mọi yêu cầu đều có use case và phần thiết kế tương ứng; các yêu cầu không có
-kịch bản riêng là thao tác tạo, đọc, sửa, xoá đơn giản, đã được mô tả đủ qua endpoint.
+Cột "Kịch bản" ghi số bảng kịch bản; các yêu cầu không có kịch bản riêng là thao tác tạo, đọc, sửa, xoá đơn giản, đã được mô
+tả qua endpoint ở Bảng 4.13 và 4.14.
 
 ## 4.6. Kết luận chương
 
-Chương 4 đã phân tích và thiết kế hệ thống theo phương pháp hướng đối tượng. Phần xác định yêu cầu nêu 8 tác nhân,
-19 yêu cầu chức năng và 10 nhóm yêu cầu phi chức năng có cách đo, quan trọng nhất là độ trễ dưới 2 giây và việc chạy
-tiếng nói trên CPU. Phần phân tích mô hình hoá chức năng bằng bốn biểu đồ use case và các bảng kịch bản, xác định 16 lớp
-thực thể, và đặc tả hành vi của một lượt dịch, việc vào phòng họp và việc làm mới token bằng biểu đồ tuần tự và biểu
-đồ trạng thái. Phần thiết kế kiến trúc chia API thành năm service theo dữ liệu sở hữu, chạy trên cụm K3s ở hai nơi, và
-tích hợp giải pháp AI của Chương 3 qua các giao diện provider: mô hình tiếng nói chạy trong hai sidecar cạnh
-realtime-translate, mô hình ngôn ngữ lớn được gọi qua API có mô hình dự phòng. Phần thiết kế chi tiết đưa ra biểu đồ lớp của luồng dịch, trong đó mô hình AI chỉ được gọi qua interface; cơ sở
-dữ liệu 27 bảng trong bốn schema; các nhóm endpoint REST và hai kênh WebSocket dùng chung hợp đồng zod; và thiết kế bảo
-mật dựa trên token ký bất đối xứng, refresh token xoay vòng và phân quyền theo tài nguyên. Ma trận truy vết cho thấy mọi yêu cầu chức năng đều có use case và phần thiết kế tương ứng.
-Chương 5 trình bày việc cài đặt, triển khai và kiểm thử hệ thống theo thiết kế này.
+Chương 4 đã phân tích và thiết kế hệ thống theo phương pháp hướng đối tượng: từ 8 tác nhân, 19 yêu cầu chức năng và 10 nhóm
+yêu cầu phi chức năng tới các biểu đồ use case, lớp, tuần tự và trạng thái. Kiến trúc chia API thành năm service theo dữ liệu
+sở hữu, chạy trên cụm K3s ở hai nơi, và tích hợp giải pháp AI của Chương 3 qua các giao diện provider. Thiết kế chi tiết gồm
+biểu đồ lớp của luồng dịch, cơ sở dữ liệu 27 bảng trong bốn schema, các nhóm endpoint REST, hai kênh WebSocket và các biện
+pháp bảo mật. Chương 5 trình bày việc cài đặt, triển khai và kiểm thử hệ thống theo thiết kế này.

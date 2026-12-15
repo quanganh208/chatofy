@@ -242,7 +242,6 @@ _(Ký và ghi rõ họ tên)_
 | STT         | Speech-to-Text                                                                   | Chuyển tiếng nói thành văn bản                                 |
 | TCP         | Transmission Control Protocol                                                    | Giao thức điều khiển truyền vận                                |
 | TDT         | Token-and-Duration Transducer                                                    | Transducer dự đoán token và thời lượng                         |
-| TLS         | Transport Layer Security                                                         | Bảo mật tầng giao vận                                          |
 | TTFA        | Time to First Audio                                                              | Thời gian tới âm thanh đầu tiên                                |
 | TTL         | Time To Live                                                                     | Thời hạn sống của dữ liệu                                      |
 | TTS         | Text-to-Speech                                                                   | Tổng hợp tiếng nói                                             |
@@ -251,7 +250,6 @@ _(Ký và ghi rõ họ tên)_
 | URL         | Uniform Resource Locator                                                         | Địa chỉ tài nguyên thống nhất                                  |
 | VAD         | Voice Activity Detection                                                         | Phát hiện hoạt động giọng nói                                  |
 | VPN         | Virtual Private Network                                                          | Mạng riêng ảo                                                  |
-| VPS         | Virtual Private Server                                                           | Máy chủ riêng ảo                                               |
 | WAN         | Wide Area Network                                                                | Mạng diện rộng                                                 |
 | WAV         | Waveform Audio File Format                                                       | Định dạng tệp âm thanh dạng sóng                               |
 | WCAG        | Web Content Accessibility Guidelines                                             | Hướng dẫn về khả năng truy cập nội dung web                    |

@@ -7,9 +7,8 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
 - Trích dẫn đã đánh số theo IEEE, khớp với 07-tai-lieu-tham-khao.md.
 -->
 
-Chương này giới thiệu tổng quan về bài toán của đồ án: phát biểu bài toán dịch thoại thời gian thực và các thách thức
-kỹ thuật của nó, khảo sát các sản phẩm hiện có để xác định khoảng trống mà đồ án hướng tới, rồi từ đó đặt ra mục tiêu
-và phạm vi của đồ án. Cuối chương nêu các đóng góp chính và bố cục của báo cáo.
+Chương này phát biểu bài toán dịch thoại thời gian thực và các thách thức kỹ thuật, khảo sát các sản phẩm hiện có để xác
+định khoảng trống, từ đó đặt ra mục tiêu và phạm vi của đồ án. Cuối chương nêu các đóng góp chính và bố cục của báo cáo.
 
 ## 1.1. Đặt vấn đề
 
@@ -96,17 +95,15 @@ kèm ZoomMate hoặc gói Live Translation; tính năng hỗ trợ tiếng Anh, 
 
 _Nguồn: tổng hợp từ [4]–[6]; cột Google Translate và hai dòng lưu lịch sử, biên bản tự động theo dùng thử của nhóm._
 
-Microsoft Translator (mục 1.2.2) không được đưa vào Bảng 1.1 vì hội thoại nhiều thiết bị chỉ còn tạo được từ ứng dụng di
-động [3] và chỉ phục vụ hội thoại mặt đối mặt, không dùng được cho họp trực tuyến hay cuộc gọi trên nền tảng khác. Với
-Chatofy, chỉ phần tiếng nói tự chạy; dịch máy và media cuộc họp vẫn dùng dịch vụ đám mây.
+Microsoft Translator không được đưa vào Bảng 1.1 vì hội thoại nhiều thiết bị chỉ còn tạo được từ ứng dụng di động [3] và
+không dùng được trong họp trực tuyến.
 
 Theo Bảng 1.1, các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục vụ cuộc họp trên chính nền tảng
-của mình, và đều là dịch vụ đám mây. Chatofy dùng chung một luồng dịch cho cả ba tình huống (hội thoại trực tiếp, họp video và cuộc gọi trên nền tảng
-khác), hỗ trợ thuật ngữ riêng của
-người dùng và nhóm, và chạy phần tiếng nói trên chính máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ), nên phần
-này không tốn phí theo lượt và giọng nói không phải gửi tới dịch vụ nhận dạng hay tổng hợp bên ngoài; chỉ văn bản cần
-dịch được gửi tới nhà cung cấp dịch. Bản ghi âm (nếu bật lưu) nằm trên Cloudflare R2, và media cuộc họp đi qua
-Cloudflare.
+của mình, và đều là dịch vụ đám mây. Chatofy dùng chung một luồng dịch cho cả ba tình huống (hội thoại trực tiếp, họp
+video và cuộc gọi trên nền tảng khác), hỗ trợ thuật ngữ riêng của người dùng và nhóm, và chạy phần tiếng nói trên chính
+máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ). Nhờ vậy phần tiếng nói không tốn phí theo lượt và giọng nói
+không phải gửi tới dịch vụ nhận dạng hay tổng hợp bên ngoài; dịch máy, media cuộc họp và lưu bản ghi âm vẫn dùng dịch vụ
+đám mây.
 
 ## 1.3. Mục tiêu của đồ án
 
@@ -153,43 +150,36 @@ dụng di động (đã có các chức năng chính của web nhưng mới ch�
 giao diện. Đóng góp của đồ án nằm ở kỹ thuật hệ thống và phương pháp đánh giá.
 
 **Phương pháp** là "khảo sát → đo đạc → quyết định": đo các phương án bằng bộ đo tái lập được trên chính phần cứng sẽ chạy,
-quyết định theo ngưỡng đặt trước, đo lại sau mỗi thay đổi và kiểm chứng bằng nhiều cách (phát lại offline, trình duyệt
-thật, production); kho mã có khoảng 25 bộ đo trong thư mục `benchmarks/`.
+quyết định theo ngưỡng đặt trước và đo lại sau mỗi thay đổi; kho mã có khoảng 25 bộ đo trong thư mục `benchmarks/`.
 
 ## 1.4. Đóng góp chính và bố cục của báo cáo
 
 ### 1.4.1. Đóng góp chính
 
 1. Luồng dịch dạng tầng chạy phần tiếng nói trên CPU, đạt độ trễ từ hết câu tới âm thanh dịch đầu tiên 907 ms (p50) và
-   1.582 ms (p95) với giọng tổng hợp trên một máy (32 lượt Việt → Anh, tháng 7/2026), nhờ cho các bước phát hiện kết thúc
-   câu, tách mệnh đề, gọi API dạng luồng và dịch suy đoán chạy chồng lên nhau. Trên production với giọng thật, độ trễ tính
-   từ lúc người nói dừng là khoảng 2,1–2,8 s (p50).
+   1.582 ms (p95) với giọng tổng hợp trên một máy, nhờ cho các bước phát hiện kết thúc câu, tách mệnh đề, gọi API dạng
+   luồng và dịch suy đoán chạy chồng lên nhau; trên production với giọng thật, độ trễ là khoảng 2,1–2,8 s (p50).
 2. Nhận diện ngôn ngữ theo từng lượt cho hội thoại hai chiều Việt–Anh, chọn qua bộ đo so sánh năm phương án trên 8.126
-   lượt hội thoại (mô hình Whisper base dùng sẵn; nhóm làm phần cửa sổ, chính sách khoá nhãn và bộ đo).
+   lượt hội thoại.
 3. Họp video dịch theo từng người nghe trên SFU, dùng chung luồng dịch với hội thoại trực tiếp.
-4. Lớp hiển thị tiếng Việt bằng chuẩn hoá văn bản ngược tất định, đưa tỷ lệ chữ số đúng từ 0% lên 100% (42/42 chữ số trên
-   tập phát triển 22 câu; 59/59 trên tập giữ lại dạng văn bản) với chi phí dưới 1 ms mỗi lượt.
+4. Lớp hiển thị tiếng Việt bằng chuẩn hoá văn bản ngược tất định, đưa tỷ lệ chữ số đúng từ 0% lên 100% trên tập phát triển
+   22 câu và đạt 59/59 trên tập giữ lại, với chi phí dưới 1 ms mỗi lượt.
 5. Đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn đã hiệu chuẩn; trong phép phát lại 162 lượt, hậu biên tập có ngữ
-   cảnh hội thoại giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% (bản đã lưu) xuống 1,3%, trong đó riêng việc thêm
-   ngữ cảnh giảm từ 9,2% xuống 1,3%.
+   cảnh giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%.
 
 ### 1.4.2. Bố cục của báo cáo
 
-Sau Chương 1, báo cáo gồm bốn chương và phần kết luận. Chương 2 trình bày cơ sở lý thuyết và các công nghệ sử dụng, gồm
-công nghệ AI, công nghệ triển khai, công nghệ frontend và công nghệ backend. Chương 3 khảo sát và đánh giá các phương
-pháp cho từng khâu của luồng dịch thoại thời gian thực, từ đó đề xuất giải pháp mô hình và kỹ thuật. Chương 4 phân tích
-và thiết kế hệ thống dựa trên giải pháp đó, gồm kiến trúc hệ thống, cách tích hợp giải pháp AI vào kiến trúc và thiết kế
-chi tiết. Chương 5 trình bày môi trường, cài đặt, triển khai, giao diện và kiểm thử, kèm đối chiếu yêu cầu. Phần Kết
-luận, kiến nghị tổng kết kết quả, hạn chế và hướng phát triển.
+Sau Chương 1, Chương 2 trình bày cơ sở lý thuyết và các công nghệ sử dụng. Chương 3 khảo sát, đánh giá các phương pháp cho
+từng khâu của luồng dịch và đề xuất giải pháp. Chương 4 phân tích và thiết kế hệ thống dựa trên giải pháp đó. Chương 5
+trình bày cài đặt, triển khai, giao diện và kiểm thử. Phần Kết luận, kiến nghị tổng kết kết quả, hạn chế và hướng phát
+triển.
 
 ## 1.5. Kết luận chương
 
-Chương 1 đã phát biểu bài toán dịch thoại thời gian thực, nêu hai hướng tiếp cận và các thách thức kỹ thuật chính, và
-khảo sát các sản phẩm hiện có. Khảo sát cho thấy các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục
-vụ cuộc họp trên chính nền tảng của mình, và đều là dịch vụ đám mây. Từ đó đồ án đặt mục tiêu xây dựng một luồng dịch
-dạng tầng, phần tiếng nói chạy cục bộ trên CPU, dùng chung cho hội thoại trực tiếp, họp video và cuộc gọi trên nền
-tảng khác, với sáu mục tiêu cụ thể đo được. Chương 2 trình bày cơ sở lý thuyết và các công nghệ được dùng để xây dựng
-hệ thống.
+Chương 1 đã phát biểu bài toán dịch thoại thời gian thực, nêu hai hướng tiếp cận và các thách thức kỹ thuật, và khảo sát
+các sản phẩm hiện có. Từ các khoảng trống tìm được, đồ án đặt mục tiêu xây dựng một luồng dịch dạng tầng, phần tiếng nói
+chạy cục bộ trên CPU, dùng chung cho hội thoại trực tiếp, họp video và cuộc gọi trên nền tảng khác. Chương 2 trình bày cơ
+sở lý thuyết và các công nghệ được dùng để xây dựng hệ thống.
 
 <!--
 Nguồn tra cứu cho mục 1.2 (19/11/2026):
