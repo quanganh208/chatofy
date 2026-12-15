@@ -5,15 +5,15 @@ AI cho luồng dịch thoại (nhận dạng, tổng hợp tiếng nói, nhận 
 công nghệ triển khai (kiến trúc microservice, container, Kubernetes, mạng riêng và CI/CD), công nghệ frontend (ứng
 dụng web, truyền thông thời gian thực trên trình duyệt, tiện ích Chrome và ứng dụng di động) và công nghệ backend
 (framework máy chủ, WebSocket, cơ sở dữ liệu, bộ nhớ đệm và lưu trữ tệp). Với mỗi công nghệ, chương nêu khái niệm, đặc
-điểm chính và cách Chatofy sử dụng; chi tiết cài đặt nằm ở Chương 5.
+điểm chính và cách Chatofy sử dụng; chi tiết thiết kế và cài đặt nằm ở Chương 4 và Chương 5.
 
-## 2.1 Công nghệ AI
+## 2.1. Công nghệ AI
 
 Mục này trình bày các kỹ thuật AI mà luồng dịch dạng tầng (mục 1.1.2) dựa vào: nhận dạng tiếng nói, phát hiện giọng
 nói và phân lượt, nhận diện ngôn ngữ và người nói, tổng hợp tiếng nói, dịch máy bằng mô hình ngôn ngữ lớn, cùng thư
 viện suy luận dùng để chạy các mô hình tiếng nói trên CPU.
 
-### 2.1.1 Nhận dạng tiếng nói
+### 2.1.1. Nhận dạng tiếng nói
 
 Nhận dạng tiếng nói tự động (_Automatic Speech Recognition_, ASR) chuyển tín hiệu âm thanh thành chuỗi ký tự hoặc
 từ. Âm thanh thường được biến đổi thành đặc trưng phổ Mel (_log-Mel filterbank_), mỗi khung khoảng 10 ms, rồi đưa
@@ -51,7 +51,7 @@ trong đó $S$, $D$, $I$ là số từ bị thay thế, xoá, chèn, và $N$ là
 có khoảng trắng giữa các từ, nên dùng tỷ lệ lỗi ký tự (CER). Tốc độ được đo bằng hệ số thời gian thực
 $\text{RTF} = t_{\text{xử lý}} / t_{\text{âm thanh}}$.
 
-### 2.1.2 Phát hiện giọng nói và phân lượt
+### 2.1.2. Phát hiện giọng nói và phân lượt
 
 Bộ phát hiện giọng nói (_Voice Activity Detection_, VAD) phân loại mỗi khung âm thanh là có tiếng nói hay không.
 Cách đơn giản nhất là so biên độ căn quân phương (_root mean square_, RMS) của khung với một ngưỡng; các mô hình học sâu như Silero VAD [14] phân biệt
@@ -62,7 +62,7 @@ Từ đầu ra VAD, hệ thống xác định điểm kết thúc lượt: một
 trừ là **dịch suy đoán**: bắt đầu xử lý ngay khi có im lặng ngắn, và chỉ dùng kết quả nếu sau đó người nói thực sự
 dừng.
 
-### 2.1.3 Nhận diện ngôn ngữ và nhận diện người nói
+### 2.1.3. Nhận diện ngôn ngữ và nhận diện người nói
 
 **Nhận diện ngôn ngữ** (_Language Identification_, LID) xác định ngôn ngữ của một đoạn âm thanh. Có thể dùng mô hình
 chuyên dụng (như MMS-LID [15], AmberNet [16]), dùng xác suất ngôn ngữ của một mô hình ASR đa ngôn ngữ (như Whisper),
@@ -78,7 +78,7 @@ $$\cos(a, b) = \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}$$
 Chatofy dùng CAM++ [17], một mạng xác minh người nói dựa trên mạng nơ-ron trễ thời gian (TDNN) với cơ chế che theo ngữ cảnh, sinh vector
 192 chiều.
 
-### 2.1.4 Tổng hợp tiếng nói
+### 2.1.4. Tổng hợp tiếng nói
 
 Tổng hợp tiếng nói (_Text-to-Speech_, TTS) hiện đại gồm hai phần: mô hình âm học sinh biểu diễn trung gian (như phổ
 Mel) từ văn bản, và bộ tạo sóng âm (_vocoder_) chuyển biểu diễn đó thành tín hiệu. Nhiều mô hình mới gộp hai phần
@@ -94,7 +94,7 @@ Ba chỉ số chính để đánh giá TTS:
 - **TTFA** (_time to first audio_): thời gian tới mẫu âm thanh đầu tiên. Với dạng luồng, cần xét thêm việc âm thanh
   có bị ngắt quãng không (_underrun_), tức tốc độ sinh có theo kịp tốc độ phát không.
 
-### 2.1.5 Dịch máy bằng mô hình ngôn ngữ lớn
+### 2.1.5. Dịch máy bằng mô hình ngôn ngữ lớn
 
 Các mô hình ngôn ngữ lớn (LLM) hiện nay dịch tốt nhiều cặp ngôn ngữ mà không cần huấn luyện riêng. Chất lượng có thể
 cải thiện bằng lời nhắc (_prompt_) chứa ngữ cảnh hội thoại trước đó, chủ đề và bảng thuật ngữ. Gọi API ở chế độ luồng
@@ -114,7 +114,7 @@ qua cổng Command Code [28], một API chung cho nhiều nhà cung cấp, với
 nằm sau giao diện `TranslationProvider` và `SummarizationProvider`, nên đổi mô hình không phải sửa luồng dịch. Cách
 chọn từng mô hình bằng đo chất lượng và độ trễ được trình bày ở mục 3.3.
 
-### 2.1.6 Thư viện suy luận ONNX Runtime và sherpa-onnx
+### 2.1.6. Thư viện suy luận ONNX Runtime và sherpa-onnx
 
 Mô hình học sâu thường được huấn luyện bằng PyTorch hay TensorFlow, nhưng khi đưa vào sản phẩm, việc kéo theo cả
 framework huấn luyện vừa nặng vừa chậm. ONNX (_Open Neural Network Exchange_) là định dạng mở biểu diễn mô hình dưới
@@ -133,15 +133,15 @@ Chatofy dùng sherpa-onnx 1.13 trên ONNX Runtime 1.27 trong hai sidecar Python.
 nhận dạng, Silero VAD, CAM++ và mô hình dấu câu tiếng Trung qua sherpa-onnx, còn phần xác suất ngôn ngữ của Whisper và
 mô hình dấu câu tiếng Việt chạy trực tiếp trên ONNX Runtime. Sidecar `local-tts` chạy Kokoro-82M qua sherpa-onnx, còn
 VieNeu chạy bằng engine ONNX riêng của gói `vieneu`. Mỗi sidecar là một máy chủ HTTP nhỏ viết bằng FastAPI [31], một
-framework web Python dựa trên chuẩn ASGI, và được service realtime-translate gọi qua mạng nội bộ (Bảng 5.4).
+framework web Python dựa trên chuẩn ASGI, và được service realtime-translate gọi qua mạng nội bộ (Bảng 4.11).
 
-## 2.2 Công nghệ triển khai
+## 2.2. Công nghệ triển khai
 
 Mục này trình bày các công nghệ dùng để chia hệ thống thành các phần độc lập, đóng gói, triển khai và vận hành chúng:
 kiến trúc microservice, container, Kubernetes và Helm, mạng riêng giữa các máy, và quy trình tích hợp, triển khai liên
 tục.
 
-### 2.2.1 Kiến trúc microservice
+### 2.2.1. Kiến trúc microservice
 
 Ứng dụng nguyên khối (_monolith_) gói mọi chức năng trong một tiến trình và triển khai một lần cho cả hệ thống. Kiến trúc
 microservice chia ứng dụng thành nhiều service nhỏ, mỗi service phụ trách một miền nghiệp vụ, chạy trong tiến trình riêng
@@ -178,9 +178,9 @@ Chatofy tách API NestJS thành năm service theo dữ liệu mỗi miền sở 
 hội thoại, thuật ngữ, nhóm), billing (credit, thanh toán), conference (phòng họp) và realtime-translate (luồng dịch,
 không sở hữu bảng nào). Mỗi service dùng một schema PostgreSQL riêng; các service gọi nhau bằng REST khi cần câu trả lời
 và gửi sự kiện qua Redis Streams khi không cần chờ. Lý do chính của việc tách là đặt phần cần CPU (realtime-translate
-và hai sidecar tiếng nói) trên máy tại chỗ, tách khỏi phần phải chạy liên tục trên máy đám mây (mục 5.1.3).
+và hai sidecar tiếng nói) trên máy tại chỗ, tách khỏi phần phải chạy liên tục trên máy đám mây (mục 4.4.3).
 
-### 2.2.2 Container và Docker
+### 2.2.2. Container và Docker
 
 Container đóng gói một ứng dụng cùng các thư viện, môi trường chạy và cấu hình nó cần thành một image, chạy giống nhau
 trên mọi máy. Khác với máy ảo mang theo cả một hệ điều hành khách, các container dùng chung nhân hệ điều hành của máy
@@ -197,9 +197,9 @@ chạy cùng nhau (cổng, biến môi trường, ổ đĩa) trong một tệp Y
 Trong Chatofy, Dockerfile của API dùng build nhiều giai đoạn để mỗi service ra một image riêng chỉ chứa mã của service
 đó (khoảng 185 MB), build cho cả amd64 và arm64 vì hai máy của cụm khác kiến trúc. Hai sidecar tiếng nói cũng có image
 riêng; trọng số mô hình không đóng vào image mà được gắn vào lúc chạy ở chế độ chỉ đọc. Khi phát triển, PostgreSQL,
-Redis và hai sidecar chạy bằng Docker Compose (mục 5.2.1).
+Redis và hai sidecar chạy bằng Docker Compose (mục 5.1.1).
 
-### 2.2.3 Kubernetes và K3s
+### 2.2.3. Kubernetes và K3s
 
 Khi hệ thống gồm nhiều container chạy trên nhiều máy, cần một bộ điều phối quyết định container chạy ở máy nào, khởi
 động lại container bị lỗi và thay phiên bản mà không ngừng dịch vụ. Kubernetes [37] là bộ điều phối container mã nguồn
@@ -221,9 +221,9 @@ trên arm64 và kèm sẵn Traefik làm ingress, phù hợp với cụm nhỏ v�
 Production của Chatofy là một cụm K3s gồm hai node: máy đám mây chạy bốn service, web, PostgreSQL và Redis; máy tại chỗ
 chạy realtime-translate và hai sidecar tiếng nói. Máy tại chỗ có taint `site=onprem:NoSchedule` nên chỉ nhận pod của
 đường tiếng nói; mạng giữa các pod chặn mặc định, chỉ mở cho đúng cặp gọi; mỗi pod có giới hạn CPU và bộ nhớ (mục
-5.2.3).
+5.1.3).
 
-### 2.2.4 Helm
+### 2.2.4. Helm
 
 Một ứng dụng trên Kubernetes cần nhiều tệp cấu hình (Deployment, Service, NetworkPolicy, Secret…) gần như giống nhau
 giữa các service và các môi trường, chỉ khác vài giá trị như tên image hay giới hạn tài nguyên. Helm [39] là trình quản
@@ -234,9 +234,9 @@ khi cài, Helm thay giá trị vào mẫu để sinh cấu hình cuối cùng. M
 
 Trong Chatofy, mỗi service là một bản phát hành Helm riêng với image ghim theo commit. Hook `chatofy-migrate` chạy
 migration của service trước khi nâng cấp, và khi bản mới lỗi, script `rollback-service.sh` quay service đó về bản phát
-hành trước (mục 5.3.2).
+hành trước (mục 5.2.2).
 
-### 2.2.5 Mạng riêng và cổng vào: WireGuard, Tailscale và Cloudflare Tunnel
+### 2.2.5. Mạng riêng và cổng vào: WireGuard, Tailscale và Cloudflare Tunnel
 
 Khi các node của một cụm nằm ở những mạng khác nhau, ví dụ một máy trên đám mây và một máy sau bộ chuyển đổi địa chỉ
 mạng (NAT) của mạng gia đình, chúng cần một mạng riêng để nhìn thấy nhau. WireGuard [40] là giao thức mạng riêng ảo (VPN)
@@ -251,9 +251,9 @@ nối ra mạng của Cloudflare, và yêu cầu của người dùng đi từ C
 ra ngoài, đồng thời được Cloudflare cấp chứng chỉ TLS và lọc lưu lượng tấn công trước khi tới hệ thống.
 
 Trong Chatofy, hai node của cụm K3s nối với nhau qua Tailscale, còn mọi yêu cầu từ Internet đi qua Cloudflare Tunnel tới
-Traefik trên máy đám mây, nên không máy nào mở cổng ra ngoài (mục 5.2.3).
+Traefik trên máy đám mây, nên không máy nào mở cổng ra ngoài (mục 5.1.3).
 
-### 2.2.6 Tích hợp và triển khai liên tục với GitHub Actions
+### 2.2.6. Tích hợp và triển khai liên tục với GitHub Actions
 
 Tích hợp liên tục (_Continuous Integration_, CI) là thực hành tự động build và kiểm thử mỗi thay đổi mã ngay khi được
 đẩy lên, để lỗi được phát hiện sớm thay vì tích tụ tới lúc phát hành. Triển khai liên tục (_Continuous Deployment_, CD)
@@ -267,18 +267,18 @@ Trong monorepo, chạy lại mọi kiểm thử cho mỗi thay đổi rất tố
 theo nội dung đầu vào của từng package, nên phần không đổi không phải chạy lại; CI còn xác định phần mã thay đổi để bỏ
 qua các job không liên quan.
 
-Chatofy có sáu workflow: `ci.yml` chạy lint, kiểm tra kiểu, kiểm thử và build (Bảng 5.8); `images.yml` build image cho
+Chatofy có sáu workflow: `ci.yml` chạy lint, kiểm tra kiểu, kiểm thử và build (Bảng 5.3); `images.yml` build image cho
 hai kiến trúc; `helm.yml` kiểm tra các chart; `deploy-k8s.yml` triển khai các service có thay đổi; `extension-release.yml`
-phát hành tiện ích; và `main-failure-alert.yml` cảnh báo khi nhánh `main` lỗi (mục 5.3).
+phát hành tiện ích; và `main-failure-alert.yml` cảnh báo khi nhánh `main` lỗi (mục 5.2).
 
-## 2.3 Công nghệ Frontend
+## 2.3. Công nghệ Frontend
 
 Chatofy có ba ứng dụng phía người dùng: ứng dụng web, tiện ích Chrome và ứng dụng di động. Cả ba viết bằng TypeScript và
 React, nằm chung một monorepo quản lý bằng Turborepo và pnpm, nên dùng chung các package: hợp đồng dữ liệu (`types`),
 client gọi API (`api-client`), thư viện thu âm, phân lượt và phát âm thanh (`realtime-client`) và bản dịch giao diện ba
-ngôn ngữ (`i18n`) (mục 5.1.1).
+ngôn ngữ (`i18n`) (mục 4.4.1).
 
-### 2.3.1 React và Next.js
+### 2.3.1. React và Next.js
 
 React [44] là thư viện JavaScript xây dựng giao diện theo component. Giao diện được chia thành các component nhỏ, mỗi
 component là một hàm nhận dữ liệu đầu vào (_props_) và trả về mô tả giao diện. Khi trạng thái (_state_) thay đổi, React
@@ -297,7 +297,7 @@ chủ; các màn hình ứng dụng (dịch hội thoại, lịch sử, thuật 
 WebSocket. Phiên đăng nhập trên web do Auth.js quản lý như một lớp mỏng phía trên API, giữ token trong cookie của máy
 chủ web thay vì trong bộ nhớ trình duyệt.
 
-### 2.3.2 Tailwind CSS và shadcn/ui
+### 2.3.2. Tailwind CSS và shadcn/ui
 
 Tailwind CSS [46] là framework CSS theo hướng tiện ích (_utility-first_): thay vì viết lớp CSS riêng cho từng thành phần,
 giao diện được tạo bằng cách ghép các lớp nhỏ có sẵn, mỗi lớp ứng với một thuộc tính, như `flex`, `p-4` hay `text-sm`.
@@ -311,9 +311,9 @@ quản lý focus và thuộc tính ARIA cho trình đọc màn hình, rồi đư
 
 Chatofy dùng Tailwind CSS 4 và các component theo shadcn/ui đặt trong package `ui`, dùng chung cho web và tiện ích; ứng
 dụng di động dùng NativeWind để viết cùng kiểu lớp Tailwind trên React Native. Các quy tắc thiết kế như số nút nhấn mạnh
-trên mỗi màn hình và độ tương phản tối thiểu được kiểm tra tự động (mục 5.5.3).
+trên mỗi màn hình và độ tương phản tối thiểu được kiểm tra tự động (mục 5.4.3).
 
-### 2.3.3 WebRTC và mô hình kết nối cuộc họp
+### 2.3.3. WebRTC và mô hình kết nối cuộc họp
 
 WebRTC [48] là tập chuẩn cho phép trình duyệt truyền âm thanh, video và dữ liệu trực tiếp với độ trễ thấp qua giao thức
 UDP. Ba API chính là `getUserMedia` lấy luồng từ camera và micro, `RTCPeerConnection` thiết lập kết nối và truyền media
@@ -339,7 +339,7 @@ phiên, đẩy track âm thanh, hình ảnh của mình lên và kéo track củ
 SFU thay cho client; trình duyệt (qua WebRTC) và ứng dụng di động (qua thư viện `react-native-webrtc`) chỉ trao đổi media
 với SFU.
 
-### 2.3.4 Tiện ích Chrome Manifest V3 và WXT
+### 2.3.4. Tiện ích Chrome Manifest V3 và WXT
 
 Tiện ích trình duyệt là chương trình nhỏ viết bằng HTML, CSS và JavaScript, mở rộng chức năng của trình duyệt. Manifest
 V3 [51] là chuẩn hiện hành của tiện ích Chrome: logic nền chạy trong một service worker mà trình duyệt có thể tắt khi
@@ -353,9 +353,9 @@ TypeScript và React, nạp lại tự động khi phát triển, và đóng gó
 
 Tiện ích của Chatofy dùng WXT với React 19 và Tailwind CSS 4. Khi người dùng bấm vào tiện ích trên tab Google Meet, Zoom
 hoặc Facebook, tiện ích lấy âm thanh của tab bằng `tabCapture`, xử lý trong tài liệu ẩn và gửi lên cùng kênh
-`/ws/translate` với ứng dụng web; bản dịch hiện trong một khung nổi trên trang cuộc gọi (mục 5.4.5).
+`/ws/translate` với ứng dụng web; bản dịch hiện trong một khung nổi trên trang cuộc gọi (mục 5.3.5).
 
-### 2.3.5 Expo và React Native
+### 2.3.5. Expo và React Native
 
 React Native [53] cho phép viết ứng dụng di động bằng React: component được ánh xạ sang thành phần giao diện gốc của iOS
 và Android thay vì chạy trong trình duyệt nhúng, nên ứng dụng có cảm giác và hiệu năng của ứng dụng gốc mà vẫn dùng chung
@@ -367,14 +367,14 @@ trên đám mây.
 Ứng dụng di động của Chatofy dùng Expo SDK 58 (React Native 0.88), với Expo Router để định tuyến, NativeWind để tạo kiểu,
 TanStack Query để lấy và lưu đệm dữ liệu từ API, `react-native-webrtc` cho họp video và bộ nhớ an toàn của thiết bị để
 giữ phiên đăng nhập. Ứng dụng dùng lại các package `types`, `api-client`, `realtime-client` và `i18n` của web, và được
-build trên EAS với hồ sơ phát triển (mục 5.3.2).
+build trên EAS với hồ sơ phát triển (mục 5.2.2).
 
-## 2.4 Công nghệ Backend
+## 2.4. Công nghệ Backend
 
 Phía máy chủ của Chatofy gồm API NestJS chia thành năm service, hai sidecar tiếng nói (mục 2.1.6), cơ sở dữ liệu
 PostgreSQL, Redis và kho lưu trữ tệp Cloudflare R2.
 
-### 2.4.1 NestJS
+### 2.4.1. NestJS
 
 NestJS [55] là framework Node.js để xây dựng ứng dụng phía máy chủ bằng TypeScript. Ứng dụng được tổ chức thành các
 module; mỗi module gom các controller (nhận yêu cầu HTTP), provider (xử lý nghiệp vụ) và gateway (nhận sự kiện WebSocket)
@@ -384,12 +384,12 @@ thành phần có thể tái sử dụng: guard kiểm tra quyền truy cập, p
 xử lý trước và sau handler, và exception filter chuyển lỗi thành phản hồi thống nhất. NestJS chạy trên Express hoặc
 Fastify và có sẵn module cho WebSocket, giới hạn tần suất yêu cầu và sinh tài liệu OpenAPI.
 
-Chatofy dùng NestJS 12 trên Express. Mỗi trong năm service là một module gốc có điểm khởi chạy riêng (mục 5.1.3). Dữ liệu
+Chatofy dùng NestJS 12 trên Express. Mỗi trong năm service là một module gốc có điểm khởi chạy riêng (mục 4.4.3). Dữ liệu
 đầu vào được kiểm tra bằng schema zod: cùng một schema trong package `types` vừa kiểm tra yêu cầu ở API, vừa sinh kiểu
 TypeScript cho client và tài liệu OpenAPI. Guard xác thực token truy cập, module giới hạn tần suất chặn yêu cầu dồn dập,
-và mật khẩu được băm bằng Argon2 (mục 4.4.4).
+và mật khẩu được băm bằng Argon2 (mục 4.5.4).
 
-### 2.4.2 WebSocket
+### 2.4.2. WebSocket
 
 HTTP hoạt động theo mô hình yêu cầu–phản hồi: client hỏi, máy chủ trả lời, nên máy chủ không tự gửi dữ liệu cho client
 khi có kết quả mới. WebSocket [56] giải quyết điều này. Kết nối bắt đầu bằng một yêu cầu HTTP có header
@@ -401,9 +401,9 @@ giản hơn vì không cần báo hiệu, ICE hay máy chủ TURN, và máy ch�
 
 Chatofy dùng WebSocket cho hai kênh: `/ws/translate`, qua đó client gửi khung âm thanh và lệnh điều khiển, còn máy chủ
 trả văn bản tạm, bản dịch và âm thanh bản dịch; và `/ws/conference`, kênh báo hiệu và sự kiện của cuộc họp. Mỗi loại
-thông điệp có một schema zod dùng chung giữa API và client (mục 4.4.3).
+thông điệp có một schema zod dùng chung giữa API và client (mục 4.5.3).
 
-### 2.4.3 PostgreSQL và Prisma
+### 2.4.3. PostgreSQL và Prisma
 
 PostgreSQL [57] là hệ quản trị cơ sở dữ liệu quan hệ mã nguồn mở, bảo đảm các tính chất ACID của giao dịch (nguyên tử,
 nhất quán, cô lập, bền vững). Cơ chế đa phiên bản (_MVCC_) cho phép thao tác đọc không chặn thao tác ghi. PostgreSQL hỗ
@@ -417,9 +417,9 @@ SQL từ mỗi thay đổi của mô hình và áp dụng chúng theo thứ tự
 
 Chatofy dùng PostgreSQL 16 với bốn schema identity, workspace, billing và conference theo mẫu mỗi service một cơ sở dữ
 liệu (mục 2.2.1): mỗi service đăng nhập bằng vai trò riêng, chỉ sở hữu bảng trong schema của mình, và có Prisma client
-cùng chuỗi migration riêng. Chỉ mục trigram phục vụ tìm kiếm lịch sử hội thoại (mục 4.4.2).
+cùng chuỗi migration riêng. Chỉ mục trigram phục vụ tìm kiếm lịch sử hội thoại (mục 4.5.2).
 
-### 2.4.4 Redis
+### 2.4.4. Redis
 
 Redis là kho dữ liệu khoá–giá trị lưu trong bộ nhớ, đọc ghi với độ trễ dưới một mili giây. Ngoài chuỗi, Redis hỗ trợ
 nhiều cấu trúc dữ liệu (hash, tập hợp, danh sách, stream) và thời hạn sống (_TTL_) cho từng khoá. Script Lua chạy nguyên
@@ -429,10 +429,10 @@ group_) đọc theo nhịp riêng và xác nhận sự kiện đã xử lý; s�
 bên nhận tạm ngừng.
 
 Chatofy dùng Redis 8 cho hai việc: lưu refresh token và xoay vòng chúng bằng script Lua nguyên tử, để mỗi token chỉ dùng
-được một lần (mục 4.4.4); và làm luồng sự kiện giữa các service, như `llm-call.recorded` và `user.sessions.revoke`
-(Bảng 5.2).
+được một lần (mục 4.5.4); và làm luồng sự kiện giữa các service, như `llm-call.recorded` và `user.sessions.revoke`
+(Bảng 4.9).
 
-### 2.4.5 Lưu trữ đối tượng Cloudflare R2
+### 2.4.5. Lưu trữ đối tượng Cloudflare R2
 
 Lưu trữ đối tượng (_object storage_) lưu tệp dưới dạng đối tượng trong các bucket, truy cập qua HTTP theo khoá, phù hợp
 cho dữ liệu lớn, không có cấu trúc như ảnh, âm thanh và bản sao lưu, thay vì lưu thẳng trong cơ sở dữ liệu. API S3 của
@@ -440,9 +440,9 @@ Amazon đã trở thành chuẩn chung cho loại dịch vụ này. Cloudflare R
 S3 và không tính phí băng thông khi tải dữ liệu ra.
 
 Chatofy dùng R2 qua thư viện AWS SDK cho S3 để lưu ảnh đại diện, bản ghi âm hội thoại và bản sao lưu cơ sở dữ liệu đã
-mã hoá; bản sao lưu nằm trong một bucket riêng tư (mục 5.3.2).
+mã hoá; bản sao lưu nằm trong một bucket riêng tư (mục 5.2.2).
 
-## 2.5 Kết luận chương
+## 2.5. Kết luận chương
 
 Chương 2 đã trình bày cơ sở lý thuyết và các công nghệ dùng để xây dựng Chatofy theo bốn nhóm: công nghệ AI cho từng
 khâu của luồng dịch dạng tầng, công nghệ triển khai cho một hệ microservice chạy trên cụm K3s hai máy, công nghệ
@@ -471,4 +471,4 @@ từng khâu của luồng dịch để chọn ra giải pháp.
 | Bộ nhớ đệm và luồng sự kiện      | Redis                                                               | Refresh token xoay vòng (Lua nguyên tử); sự kiện giữa các service       | 2.4.4 |
 | Lưu trữ tệp                      | Cloudflare R2                                                       | Ảnh đại diện, bản ghi âm, bản sao lưu                                  | 2.4.5 |
 | Thanh toán                       | Polar, SePay                                                        | Thanh toán quốc tế và chuyển khoản ngân hàng Việt Nam (VietQR)         | —     |
-| Kiểm thử                         | Vitest, Playwright, node:test, pytest                               | Đơn vị, tích hợp và e2e trên trình duyệt thật                          | 5.5   |
+| Kiểm thử                         | Vitest, Playwright, node:test, pytest                               | Đơn vị, tích hợp và e2e trên trình duyệt thật                          | 5.4   |

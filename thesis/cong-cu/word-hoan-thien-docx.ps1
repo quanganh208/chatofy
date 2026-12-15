@@ -1,6 +1,6 @@
 ﻿# Mở HTML do md-sang-word-html.mjs sinh ra bằng Word, hoàn thiện và lưu thành .docx (kèm bản PDF để kiểm tra).
 # Việc làm: đặt khổ A4 và lề, chèn trang bìa theo mẫu, dựng mục lục / danh mục hình / danh mục bảng, dựng công thức có
-# số, nhúng ảnh vào file, chia section để đánh số trang (La Mã cho phần đầu, Ả Rập từ Mở đầu) và ghi đầu/chân trang
+# số, nhúng ảnh vào file, chia section để đánh số trang (La Mã cho phần đầu, Ả Rập từ Chương 1) và ghi đầu/chân trang
 # theo phụ lục QĐ 4228/QĐ-HV (30/11/2026), cập nhật trường.
 # File lưu UTF-8 có BOM để Windows PowerShell 5.1 đọc đúng tiếng Việt.
 param(
@@ -140,7 +140,7 @@ try {
   }
 
   # Chia section theo phụ lục: (1) bìa, phân công, lời cam đoan: không in số trang; (2) Lời cảm ơn đến Danh mục các
-  # hình vẽ: số La Mã i, ii, iii...; (3) từ Mở đầu: số 1, 2, 3... Mỗi phần cấp 1 từ Mở đầu là một section để đầu trang
+  # hình vẽ: số La Mã i, ii, iii...; (3) từ Chương 1: số 1, 2, 3... Mỗi phần cấp 1 từ Chương 1 là một section để đầu trang
   # ghi đúng tên chương.
   $targets = @()
   foreach ($p in $doc.Paragraphs) {

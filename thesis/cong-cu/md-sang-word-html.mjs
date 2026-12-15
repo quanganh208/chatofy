@@ -98,7 +98,7 @@ const md = readFileSync(inPath, 'utf8')
 const allLines = md.split('\n');
 const lines = allLines.slice(allLines.findIndex((l) => l.startsWith('# ')));
 const out = ['<p class=MsoNormal>@@BIA@@</p>'];
-let frontMatter = true; // trước "MỞ ĐẦU": tiêu đề không vào mục lục
+let frontMatter = true; // trước Chương 1: tiêu đề không vào mục lục
 let lastH1 = '';
 let signature = false; // khối "Hà Nội, ngày..." tới hết trang: căn phải
 let afterFrontTitle = false;
@@ -140,7 +140,7 @@ for (let i = 0; i < lines.length;) {
     const text = h[2].trim();
     signature = false;
     if (level === 1) {
-      if (text === 'MỞ ĐẦU') frontMatter = false;
+      if (/^CHƯƠNG \d/.test(text)) frontMatter = false;
       lastH1 = text;
       const ch = text.match(/^CHƯƠNG (\d+)/);
       if (ch) {
@@ -164,9 +164,6 @@ for (let i = 0; i < lines.length;) {
     } else if (frontMatter) {
       // Tiêu đề phụ trên một trang phần đầu (vd. "NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ"): không vào mục lục.
       out.push(`<p class=TieuDeTrang style="margin-top:18pt">${inline(text)}</p>`);
-    } else if (lastH1 === 'MỞ ĐẦU') {
-      // Mục con của MỞ ĐẦU ("1. Lý do chọn đề tài"...) giữ dáng tiêu đề nhưng không vào mục lục.
-      out.push(`<p class=TieuMucMoDau>${inline(text)}</p>`);
     } else out.push(`<h${level}>${inline(text)}</h${level}>`);
     i++;
     continue;

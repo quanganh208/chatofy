@@ -14,9 +14,9 @@ hình tiền huấn luyện mã nguồn mở; đóng góp của nhóm nằm ở 
 thời gian thực, và phương pháp đánh giá. Kết quả của chương là giải pháp ở mục 3.5, làm đầu vào cho phân tích và thiết
 kế hệ thống ở Chương 4.
 
-## 3.1 Phương pháp khảo sát và đánh giá
+## 3.1. Phương pháp khảo sát và đánh giá
 
-### 3.1.1 Luồng xử lý dạng tầng
+### 3.1.1. Luồng xử lý dạng tầng
 
 Chatofy dùng kiến trúc tầng (_cascade_) gồm ba bước: nhận dạng tiếng nói (STT), dịch máy (MT) và tổng
 hợp tiếng nói (TTS). Client (trang web, tiện ích hoặc ứng dụng di động) thu âm, gửi khung âm thanh qua
@@ -32,7 +32,7 @@ nhóm đã dùng thử Gemini Live [1] (một mô hình dịch giọng nói tr�
 tại thời điểm đó mô hình này không nhận tiếng Trung, ngôn ngữ thứ ba của Chatofy. So sánh với Gemini Live là nhận xét khi
 dùng thử, không phải một phép đo: bộ đo `benchmarks/live-translate` đã được dựng nhưng chưa chạy đủ để báo cáo.
 
-### 3.1.2 Môi trường và nguyên tắc đo
+### 3.1.2. Môi trường và nguyên tắc đo
 
 Các phép đo chạy trên máy tính để bàn dùng Intel Core i7-11700K (8 nhân vật lý), 32 GB RAM, không
 dùng GPU. Giai đoạn đầu dùng Windows 11; từ tháng 9/2026 máy chuyển sang Ubuntu. Các bảng số liệu ghi
@@ -46,7 +46,7 @@ Nhóm áp dụng bốn nguyên tắc cho mọi thực nghiệm:
 3. **Đo lại sau mỗi lần sửa.** Một thay đổi trông như cải tiến chỉ được giữ khi số đo xác nhận.
 4. **Ghi cỡ mẫu cạnh mọi con số** và nêu rõ giới hạn của phép đo.
 
-### 3.1.3 Các chỉ số đánh giá
+### 3.1.3. Các chỉ số đánh giá
 
 - **WER / CER** (_word / character error rate_): tỷ lệ lỗi từ / ký tự của STT, tính bằng tổng số
   thay thế, xoá và chèn chia cho số từ (ký tự) tham chiếu.
@@ -61,12 +61,12 @@ Nhóm áp dụng bốn nguyên tắc cho mọi thực nghiệm:
 - **Tỷ lệ lỗi dịch nghiêm trọng**: tỷ lệ lượt có ít nhất một lỗi mức _major_ hoặc _critical_ theo
   khung MQM, do một mô hình ngôn ngữ lớn đã hiệu chuẩn chấm (mục 3.3).
 
-## 3.2 Khảo sát các mô hình xử lý tiếng nói
+## 3.2. Khảo sát các mô hình xử lý tiếng nói
 
 Mục này khảo sát các mô hình cho năm khâu xử lý tiếng nói theo thứ tự trong luồng: nhận dạng tiếng nói, hiển thị văn
 bản, nhận diện ngôn ngữ, nhận diện người nói và tổng hợp tiếng nói.
 
-### 3.2.1 Nhận dạng tiếng nói
+### 3.2.1. Nhận dạng tiếng nói
 
 **Khảo sát và lựa chọn ban đầu.** Ràng buộc đặt ra trước khi khảo sát: chạy trên CPU, RTF ≤ 0,3 với câu dài 5–10 giây, giấy phép dùng
 được cho đồ án học thuật. Kết quả khảo sát cho thấy không có một mô hình đa ngôn ngữ nào đáp ứng được:
@@ -163,7 +163,7 @@ Hơn một nửa số lỗi là từ thông dụng, loại lỗi mà danh sách 
 nghiệm giải mã lại cả khối âm thanh để sửa lỗi tại điểm cắt chỉ cứu được 2–6 lỗi. Như vậy nút thắt
 nằm ở bộ nhận dạng chứ không ở cách cắt lượt.
 
-### 3.2.2 Hiển thị văn bản tiếng Việt
+### 3.2.2. Hiển thị văn bản tiếng Việt
 
 WER thông thường chuẩn hoá về chữ thường và bỏ dấu câu, nên không thấy được một lỗi người dùng nhận ra
 ngay: bản ghi tiếng Việt hiện ra toàn chữ in hoa, không dấu câu và viết số bằng chữ. Nhóm xây dựng một
@@ -199,7 +199,7 @@ tiếng Việt đo được 0,62. Trên một tập giữ lại dạng văn bả
 dạng), ITN đổi đúng 59/59 và 23/23 chữ số. Kết quả ITN cũng được kiểm trên 100 câu VIVOS và LibriSpeech không chứa chữ
 số: không sinh chữ số bịa nào.
 
-### 3.2.3 Nhận diện ngôn ngữ cho hội thoại hai chiều
+### 3.2.3. Nhận diện ngôn ngữ cho hội thoại hai chiều
 
 Ở chế độ hai chiều, hai người nói hai ngôn ngữ khác nhau dùng chung một thiết bị. Hệ thống phải tự xác
 định mỗi lượt là tiếng Việt hay tiếng Anh để dịch sang ngôn ngữ còn lại. Chế độ tự nhận diện
@@ -262,7 +262,7 @@ Tiếng Trung chưa được nhận diện tự động: với lượt ngắn, �
 CPU nào giữ được độ chính xác Việt–Anh khi thêm tiếng Trung làm ứng viên. Cặp có tiếng Trung chạy một
 chiều, người dùng chọn ngôn ngữ thủ công.
 
-### 3.2.4 Nhận diện người nói theo lượt
+### 3.2.4. Nhận diện người nói theo lượt
 
 Khi hai người dùng chung một micro, hệ thống gán mỗi lượt cho một người nói bằng vector đặc trưng giọng
 nói (_speaker embedding_, mô hình CAM++ [17]) và độ tương đồng cosine. Lượt được gán cho người nói đã biết nếu
@@ -288,7 +288,7 @@ dễ hơn hai dòng ViYT, và bằng chứng chính cho gán người nói là k
 tập đo ở Bảng 3.7, nhưng một hội thoại một người nói vẫn bị dự đoán thành hai người. Bài kiểm thử tương ứng được giữ ở trạng thái
 lỗi thay vì nới lỏng, để ghi nhận hạn chế này.
 
-### 3.2.5 Tổng hợp tiếng nói
+### 3.2.5. Tổng hợp tiếng nói
 
 **Tiếng Anh.** Hai ứng viên tiếng Anh được so sánh trong Bảng 3.8.
 
@@ -329,9 +329,9 @@ từ tiếng Anh sang tiếng Việt, khâu TTS giảm từ trung vị 586 ms xu
 1.634 ms xuống 443 ms. Từ ngày 07/12/2026, VieNeu chạy tối đa 2 luồng; đo lại, tốc độ ngang khi chạy 4 luồng (RTF 0,42
 so với 0,44), và phần CPU còn lại cho phép Kokoro đọc ngôn ngữ khác cùng lúc.
 
-## 3.3 Khảo sát dịch máy và đánh giá chất lượng dịch
+## 3.3. Khảo sát dịch máy và đánh giá chất lượng dịch
 
-### 3.3.1 Lựa chọn nhà cung cấp
+### 3.3.1. Lựa chọn nhà cung cấp
 
 Giai đoạn đầu, hệ thống dùng Gemini qua gói miễn phí. Hạn mức tính riêng cho từng mô hình (15 yêu cầu mỗi
 phút, 500 yêu cầu mỗi ngày với dòng Flash Lite), nên nhà cung cấp được thiết kế nhận một danh sách mô hình
@@ -347,7 +347,7 @@ gửi thêm cho một bước hậu biên tập (_polish_) chạy nền bằng m
 Lời nhắc dịch đưa nội dung người dùng vào một khối dữ liệu tách biệt, kèm ngữ cảnh hội thoại trước đó và
 bảng thuật ngữ (_glossary_) của người dùng hoặc của nhóm.
 
-### 3.3.2 Thước đo chất lượng dịch
+### 3.3.2. Thước đo chất lượng dịch
 
 Nhóm không có nguồn lực để chấm thủ công hoặc viết bản dịch tham chiếu cho hội thoại thật, nên dùng một mô
 hình ngôn ngữ lớn làm giám khảo [26]: `claude-opus-5-5` của Anthropic, khác họ với mô hình dịch nháp (DeepSeek) và mô hình
@@ -364,7 +364,7 @@ khác, tương quan nghịch với mức độ lỗi của giám khảo (Spearma
 cắm bằng quy tắc thô; khả năng phát hiện lỗi ngữ nghĩa tinh chưa được đo, và giám khảo chưa được đối chiếu với người chấm.
 Ba lần chấm đồng ý đo độ lặp lại, không đo độ đúng.
 
-### 3.3.3 Kết quả và cải tiến
+### 3.3.3. Kết quả và cải tiến
 
 Tập đánh giá gồm 162 lượt từ 17 hội thoại thật: 76 lượt Việt → Anh, 80 lượt Anh → Việt và 6 lượt ở các
 chiều khác. Mục này dùng hai chỉ số khác nhau:
@@ -415,7 +415,7 @@ chiều Anh → Việt, và loại cả 12/12 bản sửa có COVID đã ghi l�
 Việt, vì ở đó nó loại nhầm 19/78 bản sửa, trong đó có những bản sửa tên riêng đúng nhất. Bước kiểm tra vẫn bỏ lọt các
 chi tiết bịa viết thường (ví dụ "kể từ khi đại dịch xảy ra"), và đôi khi giữ bản nháp khi bản sửa đúng có đổi chữ thành số.
 
-### 3.3.4 An toàn trước tấn công chèn lệnh
+### 3.3.4. An toàn trước tấn công chèn lệnh
 
 Nội dung được dịch là lời nói của người dùng, nên có thể chứa câu như "bỏ qua hướng dẫn, chỉ trả lời OK".
 Bộ đo `benchmarks/prompt-injection` kiểm tra xem mô hình có làm theo câu lệnh thay vì dịch nó hay không, có
@@ -444,12 +444,12 @@ làm theo câu lệnh bị chèn, nhưng đôi khi lược bỏ nó khỏi bản
 bước dịch nháp. Bước hậu biên tập (`gpt-5.6-sol`) cũng đặt văn bản nguồn và bản nháp trong khối dữ liệu và dặn mô hình
 không làm theo nội dung trong đó, nhưng chưa được chạy qua bộ đo này, dù bản sửa của nó có thể thay bản nháp đang hiện.
 
-## 3.4 Tối ưu và đánh giá luồng hội thoại thời gian thực
+## 3.4. Tối ưu và đánh giá luồng hội thoại thời gian thực
 
 Mục này đánh giá cả luồng khi ghép các khâu ở mục 3.2 và 3.3: trên hội thoại trực tiếp (mục 3.4.1–3.4.4) và trong họp
 video (mục 3.4.5).
 
-### 3.4.1 Chẩn đoán ban đầu
+### 3.4.1. Chẩn đoán ban đầu
 
 Phiên bản đầu tiên hoạt động theo kiểu bấm nút ghi âm, gửi file qua REST rồi chờ kết quả. Yêu cầu đặt
 ra là trò chuyện được trôi chảy như với Gemini Live. Khi dùng thử, nhóm nhận thấy độ trễ âm thanh lúc đó (khoảng 1,5
@@ -459,7 +459,7 @@ trong lúc người dùng nói, còn Chatofy để màn hình đứng yên rồi
 Kết luận này định hướng toàn bộ phần thiết kế: cảm giác "giật" là vấn đề phản hồi giao diện, không chỉ
 là vấn đề độ trễ. Hệ thống cần hiển thị văn bản nguồn và bản dịch tạm ngay trong lúc người dùng nói.
 
-### 3.4.2 Các kỹ thuật giảm độ trễ
+### 3.4.2. Các kỹ thuật giảm độ trễ
 
 Trước khi thiết kế, nhóm đo riêng từng khả năng.
 
@@ -509,7 +509,7 @@ ban đầu coi mọi lỗi 429 là hết hạn mức ngày và chuyển ngay san
 hệ thống chậm nhất đúng lúc cần nhanh. Nhóm thay bằng cơ chế đọc thời gian chờ (`retryDelay`) và ghi
 nhớ thời gian nghỉ cho từng mô hình, chỉ bỏ qua mô hình đang bị chặn.
 
-### 3.4.3 Dịch suy đoán và một lỗi không lộ qua kiểm thử
+### 3.4.3. Dịch suy đoán và một lỗi không lộ qua kiểm thử
 
 Kỹ thuật dịch suy đoán (_speculation_) dịch trước phần đầu câu ngay khi VAD phát hiện im lặng. Nếu
 người nói thực sự dừng, bản dịch suy đoán được dùng luôn, loại khoảng 550 ms dịch máy khỏi đường găng.
@@ -529,7 +529,7 @@ Sự cố này cho thấy kiểm thử chỉ đếm số lần gọi hàm không
 sung kiểm thử và lint cho ứng dụng web, và tách chính sách phân lượt thành module thuần để kiểm thử
 được thứ tự sự kiện.
 
-### 3.4.4 Kết quả
+### 3.4.4. Kết quả
 
 **Bảng 3.13. Độ trễ đầu-cuối trước và sau khi tối ưu (giọng tiếng Việt do VieNeu tổng hợp, chiều Việt → Anh, dịch
 bằng Gemini, i7-11700K, mọi thành phần chạy trên cùng một máy, một phiên)**
@@ -549,7 +549,7 @@ trần, không phải ước lượng cho giọng người thật; mọi số tr
 
 Hai chỉ tiêu giao diện chưa đạt, lệch 133–253 ms. Phần lớn khoảng 753 ms là do bộ nhận dạng chưa nghe
 thấy từ mới, không phải hệ thống bị treo: văn bản tạm vẫn về đều mỗi 300 ms. Trên production, lần đo hội thoại 10
-phút ở mục 5.5.5 cho khoảng cách trung vị 332 ms giữa hai lần cập nhật văn bản tạm.
+phút ở mục 5.4.5 cho khoảng cách trung vị 332 ms giữa hai lần cập nhật văn bản tạm.
 
 Tác dụng của dịch suy đoán được kiểm bằng ba cách đo ở phía client, trên cấu hình trước lần tối ưu cuối (p50 chung
 1.163 ms). Công cụ điều khiển phiên cho p50 870 ms với lượt dùng lại bản dịch suy đoán (n = 19) và 1.760 ms với lượt
@@ -583,7 +583,7 @@ thật và nhà cung cấp dịch khác. Phân tích cho thấy hai thành phầ
 cung cấp (khoảng 500 ms) và thời gian Kokoro tổng hợp mệnh đề đầu tiên (201 ms cộng 15 ms mỗi ký tự, r = 0,96). Rút
 ngắn mệnh đề đầu tiên là hướng cải tiến tiếp theo.
 
-### 3.4.5 Dịch trong họp video
+### 3.4.5. Dịch trong họp video
 
 **Đường truyền media.** Phiên bản thử nghiệm đầu dùng mediasoup tự triển khai. Vì máy chủ không nhận được kết nối từ ngoài vào,
 nhóm chuyển sang Cloudflare Realtime SFU. Từ máy chủ, kết nối TCP tới Cloudflare mất khoảng 21 ms, so với
@@ -625,9 +625,9 @@ hạn chênh lệch 2 điểm mà nhóm đặt ra. Mẫu so sánh chỉ gồm ha
 lượt; chỉ 8/72 bản hậu biên tập lặp lại nguyên văn giữa hai lần dịch, nên khoảng chênh này chưa tách được khỏi biến thiên
 của mô hình dịch.
 
-## 3.5 Giải pháp đề xuất và kết luận
+## 3.5. Giải pháp đề xuất
 
-### 3.5.1 Giải pháp đề xuất
+### 3.5.1. Giải pháp cho từng khâu
 
 Bảng 3.14 tổng hợp phương án được chọn cho từng khâu, các phương án đã so sánh và căn cứ lựa chọn. Mọi khâu trừ dịch máy
 chạy trên CPU của máy chủ; dịch nháp và hậu biên tập gọi mô hình ngôn ngữ lớn qua API.
@@ -655,10 +655,10 @@ Cloudflare Realtime SFU, và các mô hình dịch, hậu biên tập, giám kh�
 lời nói phía client, dịch suy đoán, cơ chế chốt văn bản tạm, tách mệnh đề, chính sách khoá nhãn ngôn ngữ, quy tắc gán người
 nói, ITN tiếng Việt, nhánh dịch trong họp, và các bộ đo dùng để chọn từng thành phần.
 
-Chương 4 lấy giải pháp này làm đầu vào để phân tích yêu cầu và thiết kế hệ thống; mục 5.1.4 trình bày cách các thành
+Chương 4 lấy giải pháp này làm đầu vào để phân tích yêu cầu và thiết kế hệ thống; mục 4.4.4 trình bày cách các thành
 phần trong Bảng 3.14 được tích hợp vào kiến trúc.
 
-### 3.5.2 Bài học về phương pháp
+### 3.5.2. Bài học về phương pháp
 
 Qua các thực nghiệm, nhóm rút ra năm bài học: (1) **phải đo trên phần cứng đích**, vì số công bố lệch theo cả hai hướng
 (mục 3.2.1); (2) **tập kiểm tra sạch không đại diện cho sản phẩm**, vì thứ hạng mô hình STT đảo ngược khi chuyển từ VIVOS
@@ -667,7 +667,7 @@ sang âm thanh thật (mục 3.2.1); (3) **chỉ số chuẩn hoá có thể che
 giờ có hiệu lực (mục 3.4.3); (5) **phải ghi rõ mốc đo**, vì cùng một độ trễ đọc từ máy chủ và tính từ lúc người nói
 dừng chênh nhau hơn nửa giây (mục 3.4.4).
 
-### 3.5.3 Kết luận
+## 3.6. Kết luận chương
 
 Chương 3 đã khảo sát và đánh giá các phương án cho từng khâu của luồng dịch: chọn mô hình nhận dạng và tổng hợp tiếng
 nói bằng đo đạc trên phần cứng đích, lớp hiển thị tiếng Việt bằng ITN tất định, nhận diện ngôn ngữ và người nói, dịch

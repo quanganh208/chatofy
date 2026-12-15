@@ -35,23 +35,17 @@ Ghi chú biên soạn (xoá khi chuyển sang Word):
 
 # PHÂN CÔNG NHIỆM VỤ NHÓM THỰC HIỆN
 
-| TT  | Công việc / Nhiệm vụ | SV thực hiện | Thời hạn hoàn thành |
-| --- | -------------------- | ------------ | ------------------- |
-| 1 |   |   |   |
-| 2 |   |   |   |
-| 3 |   |   |   |
-| 4 |   |   |   |
-| 5 |   |   |   |
-| 6 |   |   |   |
-| 7 |   |   |   |
-| 8 |   |   |   |
+| Thành viên | Nhiệm vụ |
+| ---------- | -------- |
+| Nguyễn Việt Tú | - Nghiên cứu giải pháp họp video: thử nghiệm mediasoup, đo sức chứa SFU, thiết kế đường đi của âm thanh dịch<br>- Phát triển họp video trên web: phòng họp, phụ đề và giọng dịch hai chiều, chat có dịch, tham gia bằng mã QR<br>- Phát triển bảng thuật ngữ và biên bản hội thoại bằng mô hình ngôn ngữ lớn<br>- Thiết kế lại giao diện web: trang giới thiệu, dịch, họp, lịch sử, thuật ngữ<br>- Phát triển họp video và giao diện năm thẻ trên ứng dụng di động<br>- Đánh giá chất lượng: phân loại lỗi dịch, bộ chấm MOS, kiểm thử chống chèn lệnh; kiểm thử và sửa lỗi<br>- Chuẩn bị và vẽ các sơ đồ; viết phần lớn báo cáo |
+| Nguyễn Mạc Quang Anh | - Thiết kế kiến trúc hệ thống, tách API thành năm service<br>- Phát triển luồng dịch thoại thời gian thực và các kỹ thuật giảm độ trễ<br>- Khảo sát, đo và chọn mô hình tiếng nói, nhận diện ngôn ngữ và người nói<br>- Phát triển API: xác thực, lịch sử, nhóm, credit và thanh toán<br>- Phát triển phần nền của web và ứng dụng di động, tiện ích Chrome<br>- Chuyển media họp video sang Cloudflare Realtime SFU; thiết lập CI/CD và cụm K3s<br>- Kiểm thử, sửa lỗi và tham gia viết báo cáo |
 
 ## NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ
 
 | TT  | SV thực hiện         | Thái độ tham gia | Mức hoàn thành CV | Kỹ năng giao tiếp | Kỹ năng hợp tác | Kỹ năng lãnh đạo |
 | --- | -------------------- | ---------------- | ----------------- | ----------------- | --------------- | ---------------- |
-| 1   | Nguyễn Việt Tú       |                  |                   |                   |                 |                  |
-| 2   | Nguyễn Mạc Quang Anh |                  |                   |                   |                 |                  |
+| 1   | Nguyễn Việt Tú       | 5                | 5                 | 5                 | 5               | 5                |
+| 2   | Nguyễn Mạc Quang Anh | 5                | 5                 | 5                 | 5               | 5                |
 
 **_Ghi chú:_**
 
@@ -265,10 +259,10 @@ _(Ký và ghi rõ họ tên)_
 | WER         | Word Error Rate                                                                  | Tỷ lệ lỗi từ                                                   |
 | YAML        | YAML Ain't Markup Language                                                       | Định dạng tệp cấu hình dạng văn bản                            |
 
-# DANH MỤC CÁC BẢNG
-
-[Tạo tự động trong Word từ chú thích "Bảng x.y"]
-
 # DANH MỤC CÁC HÌNH VẼ
 
 [Tạo tự động trong Word từ chú thích "Hình x.y"]
+
+# DANH MỤC CÁC BẢNG
+
+[Tạo tự động trong Word từ chú thích "Bảng x.y"]
