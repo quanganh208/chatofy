@@ -280,13 +280,13 @@ Internet vào qua Cloudflare Tunnel tới máy đám mây; tệp nằm trên Clo
 
 ### 4.4.2. Nguyên tắc thiết kế
 
-1. **Thiết kế theo giao diện:** mọi phụ thuộc ngoài nằm sau một giao diện (`SttProvider`, `TranslationProvider`,
-   `TtsProvider`, `SpeakerEmbeddingProvider`, `SummarizationProvider`, `AuthAdapter`…); đổi nhà cung cấp chỉ cần
-   thêm một lớp cài đặt.
+1. **Thiết kế theo giao diện:** mọi phụ thuộc ngoài nằm sau một giao diện, ví dụ `SttProvider` cho nhận dạng,
+   `TtsProvider` cho tổng hợp tiếng nói hay `TranslationProvider` cho dịch máy (Bảng 4.11); đổi nhà cung cấp chỉ
+   cần thêm một lớp cài đặt.
 2. **Một hợp đồng dữ liệu:** mỗi endpoint và sự kiện WebSocket có một schema zod trong `@chatofy/types`; API kiểm
    tra đầu vào và client kiểm tra đầu ra bằng cùng schema, nên đổi hợp đồng gây lỗi biên dịch ở mọi nơi dùng nó.
 3. **Phong bì phản hồi thống nhất** `{ success, data | error, meta }` với mã trạng thái HTTP thật.
-4. **Registry ngôn ngữ:** mọi cặp ngôn ngữ suy ra từ một danh sách (`packages/types/src/domain/languages.ts`).
+4. **Registry ngôn ngữ:** mọi cặp ngôn ngữ suy ra từ một danh sách (tệp `languages.ts` của package `types`).
 5. **Dùng chung mã qua package** giữa web, tiện ích và ứng dụng di động.
 
 ### 4.4.3. Kiến trúc microservice của API

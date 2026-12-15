@@ -129,7 +129,7 @@ các nút toàn màn hình, phụ đề, hiển thị.
 
 ### 5.3.3. Lịch sử hội thoại, thuật ngữ và ngữ cảnh dịch
 
-![Hình 5.4. Chi tiết một hội thoại hai chiều, thẻ Biên bản](anh/anh-4-6-chi-tiet-hoi-thoai-cat.png) ![Hình 5.5. Trang bảng thuật ngữ](anh/anh-4-7-thuat-ngu-cat.png)
+![Hình 5.4. Biên bản của một hội thoại](anh/anh-4-6-chi-tiet-hoi-thoai-cat.png) ![Hình 5.5. Trang bảng thuật ngữ](anh/anh-4-7-thuat-ngu-cat.png)
 
 Trang lịch sử tìm kiếm không phân biệt dấu: ví dụ, từ khoá "ha noi" tìm ra cụm "ga tàu Hà Nội". Trang chi tiết có thẻ Bản
 chép lời và thẻ Biên bản (Hình 5.4: tóm tắt, ý chính, quyết định, việc cần làm), cùng thanh nghe lại bản ghi âm. Mỗi bảng

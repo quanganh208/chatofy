@@ -74,7 +74,9 @@ function figure(alt, src, maxW, maxH) {
 }
 
 // Bảng ở phần đầu (danh mục viết tắt) dùng ô sát dòng hơn để danh mục gọn.
-function table(rows, cellClass = 'OBang') {
+// keepRows (các bảng có chú thích): không cắt đôi một dòng; bảng ngắn (tối đa 8 dòng kể cả tiêu đề) nằm trọn một trang,
+// bảng dài giữ ít nhất hai dòng nội dung ở mỗi đầu chỗ ngắt. Đặt ở HTML vì chỉnh qua Rows trong Word làm co cột.
+function table(rows, cellClass = 'OBang', keepRows = false) {
   const cells = (line) =>
     line
       .trim()
@@ -84,23 +86,35 @@ function table(rows, cellClass = 'OBang') {
       .map((c) => c.trim());
   const head = cells(rows[0]);
   const body = rows.slice(2).map(cells);
+  const total = body.length + 1;
+  const keepNext = (row) => keepRows && row < total && (total <= 8 || row <= 2 || row === total - 1); // row đếm từ 1
+  let keep = false; // dòng đang dựng có phải giữ cùng trang với dòng sau không
+  const para = (style, html) => {
+    const css = [style, keep && 'page-break-after:avoid'].filter(Boolean).join(';');
+    return `<p class=${cellClass}${css ? ` style="${css}"` : ''}>${html}</p>`;
+  };
   // Ô có danh sách ("- a<br>• b"): mỗi ý một đoạn thụt treo, ý con "•" lùi sâu hơn.
   const listItem = (t) => {
     const indent = t.startsWith('• ') ? 0.95 : t.startsWith('- ') ? 0.3 : 0;
-    const style = indent ? ` style="margin-left:${indent}cm;text-indent:-0.23cm;margin-top:0;margin-bottom:0"` : '';
-    return `<p class=${cellClass}${style}>${inline(t)}</p>`;
+    const style = indent ? `margin-left:${indent}cm;text-indent:-0.23cm;margin-top:0;margin-bottom:0` : '';
+    return para(style, inline(t));
   };
   const cell = (c) =>
     c.startsWith('- ') && c.includes('<br>')
       ? c.split('<br>').map(listItem).join('')
-      : `<p class=${cellClass}>${inline(c) || '&nbsp;'}</p>`;
+      : para('', inline(c) || '&nbsp;');
   // Bảng có ô danh sách (phân công nhiệm vụ): cột tên cố định 20%, nếu không Word tự nới cột này và làm rớt dòng.
   const hasList = body.some((r) => r[1]?.startsWith('- ') && r[1].includes('<br>'));
   const width = (col) => (hasList && head.length === 2 ? ` width="${col ? 80 : 20}%"` : '');
   const td = (c, tag, col) => `<${tag}${width(col)}>${cell(c)}</${tag}>`;
   let html = '<table class=Bang border=1 cellspacing=0 cellpadding=0 width="100%">\n';
-  html += `<thead><tr>${head.map((c, col) => td(c, 'th', col)).join('')}</tr></thead>\n<tbody>\n`;
-  for (const r of body) html += `<tr>${r.map((c, col) => td(c, 'td', col)).join('')}</tr>\n`;
+  const tr = keepRows ? '<tr style="page-break-inside:avoid">' : '<tr>';
+  keep = keepNext(1);
+  html += `<thead>${tr}${head.map((c, col) => td(c, 'th', col)).join('')}</tr></thead>\n<tbody>\n`;
+  body.forEach((r, k) => {
+    keep = keepNext(k + 2);
+    html += `${tr}${r.map((c, col) => td(c, 'td', col)).join('')}</tr>\n`;
+  });
   return html + '</tbody></table>';
 }
 
@@ -219,7 +233,7 @@ for (let i = 0; i < lines.length;) {
     const rows = [];
     while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
     // Danh mục viết tắt dùng ô sát dòng; bảng phân công ở phần đầu để nhóm điền tay nên giữ ô thường.
-    out.push(table(rows, frontMatter && lastH1.startsWith('DANH MỤC') ? 'OBangGon' : 'OBang'));
+    out.push(table(rows, frontMatter && lastH1.startsWith('DANH MỤC') ? 'OBangGon' : 'OBang', !frontMatter));
     // Khoảng đệm nhỏ để đoạn văn sau bảng không dính sát đường kẻ cuối bảng (dòng nguồn tự có khoảng cách).
     if (!NGUON.test(nextNonEmpty(i))) out.push('<p class=MsoNormal style="margin:0;font-size:5pt;line-height:100%">&nbsp;</p>');
     continue;
