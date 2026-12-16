@@ -453,3 +453,16 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
   thừa; không âm tiết hai dấu thanh; mọi tệp chuẩn NFC. Bảng 4.9 cộng đúng 8.775/28/0; Bảng 4.10: 7 đạt, 3 một phần,
   2 chưa kiểm chứng, khớp mục 4.6. DOCX không còn TODO, lỗi trường hay ký hiệu Markdown.
 - Ghi chú nguồn ảnh cuối Chương 4 đổi sang số hình hiện tại (kèm tên tệp gốc).
+
+## Vòng 32 (16/12/2026): bỏ số liệu kết quả khỏi Chương 1
+
+- Lý do: Chương 1 là phần giới thiệu nhưng mục 1.4.1 đã nêu độ trễ, số lượt đo và tỷ lệ lỗi, trước khi trình bày cách đo.
+- Mục 1.4.1: thêm câu dẫn, viết lại năm đóng góp theo việc đã làm, kèm mục trình bày kết quả. Các số đã bỏ đều có ở
+  Chương 3.
+- Mục 1.3.3: bỏ ghi chú ứng dụng di động ở bản build phát triển (đã có ở mục 5.3.7 và phần Hạn chế); câu "khoảng 25 bộ
+  đo" chuyển sang mục 3.1.2.
+- Kết luận: thêm kết quả so sánh nhận diện ngôn ngữ (8.126 lượt) và chuẩn hoá chữ số (0% lên 100%, 59/59); rút gọn một
+  dòng về bản ghi âm ở phần Hạn chế để Kết luận vẫn vừa hai trang. Mục lục: "2. Hạn chế" từ trang 72 sang 73.
+- Word/PDF: sửa trực tiếp trên `.docx` vì máy không có Word. PDF giữ bản Word cũ, thay 6 trang (vi, 4, 5, 18, 72, 73) dựng
+  bằng LibreOffice, phông Liberation Serif; vẫn 92 trang, số trang khớp mục lục.
+- Chưa làm: xuất lại PDF từ Word để cả bản dùng Times New Roman.
