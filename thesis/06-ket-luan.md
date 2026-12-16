@@ -23,6 +23,9 @@ Ngoài các mục tiêu trên, API được tách thành năm service theo kiế
 schema, chạy trên cụm K3s ở hai nơi; đo xen kẽ với bản nguyên khối, bản tách không chậm hơn, và máy tại chỗ hỏng chỉ làm
 mất chức năng dịch.
 
+Phương án nhận diện ngôn ngữ được chọn từ năm phương án so sánh trên 8.126 lượt (Bảng 3.5). Chuẩn hoá văn bản ngược đưa
+tỷ lệ chữ số tiếng Việt đúng từ 0% lên 100% trên tập phát triển 22 câu và đạt 59/59 trên tập giữ lại (mục 3.2.2).
+
 Về chất lượng dịch, 77,8% trong 162 lượt hội thoại thật không có lỗi nghiêm trọng theo giám khảo LLM, vượt mức 70% đặt ra
 (chưa có người bản ngữ chấm). Trong phép phát lại, hậu biên tập có ngữ cảnh giảm lỗi dịch nghiêm trọng chiều Việt → Anh
 từ 23,7% xuống 1,3%. Mức giảm này đến từ việc kiểm tra từng khâu (bước hậu biên tập chưa từng
@@ -47,7 +50,7 @@ từ 23,7% xuống 1,3%. Mức giảm này đến từ việc kiểm tra từng 
 - **Chưa kiểm chứng** họp giữa hai mạng khác nhau, tiếng vọng trên loa ngoài, tiện ích trên cuộc gọi thật, thử nghiệm
   với người dùng thật, và nguyên nhân hai lần rớt WebSocket trong lần đo 10 phút.
 - **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng (4/213 lần chạy lược bỏ câu lệnh bị chèn; mục 3.3.4).
-- **Bản ghi âm** nằm trong bucket đọc công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit.
+- **Bản ghi âm** ở bucket công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit.
 - **Phát hành:** ứng dụng di động chạy ở bản build phát triển; tiện ích Chrome chưa có trên Chrome Web Store.
 
 ## 3. Hướng phát triển

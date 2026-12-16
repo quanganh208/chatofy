@@ -411,30 +411,30 @@ Bảng 1.2 cho biết mỗi mục tiêu xuất phát từ thách thức hay kho�
 
 ### 1.3.3. Đối tượng, phạm vi và phương pháp nghiên cứu
 
-**Đối tượng nghiên cứu** là các kỹ thuật nhận dạng và tổng hợp tiếng nói, nhận diện ngôn ngữ và người nói, dịch máy bằng
-mô hình ngôn ngữ lớn, truyền thông thời gian thực qua WebSocket và WebRTC, và kiến trúc microservice triển khai trên cụm
-Kubernetes. **Phạm vi:** trọng tâm là luồng dịch hội thoại
-trên web và họp video có dịch; các chức năng hỗ trợ (tài khoản, lịch sử, thuật ngữ, nhóm, credit), tiện ích Chrome và ứng
-dụng di động (đã có các chức năng chính của web nhưng mới chạy ở bản build phát triển) được trình bày ở mức thiết kế và
+**Đối tượng nghiên cứu** là các kỹ thuật nhận dạng và tổng hợp tiếng nói, nhận diện ngôn ngữ và người nói, dịch máy
+bằng mô hình ngôn ngữ lớn, truyền thông thời gian thực qua WebSocket và WebRTC, và kiến trúc microservice triển khai
+trên cụm Kubernetes. **Phạm vi:** trọng tâm là luồng dịch hội thoại trên web và họp video có dịch; các chức năng hỗ trợ
+(tài khoản, lịch sử, thuật ngữ, nhóm, credit), tiện ích Chrome và ứng dụng di động được trình bày ở mức thiết kế và
 giao diện. Đóng góp của đồ án nằm ở kỹ thuật hệ thống và phương pháp đánh giá.
 
-**Phương pháp** là "khảo sát → đo đạc → quyết định": đo các phương án bằng bộ đo tái lập được trên chính phần cứng sẽ chạy,
-quyết định theo ngưỡng đặt trước và đo lại sau mỗi thay đổi; kho mã có khoảng 25 bộ đo trong thư mục `benchmarks/`.
+**Phương pháp** là "khảo sát → đo đạc → quyết định": đo các phương án bằng bộ đo tái lập được trên chính phần cứng sẽ
+chạy, quyết định theo ngưỡng đặt trước và đo lại sau mỗi thay đổi.
 
 ## 1.4. Đóng góp chính và bố cục của báo cáo
 
 ### 1.4.1. Đóng góp chính
 
-1. Luồng dịch dạng tầng chạy phần tiếng nói trên CPU, đạt độ trễ từ hết câu tới âm thanh dịch đầu tiên 907 ms (p50) và
-   1.582 ms (p95) với giọng tổng hợp trên một máy, nhờ cho các bước phát hiện kết thúc câu, tách mệnh đề, gọi API dạng
-   luồng và dịch suy đoán chạy chồng lên nhau; trên production với giọng thật, độ trễ là khoảng 2,1–2,8 s (p50).
-2. Nhận diện ngôn ngữ theo từng lượt cho hội thoại hai chiều Việt–Anh, chọn qua bộ đo so sánh năm phương án trên 8.126
-   lượt hội thoại.
-3. Họp video dịch theo từng người nghe trên SFU, dùng chung luồng dịch với hội thoại trực tiếp.
-4. Lớp hiển thị tiếng Việt bằng chuẩn hoá văn bản ngược tất định, đưa tỷ lệ chữ số đúng từ 0% lên 100% trên tập phát triển
-   22 câu và đạt 59/59 trên tập giữ lại, với chi phí dưới 1 ms mỗi lượt.
-5. Đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn đã hiệu chuẩn; trong phép phát lại 162 lượt, hậu biên tập có ngữ
-   cảnh giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3%.
+Đồ án tập trung vào năm nội dung sau; kết quả của từng nội dung được trình bày ở các mục ghi kèm.
+
+1. Xây dựng luồng dịch thoại dạng tầng chạy phần tiếng nói trên CPU, trong đó các bước xử lý chạy chồng lên nhau để
+   giảm độ trễ (mục 3.4).
+2. So sánh các phương án nhận diện ngôn ngữ theo từng lượt và chọn phương án cho hội thoại hai chiều Việt–Anh (mục
+   3.2.3).
+3. Thiết kế chức năng họp video dịch theo từng người nghe, dùng chung luồng dịch với hội thoại trực tiếp (mục 3.4.5 và
+   4.4.4).
+4. Xây dựng lớp chuẩn hoá cách hiển thị văn bản tiếng Việt sau nhận dạng, gồm chữ số, dấu câu và viết hoa (mục 3.2.2).
+5. Xây dựng quy trình đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn và dùng kết quả để cải tiến luồng dịch (mục
+   3.3).
 
 ### 1.4.2. Bố cục của báo cáo
 
@@ -921,7 +921,7 @@ rõ hệ điều hành khi điều kiện khác nhau.
 
 Nhóm áp dụng bốn nguyên tắc cho mọi thực nghiệm:
 
-1. **Đo trên phần cứng đích, không dựa vào số công bố.** Mỗi bộ đo là một dự án độc lập trong thư mục
+1. **Đo trên phần cứng đích, không dựa vào số công bố.** Khoảng 25 bộ đo là các dự án độc lập trong thư mục
    `benchmarks/`, không được ứng dụng import.
 2. **Đặt ngưỡng trước khi đo.** Ví dụ, STT phải có hệ số thời gian thực RTF ≤ 0,3 và độ trễ p95 ≤ 2 s.
 3. **Đo lại sau mỗi lần sửa.** Một thay đổi trông như cải tiến chỉ được giữ khi số đo xác nhận.
@@ -2358,6 +2358,9 @@ Ngoài các mục tiêu trên, API được tách thành năm service theo kiế
 schema, chạy trên cụm K3s ở hai nơi; đo xen kẽ với bản nguyên khối, bản tách không chậm hơn, và máy tại chỗ hỏng chỉ làm
 mất chức năng dịch.
 
+Phương án nhận diện ngôn ngữ được chọn từ năm phương án so sánh trên 8.126 lượt (Bảng 3.5). Chuẩn hoá văn bản ngược đưa
+tỷ lệ chữ số tiếng Việt đúng từ 0% lên 100% trên tập phát triển 22 câu và đạt 59/59 trên tập giữ lại (mục 3.2.2).
+
 Về chất lượng dịch, 77,8% trong 162 lượt hội thoại thật không có lỗi nghiêm trọng theo giám khảo LLM, vượt mức 70% đặt ra
 (chưa có người bản ngữ chấm). Trong phép phát lại, hậu biên tập có ngữ cảnh giảm lỗi dịch nghiêm trọng chiều Việt → Anh
 từ 23,7% xuống 1,3%. Mức giảm này đến từ việc kiểm tra từng khâu (bước hậu biên tập chưa từng
@@ -2382,7 +2385,7 @@ từ 23,7% xuống 1,3%. Mức giảm này đến từ việc kiểm tra từng 
 - **Chưa kiểm chứng** họp giữa hai mạng khác nhau, tiếng vọng trên loa ngoài, tiện ích trên cuộc gọi thật, thử nghiệm
   với người dùng thật, và nguyên nhân hai lần rớt WebSocket trong lần đo 10 phút.
 - **Chống chèn lệnh của mô hình dịch chính** kém mô hình dự phòng (4/213 lần chạy lược bỏ câu lệnh bị chèn; mục 3.3.4).
-- **Bản ghi âm** nằm trong bucket đọc công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit.
+- **Bản ghi âm** ở bucket công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit.
 - **Phát hành:** ứng dụng di động chạy ở bản build phát triển; tiện ích Chrome chưa có trên Chrome Web Store.
 
 ## 3. Hướng phát triển

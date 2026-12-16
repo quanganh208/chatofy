@@ -38,7 +38,7 @@ rõ hệ điều hành khi điều kiện khác nhau.
 
 Nhóm áp dụng bốn nguyên tắc cho mọi thực nghiệm:
 
-1. **Đo trên phần cứng đích, không dựa vào số công bố.** Mỗi bộ đo là một dự án độc lập trong thư mục
+1. **Đo trên phần cứng đích, không dựa vào số công bố.** Khoảng 25 bộ đo là các dự án độc lập trong thư mục
    `benchmarks/`, không được ứng dụng import.
 2. **Đặt ngưỡng trước khi đo.** Ví dụ, STT phải có hệ số thời gian thực RTF ≤ 0,3 và độ trễ p95 ≤ 2 s.
 3. **Đo lại sau mỗi lần sửa.** Một thay đổi trông như cải tiến chỉ được giữ khi số đo xác nhận.
