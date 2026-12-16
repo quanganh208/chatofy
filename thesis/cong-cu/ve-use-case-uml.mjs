@@ -172,11 +172,12 @@ function render(d) {
 }
 
 // ---------------- Tổng quát ----------------
-const row = (i) => 85 + i * 70;
+// Các hàng trên xếp sát hơn một chút để đường Chủ phòng họp – Kết thúc họp không chạm elip phía trên.
+const row = (i) => 85 + i * (i <= 10 ? 64 : 66);
 // Nhận dạng và tổng hợp tiếng nói chạy trong sidecar của chính hệ thống, nên không có tác nhân; tác nhân AI chỉ là
 // dịch vụ đám mây (dịch máy, tóm tắt). Mọi người dùng đều tạo được nhóm, nên "Tạo nhóm" nối với Người dùng; phần quản lý
-// nối với Chủ nhóm / Quản trị nhóm, là trường hợp riêng của Thành viên nhóm. Chủ phòng họp là trường hợp riêng của
-// Người tham gia họp.
+// nối với Chủ nhóm / Quản trị nhóm, là trường hợp riêng của Thành viên nhóm. Phòng họp cũng vậy: Người dùng tạo phòng
+// rồi mới thành Chủ phòng họp, là trường hợp riêng của Người tham gia họp.
 const tongQuat = {
   w: 1120,
   h: 1135,
@@ -190,7 +191,7 @@ const tongQuat = {
     tv: { x: 280, y: 1050, label: 'Thành viên nhóm' },
     tt: { x: 1010, y: row(3) + 4, label: 'Cổng thanh toán' },
     ai: { x: 1010, y: 660, label: 'Dịch vụ AI\nđám mây' },
-    moi: { x: 1010, y: row(14) - 4, label: 'Người được mời' },
+    moi: { x: 1010, y: row(15) - 4, label: 'Người được mời' },
   },
   ucs: {
     xem: { x: 640, y: row(0), label: 'Xem giới thiệu, bảng giá' },
@@ -199,23 +200,24 @@ const tongQuat = {
     credit: { x: 640, y: row(3), label: 'Mua credit' },
     ngucanh: { x: 640, y: row(4), label: 'Quản lý ngữ cảnh dịch và thuật ngữ' },
     taonhom: { x: 640, y: row(5), label: 'Tạo nhóm' },
-    ls: { x: 640, y: row(6), label: 'Quản lý lịch sử hội thoại' },
-    bb: { x: 640, y: row(7), label: 'Sinh biên bản' },
-    dich: { x: 640, y: row(8), label: 'Dịch hội thoại' },
-    ext: { x: 640, y: row(9), label: 'Dịch cuộc gọi qua\ntiện ích Chrome' },
-    hop: { x: 640, y: row(11), label: 'Tham gia họp có dịch' },
-    tao: { x: 640, y: row(10), label: 'Tạo phòng họp' },
-    thuvien: { x: 640, y: row(13), label: 'Dùng thư viện chung của nhóm' },
-    nhom: { x: 640, y: row(12), label: 'Quản lý nhóm' },
-    nhan: { x: 640, y: row(14), label: 'Chấp nhận lời mời' },
+    ls: { x: 640, y: row(7), label: 'Quản lý lịch sử hội thoại' },
+    bb: { x: 640, y: row(8), label: 'Sinh biên bản' },
+    dich: { x: 640, y: row(9), label: 'Dịch hội thoại' },
+    ext: { x: 640, y: row(10), label: 'Dịch cuộc gọi qua tiện ích Chrome' },
+    hop: { x: 640, y: row(12), label: 'Tham gia họp có dịch' },
+    tao: { x: 640, y: row(6), label: 'Tạo phòng họp' },
+    ketthuc: { x: 640, y: row(11), label: 'Kết thúc họp' },
+    thuvien: { x: 640, y: row(14), label: 'Dùng thư viện chung của nhóm' },
+    nhom: { x: 640, y: row(13), label: 'Quản lý nhóm' },
+    nhan: { x: 640, y: row(15), label: 'Chấp nhận lời mời' },
   },
   edges: [
     ['assoc', 'khach', 'xem'],
     ['assoc', 'khach', 'dn'],
-    ...['tk', 'credit', 'ngucanh', 'taonhom', 'ls', 'bb', 'dich', 'ext'].map((u) => ['assoc', 'nd', u]),
+    ...['tk', 'credit', 'ngucanh', 'taonhom', 'tao', 'ls', 'bb', 'dich', 'ext'].map((u) => ['assoc', 'nd', u]),
     ['assoc', 'tv', 'thuvien'],
     ['assoc', 'chunhom', 'nhom'],
-    ['assoc', 'chuphong', 'tao'],
+    ['assoc', 'chuphong', 'ketthuc'],
     ['assoc', 'thamgia', 'hop'],
     ['assoc', 'moi', 'nhan'],
     ['assoc', 'credit', 'tt'],
@@ -300,19 +302,21 @@ const dichHoiThoai = {
 };
 
 // ---------------- Hình 2.3: họp video ----------------
+// Người dùng tạo phòng rồi mới thành chủ phòng; chia sẻ là tuỳ chọn nên mở rộng (extend) "Tạo phòng họp".
 const hopVideo = {
   w: 1100,
   h: 760,
   boundary: { x: 250, y: 30, w: 620, h: 715, title: 'Họp video' },
   actors: {
-    chu: { x: 100, y: 150, label: 'Chủ phòng họp' },
+    nd: { x: 100, y: 98, label: 'Người dùng' },
+    chu: { x: 100, y: 255, label: 'Chủ phòng họp' },
     tv: { x: 100, y: 500, label: 'Người tham gia họp' },
     ai: { x: 1000, y: 470, label: 'Dịch vụ AI\nđám mây' },
   },
   ucs: {
     tao: { x: 410, y: 90, label: 'Tạo phòng họp' },
     // Không có chức năng xoá phòng: DELETE /conference/:id kết thúc phòng (status = ended).
-    ketthuc: { x: 410, y: 210, label: 'Kết thúc họp' },
+    ketthuc: { x: 410, y: 235, label: 'Kết thúc họp' },
     chiase: { x: 750, y: 90, label: 'Chia sẻ đường dẫn\n/ mã QR' },
     thamgia: { x: 410, y: 365, label: 'Tham gia phòng họp' },
     chonnn: { x: 750, y: 365, label: 'Chọn ngôn ngữ nói' },
@@ -322,11 +326,11 @@ const hopVideo = {
     bienban: { x: 520, y: 695, label: 'Xem biên bản họp' },
   },
   edges: [
-    ['assoc', 'chu', 'tao'],
+    ['assoc', 'nd', 'tao'],
     ['assoc', 'chu', 'ketthuc'],
     ['gen', 'chu', 'tv'],
     ...['thamgia', 'mic', 'phude', 'chat', 'bienban'].map((u) => ['assoc', 'tv', u]),
-    ['include', 'tao', 'chiase'],
+    ['extend', 'chiase', 'tao'],
     ['include', 'thamgia', 'chonnn'],
     ...['phude', 'chat', 'bienban'].map((u) => ['assoc', u, 'ai']),
   ],
@@ -358,7 +362,7 @@ const quanLyNhom = {
     thuvien: { x: 540, y: 630, label: 'Quản lý ngữ cảnh dịch\nvà thuật ngữ của nhóm' },
     dung: { x: 450, y: 735, label: 'Dùng thư viện nhóm\ntrong phiên dịch' },
     suamuc: { x: 450, y: 830, label: 'Thêm, sửa mục\ndo mình tạo' },
-    roi: { x: 450, y: 910, label: 'Rời nhóm' },
+    roi: { x: 450, y: 910, label: 'Rời nhóm\n(trừ chủ nhóm)' },
     xem: { x: 690, y: 755, label: 'Xem trước lời mời' },
     nhan: { x: 690, y: 835, label: 'Chấp nhận lời mời' },
   },

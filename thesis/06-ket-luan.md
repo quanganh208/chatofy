@@ -12,7 +12,7 @@ tiếp, họp video và tiện ích Chrome, và trên ứng dụng di động (b
 - **Tiếng nói chạy cục bộ trên CPU:** đạt. Trên một câu thử, nhận dạng tiếng Việt cục bộ trả kết quả nhanh hơn dịch vụ
   đám mây khoảng 13 lần; trên 6 hội thoại production, bản chép cục bộ lệch khoảng 6% WER so với bản chép của dịch vụ đó
   (mục 3.2.1). Tổng hợp tiếng Việt dạng luồng phát âm thanh đầu tiên sau khoảng 0,2 s; trước khi chuyển sang dạng luồng,
-  nó chậm hơn dịch vụ đám mây 3,5–4,4 lần (mục 3.4.4).
+  nó chậm hơn dịch vụ đám mây 3,5 lần (mục 3.4.4).
 - **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ trên tập phát lại (181/181 lượt từ 1,5 s trên
   production); trên hội thoại thật vẫn có lượt tiếng Việt bị nhận thành tiếng Anh (mục 3.3.3). Đạt một phần ở khâu gán
   người nói (độ chính xác 0,945 trên âm thanh sạch, 0,910 với micro xa; mục 3.2.4).

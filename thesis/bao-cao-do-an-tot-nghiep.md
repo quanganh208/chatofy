@@ -1586,8 +1586,8 @@ Bảng 4.1 liệt kê chín tác nhân và 19 chức năng, đánh mã từ F01 
 | Tác nhân | Mô tả | Chức năng |
 | --- | --- | --- |
 | Khách | Người chưa đăng nhập | Xem trang giới thiệu, bảng giá<br>F01: Đăng ký, đăng nhập bằng email hoặc Google<br>F02: Đặt lại mật khẩu đã quên |
-| Người dùng | Người đã đăng nhập | F02: Đổi mật khẩu, đăng xuất<br>F03: Đổi ảnh đại diện, ngôn ngữ giao diện, tuỳ chọn<br>**F04**: Dịch hội thoại một chiều<br>**F05**: Dịch hội thoại hai chiều Việt–Anh<br>**F06**: Xem bản dịch trong lúc nói, nghe giọng đọc bản dịch<br>F07: Xem, tìm, đổi tên, xoá hội thoại, nghe lại bản ghi âm<br>F08: Sinh biên bản từ hội thoại<br>F09: Quản lý ngữ cảnh dịch<br>F10: Quản lý bảng thuật ngữ<br>F16: Tạo nhóm<br>F18: Xem số dư, lịch sử sử dụng, mua credit<br>F19: Dịch cuộc gọi qua tiện ích Chrome |
-| Chủ phòng họp | Người dùng tạo phòng họp | **F11**: Tạo phòng, chia sẻ đường dẫn hoặc mã QR<br>F15: Kết thúc họp |
+| Người dùng | Người đã đăng nhập | F02: Đổi mật khẩu, đăng xuất<br>F03: Đổi ảnh đại diện, ngôn ngữ giao diện, tuỳ chọn<br>**F04**: Dịch hội thoại một chiều<br>**F05**: Dịch hội thoại hai chiều Việt–Anh<br>**F06**: Xem bản dịch trong lúc nói, nghe giọng đọc bản dịch<br>F07: Xem, tìm, đổi tên, xoá hội thoại, nghe lại bản ghi âm<br>F08: Sinh biên bản từ hội thoại<br>F09: Quản lý ngữ cảnh dịch<br>F10: Quản lý bảng thuật ngữ<br>**F11**: Tạo phòng họp<br>F16: Tạo nhóm<br>F18: Xem số dư, lịch sử sử dụng, mua credit<br>F19: Dịch cuộc gọi qua tiện ích Chrome |
+| Chủ phòng họp | Người dùng đã tạo phòng họp | **F11**: Chia sẻ đường dẫn hoặc mã QR<br>F15: Kết thúc họp |
 | Người tham gia họp | Người dùng đã vào phòng họp | **F12**: Vào phòng, bật/tắt micro và camera, chọn ngôn ngữ nói<br>**F13**: Nhận phụ đề và giọng đọc bản dịch<br>**F14**: Chat có dịch<br>F15: Xem biên bản họp |
 | Chủ nhóm / Quản trị nhóm | Người dùng sở hữu hoặc quản trị một nhóm | F16: Mời, xoá thành viên; riêng chủ nhóm đổi vai trò, đổi tên, xoá nhóm<br>F17: Quản lý thư viện chung của nhóm |
 | Thành viên nhóm | Người dùng thuộc một nhóm | F17: Dùng ngữ cảnh dịch, bảng thuật ngữ của nhóm; thêm, sửa mục do mình tạo<br>F16: Rời nhóm |
@@ -1603,7 +1603,8 @@ Nhận dạng và tổng hợp tiếng nói chạy trên máy chủ của hệ t
 
 Trong Hình 4.1, Người tham gia họp và Thành viên nhóm là trường hợp riêng của Người dùng, dùng được mọi chức năng của Người dùng.
 Chủ phòng họp là trường hợp riêng của Người tham gia họp, và Chủ nhóm / Quản trị nhóm là trường hợp riêng của Thành viên nhóm.
-Vai trò gắn với từng phòng họp hoặc từng nhóm, không cố định cho tài khoản.
+Người dùng tạo phòng họp hoặc nhóm thì trở thành chủ của phòng hoặc nhóm đó; vai trò gắn với từng phòng họp hoặc từng nhóm,
+không cố định cho tài khoản.
 
 ### 4.1.3. Chi tiết các chức năng
 
@@ -1708,7 +1709,7 @@ Trong Hình 4.3, "Dịch một chiều" và "Dịch hai chiều Việt–Anh" l�
 
 | Tên use case | Tạo phòng họp (F11) |
 | --- | --- |
-| Tác nhân chính | Chủ phòng họp |
+| Tác nhân chính | Người dùng |
 | Tiền điều kiện | Đã đăng nhập |
 | Hậu điều kiện | Phòng họp được tạo ở trạng thái chờ; người tạo là chủ phòng |
 | Kịch bản chính | 1. Người dùng mở trang Cuộc họp và bấm Cuộc họp mới.<br>2. Hệ thống tạo phòng và chuyển người dùng tới sảnh chờ của phòng.<br>3. Chủ phòng vào phòng, rồi sao chép liên kết mời hoặc hiện mã QR để gửi cho người khác.<br>4. Khi có người đầu tiên vào, phòng chuyển sang trạng thái đang họp. |
@@ -1882,7 +1883,7 @@ Hình 4.7–4.9 vẽ các bảng nghiệp vụ, và Bảng 4.17–4.20 mô tả 
 | startedAt, endedAt | DateTime? | Thời điểm bắt đầu và kết thúc |
 | createdAt, updatedAt | DateTime | Thời điểm tạo và cập nhật |
 | **ConferenceParticipant** | | |
-| id | String, PK | Mã lần tham gia |
+| id | String, PK | Mã người tham gia trong phòng |
 | conferenceId | String, FK | Phòng họp |
 | userId | String | Mã người dùng; mỗi người một bản ghi trong một phòng |
 | displayName | String? | Tên hiển thị trong phòng |
@@ -1925,12 +1926,13 @@ giao dịch của SePay đã có trong bảng này.
 
 ![Hình 4.12. Biểu đồ tuần tự một lượt dịch](hinh/hinh-2-7-tuan-tu-luot-dich.png "cao 22 cm")
 
-Hình 4.12 vẽ một lượt nói, từ lúc mở lượt tới lúc lưu hội thoại (tên sự kiện bỏ tiền tố `client.` và `server.`).
+Hình 4.12 vẽ một lượt nói, từ lúc mở lượt tới bước hậu biên tập (tên sự kiện bỏ tiền tố `client.` và `server.`).
 `TranslateGateway` nhận sự kiện WebSocket, `TranslationSessionService` điều phối lượt, còn `PipelineTranslatorService` gọi các mô
 hình nhận dạng, dịch và tổng hợp tiếng nói. Khi người nói im lặng ngắn, hệ thống nhận dạng và dịch trước phần đã có; nếu sau đó
 không có thêm âm thanh thì dùng luôn kết quả này. Bản dịch tạm chỉ hiện chữ, không được đọc, vì một câu đã đọc ra thì không rút
 lại được. Nếu người nói liên tục quá 8 giây, lượt bị cắt; các mảnh của câu được dịch lại như một khối và thay cho bản dịch từng
 mảnh.
+Việc lưu hội thoại nằm ngoài hình: client gửi một yêu cầu REST tới service workspace sau khi hội thoại kết thúc.
 
 ![Hình 4.13. Biểu đồ tuần tự sinh biên bản](hinh/hinh-tuan-tu-sinh-bien-ban.png "cao 11 cm")
 
@@ -2178,7 +2180,7 @@ lời nhắc dịch để tên riêng và thuật ngữ được dịch nhất q
 ![Hình 5.9. Màn hình kết thúc cuộc họp kèm biên bản](anh/anh-4-10-ket-thuc-hop-cat.png "cao 9 cm")
 
 Sảnh chờ cho xem trước camera và chọn tên hiển thị, ngôn ngữ nói, micro, camera và giọng đọc bản dịch. Trong phòng họp (Hình
-5.6), mỗi người thấy phụ đề bằng ngôn ngữ của mình, và khung tin nhắn dịch tin nhắn sang ngôn ngữ của người đọc; thanh trên
+5.8), mỗi người thấy phụ đề bằng ngôn ngữ của mình, và khung tin nhắn dịch tin nhắn sang ngôn ngữ của người đọc; thanh trên
 có mã QR và nút sao chép liên kết mời, thanh dưới có nút micro, camera, menu âm thanh, phụ đề và nút Rời họp. Người bấm Rời
 họp được chuyển tới màn hình kết thúc (Hình 5.9) với thời lượng, người tham gia và biên bản cuộc họp (nội dung trong hình là
 của một cuộc họp thử). Chủ phòng kết thúc phòng qua API `DELETE /conference/:id`; web và ứng dụng di động hiện chưa có nút
@@ -2358,7 +2360,7 @@ tiếp, họp video và tiện ích Chrome, và trên ứng dụng di động (b
 - **Tiếng nói chạy cục bộ trên CPU:** đạt. Trên một câu thử, nhận dạng tiếng Việt cục bộ trả kết quả nhanh hơn dịch vụ
   đám mây khoảng 13 lần; trên 6 hội thoại production, bản chép cục bộ lệch khoảng 6% WER so với bản chép của dịch vụ đó
   (mục 3.2.1). Tổng hợp tiếng Việt dạng luồng phát âm thanh đầu tiên sau khoảng 0,2 s; trước khi chuyển sang dạng luồng,
-  nó chậm hơn dịch vụ đám mây 3,5–4,4 lần (mục 3.4.4).
+  nó chậm hơn dịch vụ đám mây 3,5 lần (mục 3.4.4).
 - **Hội thoại hai chiều Việt–Anh:** đạt phần nhận diện ngôn ngữ trên tập phát lại (181/181 lượt từ 1,5 s trên
   production); trên hội thoại thật vẫn có lượt tiếng Việt bị nhận thành tiếng Anh (mục 3.3.3). Đạt một phần ở khâu gán
   người nói (độ chính xác 0,945 trên âm thanh sạch, 0,910 với micro xa; mục 3.2.4).

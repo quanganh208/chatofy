@@ -222,7 +222,7 @@ lời nhắc dịch để tên riêng và thuật ngữ được dịch nhất q
 ![Hình 5.9. Màn hình kết thúc cuộc họp kèm biên bản](anh/anh-4-10-ket-thuc-hop-cat.png "cao 9 cm")
 
 Sảnh chờ cho xem trước camera và chọn tên hiển thị, ngôn ngữ nói, micro, camera và giọng đọc bản dịch. Trong phòng họp (Hình
-5.6), mỗi người thấy phụ đề bằng ngôn ngữ của mình, và khung tin nhắn dịch tin nhắn sang ngôn ngữ của người đọc; thanh trên
+5.8), mỗi người thấy phụ đề bằng ngôn ngữ của mình, và khung tin nhắn dịch tin nhắn sang ngôn ngữ của người đọc; thanh trên
 có mã QR và nút sao chép liên kết mời, thanh dưới có nút micro, camera, menu âm thanh, phụ đề và nút Rời họp. Người bấm Rời
 họp được chuyển tới màn hình kết thúc (Hình 5.9) với thời lượng, người tham gia và biên bản cuộc họp (nội dung trong hình là
 của một cuộc họp thử). Chủ phòng kết thúc phòng qua API `DELETE /conference/:id`; web và ứng dụng di động hiện chưa có nút

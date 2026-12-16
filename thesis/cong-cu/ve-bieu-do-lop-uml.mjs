@@ -274,11 +274,13 @@ const thucThe = {
     { a: ['user', 'b', 0.92], b: ['lease', 't', 0.5], route: 'vhv', mid: null, ma: '1', mb: '*' },
     { a: ['conf', 'l', 40], b: ['cp', 'r', 40], kind: 'comp', ma: '1', mb: '*' },
     { a: ['conf', 'b', 0.6], b: ['cm', 't', 0.6], kind: 'comp', ma: '1', mb: '*' },
-    { a: ['conf', 'b', 0.15], b: ['ct', 't', 0.8], route: 'vhv', mid: null, kind: 'comp', ma: '1', mb: '*', maSide: 'l', mbSide: 'l' },
+    { a: ['conf', 'b', 0.15], b: ['ct', 't', 0.7], route: 'vhv', mid: null, kind: 'comp', ma: '1', mb: '*', maSide: 'l', mbSide: 'l' },
     { a: ['cp', 'b', 0.3], b: ['ct', 't', 0.3], ma: '1', mb: '*', maSide: 'l', mbSide: 'l', label: 'nói' },
     { a: ['lease', 'b', 0.5], b: ['entry', 't', 0.5], ma: '0..1', mb: '*' },
     // Mọi bút toán đều có chủ (userId bắt buộc), kể cả bút toán cấp credit không gắn với lần giữ chỗ nào.
     { a: ['user', 'r', 113], b: ['entry', 'r', 40], route: 'hvh', mid: 1062, ma: '1', mb: '*', mbSide: 'above' },
+    // Đường này buộc phải cắt đường Conference–ConferenceTurn một lần, vì hai lớp trên đều nối với cả hai lớp dưới.
+    { a: ['cp', 'b', 0.92], b: ['cm', 't', 0.4], route: 'vhv', mid: null, ma: '1', mb: '*', mbSide: 'l', label: 'gửi' },
   ],
 };
 
@@ -438,7 +440,7 @@ function resolveMids(d, levels) {
 }
 
 // Mức trong khe của các đường đi vòng (chỉ số đường nối → tỉ lệ từ đáy hàng trên tới đỉnh hàng dưới).
-resolveMids(thucThe, { 5: 0.62, 8: 0.36, 13: 0.62, 14: 0.34, 17: 0.5 });
+resolveMids(thucThe, { 5: 0.62, 8: 0.36, 13: 0.62, 14: 0.34, 17: 0.28, 21: 0.6 });
 resolveMids(thietKe, { 4: 0.5, 6: 0.5, 10: 0.66, 11: 0.36 });
 
 function cropPng(file, w, h) {

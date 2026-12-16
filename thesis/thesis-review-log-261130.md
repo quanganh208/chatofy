@@ -505,3 +505,15 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Số hình, bảng và mục đổi nên các tham chiếu ở Chương 1, 2, 3, 5 đã cập nhật. Hình và bảng ở Chương 5 tăng hai số từ mục 5.2.
 - Cả bản 92 trang, từ Chương 1 tới hết Kết luận 72 trang. Word sửa trực tiếp trên `.docx`; PDF dựng bằng LibreOffice, phông
   Liberation Serif.
+
+## Vòng 35 (16/12/2026): sửa các chỗ hình và lời không khớp ở Chương 4
+
+- Tạo phòng họp (F11) chuyển từ Chủ phòng họp sang Người dùng ở Bảng 4.1, Bảng 4.10, Hình 4.1 và Hình 4.4, giống cách xử lý Tạo nhóm: tạo
+  phòng xong mới thành chủ phòng. Hình 4.1 thêm use case Kết thúc họp cho Chủ phòng họp.
+- Hình 4.4: chia sẻ đường dẫn, mã QR đổi từ «include» sang «extend», vì không bắt buộc.
+- Hình 4.5: ghi rõ Rời nhóm (trừ chủ nhóm), khớp ngoại lệ 6a của Bảng 4.13.
+- Hình 4.6: thêm quan hệ ConferenceParticipant–ConferenceMessage (gửi), khớp Hình 4.9 và lược đồ Prisma.
+- Bảng 4.19: `id` của ConferenceParticipant là mã người tham gia trong phòng; vào lại phòng dùng lại bản ghi cũ.
+- Mục 4.2.3: Hình 4.12 dừng ở hậu biên tập; việc lưu hội thoại do client gửi REST sau khi hội thoại kết thúc.
+- Mục 5.3.4: phòng họp là Hình 5.8 (trước ghi 5.6). Kết luận: 3,5 lần là số của tiếng Việt (trước ghi 3,5–4,4; 4,4 là tiếng Anh).
+- Word sửa trực tiếp trên `.docx`, cập nhật mục lục và xuất PDF bằng Microsoft Word. Cả bản 94 trang, số trang các mục không đổi.
