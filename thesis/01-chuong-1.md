@@ -135,12 +135,12 @@ Bảng 1.2 cho biết mỗi mục tiêu xuất phát từ thách thức hay kho�
 
 | Mục tiêu                                          | Xuất phát từ                                                         | Đánh giá ở              |
 | ------------------------------------------------- | -------------------------------------------------------------------- | ----------------------- |
-| Độ trễ dưới 2 giây cho ba ngôn ngữ                | Thách thức về độ trễ và điểm kết thúc câu (mục 1.1.3)                | Mục 3.4, Bảng 5.5      |
-| Tiếng nói chạy cục bộ trên CPU                    | Thách thức về tài nguyên; các sản phẩm khảo sát chủ yếu xử lý trên đám mây | Mục 3.2, Bảng 5.5      |
+| Độ trễ dưới 2 giây cho ba ngôn ngữ                | Thách thức về độ trễ và điểm kết thúc câu (mục 1.1.3)                | Mục 3.4, Bảng 5.7      |
+| Tiếng nói chạy cục bộ trên CPU                    | Thách thức về tài nguyên; các sản phẩm khảo sát chủ yếu xử lý trên đám mây | Mục 3.2, Bảng 5.7      |
 | Hội thoại hai chiều Việt–Anh trên một thiết bị    | Thách thức về phân lượt và nhận diện ngôn ngữ (mục 1.1.3)            | Mục 3.2.3, 3.2.4        |
-| Một luồng dịch cho ba tình huống                  | Mỗi sản phẩm chỉ phục vụ một tình huống (Bảng 1.1)                   | Mục 3.4.5, 4.4.4        |
+| Một luồng dịch cho ba tình huống                  | Mỗi sản phẩm chỉ phục vụ một tình huống (Bảng 1.1)                   | Mục 3.4.5, 5.1.4        |
 | Thực nghiệm tái lập được                          | Số liệu công bố của mô hình không phản ánh phần cứng và dữ liệu thật | Chương 3                |
-| Người dùng tự cài đặt và sử dụng                  | Hệ thống hướng tới người dùng phổ thông, không có người hỗ trợ       | Bảng 5.5               |
+| Người dùng tự cài đặt và sử dụng                  | Hệ thống hướng tới người dùng phổ thông, không có người hỗ trợ       | Bảng 5.7               |
 
 ### 1.3.3. Đối tượng, phạm vi và phương pháp nghiên cứu
 
@@ -164,7 +164,7 @@ chạy, quyết định theo ngưỡng đặt trước và đo lại sau mỗi t
 2. So sánh các phương án nhận diện ngôn ngữ theo từng lượt và chọn phương án cho hội thoại hai chiều Việt–Anh (mục
    3.2.3).
 3. Thiết kế chức năng họp video dịch theo từng người nghe, dùng chung luồng dịch với hội thoại trực tiếp (mục 3.4.5 và
-   4.4.4).
+   5.1.4).
 4. Xây dựng lớp chuẩn hoá cách hiển thị văn bản tiếng Việt sau nhận dạng, gồm chữ số, dấu câu và viết hoa (mục 3.2.2).
 5. Xây dựng quy trình đánh giá chất lượng dịch bằng mô hình ngôn ngữ lớn và dùng kết quả để cải tiến luồng dịch (mục
    3.3).

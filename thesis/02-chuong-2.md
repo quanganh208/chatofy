@@ -127,7 +127,7 @@ hợp với mục tiêu chạy phần tiếng nói trên máy không có GPU.
 Chatofy dùng sherpa-onnx 1.13 trên ONNX Runtime 1.27 trong hai sidecar Python. Sidecar `local-stt` chạy các mô hình nhận
 dạng, nhận diện ngôn ngữ, đặc trưng giọng nói và dấu câu; sidecar `local-tts` chạy Kokoro-82M qua sherpa-onnx, còn VieNeu
 chạy bằng engine ONNX riêng của gói `vieneu`. Mỗi sidecar là một máy chủ HTTP nhỏ viết bằng FastAPI [33], một framework web
-Python dựa trên chuẩn ASGI, và được service realtime-translate gọi qua mạng nội bộ (Bảng 4.11).
+Python dựa trên chuẩn ASGI, và được service realtime-translate gọi qua mạng nội bộ (Bảng 5.4).
 
 ## 2.2. Công nghệ triển khai
 
@@ -167,7 +167,7 @@ Bảng 2.1 so sánh hai kiến trúc.
 _Nguồn: tổng hợp từ [34]–[36]._
 
 Chatofy tách API NestJS thành năm service theo dữ liệu mỗi miền sở hữu: identity, workspace, billing, conference và
-realtime-translate (mục 4.4.3). Lý do chính của việc tách là đặt phần cần CPU (realtime-translate và hai sidecar tiếng
+realtime-translate (mục 4.2.1). Lý do chính của việc tách là đặt phần cần CPU (realtime-translate và hai sidecar tiếng
 nói) trên máy tại chỗ, tách khỏi phần phải chạy liên tục trên máy đám mây.
 
 ### 2.2.2. Container và Docker
@@ -242,7 +242,7 @@ mã, build image, triển khai các service có thay đổi và phát hành ti�
 Chatofy có ba ứng dụng phía người dùng: ứng dụng web, tiện ích Chrome và ứng dụng di động. Cả ba viết bằng TypeScript và
 React, nằm chung một monorepo quản lý bằng Turborepo và pnpm, nên dùng chung các package: hợp đồng dữ liệu (`types`),
 client gọi API (`api-client`), thư viện thu âm, phân lượt và phát âm thanh (`realtime-client`) và bản dịch giao diện ba
-ngôn ngữ (`i18n`) (mục 4.4.1).
+ngôn ngữ (`i18n`) (mục 5.1.1).
 
 ### 2.3.1. React và Next.js
 
@@ -338,7 +338,7 @@ chỉ phụ thuộc vào giao diện của thành phần khác và dễ được
 thành phần có thể tái sử dụng: guard kiểm tra quyền truy cập, pipe kiểm tra và chuyển đổi dữ liệu đầu vào, interceptor
 xử lý trước và sau handler, và exception filter chuyển lỗi thành phản hồi thống nhất.
 
-Chatofy dùng NestJS 12 trên Express; mỗi trong năm service là một module gốc có điểm khởi chạy riêng (mục 4.4.3). Dữ liệu
+Chatofy dùng NestJS 12 trên Express; mỗi trong năm service là một module gốc có điểm khởi chạy riêng (mục 4.2.1). Dữ liệu
 đầu vào được kiểm tra bằng schema zod: cùng một schema trong package `types` vừa kiểm tra yêu cầu ở API, vừa sinh kiểu
 TypeScript cho client và tài liệu OpenAPI.
 
@@ -354,7 +354,7 @@ giản hơn vì không cần báo hiệu, ICE hay máy chủ TURN, và máy ch�
 
 Chatofy dùng WebSocket cho hai kênh: `/ws/translate`, qua đó client gửi khung âm thanh và lệnh điều khiển, còn máy chủ
 trả văn bản tạm, bản dịch và âm thanh bản dịch; và `/ws/conference`, kênh báo hiệu và sự kiện của cuộc họp. Mỗi loại
-thông điệp có một schema zod dùng chung giữa API và client (mục 4.5.3).
+thông điệp có một schema zod dùng chung giữa API và client (mục 4.2.1).
 
 ### 2.4.3. PostgreSQL và Prisma
 
@@ -369,7 +369,7 @@ có kiểu đầy đủ, nên truy vấn sai tên cột hay sai kiểu bị phá
 SQL từ mỗi thay đổi của mô hình và áp dụng chúng theo thứ tự lên cơ sở dữ liệu.
 
 Chatofy dùng PostgreSQL 16 với bốn schema theo mẫu mỗi service một cơ sở dữ liệu (mục 2.2.1); mỗi service có vai trò đăng
-nhập, Prisma client và chuỗi migration riêng (mục 4.5.2).
+nhập, Prisma client và chuỗi migration riêng (mục 4.2.2).
 
 ### 2.4.4. Redis
 
@@ -379,8 +379,8 @@ tử trên máy chủ Redis, nên dùng được cho thao tác "kiểm tra rồi
 nhật ký chỉ ghi thêm: bên gửi thêm sự kiện vào cuối, các nhóm tiêu thụ (_consumer group_) đọc theo nhịp riêng và xác
 nhận sự kiện đã xử lý; sự kiện chưa xác nhận nằm trong danh sách chờ để bên nhận đòi lại, nên không bị mất.
 
-Chatofy dùng Redis 8 cho ba việc: lưu refresh token xoay vòng, lưu mã đăng nhập một lần của tiện ích (mục 4.5.4) và làm
-luồng sự kiện (Bảng 4.9).
+Chatofy dùng Redis 8 cho ba việc: lưu refresh token xoay vòng, lưu mã đăng nhập một lần của tiện ích (mục 5.1.5) và làm
+luồng sự kiện (Bảng 4.15).
 
 ### 2.4.5. Lưu trữ đối tượng Cloudflare R2
 

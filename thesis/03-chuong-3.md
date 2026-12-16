@@ -174,7 +174,7 @@ chưa tách được theo từng yếu tố.
 | Chèn thừa                                 | 9      | 7%    |
 
 Hơn một nửa số lỗi là từ thông dụng, loại lỗi mà danh sách từ ưu tiên hầu như không giúp được. Điểm cắt cưỡng bức là chỗ
-lượt bị cắt khi người nói liên tục quá 8 giây (mục 4.3.2). Tỷ lệ 22% quanh các điểm này bị đẩy cao, vì điểm cắt thường
+lượt bị cắt khi người nói liên tục quá 8 giây (mục 4.2.3). Tỷ lệ 22% quanh các điểm này bị đẩy cao, vì điểm cắt thường
 rơi vào chỗ ngừng, nơi có tiếng đệm của người đối diện; giải mã lại cả khối âm thanh chỉ cứu được 2–6 lỗi. Như vậy phần
 lớn lỗi nằm ở bộ nhận dạng, còn cách cắt lượt góp phần nhỏ hơn.
 
@@ -646,7 +646,7 @@ Phần dùng sẵn và phần nhóm thực hiện được tách như sau. **Dù
 viện suy luận sherpa-onnx và ONNX Runtime, Cloudflare Realtime SFU, và các mô hình dịch, hậu biên tập, giám khảo gọi qua
 API. **Nhóm thực hiện:** phân lượt và cổng lời nói phía client, dịch suy đoán, cơ chế chốt văn bản tạm, tách mệnh đề,
 chính sách khoá nhãn ngôn ngữ, quy tắc gán người nói, ITN tiếng Việt, bộ kiểm tra khi hợp nhất hai bộ nhận dạng, nhánh
-dịch trong họp, và các bộ đo dùng để chọn từng thành phần. Cách tích hợp vào kiến trúc nằm ở mục 4.4.4.
+dịch trong họp, và các bộ đo dùng để chọn từng thành phần. Cách tích hợp vào kiến trúc nằm ở mục 5.1.4.
 
 ### 3.5.2. Bài học về phương pháp
 

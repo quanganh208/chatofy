@@ -273,8 +273,8 @@ sang `.docx` từng phần.
 | Chương 1                               | `01-chuong-1.md`              | Tổng quan về bài toán; phần Mở đầu bỏ ngày 15/12/2026, nội dung chuyển vào 1.1, 1.3.3 và 1.4; mục 1.4.1 bỏ số liệu kết quả ngày 16/12/2026 |
 | Chương 2                               | `02-chuong-2.md`              | Cơ sở lý thuyết: công nghệ AI, triển khai, frontend, backend; tách từ 1.3–1.4 cũ và viết thêm ngày 14/12/2026 |
 | Chương 3                               | `03-chuong-3.md`              | Khảo sát và đánh giá phương pháp; 3.5 Giải pháp đề xuất, 3.6 Kết luận chương |
-| Chương 4                               | `04-chuong-4.md`              | Phân tích và thiết kế hệ thống; nhận 4.4 Thiết kế kiến trúc và 4.5.5 Truy vết yêu cầu từ Chương 5 ngày 15/12/2026 |
-| Chương 5                               | `05-chuong-5.md`              | Cài đặt và kiểm thử, bắt đầu từ môi trường phát triển |
+| Chương 4                               | `04-chuong-4.md`              | Phân tích và thiết kế hệ thống theo bố cục bài mẫu (4.1 phân tích, 4.2 thiết kế); viết lại 16/12/2026 |
+| Chương 5                               | `05-chuong-5.md`              | Cài đặt và kiểm thử, bắt đầu từ môi trường phát triển; 16/12/2026 nhận kiến trúc triển khai, tích hợp AI và bảo mật (5.1.3–5.1.5) |
 | Kết luận                               | `06-ket-luan.md`              | Kết luận, kiến nghị |
 | Tài liệu tham khảo                     | `07-tai-lieu-tham-khao.md`    | 74 mục, IEEE, đánh số theo thứ tự xuất hiện; 13 mục thêm 14/12/2026 cho Chương 2 |
 | Phụ lục                                | `08-phu-luc.md`               | Trích workflow triển khai và mẫu Secret Kubernetes; thêm 15/12/2026 |

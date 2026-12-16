@@ -216,7 +216,7 @@ function render(d) {
 // ---------------------------------------------------------------------------------------------------------------
 // Biểu đồ lớp thực thể (pha phân tích): các lớp nghiệp vụ chính và quan hệ giữa chúng, chưa có kiểu dữ liệu.
 const thucThe = {
-  margin: { l: 44, r: 12, t: 40, b: 12 },
+  margin: { l: 44, r: 36, t: 40, b: 12 },
   colW: [200, 200, 200, 200],
   colGap: 66,
   rowGap: [64, 86, 70],
@@ -277,6 +277,8 @@ const thucThe = {
     { a: ['conf', 'b', 0.15], b: ['ct', 't', 0.8], route: 'vhv', mid: null, kind: 'comp', ma: '1', mb: '*', maSide: 'l', mbSide: 'l' },
     { a: ['cp', 'b', 0.3], b: ['ct', 't', 0.3], ma: '1', mb: '*', maSide: 'l', mbSide: 'l', label: 'nói' },
     { a: ['lease', 'b', 0.5], b: ['entry', 't', 0.5], ma: '0..1', mb: '*' },
+    // Mọi bút toán đều có chủ (userId bắt buộc), kể cả bút toán cấp credit không gắn với lần giữ chỗ nào.
+    { a: ['user', 'r', 113], b: ['entry', 'r', 40], route: 'hvh', mid: 1062, ma: '1', mb: '*', mbSide: 'above' },
   ],
 };
 
@@ -440,6 +442,11 @@ resolveMids(thucThe, { 5: 0.62, 8: 0.36, 13: 0.62, 14: 0.34, 17: 0.5 });
 resolveMids(thietKe, { 4: 0.5, 6: 0.5, 10: 0.66, 11: 0.36 });
 
 function cropPng(file, w, h) {
+  if (process.platform !== 'win32') {
+    const py = 'import sys; from PIL import Image; f, w, h = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); Image.open(f).convert("RGB").crop((0, 0, w, h)).save(f, optimize=True)';
+    execFileSync('uv', ['run', '-q', '--no-project', '--with', 'pillow', 'python', '-c', py, file, String(w), String(h)], { stdio: 'inherit' });
+    return;
+  }
   const ps = `Add-Type -AssemblyName System.Drawing
 $src = [System.Drawing.Bitmap]::FromFile('${file}')
 $dst = $src.Clone([System.Drawing.Rectangle]::new(0, 0, ${w}, ${h}), $src.PixelFormat)
@@ -454,6 +461,7 @@ for (const [name, d] of [
   ['hinh-3-lop-thuc-the', thucThe],
   ['hinh-3-lop-thiet-ke-luong-dich', thietKe],
 ]) {
+  if (process.argv[3] && !name.includes(process.argv[3])) continue;
   console.log(name);
   const { svg, w, h } = render(d);
   writeFileSync(join(outDir, `${name}.svg`), svg);

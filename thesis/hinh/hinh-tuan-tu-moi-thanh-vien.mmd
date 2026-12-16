@@ -1,0 +1,22 @@
+%%{init: {"sequence": {"width": 90, "actorMargin": 10, "messageMargin": 11, "boxMargin": 5}}}%%
+sequenceDiagram
+  participant Q as Chủ nhóm /<br/>Quản trị nhóm
+  participant M as Người<br/>được mời
+  participant I as :TeamInvites<br/>Service
+  participant A as :TeamInvite<br/>AcceptanceService
+  participant D as CSDL<br/>workspace
+
+  Q->>I: create(email, vai trò)
+  I->>I: kiểm tra quyền, số chỗ
+  I->>D: lưu TeamInvite (băm của mã)
+  I-)M: email chứa liên kết mời
+  M->>A: preview(mã)
+  A->>D: tìm theo băm của mã
+  A-->>M: tên nhóm, vai trò, người mời
+  M->>A: accept(mã)
+  alt sai email hoặc lời mời hết hiệu lực
+    A-->>M: từ chối (403 hoặc 409)
+  else hợp lệ
+    A->>D: tạo TeamMember
+    A-->>M: vào nhóm
+  end

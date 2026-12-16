@@ -1,4 +1,4 @@
-// Vẽ bốn biểu đồ use case (Hình 2.1–2.4) theo ký pháp UML rồi xuất PNG bằng Chrome headless.
+// Vẽ năm biểu đồ use case (Hình 4.1–4.5) theo ký pháp UML rồi xuất PNG bằng Chrome headless.
 // Mermaid không có biểu đồ use case, nên trước đây các hình được giả lập bằng flowchart: tác nhân là ô chữ nhật
 // và không có quan hệ tổng quát hoá. Script này vẽ trực tiếp SVG: tác nhân hình người, use case hình elip,
 // biên hệ thống, liên kết nét liền, «include»/«extend» nét đứt có mũi tên, tổng quát hoá có tam giác rỗng.
@@ -171,52 +171,90 @@ function render(d) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${d.w}" height="${d.h}" viewBox="0 0 ${d.w} ${d.h}" font-family="${FONT}" font-size="${FS}"><rect width="100%" height="100%" fill="#fff"/>${body}</svg>`;
 }
 
-// ---------------- Hình 2.1: tổng quát ----------------
-const row = (i) => 95 + i * 78;
+// ---------------- Tổng quát ----------------
+const row = (i) => 85 + i * 70;
 // Nhận dạng và tổng hợp tiếng nói chạy trong sidecar của chính hệ thống, nên không có tác nhân; tác nhân AI chỉ là
-// dịch vụ đám mây (dịch máy, tóm tắt). Chủ nhóm / Quản trị nhóm là trường hợp riêng của Thành viên nhóm (như Hình 2.4); Chủ phòng họp là trường hợp riêng của Người tham gia họp, như Hình 2.3.
+// dịch vụ đám mây (dịch máy, tóm tắt). Mọi người dùng đều tạo được nhóm, nên "Tạo nhóm" nối với Người dùng; phần quản lý
+// nối với Chủ nhóm / Quản trị nhóm, là trường hợp riêng của Thành viên nhóm. Chủ phòng họp là trường hợp riêng của
+// Người tham gia họp.
 const tongQuat = {
   w: 1120,
-  h: 1150,
-  boundary: { x: 400, y: 40, w: 480, h: 1100, title: 'Hệ thống Chatofy' },
+  h: 1135,
+  boundary: { x: 400, y: 30, w: 480, h: 1090, title: 'Hệ thống Chatofy' },
   actors: {
-    khach: { x: 130, y: 140, label: 'Khách' },
-    nd: { x: 130, y: 470, label: 'Người dùng' },
-    tv: { x: 280, y: 830, label: 'Thành viên nhóm' },
-    chunhom: { x: 280, y: 690, label: 'Chủ nhóm / Quản trị nhóm' },
-    chuphong: { x: 280, y: 950, label: 'Chủ phòng họp' },
-    thamgia: { x: 280, y: 1080, label: 'Người tham gia họp' },
+    khach: { x: 130, y: 135, label: 'Khách' },
+    nd: { x: 130, y: 440, label: 'Người dùng' },
+    chuphong: { x: 280, y: 680, label: 'Chủ phòng họp' },
+    thamgia: { x: 280, y: 812, label: 'Người tham gia họp' },
+    chunhom: { x: 280, y: 915, label: 'Chủ nhóm / Quản trị nhóm' },
+    tv: { x: 280, y: 1050, label: 'Thành viên nhóm' },
     tt: { x: 1010, y: row(3) + 4, label: 'Cổng thanh toán' },
-    ai: { x: 1010, y: 720, label: 'Dịch vụ AI\nđám mây' },
+    ai: { x: 1010, y: 660, label: 'Dịch vụ AI\nđám mây' },
+    moi: { x: 1010, y: row(14) - 4, label: 'Người được mời' },
   },
   ucs: {
     xem: { x: 640, y: row(0), label: 'Xem giới thiệu, bảng giá' },
     dn: { x: 640, y: row(1), label: 'Đăng ký / Đăng nhập' },
     tk: { x: 640, y: row(2), label: 'Quản lý tài khoản' },
     credit: { x: 640, y: row(3), label: 'Mua credit' },
-    ls: { x: 640, y: row(4), label: 'Quản lý lịch sử hội thoại' },
-    bb: { x: 640, y: row(5), label: 'Sinh biên bản' },
-    dich: { x: 640, y: row(6), label: 'Dịch hội thoại' },
-    ext: { x: 640, y: row(7), label: 'Dịch cuộc gọi qua\ntiện ích Chrome' },
-    ngucanh: { x: 640, y: row(8), label: 'Quản lý ngữ cảnh dịch và thuật ngữ' },
-    thuvien: { x: 640, y: row(10), label: 'Dùng thư viện chung của nhóm' },
-    nhom: { x: 640, y: row(9), label: 'Quản lý nhóm' },
-    tao: { x: 640, y: row(11), label: 'Tạo phòng họp' },
-    hop: { x: 640, y: row(12), label: 'Tham gia họp có dịch' },
+    ngucanh: { x: 640, y: row(4), label: 'Quản lý ngữ cảnh dịch và thuật ngữ' },
+    taonhom: { x: 640, y: row(5), label: 'Tạo nhóm' },
+    ls: { x: 640, y: row(6), label: 'Quản lý lịch sử hội thoại' },
+    bb: { x: 640, y: row(7), label: 'Sinh biên bản' },
+    dich: { x: 640, y: row(8), label: 'Dịch hội thoại' },
+    ext: { x: 640, y: row(9), label: 'Dịch cuộc gọi qua\ntiện ích Chrome' },
+    hop: { x: 640, y: row(11), label: 'Tham gia họp có dịch' },
+    tao: { x: 640, y: row(10), label: 'Tạo phòng họp' },
+    thuvien: { x: 640, y: row(13), label: 'Dùng thư viện chung của nhóm' },
+    nhom: { x: 640, y: row(12), label: 'Quản lý nhóm' },
+    nhan: { x: 640, y: row(14), label: 'Chấp nhận lời mời' },
   },
   edges: [
     ['assoc', 'khach', 'xem'],
     ['assoc', 'khach', 'dn'],
-    ...['tk', 'credit', 'ls', 'bb', 'dich', 'ext', 'ngucanh'].map((u) => ['assoc', 'nd', u]),
+    ...['tk', 'credit', 'ngucanh', 'taonhom', 'ls', 'bb', 'dich', 'ext'].map((u) => ['assoc', 'nd', u]),
     ['assoc', 'tv', 'thuvien'],
     ['assoc', 'chunhom', 'nhom'],
     ['assoc', 'chuphong', 'tao'],
     ['assoc', 'thamgia', 'hop'],
+    ['assoc', 'moi', 'nhan'],
     ['assoc', 'credit', 'tt'],
     ...['bb', 'dich', 'ext', 'hop'].map((u) => ['assoc', u, 'ai']),
-    ['genTree', ['tv', 'thamgia'], 'nd'],
+    ['genTree', ['thamgia', 'tv'], 'nd'],
     ['gen', 'chunhom', 'tv'],
     ['gen', 'chuphong', 'thamgia'],
+  ],
+};
+
+// ---------------- Tài khoản và credit ----------------
+// Không có chức năng sửa tên: PATCH /auth/me chỉ nhận locale.
+const taiKhoan = {
+  w: 1120,
+  h: 640,
+  boundary: { x: 230, y: 25, w: 680, h: 600, title: 'Tài khoản và credit' },
+  actors: {
+    khach: { x: 90, y: 170, label: 'Khách' },
+    nd: { x: 90, y: 490, label: 'Người dùng' },
+    tt: { x: 1030, y: 575, label: 'Cổng thanh toán' },
+  },
+  ucs: {
+    dk: { x: 430, y: 85, label: 'Đăng ký tài khoản' },
+    xt: { x: 760, y: 85, label: 'Xác thực email' },
+    dn: { x: 430, y: 165, label: 'Đăng nhập' },
+    gg: { x: 760, y: 165, label: 'Đăng nhập bằng Google' },
+    quen: { x: 430, y: 240, label: 'Đặt lại mật khẩu đã quên' },
+    hs: { x: 430, y: 315, label: 'Đổi ảnh, ngôn ngữ, tuỳ chọn' },
+    doi: { x: 430, y: 385, label: 'Đổi mật khẩu' },
+    xuat: { x: 430, y: 455, label: 'Đăng xuất' },
+    mua: { x: 430, y: 590, label: 'Mua credit' },
+    sodu: { x: 430, y: 520, label: 'Xem số dư và lịch sử dùng' },
+  },
+  edges: [
+    ...['dk', 'dn', 'quen'].map((u) => ['assoc', 'khach', u]),
+    ...['hs', 'doi', 'xuat', 'sodu', 'mua'].map((u) => ['assoc', 'nd', u]),
+    ['include', 'dk', 'xt'],
+    ['extend', 'gg', 'dn'],
+    ['assoc', 'mua', 'tt'],
   ],
 };
 
@@ -357,6 +395,7 @@ $dst.Dispose()`;
 const work = mkdtempSync(join(tmpdir(), 'use-case-'));
 const figures = [
   ['hinh-2-1-use-case-tong-quat', tongQuat],
+  ['hinh-use-case-tai-khoan', taiKhoan],
   ['hinh-2-2-use-case-dich-hoi-thoai', dichHoiThoai],
   ['hinh-2-3-use-case-hop-video', hopVideo],
   ['hinh-2-4-use-case-quan-ly-nhom', quanLyNhom],

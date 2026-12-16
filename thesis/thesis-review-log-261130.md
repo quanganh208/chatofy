@@ -488,3 +488,20 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
   Liberation Serif.
 - Chưa làm: mở bản Word bằng Microsoft Word để cập nhật mục lục và xuất lại PDF; nhóm đọc các tài liệu mới trích; lược đồ dữ
   liệu cho phần billing.
+
+## Vòng 34 (16/12/2026): viết lại Chương 4 theo bố cục bài mẫu, chuyển kiến trúc sang mục 5.1
+
+- Lý do: Chương 4 cũ lẫn phần triển khai, tích hợp AI, bảo mật và bảng API; góp ý của GVHD ngày 13/12 cũng yêu cầu đưa kiến trúc
+  sang chương cài đặt. Nay Chương 4 chỉ còn 4.1 Phân tích hệ thống, 4.2 Thiết kế hệ thống, 4.3 Kết luận.
+- Mục 4.1: một bảng tác nhân–chức năng (9 tác nhân, F01–F19), năm biểu đồ use case, 13 bảng kịch bản phủ đủ 19 chức năng (trước chỉ
+  ba kịch bản đầy đủ), biểu đồ lớp thực thể.
+- Mục 4.2: năm service và cách giao tiếp, cơ sở dữ liệu có bảng thuộc tính, sáu biểu đồ tuần tự (bốn hình mới: đăng nhập, mua
+  credit, sinh biên bản, mời thành viên).
+- Chuyển sang mục 5.1: kiến trúc triển khai (5.1.3), tích hợp AI (5.1.4), bảo mật (5.1.5). Yêu cầu phi chức năng nằm ở Bảng 5.7.
+- Bỏ: biểu đồ lớp thiết kế, biểu đồ trạng thái, biểu đồ làm mới token, hai bảng API, ma trận truy vết, số liệu du lịch và EF EPI
+  cùng tài liệu [88], [89] (còn 87 tài liệu). Tệp hình cũ vẫn giữ trong `hinh/`.
+- Lỗi đã sửa: số tác nhân (8 thành 9); không có chức năng sửa tên; Khách dùng được F02; Người dùng tạo được nhóm; Hình 4.1 thiếu Người
+  được mời; Hình 4.6 thiếu quan hệ User–CreditEntry; lệnh `pnpm dev` đổi thành `pnpm dev:all`.
+- Số hình, bảng và mục đổi nên các tham chiếu ở Chương 1, 2, 3, 5 đã cập nhật. Hình và bảng ở Chương 5 tăng hai số từ mục 5.2.
+- Cả bản 92 trang, từ Chương 1 tới hết Kết luận 72 trang. Word sửa trực tiếp trên `.docx`; PDF dựng bằng LibreOffice, phông
+  Liberation Serif.

@@ -1,0 +1,28 @@
+%%{init: {"sequence": {"width": 90, "actorMargin": 10, "messageMargin": 11, "boxMargin": 5}}}%%
+sequenceDiagram
+  participant N as Người dùng
+  participant W as Web
+  participant M as :MinutesService
+  participant B as Service billing
+  participant A as Dịch vụ AI
+  participant D as :MinutesStore
+
+  N->>W: bấm Tạo biên bản
+  W->>M: generate()
+  M->>M: đọc hội thoại
+  M->>B: debit(3 credit)
+  alt không đủ credit
+    B-->>M: insufficient
+    M-->>W: 402
+  else đủ credit
+    M->>A: summarize(bản chép lời)
+    alt mô hình lỗi
+      M->>D: ghi "failed" nếu chưa có
+      M->>B: refund()
+      M-->>W: báo lỗi, cho thử lại
+    else thành công
+      A-->>M: nội dung biên bản
+      M->>D: put()
+      M-->>W: biên bản
+    end
+  end
