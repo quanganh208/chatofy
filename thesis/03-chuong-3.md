@@ -14,6 +14,20 @@ pháp ở mục 3.5, làm đầu vào cho phân tích và thiết kế hệ th�
 
 ## 3.1. Phương pháp khảo sát và đánh giá
 
+**Công trình liên quan.** Ba nhóm nghiên cứu liên quan trực tiếp tới các quyết định của chương. Về dịch đồng thời, STACL
+[62] bắt đầu dịch sau khi nhận trước _k_ từ nguồn (chính sách _wait-k_), còn Arivazhagan và cộng sự [63] dịch
+lại từ đầu mỗi khi câu nguồn dài thêm và cho thấy cách này đạt kết quả ngang các hệ thống dịch đồng thời dù chỉ được sửa
+rất ít. Chatofy đi theo hướng thứ hai: bản dịch tạm được dịch lại và chỉ hiện chữ, còn giọng đọc chỉ phát bản dịch của
+lượt đã chốt.
+
+Về nhận dạng tức thời bằng mô hình không hỗ trợ streaming, Whisper-Streaming [64] chỉ chốt phần đầu câu mà hai lần
+đọc liên tiếp cùng cho ra. Văn bản tạm của Chatofy dùng cùng nguyên tắc, với bộ nhận dạng nhỏ hơn để đọc lại được mỗi
+300 ms trên CPU. Seamless [65] là hướng ngược lại: một mô hình đầu-cuối dịch tiếng nói dạng luồng, không có các
+khâu thay được riêng.
+
+Về đánh giá bản dịch không có tham chiếu, GEMBA-MQM [66] dùng GPT-4 đánh dấu đoạn lỗi theo khung MQM. Giám khảo ở
+mục 3.3.2 làm theo cách tương tự, có thêm bước hiệu chuẩn bằng lỗi cài cắm và tách lỗi nghe khỏi lỗi dịch.
+
 ### 3.1.1. Luồng xử lý dạng tầng
 
 Chatofy dùng kiến trúc tầng (_cascade_) gồm ba bước: nhận dạng tiếng nói (STT), dịch máy (MT) và tổng
@@ -21,14 +35,16 @@ hợp tiếng nói (TTS). Client (trang web, tiện ích hoặc ứng dụng di 
 WebSocket `/ws/translate` tới máy chủ NestJS. Máy chủ gọi hai dịch vụ phụ (_sidecar_) chạy cục bộ trên CPU: `local-stt` (cổng 8002) và
 `local-tts` (cổng 8003). Riêng bước dịch máy gọi dịch vụ đám mây. Hình 3.1 thể hiện luồng xử lý này.
 
-![Hình 3.1. Luồng xử lý dạng tầng của một lượt dịch](hinh/hinh-3-1-luong-xu-ly-tang.png)
+![Hình 3.1. Luồng xử lý dạng tầng của một lượt dịch](hinh/hinh-3-1-luong-xu-ly-tang.png "cao 7,8 cm")
 
-Kiến trúc tầng được chọn thay cho mô hình dịch giọng nói đầu-cuối (_speech-to-speech_) vì ba lý do.
-Thứ nhất, mỗi khâu thay được độc lập qua một giao diện chung (`SttProvider`, `TranslationProvider`,
-`TtsProvider`). Thứ hai, văn bản trung gian dùng được cho phụ đề, lịch sử và biên bản họp. Thứ ba,
-nhóm đã dùng thử Gemini Live [1] (một mô hình dịch giọng nói trực tiếp), từng chạy cho họp video đến tháng 10/2026;
-tại thời điểm đó mô hình này không nhận tiếng Trung, ngôn ngữ thứ ba của Chatofy. So sánh với Gemini Live là nhận xét khi
-dùng thử, không phải một phép đo.
+Trong Hình 3.1, ngôn ngữ của lượt được xác định trước để chọn bộ nhận dạng. Từ văn bản nhận dạng, bước hiển thị và bước
+dịch nháp chạy song song. Giọng đọc dùng bản dịch nháp; hậu biên tập chạy nền và chỉ thay dòng chữ.
+
+Kiến trúc tầng được chọn thay cho mô hình dịch giọng nói đầu-cuối (_speech-to-speech_) vì ba lý do. Thứ nhất, mỗi khâu
+thay được độc lập qua một giao diện chung (`SttProvider`, `TranslationProvider`, `TtsProvider`). Thứ hai, văn bản trung
+gian dùng được cho phụ đề, lịch sử và biên bản họp. Thứ ba, nhóm đã dùng thử Gemini Live [1] (một mô hình dịch giọng nói
+trực tiếp), từng chạy cho họp video đến tháng 10/2026; tại thời điểm đó mô hình này không nhận tiếng Trung, ngôn ngữ thứ
+ba của Chatofy. Đây là nhận xét khi dùng thử, không phải một phép đo.
 
 ### 3.1.2. Môi trường và nguyên tắc đo
 
@@ -36,13 +52,20 @@ Các phép đo chạy trên máy tính để bàn dùng Intel Core i7-11700K (8 
 dùng GPU. Giai đoạn đầu dùng Windows 11; từ tháng 9/2026 máy chuyển sang Ubuntu. Các bảng số liệu ghi
 rõ hệ điều hành khi điều kiện khác nhau.
 
-Nhóm áp dụng bốn nguyên tắc cho mọi thực nghiệm:
+Nhóm áp dụng bốn nguyên tắc sau; chỗ nào không theo được thì ghi rõ tại chỗ:
 
 1. **Đo trên phần cứng đích, không dựa vào số công bố.** Khoảng 25 bộ đo là các dự án độc lập trong thư mục
    `benchmarks/`, không được ứng dụng import.
-2. **Đặt ngưỡng trước khi đo.** Ví dụ, STT phải có hệ số thời gian thực RTF ≤ 0,3 và độ trễ p95 ≤ 2 s.
-3. **Đo lại sau mỗi lần sửa.** Một thay đổi trông như cải tiến chỉ được giữ khi số đo xác nhận.
-4. **Ghi cỡ mẫu cạnh mọi con số** và nêu rõ giới hạn của phép đo.
+2. **Đặt ngưỡng trước khi đo.** Ví dụ, STT phải có hệ số thời gian thực RTF ≤ 0,3 và độ trễ p95 ≤ 2 s. Ngoại lệ là bộ đo
+   nhận diện ngôn ngữ, có ngưỡng được đặt lại sau khi xem số (mục 3.2.3).
+3. **Đo lại sau mỗi lần sửa.** Một thay đổi chỉ được giữ khi số đo xác nhận.
+4. **Ghi cỡ mẫu cạnh con số** và nêu rõ giới hạn của phép đo.
+
+**Nguồn bản ghi.** Các bản ghi production trong bộ đánh giá dịch (mục 3.3) lấy từ tài khoản của nhóm phát triển, không
+phải của người dùng bên ngoài: một phần là giọng thành viên nhóm, phần còn lại là podcast và video phát qua micro. Riêng
+để đánh giá, âm thanh được gửi tới ElevenLabs Scribe để tạo bản tham chiếu, bản chép và bản dịch được gửi tới mô hình
+giám khảo; chủ tài khoản đã chấp thuận việc này, nhưng nhóm chưa xin phép riêng chủ của các giọng trong podcast và
+video. Khi vận hành, sản phẩm không gửi giọng nói tới các dịch vụ này.
 
 ### 3.1.3. Các chỉ số đánh giá
 
@@ -57,17 +80,17 @@ Ngoài WER, CER, RTF, TTFA đã định nghĩa ở mục 2.1, chương này dùn
 
 ## 3.2. Khảo sát các mô hình xử lý tiếng nói
 
-Mục này khảo sát các mô hình cho năm khâu xử lý tiếng nói theo thứ tự trong luồng.
+Mục này xét năm khâu xử lý tiếng nói theo thứ tự trong luồng.
 
 ### 3.2.1. Nhận dạng tiếng nói
 
 **Khảo sát và lựa chọn ban đầu.** Ràng buộc đặt ra trước khi khảo sát: chạy trên CPU, RTF ≤ 0,3 với câu dài 5–10 giây, giấy phép dùng
 được cho đồ án học thuật. Kết quả khảo sát cho thấy không có một mô hình đa ngôn ngữ nào đáp ứng được:
-Whisper large-v3 quá chậm trên CPU, Parakeet v3 không có tiếng Việt, Moonshine [60] chỉ có tiếng Anh. Vì
+Whisper large-v3 quá chậm trên CPU, Parakeet v3 không có tiếng Việt, Moonshine [67] chỉ có tiếng Anh. Vì
 vậy hệ thống dùng một mô hình chuyên biệt cho mỗi ngôn ngữ, chọn qua một bộ đăng ký (_registry_) theo
 mã ngôn ngữ.
 
-Hai tập kiểm tra được dùng: VIVOS test [61] cho tiếng Việt và LibriSpeech test-clean [62] cho tiếng Anh, mỗi
+Hai tập kiểm tra được dùng: VIVOS test [68] cho tiếng Việt và LibriSpeech test-clean [69] cho tiếng Anh, mỗi
 tập 50 câu, chọn ngẫu nhiên với seed 42. Mỗi mô hình chạy trong một tiến trình riêng, có một lượt làm
 nóng không tính giờ, và chạy hai lần để kiểm tra độ dao động.
 
@@ -86,7 +109,7 @@ dựa chủ yếu vào tốc độ. Với tiếng Anh, Moonshine và Whisper sma
 0,12 điểm WER (trong khoảng nhiễu) nhưng Moonshine nhanh hơn 5,7 lần, nên được chọn ban đầu.
 
 Số ước tính khi khảo sát lệch theo cả hai hướng: PhoWhisper-small được ước tính đạt ngưỡng RTF nhưng thực đo 0,332, còn
-Zipformer đo được 0,017, nhanh hơn số công bố 0,025 [63].
+Zipformer đo được 0,017, nhanh hơn số công bố 0,025 [70].
 
 Mô hình Zipformer tiếng Việt có một hạn chế về giấy phép: nó dùng CC-BY-NC-ND-4.0, chỉ cho phép dùng
 phi thương mại. Nếu thương mại hoá, phương án thay thế là PhoWhisper (BSD-3) qua cùng giao diện
@@ -95,17 +118,18 @@ phi thương mại. Nếu thương mại hoá, phương án thay thế là PhoWh
 **Bộ giải mã và danh sách từ ưu tiên.** Trên VIVOS (50 câu, 558 từ), giải mã chùm giữ nguyên WER 5,38% của giải mã tham
 lam nhưng tăng RTF từ 0,0158 lên 0,0207. Thêm 48 từ ưu tiên giảm WER xuống 4,66%, nhưng danh sách này được sinh từ chính
 câu tham chiếu của tập kiểm tra, nên con số chỉ cho biết mức tối đa, không phải mức cải thiện trong hội thoại thật. Hệ
-thống giữ giải mã tham lam.
+thống mặc định giải mã tham lam; khi lượt có thuật ngữ của người dùng, bộ giải mã chùm có danh sách từ ưu tiên được dùng
+thay.
 
 **Đánh giá trên âm thanh thực tế.** Tập kiểm tra sạch không phản ánh điều kiện sử dụng thật. Nhóm đo lại trên 6 cuộc hội thoại ghi từ môi
 trường production (4 tiếng Việt, khoảng 9,2 phút; 2 tiếng Anh, khoảng 3,1 phút), phát lại qua đúng
 module thu âm của trình duyệt (`CapturePump`) để cắt lượt giống thực tế.
 
-Kết quả quan trọng nhất là thứ hạng của các mô hình bị đảo ngược. Trên VIVOS, Zipformer-30M đạt 5,4% còn một mô hình
-streaming đa ngôn ngữ (PengChengStarling [64]) đạt 13,4%. Trên âm thanh thật, khi được nạp âm thanh liên tục, mô hình
-streaming lại đạt 19,0%, thấp hơn Zipformer-30M (22,3%); tuy nhiên khi cắt theo lượt như sản phẩm thật, nó tệ hơn rõ rệt
-(Bảng 3.2). Zipformer-30M là mô hình offline nên không có cột đọc liên tục. Văn bản tham chiếu để tính WER là bản chép lời
-của dịch vụ ElevenLabs Scribe v2 [65].
+WER trên âm thanh thật phụ thuộc cách nạp âm thanh. Trên VIVOS, Zipformer-30M đạt 5,4% còn một mô hình streaming đa ngôn
+ngữ (PengChengStarling [71]) đạt 13,4%. Trên âm thanh thật, khi được nạp liên tục, mô hình streaming đạt 19,0%, ngang
+Zipformer-30M trong mức nhiễu của tham chiếu; khi cắt theo lượt như sản phẩm, nó kém rõ rệt (35,8% so với 22,3%, Bảng
+3.2), cùng thứ hạng như trên VIVOS. Zipformer-30M là mô hình offline nên không có cột đọc liên tục. Văn bản tham chiếu
+để tính WER là bản chép lời của dịch vụ ElevenLabs Scribe v2 [72].
 
 **Bảng 3.2. WER tiếng Việt trên âm thanh production (tham chiếu: ElevenLabs Scribe v2)**
 
@@ -113,24 +137,31 @@ của dịch vụ ElevenLabs Scribe v2 [65].
 | ------------------------------------------ | ---------------- | ----------------- |
 | Zipformer-30M (đang dùng)                  | —                | 22,3              |
 | PengChengStarling (streaming, đa ngôn ngữ) | 19,0             | 35,8              |
-| Zipformer 70.000 giờ (offline)             | —                | 21,9              |
+| Zipformer 70.000 giờ [73] (offline)    | —                | 21,9              |
 
-Kiểm định bootstrap ghép cặp theo lượt cho thấy mô hình streaming tệ hơn 13,7 điểm (khoảng tin cậy 95%:
-[+8,9; +18,8]), còn Zipformer 70.000 giờ chỉ khác −0,3 điểm, không có ý nghĩa thống kê. Hai bộ tham chiếu tiếng Việt (Scribe v2 và PhoWhisper-large) tự chênh nhau 20,4% WER, nên mọi khác biệt dưới
-khoảng 3 điểm được coi là nhiễu. Hệ thống giữ nguyên Zipformer-30M cho tiếng Việt.
+Kiểm định bootstrap ghép cặp theo lượt cho thấy mô hình streaming tệ hơn 13,7 điểm (khoảng tin cậy 95%: [+8,9; +18,8]),
+còn Zipformer 70.000 giờ chỉ khác −0,3 điểm, không có ý nghĩa thống kê. Hai bộ tham chiếu tiếng Việt (Scribe v2 và
+PhoWhisper-large) tự chênh nhau 20,4% WER, nên trên tập này mọi khác biệt dưới khoảng 3 điểm được coi là nhiễu. Hệ thống
+giữ nguyên Zipformer-30M cho tiếng Việt.
 
-Với tiếng Anh, Parakeet-TDT-0.6B-v2 [9], [10] đạt WER 3,4% so với 7,4% của Moonshine trên
+Bảng 3.2 chỉ dùng để so các mô hình trong cùng điều kiện, không phải mức lỗi của hệ thống: phép đo chạy ngày 25/09/2026
+trên 4 bản ghi ngắn và chấm theo từng lượt, nên lỗi ở ranh giới lượt làm giá trị tuyệt đối cao hơn cách chấm cả bản ghi.
+Mức lỗi của hệ thống lấy từ Bảng 3.3.
+
+Với tiếng Anh, Parakeet-TDT-0.6B-v2 [11], [12] đạt WER 3,4% so với 7,4% của Moonshine trên
 các lượt thật (tham chiếu: bản chép lời Whisper; chênh −4,0 điểm, khoảng tin cậy 95%: [−7,3; −0,9]), và còn tự sinh dấu
 câu, viết hoa. Dưới tải hai chiều đồng thời, p95 của một lần cập nhật văn bản tạm là 284 ms, vẫn nằm trong chu kỳ 300 ms,
 và không có lỗi quá tải. Parakeet thay hoàn toàn Moonshine.
 
-Với tiếng Trung, Paraformer-zh được chọn sau khi đạt CER trung bình 3,22% trên FLEURS [66] và
-AISHELL-1 [67] (50 đoạn mỗi tập), thấp hơn SenseVoice-small [68] (4,58%). Bản dịch từ tiếng Trung đạt COMET 0,883
-(sang tiếng Việt) và 0,878 (sang tiếng Anh). Tiếng Trung mới được đo trên giọng đọc: chưa có WER trên hội thoại thật và
+Với tiếng Trung, Paraformer-zh được chọn sau khi đạt CER trung bình 3,22% trên FLEURS [74] và AISHELL-1 [75] (50 đoạn
+mỗi tập), thấp hơn SenseVoice-small [76] (4,58%). Bản dịch từ tiếng Trung đạt COMET 0,883 (sang tiếng Việt) và 0,878
+(sang tiếng Anh), đo trên 200 câu mỗi chiều. Tiếng Trung mới được đo trên giọng đọc: chưa có WER trên hội thoại thật và
 chưa có người nghe đánh giá giọng đọc tiếng Trung.
 
 **Phân bổ lỗi nhận dạng tiếng Việt.** Để biết nên cải thiện ở đâu, nhóm phân loại 134 lỗi trên một tập khác gồm 6 hội
-thoại tiếng Việt ghi trên production (2.222 từ, tham chiếu Scribe v2); kết quả ở Bảng 3.3.
+thoại tiếng Việt ghi trên production (2.222 từ, tham chiếu Scribe v2); kết quả ở Bảng 3.3. Số lỗi này tương ứng WER
+khoảng 6,0% (5,8% sau khi sửa cổng lời nói). Phần chênh so với 22,3% ở Bảng 3.2 đến từ bản ghi và cách chấm khác nhau,
+chưa tách được theo từng yếu tố.
 
 **Bảng 3.3. Phân bổ lỗi nhận dạng tiếng Việt**
 
@@ -142,9 +173,10 @@ thoại tiếng Việt ghi trên production (2.222 từ, tham chiếu Scribe v2)
 | Đầu lượt nói                              | 9      | 7%    |
 | Chèn thừa                                 | 9      | 7%    |
 
-Hơn một nửa số lỗi là từ thông dụng, loại lỗi mà danh sách từ ưu tiên hầu như không giúp được. Thử
-nghiệm giải mã lại cả khối âm thanh để sửa lỗi tại điểm cắt chỉ cứu được 2–6 lỗi. Như vậy nút thắt
-nằm ở bộ nhận dạng chứ không ở cách cắt lượt.
+Hơn một nửa số lỗi là từ thông dụng, loại lỗi mà danh sách từ ưu tiên hầu như không giúp được. Điểm cắt cưỡng bức là chỗ
+lượt bị cắt khi người nói liên tục quá 8 giây (mục 4.3.2). Tỷ lệ 22% quanh các điểm này bị đẩy cao, vì điểm cắt thường
+rơi vào chỗ ngừng, nơi có tiếng đệm của người đối diện; giải mã lại cả khối âm thanh chỉ cứu được 2–6 lỗi. Như vậy phần
+lớn lỗi nằm ở bộ nhận dạng, còn cách cắt lượt góp phần nhỏ hơn.
 
 ### 3.2.2. Hiển thị văn bản tiếng Việt
 
@@ -171,12 +203,22 @@ văn bản ngược (_Inverse Text Normalization_, ITN) dạng tất định, ch
 _Ghi chú: cột "Mô hình ngôn ngữ lớn" dùng `gemma-4-31b-it` qua gói miễn phí, mô hình có sẵn lúc đo;
 lời nhắc của phương án này được chỉnh hai lần trên chính 22 câu._
 
-Trong Bảng 3.4, phương án mô hình ngôn ngữ lớn, với mô hình có sẵn lúc đó, sửa đúng nhưng trả kết quả sau trung vị
-25 giây, khi người đọc đã chuyển sang câu khác. ITN chỉ xử lý chữ số nhưng chạy dưới một phần nghìn giây. Hệ thống chọn
-ITN cho chữ số; dấu câu và viết hoa được xử lý bằng một mô hình gán nhãn token chạy trong sidecar STT (Dewpoint [69] cho
-tiếng Việt, CT-Transformer [70] cho tiếng Trung); F1 dấu câu của Dewpoint trên tiếng Việt đo được 0,62. Trên một tập giữ
-lại dạng văn bản (59 câu tiếng Việt, 26 câu tiếng Anh, không chứa lỗi nhận dạng), ITN đổi đúng 59/59 và 23/23 chữ số, và
-trên 100 câu VIVOS và LibriSpeech không chứa chữ số, nó không sinh chữ số bịa nào.
+Trong Bảng 3.4, phương án mô hình ngôn ngữ lớn, với mô hình có sẵn lúc đó, sửa đúng nhưng trả kết quả sau trung vị 25
+giây, khi người đọc đã chuyển sang câu khác. ITN chỉ xử lý chữ số nhưng gần như tức thời. Hệ thống chọn ITN cho chữ số;
+dấu câu và viết hoa được xử lý bằng một mô hình gán nhãn token chạy trong sidecar STT (Dewpoint [77] cho tiếng Việt,
+CT-Transformer [78] cho tiếng Trung); F1 dấu câu của Dewpoint trên tiếng Việt là 0,67 trên 36 dòng production (tham
+chiếu Scribe) và 0,82 trên 347 câu FLEURS [74]. Trên một tập giữ lại dạng văn bản (59 câu tiếng Việt, 26 câu tiếng Anh,
+không chứa lỗi nhận dạng), ITN đổi đúng 59/59 và 23/23 chữ số, và trên 100 câu VIVOS và LibriSpeech không chứa chữ số,
+nó không sinh chữ số bịa nào.
+
+**Bộ nhận dạng thứ hai cho dòng hiển thị.** Từ ngày 14/10/2026, với mỗi lượt tiếng Việt đã chốt, sidecar giải mã thêm
+bằng một mô hình thứ hai, ZipFormer-150M [79] (cùng giấy phép CC-BY-NC-ND-4.0). Khi hai bản nghe khác nhau, một mô
+hình ngôn ngữ lớn chọn từ, và một bộ kiểm tra tất định chỉ nhận từ mà mô hình thứ hai thực sự nghe thấy ở đúng vị trí
+đó. Hai lời gọi khác sửa từ đồng âm và chính tả của từ mượn. Trên 6 hội thoại (2.220 từ), WER của dòng hiển thị giảm từ
+5,86% xuống khoảng 4,8%; đây cũng là tập dùng để phát triển, chưa có tập giữ lại.
+
+Các bước này chỉ đổi dòng hiển thị; văn bản đưa vào dịch vẫn là bản nghe của Zipformer-30M. Khác với phương án ở Bảng
+3.4, các lời gọi chạy song song với bước dịch và có thời hạn chờ, nên lượt không bị giữ lại khi mô hình trả lời chậm.
 
 ### 3.2.3. Nhận diện ngôn ngữ cho hội thoại hai chiều
 
@@ -185,32 +227,44 @@ trên 100 câu VIVOS và LibriSpeech không chứa chữ số, nó không sinh c
 (_auto-detect_) dùng cùng cơ chế để xác định ngôn ngữ nguồn của từng lượt.
 
 Nhóm xây dựng một bộ đo (`benchmarks/lid`) so sánh năm phương án trên cùng một tập có nhãn, mỗi phương
-án chạy qua đúng runtime sẽ dùng khi triển khai: AmberNet [16], xác suất ngôn ngữ của Whisper, MMS-LID-126 [15],
+án chạy qua đúng runtime sẽ dùng khi triển khai: AmberNet [18], xác suất ngôn ngữ của Whisper, MMS-LID-126 [17],
 "cạnh tranh bộ nhận dạng" (chạy cả hai STT rồi phân loại bằng hồi quy logistic trên đặc trưng), và kết
 hợp các phương án với xác suất tiên nghiệm.
 
 Khó khăn chính nằm ở văn bản tạm, không ở lượt hoàn chỉnh: trong một phép đo sơ bộ trên giọng đọc FLEURS, cả lượt được
-nhận đúng 99,8%, nhưng chỉ dựa vào 600 ms đầu thì còn 70,7%. Vì vậy hệ thống chỉ "khoá" nhãn ngôn ngữ khi đủ độ tin cậy và
-đủ thời lượng nói, còn lượt ngắn dùng phương án dự phòng. Bảng 3.5 so các phương án trên tập hội thoại thật của bộ đo.
+nhận đúng 99,8%, nhưng chỉ dựa vào 600 ms đầu thì còn 70,7%. Vì vậy hệ thống chỉ "khoá" nhãn ngôn ngữ khi đủ độ tin cậy
+và đủ thời lượng nói, còn lượt ngắn dùng phương án dự phòng.
 
-**Bảng 3.5. So sánh các phương án nhận diện ngôn ngữ trên tập hội thoại (8.126 lượt, cặp Việt–Anh)**
+Bộ đo có khoảng 8.100 lượt: hội thoại tiếng Anh của người nói nhiều giọng từ EdAcc [80] (2.391 lượt), hội thoại
+Trung–Anh từ ASCEND [81] (1.859), tiếng nói y khoa tiếng Việt từ VietMed [82] (1.816, gồm 150 đoạn cắt ngắn)
+và ViMedCSS [83] (600), giọng đọc FLEURS [74] (1.100), 260 đoạn thu lại qua loa và micro, và 80 đoạn tiếng ồn từ
+ESC-50 [84]. Mỗi hàng của Bảng 3.5 dùng phần dữ liệu liên quan tới tiêu chí đó.
+
+**Bảng 3.5. So sánh các phương án nhận diện ngôn ngữ, cặp Việt–Anh**
 
 | Tiêu chí (ngưỡng)                  | Cạnh tranh STT | AmberNet | Whisper tiny | Whisper base | MMS   | Whisper base, cửa sổ 5 s (chọn) |
 | ---------------------------------- | -------------- | -------- | ------------ | ------------ | ----- | ------------------------------- |
-| Cả lượt nhận đúng (≥ 0,97)         | 0,988          | 0,955    | 0,978        | 0,984        | 0,966 | 0,985                           |
-| Lượt ngắn nhận đúng (≥ 0,85)       | 0,516          | 0,668    | 0,928        | 0,931        | 0,628 | 0,892                           |
-| Tỷ lệ lượt đổi nhãn (≤ 0,10)       | 0,379          | 0,172    | 0,422        | 0,366        | 0,203 | 0,070                           |
+| Cả lượt nhận đúng (≥ 0,97); n = 5.612 | 0,988           | 0,955    | 0,978        | 0,984        | 0,966 | 0,985                           |
+| Lượt ngắn nhận đúng (≥ 0,85); n = 1.505 | 0,516           | 0,668    | 0,928        | 0,931        | 0,628 | 0,892                           |
+| Kết quả cuối bác nhãn đã khoá (≤ 0,10); n = 6.758 | 0,042          | 0,066    | 0,084        | 0,076        | 0,073 | 0,070                            |
 | Độ trễ thêm, p95, ms (≤ 150)       | 257            | 240      | 244          | 358          | 2.311 | 126                             |
 
-_Ghi chú: "Cạnh tranh STT" là phương án cạnh tranh bộ nhận dạng. Năm cột đầu là lần chấm chung các phương án; cột cuối là bản cuối cùng sau hai điều chỉnh,
-chấm lại trên cùng tập._
+_Ghi chú: "Cạnh tranh STT" là phương án cạnh tranh bộ nhận dạng. Hàng "Kết quả cuối bác nhãn đã khoá" lấy từ lần chấm
+cuối cho cả sáu cột; ở các hàng khác, năm cột đầu lấy từ lần chấm chung đầu tiên và cột cuối từ lần chấm cuối, trên cùng
+tập._
 
-Theo Bảng 3.5, không phương án nào đạt mọi tiêu chí ở lần chấm chung; Whisper base gần nhất. Phương án thắng là xác suất
-ngôn ngữ của Whisper base [11], với cửa sổ âm thanh dài ít nhất 5 giây (lượt ngắn hơn được đệm thêm). Cửa sổ này không đòi
-hỏi người dùng nói đủ 5 giây: nhãn được khoá khi đã có ít nhất 1,3 giây tiếng nói và độ tin cậy từ 0,8 trở lên. Hai tham số
+Ở lần chấm đầu, tiêu chí đếm mọi lần nhãn hiển thị bị đổi và yêu cầu hiện nhãn trong 1.000 ms; không phương án nào đạt
+cả hai (tỷ lệ đổi nhãn 0,172–0,422). Nhóm chuyển sang chỉ hiện nhãn sau khi khoá, nới ngưỡng hiện nhãn lên 3.500 ms và
+chấm lại mọi phương án. Đây là ngưỡng đặt lại sau khi xem số liệu.
+
+Sau khi nhãn được giữ tới lúc khoá, mọi phương án ở Bảng 3.5 đều đạt tiêu chí bác nhãn, nên tiêu chí quyết định là độ
+trễ thêm: chỉ Whisper base [13] với cửa sổ âm thanh dài ít nhất 5 giây (lượt ngắn hơn được đệm thêm) đạt 126 ms mà vẫn
+nhận đúng 0,892 lượt ngắn. Nhãn được khoá khi đã có ít nhất 1,3 giây tiếng nói và độ tin cậy từ 0,8 trở lên. Hai tham số
 của bản cuối (cửa sổ tối thiểu và ngân sách đổi nhãn) được chọn sau khi đã xem số trên phần dữ liệu giữ lại, nên kết quả
-của cột cuối có phần lạc quan. AmberNet còn bị loại vì giấy phép không bảo đảm quyền phân phối lại bản chuyển đổi ONNX. Mô
-hình được tích hợp vào sidecar STT, mỗi quyết định mất 91 ms (p50) và 111 ms (p95) trên 4 luồng.
+của cột cuối có phần lạc quan. Các số ở Bảng 3.5 và 3.6 đo với mức khoá ban đầu (độ tin cậy 0,6 và 1,5 giây tiếng nói).
+Mức 0,8 và 1,3 giây được chọn sau đó: phát lại 491 lượt cho độ chính xác không đổi (0,995) và tỷ lệ kết quả cuối bác
+nhãn giảm từ 7,1% xuống 5,9%. AmberNet còn bị loại vì giấy phép không bảo đảm quyền phân phối lại bản chuyển đổi ONNX.
+Mô hình được tích hợp vào sidecar STT, mỗi quyết định mất 91 ms (p50) và 111 ms (p95) trên 4 luồng.
 
 **Bảng 3.6. Kết quả nhận diện ngôn ngữ khi phát lại qua API thật (10 phiên, chế độ hai chiều)**
 
@@ -223,24 +277,25 @@ hình được tích hợp vào sidecar STT, mỗi quyết định mất 91 ms (
 | Phiên một người nói bị nhận sai (en / vi) | 0,014 / 0,000  | ≤ 0,03     |
 
 Các phiên phát lại trong Bảng 3.6 lấy từ chính tập dữ liệu của bộ đo, và phiên Việt–Anh là phiên ghép lượt của hai người
-từ hai kho ngữ liệu. Vì vậy kết quả chứng minh API chạy đúng chính sách đã chấm, nhưng chưa chứng minh chính sách đúng trên
-giọng nói mới. Tính năng đưa lên production ngày 23/10/2026; phát lại trên production cho kết quả gần như Bảng 3.6: lượt từ
-1,5 s nhận đúng 1,000 (n = 181), lượt ngắn sai sau dự phòng 0,027 (n = 37), thời gian hiện nhãn 3,2 s (p95).
+từ hai kho ngữ liệu. Vì vậy kết quả chỉ chứng minh API chạy đúng chính sách đã chấm. Tính năng đưa lên production ngày
+23/10/2026; khi phát lại trên production, lượt từ 1,5 s nhận đúng 1,000 (n = 181), lượt ngắn sai sau dự phòng 0,027 (n =
+37), và tỷ lệ kết quả cuối bác nhãn đã khoá là 0,055 (n = 218), cao hơn Bảng 3.6 nhưng trong ngưỡng. Thời gian hiện nhãn
+p95 là 3,6 s tính từ đầu đoạn âm thanh như Bảng 3.6, vượt ngưỡng 0,1 s, và 3,2 s tính từ lúc bắt đầu có tiếng nói.
 
-Tiếng Trung chưa được nhận diện tự động, vì với lượt ngắn độ chính xác chỉ đạt 0,569; cặp có tiếng Trung chạy một chiều,
-người dùng chọn ngôn ngữ thủ công.
+Tiếng Trung chưa được nhận diện tự động, vì với lượt ngắn độ chính xác chỉ đạt 0,569 (n = 765); cặp có tiếng Trung chạy
+một chiều, người dùng chọn ngôn ngữ thủ công.
 
 ### 3.2.4. Nhận diện người nói theo lượt
 
-Khi hai người dùng chung một micro, hệ thống gán mỗi lượt cho một người nói bằng vector đặc trưng giọng
-nói (_speaker embedding_, mô hình CAM++ [17]) và độ tương đồng cosine. Lượt được gán cho người nói đã biết nếu
-độ tương đồng vượt ngưỡng gán; nếu không, hệ thống tạo người nói mới khi vượt ngưỡng tạo mới.
+Khi hai người dùng chung một micro, hệ thống gán mỗi lượt cho một người nói bằng vector đặc trưng giọng nói (_speaker
+embedding_, mô hình CAM++ [19]) và độ tương đồng cosine. Lượt có độ tương đồng từ ngưỡng gán trở lên được gán cho người
+nói đã biết; dưới ngưỡng tạo mới thì được coi là giọng mới, và chỉ thành người nói sau hai lượt khớp nhau; ở giữa hai
+ngưỡng thì lượt chờ. Việc gán chạy trên client từ vector do máy chủ gửi về, và giới hạn tối đa hai người nói.
 
-Trên 5 hội thoại thật, ngưỡng cũ (0,375/0,325) gộp nhầm hai giọng có độ tương đồng chéo 0,38–0,58, và đoạn
-nhạc nền sinh ra chữ ảo và người nói ảo. Nhóm nâng ngưỡng lên 0,50/0,45 và thêm cổng lọc: bỏ đoạn có dưới
-300 ms tiếng nói. Ngưỡng mới được đánh giá trên ViYT-Diar, tập 100 cuộc hội thoại tiếng Việt hai người
-nói được gán nhãn thủ công (phần dữ liệu giữ lại, không dùng để chọn ngưỡng), ở hai điều kiện âm thanh
-sạch và micro đặt xa, cùng 8 bản ghi production.
+Trên 5 hội thoại thật, ngưỡng cũ (0,375/0,325) gộp nhầm hai giọng có độ tương đồng chéo 0,38–0,58, và đoạn nhạc nền sinh
+ra chữ ảo và người nói ảo. Nhóm nâng ngưỡng lên 0,50/0,45 và thêm cổng lọc: bỏ đoạn có dưới 300 ms tiếng nói. Ngưỡng mới
+được đánh giá trên ViYT-Diar [85], tập 100 cuộc hội thoại tiếng Việt hai người nói được gán nhãn thủ công (phần dữ
+liệu giữ lại, không dùng để chọn ngưỡng), ở hai điều kiện âm thanh sạch và micro đặt xa, cùng 8 bản ghi production.
 
 **Bảng 3.7. Độ chính xác gán người nói (sau cổng 300 ms)**
 
@@ -250,9 +305,13 @@ sạch và micro đặt xa, cùng 8 bản ghi production.
 | ViYT, micro xa            | 0,873 / 89 trên 100                       | **0,910 / 95 trên 100** |
 | 8 hội thoại production cũ | 0,827 / 5 trên 8                          | **0,921 / 7 trên 8**    |
 
-Ngưỡng mới tốt hơn ngưỡng cũ trên cả ba tập đo ở Bảng 3.7. Trong 8 bản ghi production, 5 bản chỉ có một người nói và nhãn do
-hai công cụ tự động đồng thuận, nên bằng chứng chính là kết quả trên ViYT. Một hội thoại một người nói vẫn bị dự đoán thành
-hai người; bài kiểm thử tương ứng được giữ ở trạng thái lỗi để ghi nhận hạn chế này.
+Ngưỡng mới tốt hơn ngưỡng cũ trên cả ba tập đo ở Bảng 3.7. Trong 8 bản ghi production, 5 bản chỉ có một người nói và
+nhãn do hai công cụ tự động đồng thuận, nên bằng chứng chính là kết quả trên ViYT. Một hội thoại một người nói vẫn bị dự
+đoán thành hai người; bài kiểm thử tương ứng được giữ ở trạng thái lỗi để ghi nhận hạn chế này.
+
+Vì có trần hai người, kết quả ở Bảng 3.7 chỉ áp dụng cho hội thoại hai người; người thứ ba sẽ bị gán vào một trong hai
+nhãn có sẵn. Độ chính xác tính theo lượt: khi hai người nói nối nhau nhanh trong cùng một lượt, hệ thống chỉ bắt được
+60/113 lần đổi người nói trên 10 bản ghi.
 
 ### 3.2.5. Tổng hợp tiếng nói
 
@@ -265,11 +324,11 @@ hai người; bài kiểm thử tương ứng được giữ ở trạng thái l
 | Piper (lessac-high) | 0,45    | 0,57    | 0,154 | 323 MB   | MIT        |
 | **Kokoro-82M**      | 0,99    | 1,18    | 0,323 | 619 MB   | Apache-2.0 |
 
-Trong Bảng 3.8, Piper [71] và Kokoro-82M [18] đều đạt ngưỡng p95 ≤ 2 s. Qua nghe so sánh A/B, Kokoro được chọn vì chất lượng giọng tốt hơn rõ rệt;
-Piper được giữ làm phương án dự phòng. Đây mới là đánh giá của một người nghe; bộ công cụ chấm MOS nhiều người nghe đã
-được xây dựng nhưng chưa tổ chức chấm.
+Trong Bảng 3.8, Piper [86] và Kokoro-82M [20] đều đạt ngưỡng p95 ≤ 2 s. Qua nghe so sánh A/B, Kokoro được chọn vì chất
+lượng giọng tốt hơn rõ rệt; Piper không được tích hợp vào sản phẩm. Đây mới là đánh giá của một người nghe; bộ công cụ
+chấm MOS nhiều người nghe đã được xây dựng nhưng chưa tổ chức chấm.
 
-**Tiếng Việt: chọn mô hình và chuyển sang streaming.** Nhóm so sánh VieNeu v3 Turbo [19] (đang dùng) với ZeroTTS [72] trên tập 41 câu hội thoại, cả hai cùng seed và
+**Tiếng Việt: chọn mô hình và chuyển sang streaming.** Nhóm so sánh VieNeu v3 Turbo [21] (đang dùng) với ZeroTTS [87] trên tập 41 câu hội thoại, cả hai cùng seed và
 cùng chế độ streaming. Chỉ số quyết định là **thời gian tới âm thanh liền mạch**: thời gian tới mẫu âm
 thanh đầu tiên cộng độ trễ lớn nhất sau đó, tức là lượng đệm cần để phát hết câu mà không bị ngắt.
 
@@ -282,10 +341,13 @@ thanh đầu tiên cộng độ trễ lớn nhất sau đó, tức là lượng 
 | ZeroTTS streaming             | 144–153      | 937–1281               | 164/164          |
 
 Bảng 3.9 cho thấy ZeroTTS cho mẫu đầu tiên sớm hơn khoảng 100 ms nhưng bị ngắt quãng ở toàn bộ 164 luồng, vì chưa sinh
-âm thanh kịp thời gian thực trên CPU này. Nếu chỉ báo cáo thời gian mẫu đầu tiên, kết luận sẽ sai.
-VieNeu cũng bị ngắt ở 20/164 luồng, nhưng ở luồng trung vị, âm thanh được sinh ra luôn đi trước vị trí đang phát khoảng 100 ms,
-nên thời gian tới âm thanh liền mạch bằng thời gian tới mẫu đầu tiên. Hệ thống giữ VieNeu và chuyển sang
-API streaming của chính nó.
+âm thanh kịp thời gian thực trên CPU này. VieNeu cũng bị ngắt ở 20/164 luồng, nhưng ở luồng trung vị, âm thanh được sinh
+ra luôn đi trước vị trí đang phát khoảng 100 ms, nên thời gian tới âm thanh liền mạch bằng thời gian tới mẫu đầu tiên.
+Hệ thống giữ VieNeu và chuyển sang API streaming của chính nó.
+
+Về độ dễ hiểu, ZeroTTS tốt hơn: trung vị round-trip WER là 10,3% và 7,6% cho hai giọng, so với 22,0% và 16,6% của
+VieNeu. Nhóm vẫn chọn VieNeu vì trên CPU này ZeroTTS cần 0,9–1,3 s mới phát được liền mạch. Đây là đánh đổi độ dễ hiểu
+lấy độ trễ.
 
 Sau khi triển khai, nhóm đo lại trên sidecar thật qua HTTP với hai giọng đang dùng, mỗi giọng 41 câu: thời gian tới âm
 thanh đầu tiên tiếng Việt còn 179–192 ms (cách cũ: 584–616 ms), và không có luồng nào trong 82 luồng bị ngắt. Trên 15 lượt
@@ -309,28 +371,29 @@ bảng thuật ngữ (_glossary_) của người dùng hoặc của nhóm.
 ### 3.3.2. Thước đo chất lượng dịch
 
 Nhóm không có nguồn lực để chấm thủ công hoặc viết bản dịch tham chiếu cho hội thoại thật, nên dùng một mô
-hình ngôn ngữ lớn làm giám khảo [26]: `claude-opus-5-5` của Anthropic, khác họ với mô hình dịch nháp (DeepSeek) và mô hình
+hình ngôn ngữ lớn làm giám khảo [28]: `claude-opus-5-5` của Anthropic, khác họ với mô hình dịch nháp (DeepSeek) và mô hình
 hậu biên tập (GPT-5.6 Sol). Tiêu chí ban đầu trong đặc tả là 70% độ chính xác do người bản ngữ chấm; vì không có nguồn
 lực chấm tay, đồ án thay bằng tỷ lệ lượt không có lỗi major/critical do giám khảo này chấm. Giám khảo đánh dấu lỗi theo khung MQM và quy mỗi lỗi
 về một nguồn: nghe sai (`asr`), dịch sai (`mt`) hoặc cắt lượt sai. Để tách lỗi dịch khỏi lỗi nghe, bản ghi
 âm của mỗi lượt được chép lại bằng ElevenLabs Scribe v2.
 
-Giám khảo được hiệu chuẩn trước khi dùng: nhóm cố ý làm hỏng các bản dịch đúng theo bốn quy tắc (đổi số,
-đảo phủ định, tráo tên riêng, bỏ mệnh đề dài nhất) và kiểm tra khả năng phát hiện. Giám khảo phát hiện
-93,3% lỗi cài cắm (n = 30), chỉ đánh dấu lỗi ở 1/40 bản dịch được coi là sạch (kiểm tra lại cho thấy bản đó thực sự có lỗi bỏ sót), và ba lần chấm
-lặp lại đồng ý 100%. Điểm CometKiwi [24], một thước đo không cần tham chiếu thuộc họ mô hình
-khác, tương quan nghịch với mức độ lỗi của giám khảo (Spearman −0,591 trên 162 lượt). Hiệu chuẩn chỉ dùng lỗi cài cắm bằng
-quy tắc thô; khả năng phát hiện lỗi ngữ nghĩa tinh chưa được đo, và giám khảo chưa được đối chiếu với người chấm.
+Giám khảo được hiệu chuẩn trước khi dùng: nhóm cố ý làm hỏng các bản dịch đúng theo bốn quy tắc (đổi số, đảo phủ định,
+tráo tên riêng, bỏ mệnh đề dài nhất) và kiểm tra khả năng phát hiện. Giám khảo phát hiện 93,3% lỗi cài cắm (n = 30), chỉ
+đánh dấu lỗi ở 1/40 bản dịch được coi là sạch (kiểm tra lại cho thấy bản đó thực sự có lỗi bỏ sót), và ba lần chấm lặp
+lại đồng ý 100%. Điểm CometKiwi [26], một thước đo không cần tham chiếu thuộc họ mô hình khác, tương quan nghịch với mức
+độ lỗi của giám khảo (Spearman −0,591 trên 162 lượt). Hiệu chuẩn chỉ dùng lỗi cài cắm bằng quy tắc thô; khả năng phát
+hiện lỗi ngữ nghĩa tinh chưa được đo và chưa đối chiếu với người chấm.
 
 ### 3.3.3. Kết quả và cải tiến
 
-Tập đánh giá gồm 162 lượt từ 17 hội thoại thật: 76 lượt Việt → Anh, 80 lượt Anh → Việt và 6 lượt ở các
-chiều khác. Mục này dùng hai chỉ số khác nhau:
+Tập đánh giá gồm 162 lượt từ 17 bản ghi trên production (mục 3.1.2): 76 lượt Việt → Anh, 80 lượt Anh → Việt và 6 lượt ở
+các chiều khác. Mục này dùng hai chỉ số khác nhau:
 
-- **Lỗi nghiêm trọng (mọi nguồn):** lượt có ít nhất một lỗi major hoặc critical, dù lỗi đến từ nghe sai hay
-  dịch sai. Trên toàn tập, 22,2% lượt có lỗi loại này, tức 77,8% lượt không có lỗi nghiêm trọng nào.
-- **Lỗi dịch nghiêm trọng:** chỉ tính lỗi mà giám khảo quy cho bước dịch máy (`mt`), để đánh giá riêng khâu
-  dịch.
+- **Lỗi nghiêm trọng (mọi nguồn):** lượt có ít nhất một lỗi major hoặc critical, dù lỗi đến từ nghe sai hay dịch sai.
+  Trên toàn tập, 22,2% lượt có lỗi loại này, tức 77,8% lượt không có lỗi nghiêm trọng nào (khoảng tin cậy 95%, lấy mẫu
+  lại theo hội thoại: khoảng 64–89%). Theo chiều, tỷ lệ lượt không có lỗi nghiêm trọng là 68,4% ở Việt → Anh (52/76) và
+  90,0% ở Anh → Việt (72/80).
+- **Lỗi dịch nghiêm trọng:** chỉ tính lỗi mà giám khảo quy cho bước dịch máy (`mt`), để đánh giá riêng khâu dịch.
 
 Trong các lỗi nghiêm trọng, 53,5% do nghe sai và 46,5% do dịch sai, nhưng phân bố rất khác theo chiều dịch.
 Chiều Anh → Việt chỉ 1,3% lượt (1/80) có lỗi dịch nghiêm trọng; 10,0% lượt có lỗi nghiêm trọng khi tính cả
@@ -351,11 +414,17 @@ ngữ cảnh. Nhóm phát lại 162 lượt qua ba cấu hình và chấm bằng
 
 Bảng 3.10 là phép phát lại offline trên 162 lượt đã lưu, dùng `deepseek-v4-pro` làm mô hình hậu biên tập. Mức giảm có
 hai phần. Chạy hậu biên tập không ngữ cảnh đã đưa lỗi Việt → Anh từ 23,7% xuống 9,2% (hệ thống không ghi lại dòng đã lưu
-có từng qua hậu biên tập hay chưa); thêm ngữ cảnh đưa tiếp từ 9,2% xuống 1,3%. So với bản đã lưu, cấu hình có ngữ cảnh
-giảm 22,4 điểm (khoảng tin cậy 95%: [−40,4; −11,6]), sửa đúng 18 lượt và làm hỏng 1 lượt, với độ trễ p95 2,5 s. Ngày
+có từng qua hậu biên tập hay chưa); phần này, 14,5 trên 22,4 điểm, đến từ việc thêm một lượt sửa bằng mô hình mạnh hơn
+mô hình dịch nháp. Thêm ngữ cảnh đưa tiếp từ 9,2% xuống 1,3%, tức 7,9 điểm. So với bản đã lưu, cấu hình có ngữ cảnh giảm
+22,4 điểm (khoảng tin cậy 95%: [−40,4; −11,6]), sửa đúng 18 lượt và làm hỏng 1 lượt, với độ trễ p95 2,5 s. Ngày
 08/11/2026, phép đo được lặp lại với `gpt-5.6-sol`, mô hình hậu biên tập đang chạy: lỗi Việt → Anh cũng giảm từ 23,7%
-xuống 1,3% (sửa 17 lượt, không làm hỏng lượt nào). Thay đổi này đã được đưa vào sản phẩm; chưa có số đo tương ứng trên
-production sau khi triển khai.
+xuống 1,3% (sửa 17 lượt, không làm hỏng lượt nào), với độ trễ p95 4,7 s. Thay đổi này đã được đưa vào sản phẩm.
+
+Kết quả này có ba giới hạn. Thứ nhất, nó chỉ áp dụng cho dòng chữ và bản lưu: để không tăng độ trễ, giọng đọc dùng bản
+nháp, mà tỷ lệ lỗi riêng của bản nháp chưa được đo. Thứ hai, phép đo dùng lại chính 162 lượt đã dẫn tới việc phát hiện
+lỗi, chưa có tập giữ lại. Thứ ba, số đo trên production ngày 05/11/2026 dùng chỉ số khác nên không so trực tiếp được:
+khi tính mọi nguồn, kể cả lỗi nghe, `/translate` còn 17,1% lượt Việt → Anh có lỗi nghiêm trọng (hai hội thoại, mục
+3.4.5).
 
 Sau đợt đánh giá này, một hội thoại thật chiều Anh → Việt cho thấy một dạng lỗi khác: một câu hỏi bị cắt làm hai lượt và
 nghe sai, bản nháp dịch sát câu sai đó, rồi bước hậu biên tập "sửa" nó thành một câu về COVID mà người nói không hề nhắc
@@ -431,7 +500,7 @@ còn gọi streaming mất 553 ms, tiết kiệm khoảng 270 ms.
 **Chồng thời gian phát hiện kết thúc câu.** Bộ phát hiện giọng nói (VAD) nghi ngờ kết thúc câu sau
 150 ms im lặng thì bắt đầu nhận dạng và dịch ngay, không đợi hết khoảng chờ 500 ms.
 
-Ngân sách độ trễ dự tính cho chiều Việt → Anh, ghép từ các phép đo rời ở trên:
+Ngân sách độ trễ dự tính cho chiều Việt → Anh, ghép từ các phép đo rời:
 
 ```
 t = 0       người nói dừng
@@ -445,22 +514,22 @@ Theo ngân sách này, bỏ từng kỹ thuật sẽ làm tăng khoảng: bỏ c
 mệnh đề +240 đến 530 ms. Lần đo đầu-cuối đầu tiên sau đó cho p50 1.163 ms, lệch 3% so với dự tính.
 
 **Quản lý hạn mức của nhà cung cấp dịch.** Mã ban đầu coi mọi lỗi 429 là hết hạn mức ngày và chuyển ngay sang mô hình dự
-phòng chậm (6,4 s/câu), nên hệ thống chậm nhất đúng lúc cần nhanh. Nhóm thay bằng cơ chế đọc thời gian chờ (`retryDelay`)
-và ghi nhớ thời gian nghỉ cho từng mô hình, chỉ bỏ qua mô hình đang bị chặn.
+phòng chậm (6,4 s/câu), nên hệ thống chậm nhất đúng lúc cần nhanh. Nhóm thay bằng cơ chế đọc thời gian chờ
+(`retryDelay`) và chỉ bỏ qua mô hình đang bị chặn.
 
 ### 3.4.3. Dịch suy đoán và một lỗi không lộ qua kiểm thử
 
 Kỹ thuật dịch suy đoán (_speculation_) dịch trước phần đầu câu ngay khi VAD phát hiện im lặng. Nếu
 người nói thực sự dừng, bản dịch suy đoán được dùng luôn, loại khoảng 550 ms dịch máy khỏi đường găng.
 
-Cơ chế này đã qua hết kiểm tra kiểu, lint, kiểm thử đơn vị và e2e, nhưng thực tế không bao giờ có hiệu lực: trình duyệt vẫn
-gửi các khối âm thanh im lặng trong khoảng chờ 500 ms, nên bộ đếm byte phía máy chủ luôn tăng sau mốc suy đoán và bản dịch
-suy đoán luôn bị bỏ. Hai bài kiểm thử "chứng minh" cơ chế này dựng một chuỗi sự kiện không thể xảy ra trong thực tế.
+Cơ chế này qua mọi kiểm thử nhưng thực tế không bao giờ có hiệu lực: trình duyệt vẫn gửi các khối âm thanh im lặng trong
+khoảng chờ 500 ms, nên bộ đếm byte phía máy chủ luôn tăng sau mốc suy đoán và bản dịch suy đoán luôn bị bỏ. Hai bài kiểm
+thử "chứng minh" cơ chế này dựng một chuỗi sự kiện không thể xảy ra trong thực tế.
 
 Nhóm sửa bằng cách để trình duyệt giữ lại các khối im lặng: nếu người nói tiếp tục thì gửi bù theo đúng thứ tự, nếu lượt
-kết thúc thì bỏ. Riêng phần đuôi từ có năng lượng thấp vẫn được gửi trước khi báo kết thúc câu, vì tiếng Việt có các phụ âm
-cuối /t/, /k/, /p/ không bật hơi, nhỏ hơn nguyên âm 10–20 dB. Sau sự cố này, nhóm tách chính sách phân lượt thành module
-thuần để kiểm thử được thứ tự sự kiện.
+kết thúc thì bỏ. Riêng phần đuôi từ có năng lượng thấp vẫn được gửi trước khi báo kết thúc câu, vì phụ âm cuối /t/, /k/,
+/p/ tiếng Việt nhỏ hơn nguyên âm 10–20 dB. Chính sách phân lượt sau đó được tách thành module thuần để kiểm thử được thứ
+tự sự kiện.
 
 ### 3.4.4. Kết quả
 
@@ -480,32 +549,38 @@ Hai cột của Bảng 3.13 khác mẫu và khác đường đi: cột ban đầ
 kết thúc câu; cột sau tối ưu là 32 lượt qua WebSocket. Giọng tổng hợp ngắt đúng ở dấu câu, nên tỷ lệ dùng lại 75% là mức
 trần, không phải ước lượng cho giọng người thật; mọi số trong bảng đo với một phiên tại một thời điểm.
 
-Hai chỉ tiêu giao diện chưa đạt, lệch 133–253 ms, phần lớn do bộ nhận dạng chưa nghe thấy từ mới chứ không phải hệ thống bị
-treo. Trên production, khoảng cách trung vị giữa hai lần cập nhật văn bản tạm là 332 ms (mục 5.4.5).
+Hai chỉ tiêu giao diện chưa đạt, lệch 133–253 ms, phần lớn do bộ nhận dạng chưa nghe thấy từ mới. Trên production,
+khoảng cách trung vị giữa hai lần cập nhật văn bản tạm là 332 ms (mục 5.4.5).
 
-Tác dụng của dịch suy đoán được kiểm trên cấu hình trước lần tối ưu cuối (p50 chung 1.163 ms): lượt dùng lại bản dịch suy
-đoán có p50 870 ms (n = 19), lượt không dùng lại 1.760 ms (n = 13); một lượt mỗi loại trên trình duyệt thật cho kết quả gần
-như vậy (873 ms và 1.749 ms).
+Tác dụng của dịch suy đoán được kiểm trên cấu hình trước lần tối ưu cuối (p50 chung 1.163 ms): lượt dùng lại bản dịch
+suy đoán có p50 870 ms (n = 19), lượt không dùng lại 1.760 ms (n = 13).
 
 **So sánh cục bộ và đám mây.** Nhóm so độ trễ p50 của từng khâu khi chạy cục bộ và khi gọi dịch vụ đám mây ElevenLabs
 (cùng âm thanh, 3 lần mỗi bên). STT cục bộ nhanh hơn 13,3 lần với tiếng Việt (84 ms so với 1.117 ms) và 7,2 lần với
-tiếng Anh (178 ms so với 1.285 ms); ngược lại, TTS đám mây nhanh hơn 3,5 lần với tiếng Việt (348 ms so với 1.235 ms)
-và 4,4 lần với tiếng Anh (255 ms so với 1.126 ms, đo trước khi chuyển sang streaming ở mục 3.2.5). Phép so này chỉ dùng một
-câu cho mỗi ngôn ngữ và không so độ chính xác. Lý do chọn chạy cục bộ là chi phí, việc giọng nói không phải gửi tới dịch vụ
-bên ngoài, và việc phần tiếng nói không phụ thuộc khoá API của bên thứ ba.
+tiếng Anh (178 ms so với 1.285 ms); ngược lại, TTS đám mây nhanh hơn 3,5 lần với tiếng Việt (348 ms so với 1.235 ms) và
+4,4 lần với tiếng Anh (255 ms so với 1.126 ms, đo trước khi chuyển sang streaming ở mục 3.2.5). Phép so này chỉ dùng một
+câu cho mỗi ngôn ngữ và không so độ chính xác. Nhóm chọn cục bộ vì chi phí và riêng tư.
 
-**Đo lại trên production.** Ngày 10/11/2026, nhóm phát lại 5 bản ghi giọng thật tới hệ thống production (81 lượt),
-dịch bằng DeepSeek. Số đo này lấy từ nhật ký máy chủ, tính từ lúc máy chủ nhận lệnh chốt lượt tới lúc đẩy khung âm thanh
-dịch đầu tiên. Chiều Việt → Anh đạt 1,54 s (p50) khi bản dịch suy đoán được dùng lại và 2,16 s khi không; khi tắt giọng
-đọc, dòng bản dịch hiện ra sau 0,48 s và 1,29 s tương ứng. Client chỉ gửi lệnh chốt lượt sau 500 ms im lặng, và số phía
-máy chủ chưa gồm hai chiều mạng (khoảng 0,1–0,135 s), nên tính từ lúc người nói dừng, độ trễ production vào khoảng 2,1 s
-khi dùng lại và 2,8 s khi không, đều trên mốc 2 giây. Hai lần đo lặp lại ngày 01/12/2026 (bản nguyên khối, cùng 5 bản ghi)
-cho p50 cùng mức (1,60–1,79 s và 2,53–2,58 s), và cho thấy với giọng thật chỉ khoảng 30% lượt dùng lại được bản dịch suy
-đoán (23–24 trên 81 lượt), so với 75% ở Bảng 3.13.
+**Đo lại trên production.** Ngày 10/11/2026, nhóm phát lại 5 bản ghi giọng thật tới hệ thống production, khi đó còn là
+bản nguyên khối (81 lượt), dịch bằng DeepSeek. Số đo này lấy từ nhật ký máy chủ, tính từ lúc máy chủ nhận lệnh chốt lượt
+tới lúc đẩy khung âm thanh dịch đầu tiên. Chiều Việt → Anh đạt 1,54 s (p50) khi bản dịch suy đoán được dùng lại và 2,16
+s khi không. Client chỉ gửi lệnh chốt lượt sau 500 ms im lặng, và số phía máy chủ chưa gồm hai chiều mạng (khoảng
+0,1–0,135 s), nên tính từ lúc người nói dừng, độ trễ production vào khoảng 2,1 s khi dùng lại và 2,8 s khi không, đều
+trên mốc 2 giây. Hai lần đo lặp lại ngày 01/12/2026 (bản nguyên khối, cùng 5 bản ghi) cho p50 phía máy chủ gần mức cũ ở
+nhóm dùng lại bản suy đoán (1,60–1,79 s) và chậm hơn ở nhóm không dùng lại (2,53–2,58 s); chỉ khoảng 30% lượt (23–24
+trên 81) dùng lại được bản suy đoán, so với 75% ở Bảng 3.13.
 
-Các con số này cao hơn Bảng 3.13 vì điều kiện khác: giọng nói thật thay vì câu tổng hợp, tỷ lệ dùng lại thấp hơn, mạng
-thật và nhà cung cấp dịch khác. Phân tích cho thấy hai thành phần lớn nhất là thời gian tới token dịch đầu tiên của nhà
-cung cấp (khoảng 500 ms) và thời gian Kokoro tổng hợp mệnh đề đầu tiên; rút ngắn mệnh đề này là hướng cải tiến tiếp theo.
+Cũng trong ngày 01/12/2026, độ trễ được đo ở phía client, gộp mọi lượt của hai lần chạy mỗi bản (mục 5.4.5). Từ lúc
+client gửi lệnh chốt lượt tới lúc nhận âm thanh dịch đầu tiên là 2,4–2,5 s (p50) và 4,4–5,3 s (p95), ở cả bản nguyên
+khối và bản tách service; với bản tách, đó là 158 lượt, trong đó 150 lượt có nguồn tiếng Việt. Cộng khoảng 0,5 s im lặng
+trước lệnh chốt, độ trễ tính từ lúc người nói dừng là khoảng 2,9–3,0 s (p50) và 4,9–5,8 s (p95); chỉ khoảng 10% lượt
+dưới 2 giây. Đây là ước lượng, vì lượt bị cắt ở 8 giây không có khoảng im lặng đó. Số này được dùng khi đối chiếu với
+mục tiêu.
+
+Các con số này cao hơn Bảng 3.13 vì dùng giọng thật, tỷ lệ dùng lại thấp hơn, có mạng thật và nhà cung cấp dịch khác.
+Hai thành phần lớn nhất là thời gian tới token dịch đầu tiên của nhà cung cấp (khoảng 500 ms) và thời gian Kokoro tổng
+hợp mệnh đề đầu tiên. Ngày 11/11/2026, nhóm cho Kokoro cắt mệnh đề đầu ở chỗ người nói thường ngắt: khoảng 17% lượt được
+cắt, và p50 của khâu tổng hợp chiều Việt → Anh giảm từ 801 xuống 720 ms.
 
 ### 3.4.5. Dịch trong họp video
 
@@ -513,74 +588,79 @@ cung cấp (khoảng 500 ms) và thời gian Kokoro tổng hợp mệnh đề đ
 nhóm chuyển sang Cloudflare Realtime SFU. Thử nghiệm với hai trình duyệt thật cho thời gian khứ hồi (RTT) trung vị 24 ms và
 qua 11/11 bước kiểm tra chức năng.
 
-**Dịch theo từng người nghe.** Mỗi người nói trong phòng có một "nhánh dịch" (_speaker leg_) dùng chung luồng xử lý tầng với trang
-`/translate`. Một lượt nói được dịch và đọc sang mọi ngôn ngữ khác có trong phòng; mỗi người nghe chỉ nhận
-phụ đề và âm thanh bằng ngôn ngữ của mình. Độ trễ tới âm thanh dịch đầu tiên của một người nói trong phòng là 1,38–1,43 s
-(p50; đo ngày 26–27/10/2026 trên môi trường phát triển, người nói là giọng tổng hợp, tính từ hết câu tới khung âm thanh dịch
-đầu tiên ở phía người nói, chưa gồm chặng chuyển tới người nghe và đệm phát); thêm người nghe tiếng Trung làm tăng
-0,07–0,3 s. Ngày 07/12/2026, đệm phát phía người nghe được tăng từ 60 ms lên 500 ms để tránh chỗ hụt khi mỗi lượt được tổng
-hợp đồng thời hai giọng; đổi lại, người nghe bắt đầu nghe bản dịch muộn hơn khoảng 0,44 s.
+**Dịch theo từng người nghe.** Mỗi người nói trong phòng có một "nhánh dịch" (_speaker leg_) dùng chung luồng xử lý tầng
+với trang `/translate`. Mỗi người nghe chỉ nhận phụ đề và âm thanh bằng ngôn ngữ của mình. Độ trễ tới âm thanh dịch đầu
+tiên của một người nói trong phòng là 1,38–1,43 s (p50; đo ngày 26–27/10/2026 trên môi trường phát triển, người nói là
+giọng tổng hợp, tính từ hết câu tới khung âm thanh dịch đầu tiên ở phía người nói, chưa gồm chặng chuyển tới người nghe
+và đệm phát); thêm người nghe tiếng Trung làm tăng 0,07–0,3 s.
 
-**Giới hạn tài nguyên.** Hai người nói liên tục trong phòng chiếm hết 6 lượt dịch đồng thời của toàn hệ
-thống, khiến người dùng khác của `/translate` không bắt đầu được lượt nào (0/112 lần thử). Nhóm giới hạn các nhánh họp dùng
-tối đa 4 trên 6 lượt; đo lại, `/translate` thông 4/4 lượt trong cả 5 lần chạy. Cái giá là mỗi nhánh họp mất 12–25 lượt mỗi
-200 giây khi quá tải.
+Trên production ngày 05/11/2026, với bản ghi giọng thật và hai người nói (178 lượt, bốn lần chạy), âm thanh dịch đầu
+tiên tới người nghe sau 2,1–2,2 s (p50) khi nói lần lượt và 3,7–4,6 s khi hai người cùng nói. Mốc tính là lúc client
+đóng lượt; tính từ lúc ngừng nói thì thêm khoảng 0,5 s. Sau phép đo này, ngày 07/12/2026, đệm phát phía người nghe được
+tăng từ 60 ms lên 500 ms để tránh chỗ hụt khi mỗi lượt được tổng hợp đồng thời hai giọng; đổi lại, người nghe nghe muộn
+hơn khoảng 0,44 s.
 
-**Tiếng vọng trên điện thoại.** Trên điện thoại Android để loa ngoài, micro thu lại bản dịch đang phát và
-sinh ra 47 lượt ảo trong 3,5 phút. Giải pháp là cổng chặn mở lượt mới khi đang phát bản dịch nhận được, chỉ áp dụng trên
-thiết bị di động; lần thử đầu đưa số lượt ảo về 0 ở âm lượng thấp, còn âm lượng tối đa chưa được đo. Ngược lại, bộ thu âm
-gốc trên điện thoại không tự khuếch đại như trình duyệt, nên tiếng nói có thể nằm dưới ngưỡng cổng lời nói; ứng dụng khuếch
-đại phần mềm tối đa +14 dB để bù.
+**Giới hạn tài nguyên.** Hai người nói liên tục trong phòng chiếm hết 6 lượt dịch đồng thời của toàn hệ thống, khiến
+người dùng khác của `/translate` không bắt đầu được lượt nào (0/112 lần thử, ở 5 trong 6 lần chạy). Nhóm giới hạn các
+nhánh họp dùng tối đa 4 trên 6 lượt; đo lại, `/translate` thông 4/4 lượt trong cả 5 lần chạy. Cái giá là mỗi nhánh họp
+mất 12–25 lượt mỗi 200 giây khi quá tải.
 
-**Chất lượng dịch trong họp trên production.** Phép đo ngày 05/11/2026 phát hiện bản hậu biên tập được tính nhưng bị bỏ, vì
-nhánh họp đóng lượt ngay khi có kết quả cuối. Sửa lỗi này giảm tỷ lệ lỗi nghiêm trọng chiều Việt → Anh từ 39,1% xuống 19,6%
-(11 lượt được sửa, 2 lượt bị hỏng). Tuy vậy, so với `/translate` trên cùng âm thanh (17,1% và 4,9%), họp video kém hơn 2,5 và
-4,2 điểm ở hai chiều, vượt giới hạn chênh lệch 2 điểm mà nhóm đặt ra. Mẫu so sánh chỉ gồm hai hội thoại mỗi chiều, nên khoảng
-chênh này chưa tách được khỏi biến thiên của mô hình dịch.
+**Tiếng vọng trên điện thoại.** Trên điện thoại Android để loa ngoài, micro thu lại bản dịch đang phát và sinh ra 47
+lượt ảo trong 3,5 phút. Giải pháp là cổng chặn mở lượt mới khi đang phát bản dịch, chỉ trên thiết bị di động; lần thử
+đầu đưa số lượt ảo về 0 ở âm lượng thấp, còn âm lượng tối đa chưa được đo. Ngược lại, bộ thu âm gốc trên điện thoại
+không tự khuếch đại như trình duyệt, nên tiếng nói có thể nằm dưới ngưỡng cổng lời nói; ứng dụng khuếch đại phần mềm tối
+đa +14 dB để bù.
+
+**Chất lượng dịch trong họp trên production.** Phép đo ngày 05/11/2026 phát hiện bản hậu biên tập được tính nhưng bị bỏ,
+vì nhánh họp đóng lượt ngay khi có kết quả cuối. Sửa lỗi này giảm tỷ lệ lỗi nghiêm trọng chiều Việt → Anh từ 39,1% xuống
+19,6% (11 lượt được sửa, 2 lượt bị hỏng). Tuy vậy, so với `/translate` trên cùng âm thanh (17,1% và 4,9%), họp video kém
+hơn 2,5 và 4,2 điểm ở hai chiều, vượt giới hạn chênh lệch 2 điểm mà nhóm đặt ra. Mẫu chỉ gồm hai hội thoại mỗi chiều,
+nên chưa tách được khỏi biến thiên của mô hình dịch.
 
 ## 3.5. Giải pháp đề xuất
 
 ### 3.5.1. Giải pháp cho từng khâu
 
-Bảng 3.14 tổng hợp phương án được chọn cho từng khâu, các phương án đã so sánh và căn cứ lựa chọn. Mọi khâu trừ dịch máy
-chạy trên CPU của máy chủ; dịch nháp và hậu biên tập gọi mô hình ngôn ngữ lớn qua API.
+Bảng 3.14 tổng hợp phương án được chọn cho từng khâu, các phương án đã so sánh và căn cứ lựa chọn. Phần nhận dạng, nhận
+diện và tổng hợp tiếng nói chạy trên CPU của máy chủ; các bước xử lý văn bản bằng mô hình ngôn ngữ lớn (sửa dòng hiển
+thị, dịch nháp, hậu biên tập) gọi qua API.
 
 **Bảng 3.14. Giải pháp được chọn cho từng khâu của luồng dịch**
 
 | Khâu                        | Giải pháp được chọn                                                                                         | Phương án đã so sánh                                                          | Căn cứ                  |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
-| Nhận dạng tiếng Việt        | Zipformer-30M RNN-T, giải mã tham lam                                                                       | PhoWhisper-small, PengChengStarling, Zipformer 70.000 giờ; giải mã chùm, hotwords | Bảng 3.1–3.3            |
+| Nhận dạng tiếng Việt        | Zipformer-30M RNN-T, giải mã tham lam (giải mã chùm có từ ưu tiên khi lượt có thuật ngữ); ZipFormer-150M giải mã song song cho dòng hiển thị                                                                       | PhoWhisper-small, PengChengStarling, Zipformer 70.000 giờ | Bảng 3.1–3.3; mục 3.2.2            |
 | Nhận dạng tiếng Anh         | Parakeet-TDT-0.6B-v2                                                                                        | Moonshine base, Whisper small.en                                              | Mục 3.2.1               |
 | Nhận dạng tiếng Trung       | Paraformer-zh                                                                                               | SenseVoice-small                                                              | Mục 3.2.1               |
-| Hiển thị văn bản            | ITN tất định cho chữ số; Dewpoint (tiếng Việt) và CT-Transformer (tiếng Trung) cho dấu câu, viết hoa         | Viết lại bằng mô hình ngôn ngữ lớn                                            | Bảng 3.4                |
+| Hiển thị văn bản            | ITN tất định cho chữ số; Dewpoint (tiếng Việt) và CT-Transformer (tiếng Trung) cho dấu câu, viết hoa; tiếng Việt: LLM chọn giữa hai bản nghe, sửa từ đồng âm và từ mượn, có kiểm tra tất định         | LLM viết lại toàn câu                                            | Bảng 3.4; mục 3.2.2                |
 | Nhận diện ngôn ngữ          | Xác suất ngôn ngữ của Whisper base, cửa sổ tối thiểu 5 s, khoá nhãn khi có từ 1,3 s tiếng nói và độ tin cậy từ 0,8 | AmberNet, MMS-LID-126, Whisper tiny, cạnh tranh bộ nhận dạng                 | Bảng 3.5, 3.6         |
-| Nhận diện người nói         | CAM++, ngưỡng gán và tạo mới 0,50/0,45, bỏ đoạn dưới 300 ms tiếng nói                                        | Ngưỡng 0,375/0,325                                                            | Bảng 3.7               |
+| Nhận diện người nói         | CAM++, ngưỡng gán và tạo mới 0,50/0,45, bỏ đoạn dưới 300 ms tiếng nói, tối đa hai người                                        | Ngưỡng 0,375/0,325                                                            | Bảng 3.7               |
 | Tổng hợp tiếng Anh, Trung   | Kokoro-82M, tách mệnh đề                                                                                    | Piper (tiếng Anh)                                                             | Bảng 3.8, 3.12           |
 | Tổng hợp tiếng Việt         | VieNeu v3 Turbo qua API dạng luồng                                                                          | ZeroTTS; VieNeu tách mệnh đề                                                  | Bảng 3.9                |
 | Dịch nháp                   | DeepSeek V4 Flash qua Command Code, gọi dạng luồng, lời người dùng đặt trong khối dữ liệu riêng; dự phòng DeepSeek gọi trực tiếp | Gemini qua gói miễn phí (giai đoạn đầu); lượt người dùng trần         | Mục 3.3.1; Bảng 3.11    |
-| Hậu biên tập                | GPT-5.6 Sol có ngữ cảnh hội thoại; kiểm tra tất định cho chiều Anh → Việt                                   | Hậu biên tập không ngữ cảnh                                                   | Bảng 3.10               |
+| Hậu biên tập                | GPT-5.6 Sol có ngữ cảnh hội thoại, chỉ thay dòng chữ; kiểm tra tất định cho chiều Anh → Việt                                   | Hậu biên tập không ngữ cảnh                                                   | Bảng 3.10               |
 | Luồng hội thoại             | Văn bản tạm mỗi 300 ms, chồng thời gian phát hiện kết thúc câu (150 ms), dịch suy đoán, gọi dịch dạng luồng  | Ghi âm rồi gửi tệp qua REST                                                   | Bảng 3.13               |
 | Họp video                   | Cloudflare Realtime SFU; một nhánh dịch cho mỗi người nói, tối đa 4/6 lượt đồng thời; đệm phát 500 ms          | mediasoup tự triển khai                                                       | Mục 3.4.5               |
 
-Phần dùng sẵn và phần nhóm thực hiện được tách như sau. **Dùng sẵn:** các mô hình tiền huấn luyện trong Bảng 3.14, thư viện
-suy luận sherpa-onnx và ONNX Runtime, Cloudflare Realtime SFU, và các mô hình dịch, hậu biên tập, giám khảo gọi qua API.
-**Nhóm thực hiện:** phân lượt và cổng lời nói phía client, dịch suy đoán, cơ chế chốt văn bản tạm, tách mệnh đề, chính sách
-khoá nhãn ngôn ngữ, quy tắc gán người nói, ITN tiếng Việt, nhánh dịch trong họp, và các bộ đo dùng để chọn từng thành phần.
-Mục 4.4.4 trình bày cách các thành phần này được tích hợp vào kiến trúc.
+Phần dùng sẵn và phần nhóm thực hiện được tách như sau. **Dùng sẵn:** các mô hình tiền huấn luyện trong Bảng 3.14, thư
+viện suy luận sherpa-onnx và ONNX Runtime, Cloudflare Realtime SFU, và các mô hình dịch, hậu biên tập, giám khảo gọi qua
+API. **Nhóm thực hiện:** phân lượt và cổng lời nói phía client, dịch suy đoán, cơ chế chốt văn bản tạm, tách mệnh đề,
+chính sách khoá nhãn ngôn ngữ, quy tắc gán người nói, ITN tiếng Việt, bộ kiểm tra khi hợp nhất hai bộ nhận dạng, nhánh
+dịch trong họp, và các bộ đo dùng để chọn từng thành phần. Cách tích hợp vào kiến trúc nằm ở mục 4.4.4.
 
 ### 3.5.2. Bài học về phương pháp
 
-Qua các thực nghiệm, nhóm rút ra năm bài học: (1) **phải đo trên phần cứng đích**, vì số công bố lệch theo cả hai hướng
-(mục 3.2.1); (2) **tập kiểm tra sạch không đại diện cho sản phẩm**, vì thứ hạng mô hình STT đảo ngược khi chuyển từ VIVOS
-sang âm thanh thật (mục 3.2.1); (3) **chỉ số chuẩn hoá có thể che lỗi sản phẩm**, vì WER bỏ qua chữ hoa và dấu câu (mục
-3.2.2); (4) **kiểm thử có thể "chứng minh" điều không xảy ra**, như cơ chế dịch suy đoán qua mọi kiểm thử nhưng không bao
-giờ có hiệu lực (mục 3.4.3); (5) **phải ghi rõ mốc đo**, vì cùng một độ trễ đọc từ máy chủ và tính từ lúc người nói
+Năm bài học rút ra: (1) **phải đo trên phần cứng đích**, vì số công bố lệch theo cả hai hướng (mục 3.2.1); (2) **tập
+kiểm tra sạch không đại diện cho sản phẩm**, vì WER trên hội thoại thật cao hơn hẳn và cách cắt lượt làm đổi khoảng cách
+giữa các mô hình (mục 3.2.1); (3) **chỉ số chuẩn hoá có thể che lỗi sản phẩm**, vì WER bỏ qua chữ hoa và dấu câu (mục
+3.2.2); (4) **kiểm thử có thể "chứng minh" điều không xảy ra**, như cơ chế dịch suy đoán qua mọi kiểm thử nhưng không
+bao giờ có hiệu lực (mục 3.4.3); (5) **phải ghi rõ mốc đo**, vì cùng một độ trễ đọc từ máy chủ và tính từ lúc người nói
 dừng chênh nhau hơn nửa giây (mục 3.4.4).
 
 ## 3.6. Kết luận chương
 
-Chương 3 đã khảo sát, đánh giá các phương án cho từng khâu của luồng dịch bằng đo đạc trên phần cứng đích và đề xuất giải
-pháp ở Bảng 3.14. Với giọng tổng hợp trên một máy, độ trễ từ hết câu tới âm thanh dịch đầu tiên đạt 907 ms (p50) và 1.582 ms
-(p95), dưới mốc 2 giây của yêu cầu phi chức năng; trên production với giọng thật, độ trễ tính từ lúc người nói dừng là khoảng
-2,1–2,8 s, chưa đạt mốc này. Hậu biên tập có ngữ cảnh giảm lỗi dịch nghiêm trọng chiều Việt → Anh từ 23,7% xuống 1,3% trong
-phép phát lại. Giải pháp này là đầu vào cho Chương 4, nơi hệ thống được phân tích và thiết kế.
+Chương 3 đã đánh giá các phương án cho từng khâu bằng đo đạc trên phần cứng đích và đề xuất giải pháp ở Bảng 3.14. Với
+giọng tổng hợp trên một máy, độ trễ từ hết câu tới âm thanh dịch đầu tiên đạt 907 ms (p50) và 1.582 ms (p95), dưới mốc 2
+giây; trên production với giọng thật, tính từ lúc người nói dừng, độ trễ là khoảng 2,9–3,0 s (p50) và 4,9–5,8 s (p95),
+chưa đạt mốc này. Khi phát lại, hậu biên tập có ngữ cảnh giảm lỗi dịch nghiêm trọng Việt → Anh trên dòng chữ từ 23,7%
+xuống 1,3%; giọng đọc vẫn dùng bản nháp.

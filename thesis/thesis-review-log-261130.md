@@ -466,3 +466,25 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Word/PDF: sửa trực tiếp trên `.docx` vì máy không có Word. PDF giữ bản Word cũ, thay 6 trang (vi, 4, 5, 18, 72, 73) dựng
   bằng LibreOffice, phông Liberation Serif; vẫn 92 trang, số trang khớp mục lục.
 - Chưa làm: xuất lại PDF từ Word để cả bản dùng Times New Roman.
+
+## Vòng 33 (16/12/2026): sửa theo bản rà soát nội dung toàn báo cáo
+
+- Số đo đối chiếu lại với `benchmarks/` và `docs/development-journey.md`:
+  - Độ trễ production: 2,1 s và 2,8 s là ước lượng từ nhật ký máy chủ của một lần đo; mục 3.4.4, Bảng 5.5 và Kết luận nay
+    dùng số đo phía client ngày 01/12/2026, tính từ lúc người nói dừng: 2,9–3,0 s (p50), 4,9–5,8 s (p95).
+  - WER 22,3% chỉ dùng để so mô hình; mức lỗi của hệ thống là khoảng 6% trên 6 hội thoại (2.222 từ).
+  - Hậu biên tập 23,7% xuống 1,3%: 14,5 điểm nhờ lượt sửa bằng mô hình mạnh hơn, 7,9 điểm nhờ ngữ cảnh; chỉ áp dụng cho
+    dòng chữ, giọng đọc vẫn dùng bản nháp.
+  - 77,8% lượt không lỗi nghiêm trọng kèm khoảng tin cậy 64–89% và số theo chiều (68,4% và 90,0%).
+  - Bảng 3.5 ghi cỡ mẫu từng hàng và lần chấm; ngưỡng đặt lại sau khi xem số được nêu rõ.
+  - F1 dấu câu của Dewpoint: 0,67 (36 dòng production) và 0,82 (347 câu FLEURS), thay số 0,62 không truy được nguồn.
+- Bảng 5.5: 6 yêu cầu đạt, 5 đạt một phần hoặc chưa đạt, 1 chưa kiểm chứng (trước: 7, 3, 2).
+- Bổ sung: công trình liên quan (mục 3.1), nguồn và sự đồng ý dùng bản ghi (3.1.2), bộ nhận dạng thứ hai ZipFormer-150M
+  (3.2.2), đánh đổi độ dễ hiểu của VieNeu so với ZeroTTS (3.2.5), giới hạn hai người nói (3.2.4), hành vi cắt 8 giây (4.3.2).
+- Tài liệu tham khảo: thêm 15, nay 89, đánh số lại theo thứ tự xuất hiện; mọi tài liệu đều được trích.
+- Hình vẽ lại theo mã nguồn: 3.1, 4.4, 4.6, 4.9, 4.10, 4.14. `cong-cu/ve-use-case-uml.mjs` chạy được trên Linux.
+- Rút gọn câu chữ ở Chương 2, Chương 3 và Kết luận để cả bản còn 95 trang (trước khi rút: 98).
+- Word sửa trực tiếp trên `.docx`, số trang ở mục lục và hai danh mục khớp bản PDF. PDF dựng toàn bộ bằng LibreOffice, phông
+  Liberation Serif.
+- Chưa làm: mở bản Word bằng Microsoft Word để cập nhật mục lục và xuất lại PDF; nhóm đọc các tài liệu mới trích; lược đồ dữ
+  liệu cho phần billing.

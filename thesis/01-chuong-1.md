@@ -99,11 +99,13 @@ Microsoft Translator không được đưa vào Bảng 1.1 vì hội thoại nhi
 không dùng được trong họp trực tuyến.
 
 Theo Bảng 1.1, các sản phẩm lớn hoặc chỉ phục vụ hội thoại mặt đối mặt, hoặc chỉ phục vụ cuộc họp trên chính nền tảng
-của mình, và đều là dịch vụ đám mây. Chatofy dùng chung một luồng dịch cho cả ba tình huống (hội thoại trực tiếp, họp
-video và cuộc gọi trên nền tảng khác), hỗ trợ thuật ngữ riêng của người dùng và nhóm, và chạy phần tiếng nói trên chính
-máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ). Nhờ vậy phần tiếng nói không tốn phí theo lượt và giọng nói
-không phải gửi tới dịch vụ nhận dạng hay tổng hợp bên ngoài; dịch máy, media cuộc họp và lưu bản ghi âm vẫn dùng dịch vụ
-đám mây.
+của mình, và xử lý chủ yếu trên đám mây. Một số sản phẩm xử lý ngay trên thiết bị, ví dụ Live Translation của Apple với
+tai nghe AirPods sau khi đã tải ngôn ngữ [7], nhưng gắn với thiết bị của một hãng và không phục vụ họp trực tuyến
+hay tiện ích trình duyệt, nên không đưa vào bảng. Chatofy dùng chung một luồng dịch cho cả ba tình huống (hội thoại trực
+tiếp, họp video và cuộc gọi trên nền tảng khác), hỗ trợ thuật ngữ riêng của người dùng và nhóm, và chạy phần tiếng nói
+trên chính máy chủ của hệ thống (trong báo cáo gọi là chạy cục bộ). Nhờ vậy phần tiếng nói không tốn phí theo lượt và
+giọng nói không phải gửi tới dịch vụ nhận dạng hay tổng hợp bên ngoài; dịch máy, media cuộc họp và lưu bản ghi âm vẫn
+dùng dịch vụ đám mây.
 
 ## 1.3. Mục tiêu của đồ án
 
@@ -134,7 +136,7 @@ Bảng 1.2 cho biết mỗi mục tiêu xuất phát từ thách thức hay kho�
 | Mục tiêu                                          | Xuất phát từ                                                         | Đánh giá ở              |
 | ------------------------------------------------- | -------------------------------------------------------------------- | ----------------------- |
 | Độ trễ dưới 2 giây cho ba ngôn ngữ                | Thách thức về độ trễ và điểm kết thúc câu (mục 1.1.3)                | Mục 3.4, Bảng 5.5      |
-| Tiếng nói chạy cục bộ trên CPU                    | Thách thức về tài nguyên; các sản phẩm khảo sát đều là dịch vụ đám mây | Mục 3.2, Bảng 5.5      |
+| Tiếng nói chạy cục bộ trên CPU                    | Thách thức về tài nguyên; các sản phẩm khảo sát chủ yếu xử lý trên đám mây | Mục 3.2, Bảng 5.5      |
 | Hội thoại hai chiều Việt–Anh trên một thiết bị    | Thách thức về phân lượt và nhận diện ngôn ngữ (mục 1.1.3)            | Mục 3.2.3, 3.2.4        |
 | Một luồng dịch cho ba tình huống                  | Mỗi sản phẩm chỉ phục vụ một tình huống (Bảng 1.1)                   | Mục 3.4.5, 4.4.4        |
 | Thực nghiệm tái lập được                          | Số liệu công bố của mô hình không phản ánh phần cứng và dữ liệu thật | Chương 3                |

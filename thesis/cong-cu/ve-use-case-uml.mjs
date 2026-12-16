@@ -3,7 +3,8 @@
 // và không có quan hệ tổng quát hoá. Script này vẽ trực tiếp SVG: tác nhân hình người, use case hình elip,
 // biên hệ thống, liên kết nét liền, «include»/«extend» nét đứt có mũi tên, tổng quát hoá có tam giác rỗng.
 // Toạ độ đặt tay cho từng hình để các đường không cắt qua phần tử khác.
-// Dùng: node cong-cu/ve-use-case-uml.mjs <đường-dẫn-chrome.exe>
+// Dùng: node cong-cu/ve-use-case-uml.mjs <đường-dẫn-chrome> [chuỗi lọc tên hình, ví dụ 2-4]
+// Trên Linux và macOS, bước cắt ảnh cần `uv` (chạy Pillow).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -296,14 +297,16 @@ const hopVideo = {
 // ---------------- Hình 2.4: quản lý nhóm ----------------
 const quanLyNhom = {
   w: 1000,
-  h: 900,
-  boundary: { x: 260, y: 30, w: 560, h: 855, title: 'Quản lý nhóm' },
+  h: 970,
+  boundary: { x: 260, y: 30, w: 560, h: 925, title: 'Quản lý nhóm' },
   // Quyền theo docs/architecture/teams-and-shared-libraries.md: chỉ chủ nhóm đổi tên, xoá nhóm, đổi vai trò và
-  // mời quản trị; quản trị mời thành viên thường, thu hồi lời mời, xoá thành viên thường.
+  // mời quản trị; quản trị mời thành viên thường, thu hồi lời mời, xoá thành viên thường. Mọi người dùng đều tạo được
+  // nhóm (vai trò chủ nhóm chỉ có sau khi tạo). Chủ nhóm không rời nhóm mà xoá nhóm.
   actors: {
-    owner: { x: 110, y: 200, label: 'Chủ nhóm' },
+    nd: { x: 920, y: 98, label: 'Người dùng' },
+    owner: { x: 110, y: 235, label: 'Chủ nhóm' },
     admin: { x: 110, y: 515, label: 'Quản trị nhóm' },
-    member: { x: 110, y: 735, label: 'Thành viên nhóm' },
+    member: { x: 110, y: 815, label: 'Thành viên nhóm' },
     moi: { x: 920, y: 760, label: 'Người được mời' },
   },
   ucs: {
@@ -315,23 +318,31 @@ const quanLyNhom = {
     thuhoi: { x: 540, y: 475, label: 'Thu hồi lời mời' },
     xoatv: { x: 540, y: 550, label: 'Xoá thành viên thường' },
     thuvien: { x: 540, y: 630, label: 'Quản lý ngữ cảnh dịch\nvà thuật ngữ của nhóm' },
-    dung: { x: 470, y: 735, label: 'Dùng thư viện nhóm\ntrong phiên dịch' },
+    dung: { x: 450, y: 735, label: 'Dùng thư viện nhóm\ntrong phiên dịch' },
+    suamuc: { x: 450, y: 830, label: 'Thêm, sửa mục\ndo mình tạo' },
+    roi: { x: 450, y: 910, label: 'Rời nhóm' },
     xem: { x: 690, y: 755, label: 'Xem trước lời mời' },
     nhan: { x: 690, y: 835, label: 'Chấp nhận lời mời' },
   },
   edges: [
-    ...['tao', 'xoa', 'doiten', 'vaitro'].map((u) => ['assoc', 'owner', u]),
+    ['assoc', 'nd', 'tao'],
+    ...['xoa', 'doiten', 'vaitro'].map((u) => ['assoc', 'owner', u]),
     ['gen', 'owner', 'admin'],
     ...['invite', 'thuhoi', 'xoatv', 'thuvien'].map((u) => ['assoc', 'admin', u]),
     ['gen', 'admin', 'member'],
-    ['assoc', 'member', 'dung'],
+    ...['dung', 'suamuc', 'roi'].map((u) => ['assoc', 'member', u]),
     ['assoc', 'moi', 'xem'],
     ['assoc', 'moi', 'nhan'],
   ],
 };
 
-// Cắt PNG về góc trên trái w×h bằng System.Drawing của Windows (không cần thêm thư viện Node).
+// Cắt PNG về góc trên trái w×h: System.Drawing trên Windows, Pillow (qua uv) trên hệ khác; không cần thêm thư viện Node.
 function cropPng(file, w, h) {
+  if (process.platform !== 'win32') {
+    const py = 'import sys; from PIL import Image; f, w, h = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); Image.open(f).convert("RGB").crop((0, 0, w, h)).save(f, optimize=True)';
+    execFileSync('uv', ['run', '-q', '--no-project', '--with', 'pillow', 'python', '-c', py, file, String(w), String(h)], { stdio: 'inherit' });
+    return;
+  }
   const ps = `Add-Type -AssemblyName System.Drawing
 $src = [System.Drawing.Bitmap]::FromFile('${file}')
 $dst = $src.Clone([System.Drawing.Rectangle]::new(0, 0, ${w}, ${h}), $src.PixelFormat)
@@ -350,7 +361,9 @@ const figures = [
   ['hinh-2-3-use-case-hop-video', hopVideo],
   ['hinh-2-4-use-case-quan-ly-nhom', quanLyNhom],
 ];
+const only = process.argv[3];
 for (const [name, d] of figures) {
+  if (only && !name.includes(only)) continue;
   const svg = render(d);
   const html = join(work, `${name}.html`);
   writeFileSync(html, `<!doctype html><html><body style="margin:0">${svg}</body></html>`);

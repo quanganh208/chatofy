@@ -107,9 +107,9 @@
   <path class="ln" d="M878,262 L884,262 L884,459 L880,459" marker-end="url(#a)"/>
   <rect class="loc" x="652" y="316" width="226" height="102" rx="3"/>
   <text class="t" x="765" y="338">local-stt (CPU)</text>
-  <text class="t" x="765" y="360">Zipformer, Parakeet,</text>
-  <text class="t" x="765" y="382">Paraformer, Whisper base,</text>
-  <text class="t" x="765" y="404">CAM++, Dewpoint</text>
+  <text class="t" x="765" y="360">Zipformer (30M, 150M),</text>
+  <text class="t" x="765" y="382">Parakeet, Paraformer,</text>
+  <text class="t" x="765" y="404">Whisper base, CAM++, Dewpoint</text>
   <rect class="loc" x="652" y="428" width="226" height="62" rx="3"/>
   <text class="t" x="765" y="454">local-tts (CPU)</text>
   <text class="t" x="765" y="476">VieNeu, Kokoro</text>
@@ -135,7 +135,7 @@
   <rect class="cld" x="60" y="624" width="265" height="62" rx="3"/>
   <text class="t" x="192" y="650">Cloudflare Realtime SFU</text><text class="t" x="192" y="671">(media họp video)</text>
   <rect class="cld" x="335" y="624" width="265" height="62" rx="3"/>
-  <text class="t" x="467" y="650">Dịch máy, hậu biên tập, biên bản</text><text class="t" x="467" y="671">(LLM: Command Code, DeepSeek)</text>
+  <text class="t" x="467" y="650">Dịch, sửa văn bản, biên bản</text><text class="t" x="467" y="671">(LLM: Command Code, DeepSeek)</text>
   <rect class="cld" x="610" y="624" width="265" height="62" rx="3"/>
   <text class="t" x="742" y="650">Cloudflare R2</text><text class="t" x="742" y="671">(ảnh đại diện, bản ghi âm, sao lưu)</text>
   <rect class="cld" x="60" y="696" width="265" height="62" rx="3"/>

@@ -205,6 +205,7 @@ _(Ký và ghi rõ họ tên)_
 | CER         | Character Error Rate                                                             | Tỷ lệ lỗi ký tự                                                |
 | CI/CD       | Continuous Integration / Continuous Deployment                                   | Tích hợp liên tục / triển khai liên tục                        |
 | CPU         | Central Processing Unit                                                          | Bộ xử lý trung tâm                                             |
+| CTC         | Connectionist Temporal Classification                                            | Phương pháp gán nhãn chuỗi theo từng khung âm thanh            |
 | CSS         | Cascading Style Sheets                                                           | Ngôn ngữ định kiểu trang web                                   |
 | DNS         | Domain Name System                                                               | Hệ thống phân giải tên miền                                    |
 | DOM         | Document Object Model                                                            | Mô hình đối tượng tài liệu                                     |

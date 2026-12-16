@@ -17,8 +17,8 @@ stateDiagram-v2
   DangNghe: gửi văn bản và bản dịch tạm
   DangSuyDoan: nhận dạng và dịch trước
   DangSuyDoan: phần đã có
-  DangChot: nhận dạng cuối, ngôn ngữ,
-  DangChot: người nói, dùng lại hoặc dịch lại
+  DangChot: dùng lại bản suy đoán, hoặc
+  DangChot: nhận dạng và dịch lại cả lượt
   DangPhat: gửi văn bản cuối, bản dịch,
   DangPhat: rồi stream âm thanh
 
@@ -37,6 +37,7 @@ stateDiagram-v2
   DangPhat --> KhongTieng: tổng hợp<br/>bận > 15 s
   DangPhat --> Loi: lỗi tổng hợp
   DangNghe --> Huy: rời đi
+  DangSuyDoan --> Huy: rời đi
   DangChot --> Huy: rời đi
   DangPhat --> Huy: rời đi
   TuChoi --> [*]: server.error

@@ -191,10 +191,10 @@ kho ứng dụng.
 
 ### 5.4.1. Chiến lược kiểm thử
 
-Hệ thống được kiểm thử ở năm mức: (1) kiểm thử đơn vị bằng Vitest, trình chạy test của Node (ứng dụng di động) và
-pytest (hai sidecar); (2) kiểm thử đầu-cuối API, gồm một bộ chạy trên PostgreSQL thật; (3) kiểm thử trên trình duyệt
-thật bằng Playwright, với micro thay bằng tệp WAV; (4) kiểm thử phát lại bản ghi hội thoại thật qua API để đo độ trễ,
-nhận diện ngôn ngữ và khả năng chịu rớt kết nối; (5) kiểm tra thiết kế tự động.
+Hệ thống được kiểm thử ở năm mức: (1) kiểm thử đơn vị bằng Vitest, trình chạy test của Node (ứng dụng di động) và pytest
+(hai sidecar); (2) kiểm thử đầu-cuối API, gồm một bộ chạy trên PostgreSQL thật; (3) kiểm thử trên trình duyệt thật bằng
+Playwright, với micro thay bằng tệp WAV; (4) kiểm thử phát lại bản ghi trên production qua API để đo độ trễ, nhận diện
+ngôn ngữ và khả năng chịu rớt kết nối; (5) kiểm tra thiết kế tự động.
 
 ### 5.4.2. Kết quả kiểm thử tự động
 
@@ -256,13 +256,15 @@ không nằm trong đợt này.
 đồng thời: 119/119 test đạt.
 
 **Khi tách service (30/11–01/12/2026).** Điều kiện để chuyển là độ trễ tới âm thanh đầu tiên (đo ở client, p50) không
-chậm hơn bản nguyên khối quá 100 ms. Độ trễ ở đây tính từ lúc client gửi lệnh chốt lượt tới lúc nhận khung âm thanh dịch đầu
-tiên, gộp mọi lượt của cả hai chiều dịch. Hai bản được đo xen kẽ theo thứ tự nguyên khối, tách, tách, nguyên khối (5 bản ghi,
-mỗi lần 81 lượt): bản tách nhanh hơn ở mọi cặp 67–137 ms, gộp lại 2.410/4.367 ms so với 2.522/5.293 ms (p50/p95). Trên môi
-trường thử trước khi chuyển: tắt máy tại chỗ thì mọi chức năng trừ `/ws/translate` vẫn chạy và socket dịch bị từ chối (503)
-trong vòng 1 giây; mất Tailscale 10 giây không làm đứt lượt đang chạy; thu hồi phiên đóng cả hai loại socket trong 0,3–1,1
-giây. Sau khi chuyển, một trong ba lần thử dịch bị từ chối 503 vì không gọi được identity: khoảng 1,5% kết nối mới mất một gói
-DNS khi phân giải địa chỉ qua Tailscale. Lời gọi tới identity đã được sửa để thử lại một lần (mục 4.4.3).
+chậm hơn bản nguyên khối quá 100 ms. Độ trễ ở đây tính từ lúc client gửi lệnh chốt lượt tới lúc nhận khung âm thanh dịch
+đầu tiên, gộp mọi lượt của cả hai chiều dịch. Hai bản được đo xen kẽ theo thứ tự nguyên khối, tách, tách, nguyên khối (5
+bản ghi, mỗi lần 81 lượt): bản tách nhanh hơn ở mọi cặp 67–137 ms, gộp lại 2.410/4.367 ms so với 2.522/5.293 ms
+(p50/p95). Bản tách được đo trên môi trường thử, dùng cùng máy tại chỗ với production; sau khi chuyển chỉ có một lần
+kiểm 11 lượt, với p50 phía máy chủ 2.557 ms. Trên môi trường thử trước khi chuyển: tắt máy tại chỗ thì mọi chức năng trừ
+`/ws/translate` vẫn chạy và socket dịch bị từ chối (503) trong vòng 1 giây; mất Tailscale 10 giây không làm đứt lượt
+đang chạy; thu hồi phiên đóng cả hai loại socket trong 0,3–1,1 giây. Sau khi chuyển, một trong ba lần thử dịch bị từ
+chối 503 vì không gọi được identity: khoảng 1,5% kết nối mới mất một gói DNS khi phân giải địa chỉ qua Tailscale. Lời
+gọi tới identity đã được sửa để thử lại một lần (mục 4.4.3).
 
 ### 5.4.6. Đối chiếu tiêu chí thành công và yêu cầu phi chức năng
 
@@ -273,25 +275,25 @@ chứng hiện có; một yêu cầu chỉ được đánh giá "Đạt" khi có
 
 | Yêu cầu                                         | Bằng chứng                                                                                                                                                                                                                                      | Đánh giá                                    |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Độ trễ tới âm thanh dịch đầu tiên dưới 2 s      | Giọng tổng hợp, một máy: 907 ms p50, 1.582 ms p95. Production, giọng thật, Việt → Anh: khoảng 2,1–2,8 s tính từ lúc người nói dừng. Họp video (giọng tổng hợp): 1,38–1,43 s p50 phía người nói | Đạt với giọng tổng hợp; chưa đạt trên production |
+| Độ trễ tới âm thanh dịch đầu tiên dưới 2 s      | Giọng tổng hợp, một máy: 907 ms p50, 1.582 ms p95. Giọng thật, 01/12/2026: khoảng 2,9–3,0 s p50 và 4,9–5,8 s p95 tính từ lúc người nói dừng (đo được 2,4–2,5 s và 4,4–5,3 s từ lệnh chốt lượt; mục 3.4.4). Họp video trên production, giọng thật: 2,1–2,2 s p50 từ lúc đóng lượt khi nói lần lượt, 3,7–4,6 s khi hai người cùng nói. Gần như chỉ đo chiều Việt → Anh; cặp có tiếng Trung chưa đo | Đạt với giọng tổng hợp; chưa đạt trên production |
 | Văn bản tạm cập nhật mỗi 300 ms                 | Production (mục 5.4.5): khoảng cách trung vị 332 ms, p95 442 ms                                                                                                                                                                                  | Đạt một phần (chậm hơn mục tiêu 32 ms)      |
-| Hội thoại 10 phút không kết thúc, không mất lượt | Production, 601 s: 2 lần rớt kết nối tự nối lại, lưu đủ 103 lượt. Cắt kết nối có chủ ý (mục 5.4.4): giữ 19/19 lượt                     | Đạt (một lần đo, giọng máy)                 |
-| Ít nhất 70% lượt không có lỗi nghiêm trọng      | 77,8% của 162 lượt (17 hội thoại) không có lỗi nghiêm trọng, kể cả lỗi nghe, do giám khảo LLM chấm (mục 3.3.3) | Đạt theo giám khảo LLM; chưa có người chấm |
-| Tối đa 6 lượt đồng thời, vượt mức thì từ chối   | Test giới hạn lượt đồng thời đạt; khi giới hạn nhánh họp ở 4/6, `/translate` vẫn thông 4/4 lượt trong 5 lần chạy (mục 3.4.5)                   | Đạt; chưa đo theo số người dùng đồng thời   |
-| Nhận dạng và tổng hợp tiếng nói chạy cục bộ     | Nhận dạng, nhận diện ngôn ngữ và tổng hợp tiếng nói chạy trên CPU của máy chủ; chỉ dịch máy và tóm tắt gọi dịch vụ đám mây (Bảng 4.11)                                                                                                            | Đạt                                         |
+| Hội thoại 10 phút không kết thúc, không mất lượt | Production, 601 s: 2 lần rớt kết nối tự nối lại, lưu đủ 103 lượt. Cắt kết nối có chủ ý (mục 5.4.4): giữ 19/19 lượt. Tiện ích và nhánh dịch trong họp chưa tự nối lại                     | Đạt trên trang dịch (một lần đo, giọng máy)                 |
+| Ít nhất 70% lượt không có lỗi nghiêm trọng      | Theo giám khảo LLM, 77,8% của 162 lượt (17 bản ghi) không có lỗi nghiêm trọng, kể cả lỗi nghe; khoảng tin cậy 95% khoảng 64–89%. Việt → Anh 68,4% (52/76), Anh → Việt 90,0% (72/80) (mục 3.3.3) | Đạt một phần: ước lượng gộp vượt 70% nhưng khoảng tin cậy chứa mốc này, chiều Việt → Anh dưới mốc; chưa có người chấm |
+| Tối đa 6 lượt đồng thời, vượt mức thì từ chối   | Test giới hạn lượt đồng thời đạt; khi giới hạn nhánh họp ở 4/6, `/translate` vẫn thông 4/4 lượt trong 5 lần chạy (mục 3.4.5)                   | Đạt phần giới hạn và từ chối; ảnh hưởng tới lượt đang chạy chưa đo   |
+| Nhận dạng và tổng hợp tiếng nói chạy cục bộ     | Nhận dạng, nhận diện ngôn ngữ và tổng hợp tiếng nói chạy trên CPU của máy chủ; chỉ các bước xử lý văn bản bằng LLM (sửa dòng hiển thị, dịch, hậu biên tập, tóm tắt) gọi dịch vụ đám mây (Bảng 4.11)                                                                                                            | Đạt                                         |
 | Bảo mật                                         | 119/119 test bảo mật chạy lại ngày 30/11/2026 (mục 5.4.5), nằm trong 8.775 test của CI. Chưa có kiểm thử xâm nhập độc lập                                                                                                                        | Đạt ở mức test tự động                      |
 | Riêng tư                                        | Lịch sử và bản ghi âm chỉ đọc được qua API có xác thực, theo chủ sở hữu (test trả 404 với người khác đạt). Tệp ghi âm nằm trong bucket đọc công khai, chỉ được bảo vệ bằng khoá ngẫu nhiên 64 bit (mục 4.5.4)                                     | Đạt một phần                                |
-| Thêm ngôn ngữ chỉ cần một mục registry          | Mọi cặp ngôn ngữ được suy ra từ một danh sách (mục 4.4.2). Chưa thử thêm ngôn ngữ thứ tư                                                                                                                                                         | Chưa kiểm chứng                             |
+| Thêm ngôn ngữ không sửa giao thức và luồng chung | Tiếng Trung được thêm ngày 13/10/2026: các cặp tự suy ra từ một danh sách (mục 4.4.2), nhưng phải bổ sung xử lý chữ số, dấu câu, tách từ và ngưỡng dịch tạm riêng; tự nhận diện ngôn ngữ chưa hỗ trợ                                                                                                                                                         | Đạt một phần                             |
 | Ba ngôn ngữ giao diện, ba độ rộng, tương phản AA | 90 lần tải trang công khai (ba ngôn ngữ) và 30 lần tải màn hình ứng dụng, ba độ rộng: không trang nào cuộn ngang; axe: 0 vi phạm tương phản trên 3.972 nút chữ (mục 5.4.5). Ứng dụng di động chưa đo                          | Đạt trên web                                |
 | 120 credit miễn phí mỗi tháng, chặn khi hết     | Đã triển khai sổ cái credit, đo theo giây, không mở lượt mới khi dưới 1 credit                                                                                                                                                                  | Đạt                                         |
 | Người dùng thử tự cài đặt và dùng không cần hỗ trợ | Chưa tổ chức thử nghiệm người dùng                                                                                                                                                                                                           | Chưa kiểm chứng                             |
 
 ## 5.5. Kết luận chương
 
-Chương 5 đã trình bày môi trường phát triển và triển khai, quy trình CI/CD, giao diện của các chức năng chính trên web, tiện
-ích Chrome và ứng dụng di động, và kết quả kiểm thử. Trong 12 yêu cầu ở Bảng 5.5, bảy yêu cầu đạt, ba yêu cầu chỉ đạt một
-phần hoặc chưa đạt trên production (độ trễ, nhịp cập nhật văn bản tạm, riêng tư của bản ghi âm), và hai yêu cầu chưa được
-kiểm chứng: khả năng thêm ngôn ngữ mới và thử nghiệm với người dùng.
+Chương 5 đã trình bày môi trường phát triển và triển khai, quy trình CI/CD, giao diện của các chức năng chính trên web,
+tiện ích Chrome và ứng dụng di động, và kết quả kiểm thử. Trong 12 yêu cầu ở Bảng 5.5, sáu yêu cầu đạt trong phạm vi đã
+đo; năm yêu cầu chỉ đạt một phần hoặc chưa đạt trên production (độ trễ, nhịp cập nhật văn bản tạm, chất lượng dịch,
+riêng tư của bản ghi âm, khả năng thêm ngôn ngữ); và việc thử nghiệm với người dùng chưa thực hiện.
 
 <!--
 Nguồn gốc ảnh chương 5 (số hình theo bản hiện tại, cập nhật 14/12/2026; tên tệp trong anh/ giữ số cũ):
