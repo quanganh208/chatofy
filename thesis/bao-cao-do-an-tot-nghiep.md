@@ -308,8 +308,8 @@ mỗi thành phần có thể thay thế và đánh giá riêng, văn bản trun
 là độ trễ cộng dồn qua ba bước và lỗi của bước trước lan sang bước sau.
 
 **Hướng đầu-cuối (_end-to-end_)** dùng một mô hình duy nhất nhận âm thanh và sinh trực tiếp bản dịch, thường là
-giọng nói. Hướng này có thể giảm độ trễ và giữ được ngữ điệu, nhưng khó kiểm soát từng bước, khó thêm thuật ngữ
-riêng, thường chỉ có dưới dạng dịch vụ đám mây, và không nhất thiết hỗ trợ mọi cặp ngôn ngữ.
+giọng nói. Hướng này tránh được độ trễ cộng dồn và giữ được ngữ điệu, nhưng không có văn bản trung gian để can thiệp: khó
+thêm thuật ngữ riêng, khó sửa bản dịch theo ngữ cảnh, khó đánh giá từng bước, và các cặp ngôn ngữ phụ thuộc vào mô hình.
 
 Chatofy chọn hướng tầng. Nhóm đã dùng thử một mô hình đầu-cuối (Gemini Live [1]); lý do lựa chọn được trình bày ở
 mục 3.1.1.
@@ -927,11 +927,14 @@ WebSocket `/ws/translate` tới máy chủ NestJS. Máy chủ gọi hai dịch v
 Trong Hình 3.1, ngôn ngữ của lượt được xác định trước để chọn bộ nhận dạng. Từ văn bản nhận dạng, bước hiển thị và bước
 dịch nháp chạy song song. Giọng đọc dùng bản dịch nháp; hậu biên tập chạy nền và chỉ thay dòng chữ.
 
-Kiến trúc tầng được chọn thay cho mô hình dịch giọng nói đầu-cuối (_speech-to-speech_) vì ba lý do. Thứ nhất, mỗi khâu
-thay được độc lập qua một giao diện chung (`SttProvider`, `TranslationProvider`, `TtsProvider`). Thứ hai, văn bản trung
-gian dùng được cho phụ đề, lịch sử và biên bản họp. Thứ ba, nhóm đã dùng thử Gemini Live [1] (một mô hình dịch giọng nói
-trực tiếp), từng chạy cho họp video đến tháng 10/2026; tại thời điểm đó mô hình này không nhận tiếng Trung, ngôn ngữ thứ
-ba của Chatofy. Đây là nhận xét khi dùng thử, không phải một phép đo.
+Kiến trúc tầng được chọn thay cho mô hình dịch giọng nói đầu-cuối (_speech-to-speech_) vì các tính năng chính của
+Chatofy cần tác động vào giữa các khâu, điều mô hình đầu-cuối không cho phép. Thứ nhất, thuật ngữ riêng được đưa vào danh
+sách từ ưu tiên của bộ nhận dạng (mục 3.2.1) và lời nhắc của bước dịch (mục 3.3.1). Thứ hai, hậu biên tập dựa trên văn
+bản các lượt trước giảm lỗi dịch nghiêm trọng Việt → Anh từ 9,2% xuống 1,3% (mục 3.3.3). Thứ ba, mỗi khâu được chọn bằng
+phép đo riêng và thay độc lập qua giao diện chung (`SttProvider`, `TranslationProvider`, `TtsProvider`), nhờ đó phần
+tiếng nói chạy trên CPU. Thứ tư, văn bản trung gian được dùng lại cho phụ đề, lịch sử và biên bản họp; trong họp video,
+mỗi lượt chỉ nhận dạng một lần cho mọi ngôn ngữ trong phòng. Đổi lại, hệ thống phải tự xử lý độ trễ cộng dồn và lỗi lan
+truyền giữa các khâu (mục 3.4).
 
 ### 3.1.2. Môi trường và nguyên tắc đo
 

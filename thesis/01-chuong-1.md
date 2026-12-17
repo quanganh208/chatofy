@@ -38,8 +38,8 @@ mỗi thành phần có thể thay thế và đánh giá riêng, văn bản trun
 là độ trễ cộng dồn qua ba bước và lỗi của bước trước lan sang bước sau.
 
 **Hướng đầu-cuối (_end-to-end_)** dùng một mô hình duy nhất nhận âm thanh và sinh trực tiếp bản dịch, thường là
-giọng nói. Hướng này có thể giảm độ trễ và giữ được ngữ điệu, nhưng khó kiểm soát từng bước, khó thêm thuật ngữ
-riêng, thường chỉ có dưới dạng dịch vụ đám mây, và không nhất thiết hỗ trợ mọi cặp ngôn ngữ.
+giọng nói. Hướng này tránh được độ trễ cộng dồn và giữ được ngữ điệu, nhưng không có văn bản trung gian để can thiệp: khó
+thêm thuật ngữ riêng, khó sửa bản dịch theo ngữ cảnh, khó đánh giá từng bước, và các cặp ngôn ngữ phụ thuộc vào mô hình.
 
 Chatofy chọn hướng tầng. Nhóm đã dùng thử một mô hình đầu-cuối (Gemini Live [1]); lý do lựa chọn được trình bày ở
 mục 3.1.1.

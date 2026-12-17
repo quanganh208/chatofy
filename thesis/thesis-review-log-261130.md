@@ -517,3 +517,21 @@ Từ 01:30 đến 07:01, main không có commit mới sau a660e471 (8 lần ki�
 - Mục 4.2.3: Hình 4.12 dừng ở hậu biên tập; việc lưu hội thoại do client gửi REST sau khi hội thoại kết thúc.
 - Mục 5.3.4: phòng họp là Hình 5.8 (trước ghi 5.6). Kết luận: 3,5 lần là số của tiếng Việt (trước ghi 3,5–4,4; 4,4 là tiếng Anh).
 - Word sửa trực tiếp trên `.docx`, cập nhật mục lục và xuất PDF bằng Microsoft Word. Cả bản 94 trang, số trang các mục không đổi.
+
+## Vòng 36 (17/12/2026): lý do chọn kiến trúc tầng thay cho mô hình đầu-cuối
+
+- Lý do: đoạn cũ ở mục 3.1.1 dựa vào việc Gemini Live "từng chạy cho họp video đến tháng 10/2026" và không nhận tiếng Trung.
+  Gemini Live chỉ được dùng thử để so sánh, không thuộc phạm vi đồ án; lý do gắn với một dịch vụ ở một thời điểm, và đoạn
+  văn tự ghi "không phải một phép đo".
+- Mục 3.1.1 viết lại theo bốn lý do kiểm chứng được trong báo cáo và mã nguồn: thuật ngữ đưa vào từ ưu tiên của bộ nhận dạng
+  (3.2.1) và lời nhắc dịch (3.3.1); hậu biên tập có ngữ cảnh giảm lỗi nghiêm trọng Việt → Anh 9,2% → 1,3% (Bảng 3.10); mỗi
+  khâu chọn bằng phép đo và thay qua giao diện chung; trong họp video mỗi lượt nhận dạng một lần cho mọi ngôn ngữ trong phòng
+  (`conference-cascade-leg.ts`, một phiên có ngôn ngữ chính và ngôn ngữ phụ). Thêm câu nêu cái giá: độ trễ cộng dồn và lỗi
+  lan truyền (3.4).
+- Mục 1.1.2: bỏ "thường chỉ có dưới dạng dịch vụ đám mây" (mâu thuẫn với Seamless [65] là mô hình mở) và "có thể giảm độ
+  trễ" (mục 3.4.1 ghi độ trễ của Chatofy không chậm hơn Gemini Live). Giữ câu "đã dùng thử Gemini Live [1]" vì đúng là dùng
+  thử, và để không đổi số thứ tự tài liệu [1].
+- Word sửa trực tiếp hai đoạn trong `.docx` (chỉ thay `word/document.xml`, trên bản Word của Vòng 35). Dựng thử bằng
+  LibreOffice, Chương 3 dài thêm khoảng 3 dòng và tràn sang trang mới, nên có thể Chương 4 trở đi lùi một trang.
+- Chưa làm: mở bằng Microsoft Word, cập nhật mục lục và hai danh mục, xuất lại PDF (PDF hiện là bản Word của Vòng 35, chưa có
+  hai đoạn mới).
