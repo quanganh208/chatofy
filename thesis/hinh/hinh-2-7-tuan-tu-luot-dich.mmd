@@ -1,0 +1,55 @@
+%%{init: {"sequence": {"width": 70, "actorMargin": 12, "messageMargin": 8, "boxMargin": 5}}}%%
+sequenceDiagram
+  participant C as Client
+  participant G as :Translate<br/>Gateway
+  participant M as :Translation<br/>Meter
+  participant S as :Translation<br/>SessionService
+  participant T as :Turn<br/>Session
+  participant P as :Pipeline<br/>Translator
+  participant V as Sidecar<br/>STT, TTS
+  participant O as :Turn<br/>Polisher
+  participant L as LLM
+
+  C->>G: session.start
+  G->>M: admit()
+  alt hết credit hoặc chạm trần lượt
+    G-->>C: server.error
+  else được nhận
+    G->>S: start()
+    S->>T: «create»
+    S-->>C: session.ready
+  end
+  loop mỗi khung có tiếng nói
+    C->>G: audio.frame
+    G->>S: pushFrame()
+    S->>T: acceptFrame()
+    opt mỗi 300 ms
+      S->>P: transcribe()
+      P->>V: transcribe()
+      S-->>C: transcript.partial, translation.partial
+    end
+  end
+  C->>G: turn.speculate
+  G->>S: speculate()
+  S->>P: transcribeAndTranslate()
+  P->>V: ngôn ngữ, nhận dạng
+  P->>L: translate()
+  C->>G: session.end
+  G->>S: end()
+  S->>T: usableSpeculation()
+  alt có bản suy đoán dùng được
+    T-->>S: bản suy đoán
+  else có âm thanh mới
+    S->>P: transcribeAndTranslate()
+    P->>V: ngôn ngữ, nhận dạng
+    P->>L: translate()
+  end
+  S-->>C: transcript.final
+  S->>P: synthesizeStream()
+  P->>V: synthesizeStream()
+  S-->>C: audio.frame (PCM)
+  S->>M: turnEnded()
+  S-->>C: session.ended
+  S->>O: polish(), chạy nền
+  O->>L: hậu biên tập
+  O-->>C: translation.polished

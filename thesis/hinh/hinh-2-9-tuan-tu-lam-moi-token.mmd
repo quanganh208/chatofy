@@ -1,0 +1,33 @@
+%%{init: {"sequence": {"messageMargin": 8, "boxMargin": 5}}}%%
+sequenceDiagram
+  participant W as Web
+  participant A as :Auth<br/>Controller
+  participant S as :SessionRefresh<br/>Service
+  participant R as :RefreshToken<br/>Store
+  participant X as Redis
+
+  W->>A: POST /auth/refresh (RT1)
+  A->>S: refresh(RT1)
+  S->>R: rotate(RT1)
+  R->>X: script Lua: kiểm tra băm(RT1)
+  alt RT1 hợp lệ, chưa dùng
+    X->>X: đánh dấu RT1 đã dùng, tạo RT2
+    X-->>S: RT2
+    S-->>W: access token (15 phút) + RT2
+  else thế hệ sau RT1 đã được dùng
+    X->>X: thu hồi cả họ token
+    X-->>S: reuse
+    S->>S: thu hồi phiên, đóng socket
+    S-->>W: 401
+  else RT1 đã dùng dưới 10 giây
+    X->>X: tạo RT3 cùng họ
+    X-->>S: RT3
+    S-->>W: access token + RT3
+  else RT1 đã dùng, chưa có thế hệ sau được dùng
+    X->>X: tạo RT4, vô hiệu RT2
+    X-->>S: RT4 (recovered)
+    S-->>W: access token + RT4
+  else hết hạn 30 ngày hoặc đã thu hồi
+    X-->>S: expired / revoked
+    S-->>W: 401
+  end

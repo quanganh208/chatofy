@@ -1,0 +1,25 @@
+%%{init: {"sequence": {"width": 90, "actorMargin": 10, "messageMargin": 11, "boxMargin": 5}}}%%
+sequenceDiagram
+  participant K as Khách
+  participant W as Web
+  participant C as :AuthController
+  participant S as :AuthService
+  participant U as :UserRepository
+  participant R as :RefreshTokenStore
+
+  K->>W: nhập email, mật khẩu
+  W->>C: POST /auth/login
+  C->>S: login()
+  S->>U: findCredentialsByEmail()
+  U-->>S: tài khoản, mật khẩu băm
+  S->>S: kiểm tra mật khẩu (Argon2)
+  alt sai email hoặc mật khẩu
+    S-->>W: 401, một lỗi chung
+    W-->>K: báo lỗi
+  else đúng
+    S->>S: cấp token truy cập (15 phút)
+    S->>R: issueFamily()
+    R-->>S: refresh token
+    S-->>W: phiên đăng nhập
+    W-->>K: mở ứng dụng
+  end

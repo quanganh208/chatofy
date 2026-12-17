@@ -1,0 +1,31 @@
+flowchart LR
+  subgraph R1["Nghe và nhận dạng"]
+    direction TB
+    mic["① Thu âm<br/>(client)"]
+    vad["② Cổng giọng nói,<br/>phân lượt (client)"]
+    lid["③ Ngôn ngữ của lượt<br/>Whisper base"]
+    stt["④ Nhận dạng tiếng nói<br/>Zipformer vi · Parakeet en<br/>Paraformer zh"]
+    mic --> vad -- "PCM16" --> lid --> stt
+  end
+
+  subgraph R2["Hiển thị, dịch và đọc"]
+    direction TB
+    disp["⑤ Dòng hiển thị<br/>dấu câu · ITN<br/>sửa từ nghe nhầm (vi)"]
+    mt["⑥ Dịch nháp<br/>(đám mây)"]
+    tts["⑦ Tổng hợp tiếng nói<br/>dạng luồng<br/>VieNeu vi · Kokoro en/zh"]
+    polish["Hậu biên tập,<br/>chạy nền<br/>(đám mây)"]
+    out["⑧ Phát âm thanh, hiển thị<br/>văn bản, gán người nói<br/>(client)"]
+    disp -- "văn bản<br/>nguồn" --> out
+    mt -- "bản nháp" --> tts -- "PCM" --> out
+    mt --> polish
+    polish -. "chỉ thay<br/>dòng chữ" .-> out
+  end
+
+  R1 -- "văn bản" --> R2
+
+  classDef local fill:#eef6ee,stroke:#4a7a4a
+  classDef cloud fill:#eef0f8,stroke:#4a5a8a
+  classDef client fill:#f6f6f6,stroke:#777
+  class stt,lid,disp,tts local
+  class mt,polish cloud
+  class mic,vad,out client

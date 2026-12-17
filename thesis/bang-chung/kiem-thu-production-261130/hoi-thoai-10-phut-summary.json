@@ -1,0 +1,130 @@
+{
+  "startedAtIso": "2026-11-30T14:02:24.247Z",
+  "durationSec": 601.255,
+  "sockets": [
+    {
+      "url": "wss://chatofy-api.quanganh208.dev/ws/translate",
+      "openedAt": 6192,
+      "closedAt": 190022
+    },
+    {
+      "url": "wss://chatofy-api.quanganh208.dev/ws/translate",
+      "openedAt": 190732,
+      "closedAt": 190851
+    },
+    {
+      "url": "wss://chatofy-api.quanganh208.dev/ws/translate",
+      "openedAt": 192414,
+      "closedAt": 192507
+    },
+    {
+      "url": "wss://chatofy-api.quanganh208.dev/ws/translate",
+      "openedAt": 196966,
+      "closedAt": 480382
+    },
+    {
+      "url": "wss://chatofy-api.quanganh208.dev/ws/translate",
+      "openedAt": 480977,
+      "closedAt": 611937
+    }
+  ],
+  "turns": 105,
+  "endReasons": {
+    "completed": 103,
+    "open": 2
+  },
+  "errorCodes": {},
+  "partialGapMs": {
+    "median": 332,
+    "p95": 442,
+    "n": 581
+  },
+  "sessionEndToFirstAudioMs": {
+    "median": 1466,
+    "p95": 2518,
+    "n": 102
+  },
+  "firstPartialAfterReadyMs": {
+    "median": 522,
+    "p95": 644,
+    "n": 102
+  },
+  "eventCounts": {
+    "out client.session.start": 105,
+    "in server.session.ready": 105,
+    "out client.turn.speculate": 105,
+    "out client.session.end": 104,
+    "in server.transcript.delta": 683,
+    "in server.transcript.final": 103,
+    "in server.turn.embedding": 103,
+    "in server.audio.frame": 1699,
+    "in server.session.ended": 103,
+    "out client.turn.metrics": 103,
+    "in server.translation.polished": 20,
+    "in server.translation.delta": 46,
+    "out client.connection.report": 2,
+    "in server.translation.partial": 3
+  },
+  "perMinute": [
+    {
+      "minute": 1,
+      "finals": 11,
+      "errors": 0,
+      "sockets": 1
+    },
+    {
+      "minute": 2,
+      "finals": 21,
+      "errors": 0,
+      "sockets": 1
+    },
+    {
+      "minute": 3,
+      "finals": 31,
+      "errors": 0,
+      "sockets": 1
+    },
+    {
+      "minute": 4,
+      "finals": 41,
+      "errors": 0,
+      "sockets": 4
+    },
+    {
+      "minute": 5,
+      "finals": 51,
+      "errors": 0,
+      "sockets": 4
+    },
+    {
+      "minute": 6,
+      "finals": 61,
+      "errors": 0,
+      "sockets": 4
+    },
+    {
+      "minute": 7,
+      "finals": 71,
+      "errors": 0,
+      "sockets": 4
+    },
+    {
+      "minute": 8,
+      "finals": 81,
+      "errors": 0,
+      "sockets": 5
+    },
+    {
+      "minute": 9,
+      "finals": 92,
+      "errors": 0,
+      "sockets": 5
+    },
+    {
+      "minute": 10,
+      "finals": 102,
+      "errors": 0,
+      "sockets": 5
+    }
+  ]
+}

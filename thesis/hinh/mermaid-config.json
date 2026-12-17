@@ -1,0 +1,30 @@
+{
+  "theme": "neutral",
+  "themeVariables": {
+    "fontFamily": "Times New Roman, serif",
+    "fontSize": "16px"
+  },
+  "sequence": {
+    "mirrorActors": false,
+    "actorMargin": 24,
+    "messageMargin": 18,
+    "boxMargin": 5,
+    "noteMargin": 6,
+    "width": 110,
+    "height": 44
+  },
+  "flowchart": {
+    "nodeSpacing": 28,
+    "rankSpacing": 36,
+    "padding": 8
+  },
+  "state": {
+    "nodeSpacing": 28,
+    "rankSpacing": 36
+  },
+  "er": {
+    "fontSize": 21,
+    "entityPadding": 10,
+    "minEntityWidth": 80
+  }
+}

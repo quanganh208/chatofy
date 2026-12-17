@@ -1,0 +1,51 @@
+%%{init: {"sequence": {"width": 70, "actorMargin": 12, "messageMargin": 8, "boxMargin": 5}}}%%
+sequenceDiagram
+  participant C as Client
+  participant G as :Conference<br/>Gateway
+  participant L as :ConferencePeer<br/>Lifecycle
+  participant D as :Conference<br/>Persistence
+  participant F as :ConferenceSfu<br/>Signaling
+  participant X as Cloudflare<br/>SFU
+  participant K as Người<br/>khác
+
+  C->>G: mở /ws/conference
+  C->>G: join
+  G->>L: join()
+  alt phòng không còn mở
+    L-->>C: room_not_found / room_ended
+  else phòng còn mở
+    L->>D: recordJoin()
+    L->>F: iceServersFor()
+    opt tài khoản đã trong phòng
+      L-->>C: đóng socket cũ (4000)
+    end
+    L-->>K: peer.joined
+    L-->>C: người tham gia, ICE
+  end
+  C->>G: media.publish (offer)
+  G->>F: publish()
+  F->>X: newSession(), pushTracks()
+  alt SFU lỗi
+    F-->>C: sfu_unavailable
+  else thành công
+    X-->>F: SDP answer
+    F-->>K: media.published
+    F-->>C: SDP answer
+    C-)X: WebRTC: phát
+  end
+  C->>G: media.subscribe
+  G->>F: subscribe()
+  F->>X: pullTracks()
+  F-->>C: SDP offer
+  C->>G: media.renegotiate
+  G->>F: renegotiate()
+  F->>X: renegotiate()
+  X-)C: WebRTC: nhận
+  alt rời phòng
+    C->>G: leave
+    G->>L: leave()
+    L->>D: recordLeave()
+    L-->>K: peer.left
+  else chủ phòng kết thúc
+    G-->>C: conference.ended (4001)
+  end

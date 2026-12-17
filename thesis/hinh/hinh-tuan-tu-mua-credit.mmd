@@ -1,0 +1,25 @@
+%%{init: {"sequence": {"width": 90, "actorMargin": 10, "messageMargin": 11, "boxMargin": 5}}}%%
+sequenceDiagram
+  participant N as Người dùng
+  participant W as Web
+  participant C as :BillingCheckout<br/>Controller
+  participant D as CSDL<br/>billing
+  participant H as :SepayWebhook<br/>Handler
+  participant P as SePay
+
+  N->>W: chọn gói, VietQR
+  W->>C: POST /billing/checkout
+  C->>C: kiểm tra quyền mua
+  C->>D: tạo PaymentOrder
+  C-->>W: mã đơn, mã QR
+  N-)P: chuyển khoản
+  P->>H: webhook có chữ ký
+  H->>D: ghi WebhookEvent
+  alt sai tiền hoặc mã
+    H->>D: ghi đơn chờ xem xét
+  else khớp
+    H->>D: cộng credit, "paid"
+  end
+  W->>C: hỏi trạng thái đơn
+  C-->>W: paid
+  W-->>N: báo đã nhận thanh toán

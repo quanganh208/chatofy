@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="455" viewBox="0 0 900 455" font-family="'Times New Roman', serif" font-size="16" fill="#111">
+  <!-- Hình 2.6: luồng media và dịch trong họp video. Media đi qua SFU (cột trái), bản dịch đi qua API (cột phải). -->
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <style>
+      .grp { fill: #fafafa; stroke: #555; stroke-width: 1.4 }
+      .box { fill: #eeeeee; stroke: #666; stroke-width: 1.2 }
+      .ln { stroke: #333; stroke-width: 1.4; fill: none }
+      .t { text-anchor: middle }
+      .h { font-weight: bold; text-anchor: middle }
+      .lb { font-style: italic }
+    </style>
+  </defs>
+  <rect width="900" height="455" fill="#fff"/>
+
+  <!-- Client của người nói -->
+  <rect class="grp" x="10" y="8" width="550" height="112" rx="4"/>
+  <text class="h" x="285" y="28">Client người nói, tiếng Việt (web hoặc di động)</text>
+  <rect class="box" x="30" y="42" width="170" height="62" rx="3"/>
+  <text class="t" x="115" y="78">Camera + micro</text>
+  <rect class="box" x="330" y="42" width="210" height="62" rx="3"/>
+  <text class="t" x="435" y="68">Nhánh dịch</text><text class="t" x="435" y="90">(realtime-client)</text>
+
+  <rect class="box" x="720" y="38" width="160" height="70" rx="3"/>
+  <text class="t" x="800" y="66">realtime-translate</text><text class="t" x="800" y="88">STT → MT → TTS</text>
+  <line class="ln" x1="540" y1="58" x2="718" y2="58" marker-end="url(#a)"/>
+  <text class="lb t" x="630" y="50">/ws/translate</text>
+  <line class="ln" x1="720" y1="92" x2="542" y2="92" marker-end="url(#a)"/>
+  <text class="lb t" x="630" y="112">văn bản, bản dịch,</text>
+  <text class="lb t" x="630" y="130">âm thanh (en, zh)</text>
+
+  <!-- SFU và API -->
+  <rect class="box" x="20" y="190" width="230" height="62" rx="3"/>
+  <text class="t" x="135" y="216">Cloudflare</text><text class="t" x="135" y="238">Realtime SFU</text>
+  <rect class="box" x="610" y="190" width="240" height="62" rx="3"/>
+  <text class="t" x="730" y="216">Service conference</text><text class="t" x="730" y="238">(/ws/conference)</text>
+
+  <line class="ln" x1="115" y1="104" x2="115" y2="188" marker-end="url(#a)"/>
+  <text class="lb" x="124" y="152">WebRTC: phát</text>
+  <path class="ln" d="M480,104 L480,160 L690,160 L690,188" marker-end="url(#a)"/>
+  <text class="lb" x="490" y="153">conference.translation.broadcast</text>
+  <line class="ln" x1="608" y1="222" x2="252" y2="222" marker-end="url(#a)"/>
+  <text class="lb t" x="430" y="214">HTTPS: tạo phiên phát/nhận</text>
+
+  <!-- Người nghe: media từ SFU bên trái, bản dịch đúng ngôn ngữ từ API bên phải -->
+  <rect class="box" x="300" y="292" width="260" height="62" rx="3"/>
+  <text class="t" x="430" y="318">Người nghe tiếng Anh</text><text class="t" x="430" y="340">video, phụ đề, giọng đọc</text>
+  <rect class="box" x="300" y="382" width="260" height="62" rx="3"/>
+  <text class="t" x="430" y="408">Người nghe tiếng Trung</text><text class="t" x="430" y="430">video, phụ đề, giọng đọc</text>
+
+  <path class="ln" d="M135,252 L135,413"/>
+  <line class="ln" x1="135" y1="323" x2="298" y2="323" marker-end="url(#a)"/>
+  <line class="ln" x1="135" y1="413" x2="298" y2="413" marker-end="url(#a)"/>
+  <text class="lb" x="145" y="290">WebRTC: nhận</text>
+
+  <path class="ln" d="M730,252 L730,413"/>
+  <line class="ln" x1="730" y1="323" x2="562" y2="323" marker-end="url(#a)"/>
+  <line class="ln" x1="730" y1="413" x2="562" y2="413" marker-end="url(#a)"/>
+  <text class="lb" x="740" y="285">/ws/conference</text>
+  <text class="lb" x="740" y="328">chỉ bản tiếng Anh</text>
+  <text class="lb" x="740" y="418">chỉ bản tiếng Trung</text>
+</svg>
